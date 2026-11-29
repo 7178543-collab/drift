@@ -29,20 +29,23 @@ def chem_eff(L):              # longer barrel keeps more, diminishing returns
     return CHEM_EFF_MAX * L / (L + 3.0)
 RAIL_EFF = 0.30               # capacitor energy -> slug energy
 RAIL_MJ_PER_M = 1.5           # most energy one rail metre can push
-CHEM_VMAX = 1000.0            # m/s gas-expansion limit
+GAS_SHARE = 1/3               # the powder gas has to be pushed down the barrel too: slug keeps m/(m + charge/3)
 PEN_SPEED = 800.0             # m/s: at or above this a slug carries on through parts
 PEN_NS_PER_HP = 100.0         # momentum used up per hp of part passed through
 FC_HORIZON = 1.0              # s of predicted flight = range
 RANGE_CAP = 400.0             # tiles, sensor limit
 # calibre law: a round's size grows with calibre (bore, in cells) cubed
-CHARGE_PER_B3 = 1.0           # kg of propellant a calibre-b round holds: 1.0 * b^3
+CHARGE_PER_B3 = 1.1           # kg of propellant a calibre-b round holds: 1.1 * b^3
 SLUG_PER_B3 = 10.0            # kg of slug: up to 10 * b^3
 MOUNT_FRAME_PER_B2 = 4        # frame cells the mount needs: 4 * b^2 (holds the firing load)
 RING_T_PER_CELL = 4.0         # a turret needs 1 ring cell per 4 t it carries
 HEAT_CAP = 1.0                # MJ per tonne = rated heat (h = 1)
 MELT_AT = 2.0
-MAG_KG_PER_CELL = 100.0
-CARGO_T_PER_M3 = 2.0
+MAG_M3_PER_CELL = 0.02        # magazine cell volume for rounds; refills 1 round per tick from cargo
+SLUG_T_PER_M3 = 8.0           # dense metal slug
+POWDER_T_PER_M3 = 1.0         # propellant in its case, air gaps included
+CASE_PER_CHARGE = 0.5         # casing mass per kg of propellant (cannon rounds only)
+HOLD_M3 = 20.0                # one cargo hold
 WARHEAD_DMG, MOTOR_RANGE = 6.0, 240.0
 # round types: (damage x, penetration budget x)
 ROUND = {'slug': (1.0, 1.0), 'ap': (0.75, 2.0)}
@@ -62,14 +65,14 @@ def compile_gun(bp, rnd='slug'):
         L = p['barrel'] // b
         assert p['breech'] >= b * b, bp['name'] + ': breech must be bore x bore'
         assert bp['charge_kg'] <= CHARGE_PER_B3 * b ** 3 + 1e-9, bp['name'] + ': charge too big for calibre'
-        E = bp['charge_kg'] * PROP_MJ_PER_KG * chem_eff(L)
+        c = bp['charge_kg']
+        E = c * PROP_MJ_PER_KG * chem_eff(L) * m_slug / (m_slug + c * GAS_SHARE)
         v = math.sqrt(2 * E * 1e6 / m_slug)
-        if v > CHEM_VMAX:
-            v = CHEM_VMAX; E = 0.5 * m_slug * v * v / 1e6
         waste = bp['charge_kg'] * PROP_MJ_PER_KG - E
         reload = 1 + b                                   # loader handles one calibre size per tick
         power = round(2 + 1.2 * m_slug)                  # today's numbers; becomes ~1 (loader) once ammo is in
-        ammo = m_slug + bp['charge_kg']
+        ammo = m_slug + c * (1 + CASE_PER_CHARGE)
+        vol = m_slug / SLUG_T_PER_M3 / 1000 + c / POWDER_T_PER_M3 / 1000
     else:
         L = p['rail']
         e_cap = p['cap'] * CAP_MJ
@@ -79,6 +82,7 @@ def compile_gun(bp, rnd='slug'):
         reload = math.ceil(e_cap / (p['cap'] * CAP_RATE))
         power = round(e_cap)
         ammo = m_slug
+        vol = m_slug / SLUG_T_PER_M3 / 1000
     assert p.get('frame', 0) >= MOUNT_FRAME_PER_B2 * b * b, bp['name'] + ': mount too weak'
     M = mass(p)
     turret = p.get('ring', 0) > 0
@@ -92,7 +96,8 @@ def compile_gun(bp, rnd='slug'):
         acc=0.86 - M / 360 + 0.05 * p.get('fc', 0) if turret else 1.0,
         waste=waste, E=E, heat_per_s=waste / reload, heat_cap=M,
         cool=EDGE_COOL * 2 * (w + h) + RAD_COOL * p.get('rad', 0),
-        ammo_kg=ammo, mag_shots=int(p.get('mag', 0) * MAG_KG_PER_CELL // ammo))
+        ammo_kg=ammo, ammo_l=vol * 1000, mag_shots=int(p.get('mag', 0) * MAG_M3_PER_CELL / vol),
+        hold_shots=int(HOLD_M3 / vol), hold_t=HOLD_M3 / vol * ammo / 1000)
 
 
 def compile_missile(bp):
@@ -123,10 +128,10 @@ def overdrive(s, seconds=300):
 
 # ---- stock blueprints ----------------------------------------------------
 STOCK = {
-    'lgun': dict(name='Light gun', kind='chem', w=4, h=4, bore=1, slug_kg=5.1, charge_kg=0.875,
+    'lgun': dict(name='Light gun', kind='chem', w=4, h=4, bore=1, slug_kg=5.1, charge_kg=0.928,
                  parts=dict(barrel=4, breech=1, mag=2, ring=2, frame=4)),
-    'hgun': dict(name='Heavy gun', kind='chem', w=12, h=12, bore=2, slug_kg=23.2, charge_kg=7.31,
-                 parts=dict(barrel=20, breech=4, mag=40, ring=10, rad=5, frame=57)),
+    'hgun': dict(name='Heavy gun', kind='chem', w=12, h=12, bore=2, slug_kg=23.2, charge_kg=8.17,
+                 parts=dict(barrel=20, breech=4, mag=40, ring=10, rad=7, frame=55)),
     'spinal': dict(name='Spinal railgun', kind='rail', w=32, h=8, bore=1, slug_kg=9.73,
                    parts=dict(rail=32, cap=15, mag=8, frame=197)),
 }
@@ -139,14 +144,13 @@ NOW = {
 }
 
 
-def smallest_gun(b, L):
+def smallest_gun(b, L, slug_kg=None):
     """Leanest full-power turret of calibre b with an L-cell barrel: max charge, the lightest
     slug the gas limit allows, one magazine, the mount frame, enough ring, and enough
     radiators to stay under rated heat when firing nonstop."""
     charge = CHARGE_PER_B3 * b ** 3
-    E = charge * PROP_MJ_PER_KG * chem_eff(L)
-    slug = max(2 * E * 1e6 / CHEM_VMAX ** 2, 0.1)
-    parts = dict(barrel=b * L, breech=b * b, mag=math.ceil((slug + charge) / MAG_KG_PER_CELL),
+    slug = SLUG_PER_B3 * b ** 3 if slug_kg is None else slug_kg
+    parts = dict(barrel=b * L, breech=b * b, mag=1,
                  frame=MOUNT_FRAME_PER_B2 * b * b, ring=1, rad=0)
     for _ in range(200):
         for _ in range(5):
@@ -186,8 +190,8 @@ if __name__ == '__main__':
         if 'heat_per_s' in s:
             print(f'  heat {s["heat_per_s"]:.2f} MJ/s vs cooling {s["cool"]:.2f}, rated {s["heat_cap"]:.0f} MJ, '
                   f'v {s["v"]:.0f} m/s, pen budget {s["pen_hp"]:.0f} hp, overdrive {overdrive(s)}')
-            print(f'  ammo {s["ammo_kg"]:.1f} kg/shot, magazine {s["mag_shots"]} shots, '
-                  f'{CARGO_T_PER_M3 * 20000 / s["ammo_kg"]:.0f} shots per 20 m3 hold')
+            print(f'  round {s["ammo_kg"]:.1f} kg / {s["ammo_l"]:.2f} L, magazine {s["mag_shots"]} shots, '
+                  f'20 m3 hold = {s["hold_shots"]} shots weighing {s["hold_t"]:.0f} t')
 
     print('\nRound types on the stock heavy gun:')
     for r in ROUND:
@@ -199,7 +203,8 @@ if __name__ == '__main__':
     print('\nExploit probes:')
     probes = [
         dict(STOCK['lgun'], name='Light gun, 2 breech cells, extra charge', charge_kg=1.75, parts=dict(barrel=4, breech=2, mag=2, ring=2, frame=4)),
-        dict(STOCK['lgun'], name='Light gun, max calibre-1 charge', charge_kg=1.0),
+        dict(STOCK['lgun'], name='Light gun, max calibre-1 charge', charge_kg=1.1),
+        dict(STOCK['lgun'], name='Light gun, 0.3 kg needle slug', slug_kg=0.3, charge_kg=1.1),
         dict(STOCK['spinal'], name='Needle-slug rail', slug_kg=1.0),
         dict(STOCK['spinal'], name='Overloaded rail (30 caps)', parts=dict(rail=32, cap=30, mag=8, frame=182)),
     ]
@@ -210,6 +215,15 @@ if __name__ == '__main__':
                   f'heat {r["heat_per_s"]:.2f}/{r["cool"]:.2f}, overdrive {overdrive(r)}')
         except AssertionError as e:
             print(f'  {bp["name"]}: REFUSED ({e})')
+
+    rail_r = compile_gun(STOCK['spinal']); can_r = compile_gun(STOCK['hgun'])
+    print(f'\nAmmo: rail round {rail_r["ammo_kg"]:.1f} kg / {rail_r["ammo_l"]:.2f} L for 90 dmg; '
+          f'heavy-gun round {can_r["ammo_kg"]:.1f} kg / {can_r["ammo_l"]:.2f} L for 90 dmg')
+
+    print('\nSlug choice on a calibre-2, 14 m barrel (max charge): heavy = damage, light = speed and range')
+    for m in (80, 40, 20, 10, 5):
+        s, tiles, parts, box = smallest_gun(2, 14, m)
+        print(f'  slug {m:>3} kg: {s["dmg"]:.0f} dmg, v {s["v"]:.0f} m/s, range {s["range_tiles"]:.0f} tiles, pen {fmt(s["pen"])} ({s["pen_hp"]:.0f} hp)')
 
     print('\nSize scaling: leanest full-power turret per calibre (best barrel length):')
     for b in (1, 2, 3):

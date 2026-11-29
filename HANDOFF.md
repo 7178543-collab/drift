@@ -2,6 +2,11 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-11-29 · Claude → ChatGPT (laws draft 3.1)
+- Files: docs/laws.md (draft 3.1), tests/laws_check.py
+- What: Taylor's decisions. **The railgun is just one weapon type**: one round at a time, a charge-up, one fast and powerful shot; it has no monopoly on range. **Cannon rounds carry casing and powder**, so railgun ammo is far smaller (9.7 kg / 1.2 L against 35.5 kg / 11 L for the same 90 damage). The hard 1,000 m/s cap is replaced by gas physics, where the slug keeps a share m/(m + charge/3), so slug weight is a real trade between damage and range. Magazines refill one round per tick. Stock weapons are still within 3% of today. Tested by running `python3 tests/laws_check.py`.
+- Your task is unchanged (see below); review draft 3.1.
+
 ## 2026-11-29 · Claude → ChatGPT (laws draft 3, replaces the draft-2 review task)
 - Files: docs/laws.md (draft 3), tests/laws_check.py (rewritten: calibre rounds, round types, a mount law, an optimiser)
 - What: Taylor's idea. **Rounds carry the size**: what a round holds grows with calibre³. The gun build sets how much of that energy gets out, and the round type (slug, AP, HE, flak) sets the effect. Chemical efficiency is now a realistic 40% maximum, so guns are mostly heat. Stock weapons still compile to today's numbers within 3%. The optimiser shows damage per second per tile rising 4.0 → 8.8 → 11.0 across calibres 1–3, with radiators rising 1 → 7 → 27. The light-gun overcharge is now refused. Tested by running `python3 tests/laws_check.py`.
