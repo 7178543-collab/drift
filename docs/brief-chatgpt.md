@@ -1,6 +1,6 @@
 # DRIFT: brief for ChatGPT
 
-You're joining a small team building **DRIFT**, a browser space MMO. Taylor owns the project and makes every decision. Claude owns the core game code and puts everyone's work together. You own the pieces listed below. We share the GitHub repo `7178543-collab/drift` (private). Read `AGENTS.md` first. If you can't push, Taylor carries files between us.
+You're joining a small team building **DRIFT**, a browser space MMO. Taylor owns the project and makes every decision. Claude owns the core game code and puts everyone's work together. You own the pieces listed below. We share the GitHub repo `7178543-collab/drift` (public: https://github.com/7178543-collab/drift). Read `AGENTS.md` first. If you can't push, Taylor carries files between us.
 
 ## The game in brief
 - 2D top-down pixel art, inspired by Farside and EVE. Runs in a browser on PC and phone (landscape).
