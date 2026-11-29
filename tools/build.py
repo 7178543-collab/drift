@@ -2,7 +2,8 @@
 """Splice src/duel.{js,html,css} into index.html (the single-file playable build).
 
 index.html holds the shipyard; the combat screen lives in src/ and is pasted into
-three marked regions. Run from anywhere:  python3 tools/build.py
+three marked regions. chatgpt/hangar.js is pasted verbatim into its own <script>.
+Run from anywhere:  python3 tools/build.py
 """
 import os, re, subprocess, sys
 
@@ -23,6 +24,16 @@ h = h[:s] + dh.strip() + h[e:]
 # CSS: from the duel marker to </style>
 s = h.index('/* ---------- Launch button + duel screen ---------- */'); e = h.index('</style>', s)
 h = h[:s] + css.rstrip() + '\n' + h[e:]
+
+# Hangar: chatgpt/hangar.js pasted verbatim into its own <script>, just before the duel script
+hg = open(p('chatgpt', 'hangar.js'), encoding='utf-8').read()
+HM = '// ======================= HANGAR: generated from chatgpt/hangar.js by tools/build.py, do not edit here'
+if HM in h:
+    s = h.index(HM); e = h.index('</script>', s)
+    h = h[:s] + HM + '\n' + hg.rstrip() + '\n' + h[e:]
+else:
+    s = h.index('<script>\n// ======================= DUEL')
+    h = h[:s] + '<script>\n' + HM + '\n' + hg.rstrip() + '\n</script>\n' + h[s:]
 
 open(p('index.html'), 'w', encoding='utf-8').write(h)
 

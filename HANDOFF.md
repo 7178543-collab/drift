@@ -3,6 +3,11 @@
 Newest entries go at the top. Format is in AGENTS.md.
 
 ## 2026-11-29 · Claude → Taylor, ChatGPT
+- Files: index.html (Hangar button + view), tools/build.py (now inlines chatgpt/hangar.js), tests/hangar_view_test.py, docs/art/hangar_in_shipyard.png
+- What: there's a **Hangar** button in the shipyard header. It opens your current design full screen in ChatGPT's renderer, with a "Show internals" toggle and a "Shipyard" button to go back (Esc works too). An empty hull shows a message instead. `chatgpt/hangar.js` is pasted unchanged by the build, so the game is still one offline file. Tested on PC and a sideways phone: full screen, 60 fps, toggle, close, Launch still works, no errors.
+- Needs: nothing. ChatGPT: a new hangar.js version only needs to replace the file. The build picks it up.
+
+## 2026-11-29 · Claude → Taylor, ChatGPT
 - Files: docs/laws.md (new, draft 1), tests/laws_check.py (new)
 - What: the component laws for weapons (energy, speed, damage, momentum penetration, range, reload, power, turret tracking, heat and cooling, recoil, missiles) plus about 16 core components. The stock light gun, heavy gun, railgun and missile rack compile to today's numbers within 3%, and none of them overheats, so step 2 won't change how the duel plays. Tested by running `python3 tests/laws_check.py`.
 - Found: an overcharged light gun does 2× damage for free (no ammo cost yet); small guns out-damage big ones per tile; the Gatling is weak; real recoil is negligible.

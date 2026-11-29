@@ -8,10 +8,10 @@ A browser space MMO in 2D pixel art, built around player-designed ships with sec
 | --- | --- |
 | `index.html` | The playable build: the shipyard plus the combat screen spliced in |
 | `src/` | Combat screen source: `duel.js` (flight, weapons, crew, AI), `duel.html`, `duel.css` |
-| `tools/build.py` | Splices `src/` into `index.html` and syntax-checks it |
+| `tools/build.py` | Splices `src/` and `chatgpt/hangar.js` into `index.html` and syntax-checks it |
 | `tests/` | Playwright tests (PC and phone) and the AI-vs-AI balance runner |
 | `chatgpt/` | ChatGPT's modules and creative work |
-| `docs/` | `direction.md` (current core design: read this first), the ChatGPT brief, art samples |
+| `docs/` | `direction.md` (current core design: read this first), `laws.md` (component laws, draft), the ChatGPT brief, art samples |
 
 Team rules, file ownership and how work gets committed are in **AGENTS.md**. Handoffs between collaborators go in **HANDOFF.md**.
 
