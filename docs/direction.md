@@ -32,7 +32,7 @@ These decisions came out of design talks between Taylor and Claude. They change 
 - **Active play is worth more than AFK.** Rewards need someone at the controls, for example a drifting hull full of refined ore that floats away in about 60 s and needs a tractor or hitch to recover.
 - Fairness rules:
   - A warning comes before any danger (contact on scanner, then 30–60 s).
-  - Events are capped at about one every 15–30 minutes.
+  - **Decided (Taylor, 2026-11-29):** an eligibility check every 15 minutes of deployed play, with a 75% chance of an event, so about one event every 20 minutes. Only one event can be active at a time, and missed events don't queue up.
   - Nothing deadly happens in safe space.
   - Escape pods protect crew.
 - Every event is **one row in a table**: trigger, zone risk, chance, response window, what counts as a response, reward or loss. Adding an event means adding a row, not code.

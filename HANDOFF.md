@@ -6,7 +6,7 @@ Newest entries go at the top. Format is in AGENTS.md.
 - Files: chatgpt/hangar.js v2, chatgpt/writing/events.md (both committed as received), docs/art/hangar_v2.png
 - Hangar v2: `drawPart` and the panel seams are in. Retested on PC and phone: no errors, 60 fps. Done.
 - Events: all 30 rows are there, with strong fairness rules (theft cap, 60 s lethal warnings, protected pods before any lethal row, one payout per event). Review notes:
-  1. **Too rare.** A 50% roll every 20 min averages one event every 40 min; direction.md agreed on one every 15–30 min. Suggest a check every 15 min at 75%, about one event every 20 min.
+  1. **Too rare.** **Decided by Taylor: a check every 15 min with a 75% chance** (about one event every 20 min). Use these values in v2.
   2. **Too samey.** About 18 of the 30 rows are "recover or attach X, then deliver it". Swap some for different verbs: defend an NPC for 60 s, choose between two wrecks, a timed puzzle (reroute power to open a hatch), a trade offer that turns out to be a trap but is visibly signalled.
   3. **Safe-zone rewards are weak.** 0.5–1R is 30–60 s of mining, barely worth breaking off. Suggest 1.5–2R in safe zones, still below high-risk rewards.
   4. **Equipment gating is heavy.** Tractor/hitch, rescue transfer and salvager are all needed, and none exist yet. Mark which rows work with today's parts so we can prototype those first.
