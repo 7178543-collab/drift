@@ -1,8 +1,9 @@
 // ======================= FLIGHT: thruster physics shared by the shipyard and the duel
 // Ship-local frame: +x = forward (nose, right on the shipyard grid), +y = starboard (down on the grid).
-// Each thruster pushes the ship one way (p.r: 0 fwd, 1 starboard, 2 back, 3 port) and needs open
-// space on its nozzle side (the opposite side). Forces act at the part's centre, so off-centre
-// thrust also twists the ship. Drives push +x only; the computer throttles each drive on its own, so drives off the
+// A thruster pushes any way it has a nozzle for: it vents out of each side that touches open space and
+// pushes the ship the opposite way (r: 0 fwd, 1 starboard, 2 back, 3 port). A blocked side is disabled, so a
+// thruster can work 1-4 ways. Full thrust one way at a time; pushing two ways at once splits it.
+// Forces act at the part's centre, so off-centre thrust also twists the ship. Drives push +x only; the computer throttles each drive on its own, so drives off the
 // centre of mass steer the ship like a tank and a lost drive is answered by easing off the other side.
 // A flight computer (box-constrained least squares) picks thruster throttles to deliver a wanted
 // force + twist; whatever it can't deliver simply doesn't happen.
@@ -28,9 +29,8 @@ const FLIGHT = (() => {
     live.forEach(p => {
       const d = PARTS[p.t];
       if (p.t === 'rcs') {
-        const r = p.r == null ? 0 : p.r, [ux, uy] = DIRS[r], ok = open(p.x - ux, p.y - uy);
         const rx = p.x + 0.5 - com.x, ry = p.y + 0.5 - com.y, F = d.rcs * RCS_MUL;
-        thr.push({ p, r, ux, uy, F, ok, rx, ry, fx: ux * F, fy: uy * F, tq: rx * uy * F - ry * ux * F });
+        for (let r = 0; r < 4; r++) { const [ux, uy] = DIRS[r], ok = open(p.x - ux, p.y - uy); thr.push({ p, r, ux, uy, F, ok, rx, ry, fx: ux * F, fy: uy * F, tq: rx * uy * F - ry * ux * F }); }
       } else if (p.t === 'drive') {
         let ok = true; for (let dy = 0; dy < d.h; dy++) if (!open(p.x - 1, p.y + dy)) ok = false;
         const ry = p.y + d.h / 2 - com.y, F = d.thrust * DRIVE_MUL;
@@ -48,6 +48,7 @@ const FLIGHT = (() => {
     const nonDrive = act.filter(q => !q.drive);
     const thrTurns = nonDrive.some(q => q.tq > 1e-3) && nonDrive.some(q => q.tq < -1e-3);   // can turn both ways without the drives
     const m = { M, com, I, rg, thr, act, drives, T, off, wT, G, thrTurns, u: new Float64Array(n), ub: new Float64Array(n).fill(1), Fsum: act.reduce((a, q) => a + Math.hypot(q.fx, q.fy), 0) };   // translation only (a gyro adds none)
+    const gi = new Map(); m.grp = act.map(q => q.p && q.p.t === 'rcs' ? (gi.has(q.p) ? gi.get(q.p) : (gi.set(q.p, gi.size), gi.size - 1)) : -1); m.nGrp = gi.size;
     m.caps = caps(m);
     return m;
   }
@@ -61,6 +62,11 @@ const FLIGHT = (() => {
     for (let it = 0; it < (iters || 12); it++) for (let i = 0; i < n; i++) {   // projected Gauss-Seidel
       let g = -h[i]; for (let j = 0; j < n; j++) g += G[i * n + j] * u[j];
       u[i] = Math.min(m.ub[i], Math.max(0, u[i] - g / G[i * n + i]));
+    }
+    if (m.nGrp) {   // one thruster's nozzles share its thrust: throttles across its sides add up to at most 1
+      const sum = new Float64Array(m.nGrp);
+      for (let i = 0; i < n; i++) if (m.grp[i] >= 0) sum[m.grp[i]] += u[i];
+      for (let i = 0; i < n; i++) if (m.grp[i] >= 0 && sum[m.grp[i]] > 1) u[i] /= sum[m.grp[i]];
     }
     let ax = 0, ay = 0, at = 0, use = 0;
     for (let i = 0; i < n; i++) { const q = m.act[i]; ax += q.fx * u[i]; ay += q.fy * u[i]; at += q.tq * u[i]; use += u[i]; }

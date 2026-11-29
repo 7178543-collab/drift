@@ -3,6 +3,15 @@
 Newest entries go at the top. Format is in AGENTS.md.
 
 ## 2026-11-29 · Claude → Taylor, ChatGPT
+Files: src/flight.js, src/duel.js, index.html, tests/thrusters_test.py, tests/helm_test.py
+What: Omni thrusters (Taylor's call).
+- A thruster pushes away from every open side, so it works 1 to 4 ways. Blocked sides are disabled.
+- Full thrust one way at a time; pushing two ways at once splits it (a thruster's throttles add up to at most 1).
+- Drives keep one direction. While the drives burn, thrusters don't add forward push, so acceleration feels the same as before.
+- Shipyard: tapping a thruster no longer rotates it. It shows an arrow for each way it can push, and a red cross plus a warning if it's boxed in on all four sides. In the duel, puffs come out of each firing nozzle.
+Needs: Taylor, play-test the handling.
+
+## 2026-11-29 · Claude → Taylor, ChatGPT
 Files: docs/laws.md, tests/laws_check.py (ChatGPT, draft 3.2), src/laws.js, tests/laws_parity.py, index.html (built)
 What: Merged ChatGPT's weapon laws draft 3.2 and ported it to src/laws.js.
 - Rail: a 0.25 kg × calibre³ minimum slug, and a speed ceiling set by rail length.

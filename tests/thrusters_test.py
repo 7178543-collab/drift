@@ -17,7 +17,7 @@ with sync_playwright() as p:
     pg.goto('file://' + os.path.join(ROOT, 'index.html')); pg.wait_for_timeout(400)
     # 1. stock ships
     st = pg.evaluate("""()=>Object.entries(PRESETS).filter(([k])=>k!=='empty').map(([k,pr])=>{ setDesign(pr.f()); const s=analyse(), c=s.fm.caps;
-        return {k, errors:s.errors, off:+s.fm.off.toFixed(2), turnCw:+c.turnCw.toFixed(2), turnCcw:+c.turnCcw.toFixed(2), back:+c.back.toFixed(1), port:+c.port.toFixed(1), stbd:+c.stbd.toFixed(1), blocked:s.fm.thr.filter(q=>!q.ok).length}})""")
+        return {k, errors:s.errors, off:+s.fm.off.toFixed(2), turnCw:+c.turnCw.toFixed(2), turnCcw:+c.turnCcw.toFixed(2), back:+c.back.toFixed(1), port:+c.port.toFixed(1), stbd:+c.stbd.toFixed(1), blocked:state.parts.filter(p=>p.t==='rcs'&&!s.fm.thr.some(q=>q.p===p&&q.ok)).length}})""")
     for s in st:
         big = s['k'] == 'warship'   # the capital ship is meant to be slow: train, not scooter
         tmin, amin = (0.03, 1.5) if big else (0.4, 5)
@@ -31,19 +31,28 @@ with sync_playwright() as p:
     check('new thruster points away from the open side (pushes starboard)', r['r0'] == 1, json.dumps(r))
     check('direction survives save/load', r['saved'] == r['r0'])
     check('off-centre drive is an error', r['offErr'])
+    # omni thrusters: each pushes away from every open side, blocked sides do nothing
+    r = pg.evaluate("""()=>{ setDesign({hull:'corvette',parts:[['bridge',5,3],['frame',6,3],['frame',4,3]]});
+        state.parts.push({t:'rcs',x:8,y:8}); const lone=yardFlight().thr.filter(q=>q.p===state.parts[3]&&q.ok).length;
+        setDesign({hull:'corvette',parts:[['bridge',5,3],['frame',6,3],['frame',4,3]]});
+        state.parts.push({t:'rcs',x:5,y:2}); const top=yardFlight().thr.filter(q=>q.p===state.parts[3]&&q.ok).map(q=>FLIGHT.DIR_NAME[q.r]);
+        state.parts.push({t:'frame',x:5,y:1},{t:'frame',x:4,y:2},{t:'frame',x:6,y:2}); const s=analyse();
+        return {lone, top, boxed:s.issues.some(i=>/boxed in/.test(i[1]))}; }""")
+    check('a free-standing thruster pushes all four ways', r['lone'] == 4, json.dumps(r))
+    check('a thruster on the hull loses the blocked side', len(r['top']) == 3 and 'starboard' in r['top'] and 'port' not in r['top'])
+    check('a boxed-in thruster is flagged', r['boxed'])
+    r = pg.evaluate("""()=>{ setDesign({hull:'corvette',parts:[['bridge',5,3],['frame',6,3],['frame',4,3]]}); state.parts.push({t:'rcs',x:9,y:9});
+        const fm=yardFlight(); fm.u.fill(0); FLIGHT.allocate(fm, 100, 100, 0, 60); let sum=0; fm.act.forEach((q,i)=>{ if(q.p===state.parts[3]) sum+=fm.u[i]; }); return sum; }""")
+    check('diagonal push splits one thruster\'s thrust', r <= 1 + 1e-9, str(r))
     pg.select_option('#preset', 'needle'); pg.wait_for_timeout(200)
     box = pg.locator('#grid').bounding_box(); cell = pg.evaluate('cellPx')
-    tx, ty = pg.evaluate("(()=>{const p=state.parts.find(q=>q.t==='rcs'); return [p.x,p.y,p.r]})()")[:2]
-    r_before = pg.evaluate("state.parts.find(q=>q.t==='rcs').r")
+    tx, ty = pg.evaluate("(()=>{const p=state.parts.find(q=>q.t==='rcs'); return [p.x,p.y]})()")
     def tap():
         bx = pg.locator('#grid').bounding_box(); c2 = pg.evaluate('cellPx')
         pg.mouse.click(bx['x'] + (tx + 0.5) * c2, bx['y'] + (ty + 0.5) * c2); pg.wait_for_timeout(150)
-    tap()
-    r_after = pg.evaluate("state.parts.find(q=>q.t==='rcs').r")
-    check('tapping a thruster turns it', r_after == (r_before + 1) % 4, f'{r_before}->{r_after}')
-    for _ in range(3): tap()
+    n0 = pg.evaluate("state.parts.length"); tap()
+    check('tapping a thruster no longer turns or removes it', pg.evaluate("state.parts.length") == n0)
     pg.wait_for_timeout(150); pg.screenshot(path=f'{SHOTS}/thrusters_yard.png')
-    check('back to the original direction after 4 taps', pg.evaluate("state.parts.find(q=>q.t==='rcs').r") == r_before)
     # 3. duel flight: pilot turns, slides, brakes; engine loss twists
     pg.click('#launch'); pg.wait_for_timeout(300); pg.locator('#d-pick-list button').first.click(); pg.wait_for_timeout(300)
     f = pg.evaluate("""()=>{ setSpeed(0); const me=D.me, step=s=>{for(let i=0;i<Math.round(s*20);i++) steer(me,0.05);}, I=D.input, r={};

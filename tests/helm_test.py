@@ -11,7 +11,7 @@ PHYS = """() => {
   autoBrake=0; const M=Math.max(1,me.st.mass), cruise=Math.min(14,me.st.thrust/M*9)*SPD*M_PER_TILE, r={cruise};
   D.input.thrust=1; let t=0; while(sp()<cruise && t<60){step(0.1);t+=0.1;} r.t_cruise=+t.toFixed(1);
   step(5); r.past_cruise=sp()>cruise*1.2;
-  D.input.thrust=0; const v0=sp(); step(5); r.coasts=Math.abs(sp()-v0)<0.01;
+  D.input.thrust=0; step(1); const v0=sp(); step(5); r.coasts=Math.abs(sp()-v0)<0.01;   // a second to trim out spin and drift, then hands off
   autoBrake=0.5; step(3); r.autobrakes=sp()<v0-1; autoBrake=0;
   me.vel.x=me.vel.y=0; D.input.thrust=1; step(2); D.input.thrust=-1; step(60); r.reverses=fwd()<-5;
   D.input.thrust=0; return r; }"""

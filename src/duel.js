@@ -939,7 +939,8 @@ function steer(sh, dt) {
   // Off-centre drives help turn (tank steering) while you're burning; a lost drive is met by easing off the other side.
   const dScale = st.thrust ? driveF / (st.thrust * FLIGHT.DRIVE_MUL) : 0;        // engineer skill and boost on top of the solver's drive force
   const useDrives = main > 0 || !fm.thrTurns;                                      // coasting: thrusters turn the ship; no thrusters: the drives must
-  fm.act.forEach((q, i) => { fm.ub[i] = q.drive ? (useDrives && st.thrust ? 1 : 0) : 1; if (fm.u[i] > fm.ub[i]) fm.u[i] = fm.ub[i]; });
+  // while the drives burn, thrusters don't add forward push: drives move the ship, thrusters steer and brake
+  fm.act.forEach((q, i) => { fm.ub[i] = q.drive ? (useDrives && st.thrust ? 1 : 0) : (main > 0 && st.thrust && q.r === 0 ? 0 : 1); if (fm.u[i] > fm.ub[i]) fm.u[i] = fm.ub[i]; });
   const tqWant = (wantW - sh.omega) * fm.I / (K * 0.12), fxWant = Fx + main * fm.T * FLIGHT.DRIVE_MUL;
   if (!fxWant && !Fy && Math.abs(wantW - sh.omega) < 1e-4) fm.u.fill(0);           // nothing asked: everything off (no leftover trickle)
   else FLIGHT.allocate(fm, fxWant, Fy, tqWant);
@@ -948,7 +949,7 @@ function steer(sh, dt) {
     const u = fm.u[i], k = q.drive ? dScale : 1;
     gfx += q.fx * u * k; gfy += q.fy * u * k; gtq += q.tq * u * k;
     if (q.drive) { dU += u; nD++; } else { use += u; nT++; }
-    if (q.p) q.p.fire = u;
+    if (q.p) { if (q.drive) q.p.fire = u; else { (q.p.fireDirs || (q.p.fireDirs = [0, 0, 0, 0]))[q.r] = u; } }
   });
   const got = { fx: gfx, fy: gfy, tq: gtq, use: nT ? use / nT : 0 };
   main = nD ? dU / nD : 0;
@@ -1144,14 +1145,17 @@ function drawShip(c, sh, S, ppt) {
   }
   if (!sh.dead) {   // thruster puffs come out of the nozzle, sized by how hard each one fires
     sh.parts.forEach(p => {
-      if (!p.alive || p.t !== 'rcs' || !(p.fire > 0.05)) return;
-      const [ux, uy] = FLIGHT.DIRS[p.r || 0];
-      for (let k = 0; k < 3; k++) {
-        if (Math.random() > 0.5 + p.fire * 0.5) continue;
-        const r = 4 + Math.random() * 10 * p.fire, j = (Math.random() - 0.5) * 3;
-        c.fillStyle = 'rgba(220,235,255,' + (0.45 + Math.random() * 0.45) + ')';
-        c.fillRect(p.x * ART + 4 - ux * r + uy * j - 1, p.y * ART + 4 - uy * r + ux * j - 1, 2, 2);
-      }
+      if (!p.alive || p.t !== 'rcs' || !p.fireDirs) return;
+      p.fireDirs.forEach((f, dir) => {   // a puff out of each nozzle that's firing
+        if (!(f > 0.05)) return;
+        const [ux, uy] = FLIGHT.DIRS[dir];
+        for (let k = 0; k < 3; k++) {
+          if (Math.random() > 0.5 + f * 0.5) continue;
+          const r = 4 + Math.random() * 10 * f, j = (Math.random() - 0.5) * 3;
+          c.fillStyle = 'rgba(220,235,255,' + (0.45 + Math.random() * 0.45) + ')';
+          c.fillRect(p.x * ART + 4 - ux * r + uy * j - 1, p.y * ART + 4 - uy * r + ux * j - 1, 2, 2);
+        }
+      });
     });
   }
   c.imageSmoothingEnabled = k < 1;
