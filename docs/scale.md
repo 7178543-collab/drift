@@ -53,3 +53,5 @@ Test the Scout in a slalom, the loaded Hauler on a docking approach, and the War
 2. A station can't warp with ships docked. Every ship must undock, or be stowed inside a hangar, first.
 3. There is a size limit. Proposal: City Station (240×100) is the top class. Final number to be confirmed.
 4. Repair drones: undecided. For now the drone bay repairs its own ship. The fleet version waits.
+5. Eject: you pick the launch direction, and then you fly the pod yourself. No auto escape. Your crew is saved only when the pod reaches a station.
+6. Wrecks stay in the world. Every wreck, from a shuttle to a station, can be salvaged with the right tools. The salvage tools and rules are still to be designed.

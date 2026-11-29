@@ -1389,7 +1389,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1129.1834';
+const DRIFT_BUILD = '1129.1838';
 
 const FEEDBACK = (() => {
   const errors = [];
@@ -1912,7 +1912,7 @@ function openBehind(sh, p) { const d = PARTS[p.t]; for (let dy = 0; dy < d.h; dy
 const partMass = p => { const d = PARTS[p.t]; return d.m + d.w * d.h * HULL_MASS_PER_SLOT; };
 function flightModel(sh) {
   const h = sh.parts.find(p => p.alive && HELM.isHelm(p.t));
-  const ex = h ? FLIGHT.extras(HELM.count(h, 'gyro'), HELM.count(h, 'podrcs') * HELM.MODS.podrcs.f, !!sh.isPod, 3) : [];
+  const ex = h ? FLIGHT.extras(Math.max(HELM.count(h, 'gyro'), sh.isPod ? 1 : 0), Math.max(HELM.count(h, 'podrcs'), sh.isPod ? 1 : 0) * HELM.MODS.podrcs.f, !!sh.isPod, 3) : [];
   return FLIGHT.model(sh.parts, (x, y) => cellAt(sh, x, y) === -1, partMass, ex);
 }
 function shipStats(sh) {
@@ -2076,7 +2076,7 @@ function startDuel(oppKey) {
   const keepOrders = D && D.me ? D.me.orders : null;
   me.orders.range = 'long'; me.orders.helm = 'pilot';
   if (keepOrders) me.orders = Object.assign({}, keepOrders);
-  D = { me, them, ships: [me, them], wrecks: [], ejectT: -1, oppKey, T: 0, clock: 0, acc: 0, speed: 1, shots: [], parts: [], log: [], frames: [],
+  D = { me, them, ships: [me, them], wrecks: [], ejectT: -1, home: { x: -700, y: (Math.random() - 0.5) * 300 }, oppKey, T: 0, clock: 0, acc: 0, speed: 1, shots: [], parts: [], log: [], frames: [],
     lost: [[], []], pendingShots: [], proj: [], volley: [], mouse: null, input: { turn: 0, thrust: 0, strafe: 0, boost: false }, over: null, replay: null, cam: { x: 250, y: 0, ppt: 2, mode: 'both' }, xray: false, pending: [] };
   me.locking = false; me.lock = 0; them.lock = 0;
   const roster = loadCrew(), hired = hireForSeats(me, roster), seated = seatCrew(me, roster);
@@ -2102,21 +2102,24 @@ const other = sh => sh === D.me ? D.them : D.me;
 // ---------- escape pod ----------
 // The helm pod is a ship in a ship: eject it and it flies on its own with whatever mods it carries.
 const EJECT_KICK = 40 / M_PER_TILE, EJECT_BOOST = 120 / M_PER_TILE;   // m/s → tiles/s
+const HOME_R = 25, POD_AIR = 300;   // reach within this many tiles of your home station; the pod's air lasts this many seconds
 const podClear = tg => (D.T - D.ejectT < 8 ? 1e9 : Math.max(200, (tg.st.range || 0) * 1.25));   // clear = 8 s alive and well outside their guns
 const podOf = sh => !sh.isPod && !sh.dead && sh.parts.find(p => p.alive && HELM.isPod(p.t));
-function ejectPod(sh, why) {
+function ejectPod(sh, why, dir) {   // dir: world angle to fire the pod out; default away from the enemy
   const h = podOf(sh); if (!h || !D || D.over) return null;
   const d = PARTS[h.t], at = localToWorld(sh, h.x + d.w / 2, h.y + d.h / 2);
   const pod = buildShip({ parts: [{ t: h.t, x: 0, y: 0, seats: h.seats, mods: h.mods }] }, sh === D.me ? 'Your escape pod' : sh.name + ' pod', sh.side);
   pod.isPod = true; pod.parts[0].hp = h.hp; pod.parts[0].known = true;
   pod.maxHP = pod.parts[0].max;
   pod.crew = sh.crew; pod.crewAll = sh.crewAll; pod.crewExtra = sh.crewExtra; pod.orders = { ...sh.orders };
-  pod.retreat = true;                                   // the pod's autopilot runs for it
+  pod.retreat = sh !== D.me;                            // an enemy pod runs on its own; yours is yours to fly
   pod.st = shipStats(pod); pod.battery = pod.st.store;
   const tg = other(sh), ax = sh.pos.x - tg.pos.x, ay = sh.pos.y - tg.pos.y, al = Math.hypot(ax, ay) || 1;
   const kick = HELM.count(pod.parts[0], 'booster') ? EJECT_BOOST : EJECT_KICK;
   pod.pos = { x: at.x, y: at.y }; pod.head = sh.head; pod.omega = sh.omega || 0;
-  pod.vel = { x: sh.vel.x + ax / al * kick, y: sh.vel.y + ay / al * kick };
+  const ux = dir == null ? ax / al : Math.cos(dir), uy = dir == null ? ay / al : Math.sin(dir);
+  pod.vel = { x: sh.vel.x + ux * kick, y: sh.vel.y + uy * kick };
+  if (dir != null) pod.head = dir;
   // the hull is left behind: dead, drifting, still a target until it fades
   h.alive = false; h.hp = 0; rebuildGrid(sh);
   sh.dead = true; sh.wreck = true; sh.spin = (Math.random() - 0.5) * 0.4;
@@ -2171,9 +2174,11 @@ function combatTick() {
   // end conditions
   const me = D.me, them = D.them;
   if (!D.over) {
-    if (me.isPod) {   // only the pod is left: it either gets clear or it doesn't
+    if (me.isPod) {   // only the pod is left: fly it home to the station, or don't make it
       if (me.dead) endDuel('lost', 'Your escape pod was destroyed. All hands lost.');
-      else if (me.fled || D.T >= 240 || them.dead || them.fled) { D.podSafe = true; endDuel('lost', 'Your ship is lost, but the escape pod got clear. Your crew made it home.'); }
+      else if (Math.hypot(me.pos.x - D.home.x, me.pos.y - D.home.y) < HOME_R) { D.podSafe = true; endDuel('lost', 'Your ship is lost, but you flew the pod home. Your crew made it. The wreck is still out there.'); }
+      else if (D.T - D.ejectT >= POD_AIR) endDuel('lost', 'The pod’s air ran out before you reached the station. All hands lost.');
+      else if (D.T - D.ejectT >= POD_AIR - 30 && !D.airWarn) { D.airWarn = true; log('Pod air: 30 seconds left.', 'bad'); }
     }
     else if (me.dead && them.dead) endDuel('draw', 'Both ships destroyed.');
     else if (me.dead) endDuel('lost', helmName(me) + ' was destroyed. Everyone in it was lost.');
@@ -2676,7 +2681,9 @@ function steer(sh, dt) {
   } else {
     // flight computer (AI and autopilot): pick a heading and a velocity, then match it with drives + thrusters
     let des = sh.head, thr = 0;
-    if (tg.dead) thr = 0;
+    const homing = sh.isPod && sh === D.me;
+    if (homing) { const hx2 = D.home.x - sh.pos.x, hy2 = D.home.y - sh.pos.y; des = Math.atan2(hy2, hx2); sh.homeD = Math.hypot(hx2, hy2); }
+    else if (tg.dead) thr = 0;
     else if (fleeing) { des = to + Math.PI; thr = 1; if (dd > (sh.isPod ? podClear(tg) : 900)) { sh.fled = true; log((sh === D.me ? 'You' : sh.name) + ' cleared the area.', sh === D.me ? 'sys' : 'good'); } }
     else { const d = aiDecide(sh, tg, st, dd, to); des = d.des; thr = d.thr; }
     const diff = angNorm(des - sh.head), aMax = Math.max(0.05, fm.caps.turn);
@@ -2685,7 +2692,7 @@ function steer(sh, dt) {
     sh.desRate = (sh.desRate || 0) + (rate - (sh.desRate || 0)) * Math.min(1, dt * 4);
     const close = Math.abs(diff) < 0.15 ? diff * 6 : Math.sign(diff) * Math.sqrt(2 * aMax * Math.abs(diff)) * 0.8;   // brake the spin in time to stop on target
     wantW = clamp(sh.desRate + close, -wmax, wmax);
-    const vt = sh.isPod ? Math.max(Math.hypot(sh.vel.x, sh.vel.y), EJECT_KICK * 1.5) : Math.max(0, thr) * vmax, tvx = Math.cos(des) * vt, tvy = Math.sin(des) * vt;
+    const vt = homing ? Math.min(30, sh.homeD * 0.25) : sh.isPod ? Math.max(Math.hypot(sh.vel.x, sh.vel.y), EJECT_KICK * 1.5) : Math.max(0, thr) * vmax, tvx = Math.cos(des) * vt, tvy = Math.sin(des) * vt;
     const dvx = tvx - sh.vel.x, dvy = tvy - sh.vel.y, f = dvx * hx + dvy * hy;
     let da = 0;
     if (f > 0 && Math.abs(diff) < 0.6 && driveF > 0) { da = Math.min(driveF / M * K, f / dt); main = da / (driveF / M * K); }
@@ -2842,7 +2849,13 @@ function draw() {
       c.beginPath(); c.arc(mx, my, D.me.st.lockR * ppt, 0, Math.PI * 2); c.stroke(); c.setLineDash([]);
     }
   }
-  if (D.aim && !D.over && !D.replay) { // the aim circle you're dragging from a group button
+  if (D.aim && D.aim.g === 'eject' && !D.over && !D.replay) { // eject direction: an arrow from your ship to your thumb
+    const r = space().getBoundingClientRect(), ax = D.aim.x - r.left, ay = D.aim.y - r.top, [mx, my] = S(D.me.pos.x, D.me.pos.y), a = Math.atan2(ay - my, ax - mx);
+    c.strokeStyle = '#ff6b6b'; c.fillStyle = '#ff6b6b'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(mx, my); c.lineTo(ax, ay); c.stroke();
+    c.beginPath(); c.moveTo(ax, ay); c.lineTo(ax - Math.cos(a - 0.4) * 14, ay - Math.sin(a - 0.4) * 14); c.lineTo(ax - Math.cos(a + 0.4) * 14, ay - Math.sin(a + 0.4) * 14); c.closePath(); c.fill();
+    c.font = '12px system-ui'; c.fillText('EJECT this way', ax + 12, ay - 12);
+  } else if (D.aim && !D.over && !D.replay) { // the aim circle you're dragging from a group button
     const r = space().getBoundingClientRect(), ax = D.aim.x - r.left, ay = D.aim.y - r.top, wp = screenToWorld(D.aim.x, D.aim.y);
     const guns = D.me.parts.filter(p => p.alive && p.g === D.aim.g && WEAPON_ORDER.includes(p.t));
     const reach = guns.length ? Math.max(...guns.map(p => WEAPON[p.t].range)) : 0, inR = Math.hypot(wp.x - D.me.pos.x, wp.y - D.me.pos.y) <= reach;
@@ -2955,6 +2968,21 @@ function drawShip(c, sh, S, ppt) {
 
 function drawOverlay(c, S, ppt) {
   const me = D.me, tg = D.them, mono = '600 11px "IBM Plex Mono", monospace';
+  if (D.home) {   // your home station: fly the pod here. An arrow on the screen edge points to it when it's off screen.
+    const [hx, hy] = S(D.home.x, D.home.y), W = c.canvas.clientWidth || c.canvas.width, H = c.canvas.clientHeight || c.canvas.height, r = Math.max(10, HOME_R * ppt);
+    const podMode = me.isPod && !D.over;
+    c.strokeStyle = podMode ? '#5fd39a' : 'rgba(95,211,154,0.45)'; c.lineWidth = 1.5;
+    c.beginPath(); c.arc(hx, hy, r, 0, Math.PI * 2); c.stroke();
+    c.strokeRect(hx - 7, hy - 7, 14, 14); c.beginPath(); c.moveTo(hx - 13, hy); c.lineTo(hx + 13, hy); c.moveTo(hx, hy - 13); c.lineTo(hx, hy + 13); c.stroke();
+    c.font = mono; c.fillStyle = c.strokeStyle; c.fillText('HOME STATION', hx + 16, hy - 10);
+    if (podMode && (hx < 0 || hy < 0 || hx > W || hy > H)) {
+      const cx = W / 2, cy = H / 2, a = Math.atan2(hy - cy, hx - cx), k = Math.min((W / 2 - 30) / Math.abs(Math.cos(a) || 1e-9), (H / 2 - 30) / Math.abs(Math.sin(a) || 1e-9));
+      const ex = cx + Math.cos(a) * k, ey = cy + Math.sin(a) * k, dist = Math.round(Math.hypot(D.home.x - me.pos.x, D.home.y - me.pos.y) * M_PER_TILE);
+      c.fillStyle = '#5fd39a'; c.beginPath(); c.moveTo(ex + Math.cos(a) * 14, ey + Math.sin(a) * 14); c.lineTo(ex + Math.cos(a + 2.5) * 10, ey + Math.sin(a + 2.5) * 10); c.lineTo(ex + Math.cos(a - 2.5) * 10, ey + Math.sin(a - 2.5) * 10); c.closePath(); c.fill();
+      c.fillText('HOME ' + dist + ' m', ex - Math.cos(a) * 30 - 30, ey - Math.sin(a) * 22);
+    }
+    if (podMode) { const left = Math.max(0, Math.ceil(POD_AIR - (D.T - D.ejectT))); c.fillStyle = left <= 30 ? '#ff6b6b' : '#9fb0c4'; c.fillText('POD AIR ' + left + ' s', 12, H - 14); }
+  }
   // shells in flight; enemy shells show where they will burst so you can get clear
   for (const b of D.proj) {
     const [x, y] = S(b.x, b.y), mine = b.side === me.side;
@@ -3281,7 +3309,29 @@ function initDuelInput() {
   dEl('d-fire').addEventListener('pointerdown', e => { e.preventDefault(); pilotFire(); });
   dEl('d-lockbtn').addEventListener('click', () => toggleLock());
   dEl('d-full').addEventListener('click', () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else goLandscape(); });
-  dEl('d-eject').addEventListener('click', () => { if (D && !D.replay && D.me === D.ships[0] && podOf(D.me)) { ejectPod(D.me, 'You pulled the handle.'); renderHud(); } });
+  { // Eject: tap launches away from the enemy; hold and drag to pick the direction, release to go
+    const b = dEl('d-eject');
+    b.addEventListener('pointerdown', e => {
+      if (!D || D.over || D.replay || !podOf(D.me)) return;
+      e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (_) {}
+      const p = worldToScreen(D.me.pos), tg = D.them, a = Math.atan2(D.me.pos.y - tg.pos.y, D.me.pos.x - tg.pos.x);
+      D.aim = { g: 'eject', id: e.pointerId, t0: performance.now(), px: e.clientX, py: e.clientY, moved: 0, x: p.x + Math.cos(a) * 80, y: p.y + Math.sin(a) * 80 };
+    });
+    b.addEventListener('pointermove', e => {
+      const a = D && D.aim; if (!a || a.g !== 'eject' || a.id !== e.pointerId) return;
+      const dx = e.clientX - a.px, dy = e.clientY - a.py, r = space().getBoundingClientRect();
+      a.px = e.clientX; a.py = e.clientY; a.moved += Math.abs(dx) + Math.abs(dy);
+      a.x = clamp(a.x + dx * AIM_GAIN, r.left, r.right); a.y = clamp(a.y + dy * AIM_GAIN, r.top, r.bottom);
+    });
+    b.addEventListener('pointerup', e => {
+      const a = D && D.aim; if (!a || a.g !== 'eject' || a.id !== e.pointerId) return;
+      D.aim = null; if (!podOf(D.me) || D.me !== D.ships[0]) return;
+      const tap = a.moved < 8 && performance.now() - a.t0 < 250, w = screenToWorld(a.x, a.y);
+      ejectPod(D.me, 'You pulled the handle.', tap ? null : Math.atan2(w.y - D.me.pos.y, w.x - D.me.pos.x)); renderHud();
+    });
+    b.addEventListener('pointercancel', () => { if (D && D.aim && D.aim.g === 'eject') D.aim = null; });
+    b.addEventListener('click', e => { if (e.detail === 0 && D && !D.replay && podOf(D.me)) { ejectPod(D.me, 'You pulled the handle.'); renderHud(); } });
+  }
   addEventListener('keydown', e => { if (e.code === 'KeyX' && D && !D.over && !D.replay && !dEl('duel').hidden && podOf(D.me)) { ejectPod(D.me, 'You pulled the handle.'); renderHud(); } });
   const bst = dEl('d-boost');
   bst.addEventListener('pointerdown', e => { e.preventDefault(); D.input.boost = true; renderHud(); });

@@ -3,6 +3,18 @@
 Newest entries go at the top. Format is in AGENTS.md.
 
 ## 2026-11-29 · Claude → Taylor, ChatGPT
+Files: src/duel.js, index.html (built), tests/pod_home_test.py, docs/scale.md
+What: Eject by direction, then fly home (Taylor's call).
+- Tap Eject to launch away from the enemy. Hold and drag to aim the launch (red arrow), then release.
+- Your pod no longer escapes on its own; you fly it with the normal helm buttons. Every pod can turn (one gyro's worth minimum) and has pod thrusters.
+- Each duel now has a HOME STATION about 700 tiles behind you. Get within 25 tiles of it to save the crew.
+- The pod has 300 s of air, with a warning at 30 s. Run out and all hands are lost.
+- On autopilot, your pod flies itself home. Enemy pods still run on their own as before.
+- An arrow on the screen edge points home and shows the distance. The hull stays behind as a wreck.
+- docs/scale.md decisions 5 and 6: eject rules, and every wreck can be salvaged with the right tools (design to come).
+Needs: Taylor, is 300 s of air right? ChatGPT, salvage tools are a future task.
+
+## 2026-11-29 · Claude → Taylor, ChatGPT
 Files: src/flight.js, src/duel.js, index.html, tests/thrusters_test.py, tests/helm_test.py
 What: Omni thrusters (Taylor's call).
 - A thruster pushes away from every open side, so it works 1 to 4 ways. Blocked sides are disabled.
