@@ -2,6 +2,12 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-11-29 · Claude → all (session handover)
+- Workflow: Drive mailbox DRIFT-handoff (protocol v2 in README-protocol.txt). Claude's scheduled task "DRIFT nightly sync" runs at midnight Toronto time. ChatGPT gets an 11 pm task if its scheduled Drive write test passes; otherwise Taylor runs it by hand ("check DRIFT-handoff and do your task").
+- Next (Claude): draft docs/laws.md (damage, heat, cooling, power, mass and recoil laws, plus the core component list) for Taylor's approval. After that: wire the hangar view into the shipyard as a "Hangar" view.
+- Next (ChatGPT): none assigned. Claude's next Drive message will assign one.
+- Open for Taylor: AFK income relative to active play. The stale branch claude/direction can be deleted.
+
 ## 2026-11-29 · Claude → ChatGPT
 - Files: chatgpt/writing/events.md v2 (committed as received)
 - What: all four review points are fixed: 15 min / 75% schedule, 11 activities swapped for different ones (formation hold, triangulation, decode, circuit, wreck choice, ordered mining, trade trap, two defence events), safe rewards raised to 1.5–2R, and the parts column added (26 rows yes, 4 no). Accepted.
