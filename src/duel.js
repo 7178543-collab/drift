@@ -1,0 +1,1355 @@
+// ======================= DUEL: phase 1 battle simulator =======================
+// ======================= CREW: named people with skills, experience, traits, and permanent death
+const CREW_KEY = 'drift.crew.v1';
+const FIRST = ['Ada', 'Mara', 'Jonas', 'Ilse', 'Teo', 'Rook', 'Sana', 'Wren', 'Kofi', 'Petra', 'Dax', 'Yuki', 'Oren', 'Lena', 'Bram', 'Noor', 'Cass', 'Emil', 'Vera', 'Hal'];
+const LAST = ['Kerr', 'Voss', 'Ibarra', 'Lund', 'Achebe', 'Marsh', 'Okafor', 'Reyes', 'Strand', 'Holm', 'Quill', 'Sato', 'Varga', 'Dunmore', 'Pike', 'Nakai', 'Brandt', 'Mercer'];
+const ROLE_POST = { pilot: 'bridge', gunner: 'gunpost', engineer: 'engpost' };
+const TRAITS = {
+  steady: { n: 'Steady hands', d: 'Rail aim 30% steadier.', role: 'gunner' },
+  cool: { n: 'Cool under fire', d: 'Never panics.', role: null },
+  panic: { n: 'Panics', d: 'Below 30% hull: −25% at their job.', role: null },
+  wrench: { n: 'Born with a wrench', d: 'Field repairs doubled.', role: 'engineer' },
+  hotshot: { n: 'Hotshot', d: 'Boost costs 30% less.', role: 'pilot' }
+};
+const pick = a => a[Math.floor(Math.random() * a.length)];
+function newRecruit(role) {
+  return { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: pick(FIRST) + ' ' + pick(LAST), role,
+    skill: Math.round((1.5 + Math.random() * 2.5) * 10) / 10, xp: 0, fights: 0, wins: 0, traits: [], alive: true, joined: new Date().toISOString().slice(0, 10) };
+}
+function loadCrew() {
+  let c = null; try { c = JSON.parse(localStorage.getItem(CREW_KEY)); } catch (_) {}
+  if (!c || !c.people) {
+    c = { people: [newRecruit('pilot'), newRecruit('gunner'), newRecruit('engineer')], memorial: [] };
+    c.people[0].skill = 4; saveCrew(c);
+  }
+  if (!c.people.some(p => p.alive && p.role === 'pilot')) { c.people.push(newRecruit('pilot')); saveCrew(c); }
+  return c;
+}
+function saveCrew(c) { try { localStorage.setItem(CREW_KEY, JSON.stringify(c)); } catch (_) {} }
+// best living person for each station your ship has
+function assignCrew(sh, roster) {
+  const posts = new Set(sh.parts.map(p => p.t)), out = {};
+  for (const [role, post] of Object.entries(ROLE_POST)) {
+    if (!posts.has(post)) continue;
+    const best = roster.people.filter(p => p.alive && p.role === role).sort((a, b) => b.skill - a.skill)[0];
+    if (best) out[role] = best;
+  }
+  return out;
+}
+function aiCrew(sh) { const out = {}, posts = new Set(sh.parts.map(p => p.t)); for (const [role, post] of Object.entries(ROLE_POST)) if (posts.has(post)) out[role] = { name: 'enemy ' + role, role, skill: 6, traits: [] }; return out; }
+// skill at a job right now: 0 if the station is gone or nobody is in it
+function crewSkill(sh, role) {
+  const c = sh.crew && sh.crew[role]; if (!c) return 0;
+  if (!sh.parts.some(p => p.alive && p.t === ROLE_POST[role])) return 0;
+  let s = c.skill;
+  if (c.traits.includes('panic') && sh.st && sh.maxHP && sh.st.hp / sh.maxHP < 0.3) s *= 0.75;
+  return s;
+}
+const hasTrait = (sh, role, t) => !!(sh.crew && sh.crew[role] && sh.crew[role].traits.includes(t) && crewSkill(sh, role));
+const gunMul = sh => { const s = crewSkill(sh, 'gunner'); return s ? 0.7 + 0.04 * s : 0.7; };         // skill 9 → 1.06
+const lockMul = sh => { const s = crewSkill(sh, 'gunner'); return s ? 1.6 - 0.11 * s : 1.6; };       // skill 9 → 0.61
+const shakeOf = sh => { const s = crewSkill(sh, 'gunner'); return (s ? 0.012 - 0.0009 * s : 0.012) * (hasTrait(sh, 'gunner', 'steady') ? 0.7 : 1); };
+const engRegen = sh => { const s = crewSkill(sh, 'engineer'); return s ? 1 + 0.25 * s : 1; };        // per emitter per tick
+
+// One scale everywhere: 1 tile = 4 m. Ships fly as the exact tile layout built in the shipyard.
+// Combat resolves in ticks (the design doc's tick is 2 s; sped up to 1 s here). Movement is continuous.
+
+const TICK = 1.0;
+const DMG = 1; // prototype pace: all part damage doubled so fights take about a minute
+const ART = 8; // art pixels per tile in the hull skin
+const WEAPON = {
+  spinal:  { range: 340, acc: 1,    sig: 110, pen: true,  kind: 'spinal',  n: 'railgun', every: 4, aimed: true },
+  bomb:    { range: 320, acc: 1,    sig: 1,   pen: false, kind: 'bomb',    n: 'bomb', every: 5, aimed: true },
+  hgun:    { range: 220, acc: 0.75, sig: 60,  pen: true,  kind: 'turret',  n: 'heavy gun', len: 20, bw: 4, every: 3 },
+  missile: { range: 240, acc: 0.9,  sig: 14,  pen: false, kind: 'missile', n: 'missile rack', every: 3 },
+  lgun:    { range: 140, acc: 0.85, sig: 8,   pen: false, kind: 'turret',  n: 'light gun', len: 9, bw: 2, every: 2 }
+};
+const WEAPON_ORDER = ['hgun', 'missile', 'lgun']; // group weapons: need a lock; fire in volleys, then reload (each shot hits for `every` ticks' worth)
+const ACT_LOCK = 0.5; // seconds between your trigger presses (a whole volley is one press)
+const volleyCost = wt => PARTS[wt].fire * (WEAPON[wt].every || 1);
+const BOMB = { speed: 90, blast: 4.5, dmg: 70 };
+const RAIL_GIMBAL = 0.05; // max rail gimbal (~3°) with a gunner; the pilot alone gets half
+const gimbal = sh => { const s = crewSkill(sh, 'gunner'); return RAIL_GIMBAL * (s ? 0.5 + 0.06 * s : 0.5); };
+const VISIBLE_OUTSIDE = new Set(['drive', 'rcs', 'solar', 'lgun', 'missile', 'hgun', 'spinal', 'bomb']);
+const DEF_GROUP = { lgun: 1, hgun: 2, missile: 3 };
+const KIND_COL = { crew: '#b38cff', prop: '#5fb0ff', power: '#ffb547', weap: '#ff5a4a', def: '#9aa8bb', ew: '#40e0c8', ind: '#c2a060' };
+const RANGES = { close: 80, medium: 140, long: 240 };
+const SPD = 8; // flight speeds scale with the 10x wider battlespace
+const PRIORITY_KINDS = { any: null, weap: ['weap'], prop: ['prop'], power: ['power'] };
+
+const HEXC = {};
+function rgb(h) { if (HEXC[h]) return HEXC[h]; const n = parseInt(h.slice(1), 16); return (HEXC[h] = [n >> 16 & 255, n >> 8 & 255, n & 255]); }
+function hs(a, b) { let n = (a * 374761393 + b * 668265263) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return (n ^ (n >>> 16)) >>> 0; }
+const angNorm = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// ---------- ships ----------
+function partHP(t) { if (t === 'bridge') return 30; const d = PARTS[t]; return d.hp || 10 * d.w * d.h; }
+
+function buildShip(design, name, side) {
+  const parts = design.parts.map(p => {
+    const t = p.t || p[0], x = p.t ? p.x : p[1], y = p.t ? p.y : p[2], hp = partHP(t);
+    return { t, x, y, hp, max: hp, alive: true, known: VISIBLE_OUTSIDE.has(t), aim: 0, g: (p.t ? p.g : p[3]) || DEF_GROUP[t] || 0 };
+  });
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  parts.forEach(p => { const d = PARTS[p.t]; x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x + d.w); y1 = Math.max(y1, p.y + d.h); });
+  parts.forEach(p => { p.x -= x0; p.y -= y0; });
+  const sh = { name, side, parts, W: x1 - x0, H: y1 - y0, pos: { x: 0, y: 0 }, vel: { x: 0, y: 0 }, head: 0, throttle: 0,
+    battery: 0, shield: 0, dead: false, fled: false, lostTiles: 0, dealt: 0, orbit: Math.random() < 0.5 ? 1 : -1,
+    skin: null, skinKey: '', spin: 0, retreat: false, waypoint: null, killer: null,
+    orders: { range: 'long', flee: 0, priority: 'weap', helm: 'pilot' }, auto: { 1: false, 2: false, 3: false }, actT: 0, boost: false, rcsFire: 0 };
+  rebuildGrid(sh);
+  let cx = 0, cy = 0, n = 0;
+  parts.forEach(p => { const d = PARTS[p.t]; for (let dy = 0; dy < d.h; dy++) for (let dx = 0; dx < d.w; dx++) { cx += p.x + dx + 0.5; cy += p.y + dy + 0.5; n++; } });
+  sh.cx = cx / n; sh.cy = cy / n; sh.tiles0 = n; sh.radius = Math.hypot(sh.W, sh.H) / 2;
+  sh.maxHP = parts.reduce((a, p) => a + p.max, 0);
+  sh.st = shipStats(sh); sh.battery = sh.st.store; sh.shield = sh.st.shieldMax;
+  return sh;
+}
+function rebuildGrid(sh) {
+  const g = Array.from({ length: sh.H }, () => Array(sh.W).fill(-1));
+  sh.parts.forEach((p, i) => { if (!p.alive) return; const d = PARTS[p.t]; for (let dy = 0; dy < d.h; dy++) for (let dx = 0; dx < d.w; dx++) g[p.y + dy][p.x + dx] = i; });
+  sh.grid = g;
+}
+function cellAt(sh, x, y) { return (x < 0 || y < 0 || x >= sh.W || y >= sh.H) ? -1 : sh.grid[y][x]; }
+function openBehind(sh, p) { const d = PARTS[p.t]; for (let dy = 0; dy < d.h; dy++) if (cellAt(sh, p.x - 1, p.y + dy) !== -1) return false; return true; }
+
+function shipStats(sh) {
+  const s = { rcs: 0, rcsBurn: 0, mass: 0, thrust: 0, gen: 0, idle: 0, burn: 0, store: 0, shieldMax: 0, emitters: 0, tiles: 0, hp: 0, tanks: 0,
+    gunpost: false, engpost: false, scanner: false, spinalDps: 0, dps: 0, range: 0 };
+  sh.parts.forEach(p => {
+    if (!p.alive) return; const d = PARTS[p.t];
+    s.mass += d.m + d.w * d.h * HULL_MASS_PER_SLOT; s.tiles += d.w * d.h; s.hp += p.hp;
+    if (p.t === 'tank') s.tanks++; if (p.t === 'gunpost') s.gunpost = true; if (p.t === 'engpost') s.engpost = true; if (p.t === 'scanner') s.scanner = true;
+    s.store += d.store || 0; s.shieldMax += d.shield || 0; if (d.shield) s.emitters++; s.idle += d.idle || 0; s.dps += d.dps || 0;
+    if (p.t === 'spinal') s.spinalDps += d.dps;
+    if (WEAPON[p.t]) s.range = Math.max(s.range, WEAPON[p.t].range);
+    if (p.t === 'drive' && openBehind(sh, p)) { s.thrust += d.thrust; s.burn += d.burn; }
+    if (p.t === 'rcs') { s.rcs += d.rcs; s.rcsBurn += d.burn; }
+  });
+  sh.parts.forEach(p => { if (!p.alive) return; const d = PARTS[p.t]; if (!d.gen) return; if (d.fuel && !s.tanks) return; s.gen += d.gen; });
+  s.gunpost = s.gunpost && !!crewSkill(sh, 'gunner'); s.engpost = s.engpost && !!crewSkill(sh, 'engineer');
+  if (s.engpost) s.gen = Math.round(s.gen * (1 + 0.02 * crewSkill(sh, 'engineer')));
+  return s;
+}
+const partCentre = (p) => { const d = PARTS[p.t]; return { x: p.x + d.w / 2, y: p.y + d.h / 2 }; };
+function localToWorld(sh, lx, ly) {
+  const dx = lx - sh.cx, dy = ly - sh.cy, c = Math.cos(sh.head), s = Math.sin(sh.head);
+  return { x: sh.pos.x + dx * c - dy * s, y: sh.pos.y + dx * s + dy * c };
+}
+function worldToLocal(sh, wx, wy) { const dx = wx - sh.pos.x, dy = wy - sh.pos.y, c = Math.cos(-sh.head), s = Math.sin(-sh.head); return { x: sh.cx + dx * c - dy * s, y: sh.cy + dx * s + dy * c }; }
+function dirToLocal(sh, vx, vy) { const c = Math.cos(-sh.head), s = Math.sin(-sh.head); return { x: vx * c - vy * s, y: vx * s + vy * c }; }
+
+// ---------- hull skin: tiles merge into one plated hull; only exterior parts show ----------
+const PLATES = ['#2c313a', '#2f343d', '#292e36', '#30363f'];
+function skinKeyOf(sh) { return sh.parts.map(p => !p.alive ? 'x' : p.hp >= p.max ? '0' : p.hp > p.max / 2 ? '1' : '2').join(''); }
+function bakeSkin(sh) {
+  const key = skinKeyOf(sh);
+  if (sh.skin && key === sh.skinKey) return;
+  sh.skinKey = key;
+  const W = sh.W * ART, H = sh.H * ART;
+  const cv = sh.skin || document.createElement('canvas'); cv.width = W; cv.height = H;
+  const c = cv.getContext('2d'), img = c.createImageData(W, H), D = img.data;
+  const put = (x, y, h) => { if (x < 0 || y < 0 || x >= W || y >= H) return; const k = (y * W + x) * 4, v = rgb(h); D[k] = v[0]; D[k + 1] = v[1]; D[k + 2] = v[2]; D[k + 3] = 255; };
+  const has = (tx, ty) => cellAt(sh, tx, ty) >= 0;
+  const OUT = '#07090c', stripe = sh.side === 0 ? '#a4521e' : '#8a2228';
+  for (let ty = 0; ty < sh.H; ty++) for (let tx = 0; tx < sh.W; tx++) {
+    if (!has(tx, ty)) continue;
+    const U = !has(tx, ty - 1), Dn = !has(tx, ty + 1), L = !has(tx - 1, ty), R = !has(tx + 1, ty);
+    const base = PLATES[hs(tx >> 1, ty + sh.side * 7) % 4];
+    for (let j = 0; j < ART; j++) for (let i = 0; i < ART; i++) {
+      const px = tx * ART + i, py = ty * ART + j;
+      const cut = (a, b) => a + b < 3 ? 'x' : (a + b === 3 ? 'o' : null);
+      let k = null;
+      if (U && L) k = k || cut(i, j); if (U && R) k = k || cut(7 - i, j); if (Dn && L) k = k || cut(i, 7 - j); if (Dn && R) k = k || cut(7 - i, 7 - j);
+      if (k === 'x') continue;
+      let col = base;
+      const h = hs(px + sh.side * 999, py);
+      if (h % 29 === 0) col = '#252a31';
+      if (h % 41 === 0) col = '#3a404a';
+      if ((i === 2 || i === 5) && (j === 2 || j === 5) && hs(tx, ty) % 3 === 0) col = '#4a5260';
+      if ((tx % 2 === 0 && i === 0) || j === 0) col = '#1c2027';
+      if (U && j === 3 && tx % 3 !== 2) col = stripe;
+      if (U && j === 1) col = '#5a6474'; if (L && i === 1) col = '#4a5361';
+      if (Dn && j === 6) col = '#16191e'; if (R && i === 6) col = '#16191e';
+      if ((U && j === 0) || (Dn && j === 7) || (L && i === 0) || (R && i === 7) || k === 'o') col = OUT;
+      put(px, py, col);
+    }
+  }
+  sh.parts.forEach((p, idx) => {
+    if (!p.alive) return;
+    const d = PARTS[p.t], X0 = p.x * ART, Y0 = p.y * ART, PW = d.w * ART, PH = d.h * ART;
+    const ring = (r0, r1, r2) => { for (let j = 0; j < PH; j++) for (let i = 0; i < PW; i++) { const dd = Math.hypot(i + 0.5 - PW / 2, j + 0.5 - PH / 2); if (dd <= r0) put(X0 + i, Y0 + j, '#5a6474'); else if (dd <= r1) put(X0 + i, Y0 + j, '#1a1e24'); else if (dd <= r2) put(X0 + i, Y0 + j, '#3c4450'); } };
+    if (p.t === 'drive') {
+      for (let j = 1; j < PH - 1; j++) for (let i = 2; i < 6; i++) put(X0 + i, Y0 + j, j === 1 ? '#3d4551' : '#1a1e24');
+      if (openBehind(sh, p)) for (let j = 2; j < PH - 2; j++) { put(X0, Y0 + j, '#ff7a2a'); put(X0 + 1, Y0 + j, '#c4501c'); }
+    } else if (p.t === 'rcs') {
+      for (let j = 2; j < 6; j++) for (let i = 2; i < 6; i++) put(X0 + i, Y0 + j, (i === 2 || j === 2) ? '#3d4551' : '#1a1e24');
+      for (const [a, b] of [[3, 0], [4, 0], [3, 7], [4, 7], [7, 3], [7, 4], [0, 3], [0, 4]]) put(X0 + a, Y0 + b, '#6a7282');
+    } else if (p.t === 'lgun') ring(1.2, 2.2, 3.4);
+    else if (p.t === 'hgun') ring(3, 8, 10.5);
+    else if (p.t === 'bomb') { ring(3.5, 5.5, 7.5); for (let j = -1; j < 1; j++) for (let i = -1; i < 1; i++) put(X0 + PW / 2 + i, Y0 + PH / 2 + j, '#ff7a2a'); }
+    else if (p.t === 'missile') {
+      for (let j = 1; j < 7; j++) for (let i = 1; i < 7; i++) put(X0 + i, Y0 + j, '#22262d');
+      for (const [a, b] of [[2, 2], [4, 2], [2, 4], [4, 4]]) { put(X0 + a, Y0 + b, '#0b0d10'); put(X0 + a + 1, Y0 + b, '#0b0d10'); put(X0 + a, Y0 + b + 1, '#0b0d10'); put(X0 + a + 1, Y0 + b + 1, '#c4501c'); }
+    } else if (p.t === 'spinal') {
+      const cy = Y0 + PH / 2;
+      for (let x = X0; x < X0 + PW; x++) {
+        put(x, cy - 4, '#4c5564'); put(x, cy - 3, '#22262d'); put(x, cy - 2, '#0d0f13');
+        put(x, cy - 1, x % 4 === 0 ? '#ff6a2b' : '#3a170b'); put(x, cy, x % 4 === 2 ? '#ff6a2b' : '#3a170b');
+        put(x, cy + 1, '#0d0f13'); put(x, cy + 2, '#22262d'); put(x, cy + 3, '#16191e');
+      }
+      put(X0 + PW - 1, cy - 1, '#ffb35c'); put(X0 + PW - 1, cy, '#ffb35c');
+    } else if (p.t === 'solar') {
+      for (let j = 1; j < 7; j++) for (let i = 1; i < 7; i++) put(X0 + i, Y0 + j, (i % 3 === 0 || j % 3 === 0) ? '#0e1a2a' : ((i + j) % 5 === 0 ? '#3a6aa8' : '#1d3a66'));
+    }
+    if (p.hp < p.max) {
+      const f = 1 - p.hp / p.max;
+      for (let j = 0; j < PH; j++) for (let i = 0; i < PW; i++) {
+        if (cellAt(sh, p.x + (i / ART | 0), p.y + (j / ART | 0)) !== idx) continue;
+        const r = hs(X0 + i + 77, Y0 + j) % 100;
+        if (r < f * 40) put(X0 + i, Y0 + j, r % 3 ? '#14110f' : '#3a1d10');
+        else if (r < f * 44) put(X0 + i, Y0 + j, '#ff7a2a');
+      }
+    }
+  });
+  c.putImageData(img, 0, 0); sh.skin = cv;
+}
+
+// ---------- station backdrop: 160 x 100 tiles, same scale as the ships ----------
+const STATION = { x: -440, y: -125, w: 400, h: 250, name: 'Kessa Citadel', canvas: null };
+function bakeStation() {
+  const S = STATION, P = 3, W = S.w * P, H = S.h * P, k = 2.5;
+  const rects = [[16, 30, 128, 40], [0, 42, 160, 16], [56, 0, 48, 100], [30, 18, 20, 12], [110, 18, 20, 12], [30, 70, 20, 12], [110, 70, 20, 12]].map(r => r.map(v => Math.round(v * k)));
+  const inS = (x, y) => rects.some(([a, b, w, h]) => x >= a && y >= b && x < a + w && y < b + h);
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const c = cv.getContext('2d'), img = c.createImageData(W, H), D = img.data;
+  const put = (x, y, h) => { const k = (y * W + x) * 4, v = rgb(h); D[k] = v[0]; D[k + 1] = v[1]; D[k + 2] = v[2]; D[k + 3] = 255; };
+  for (let ty = 0; ty < S.h; ty++) for (let tx = 0; tx < S.w; tx++) {
+    if (!inS(tx, ty)) continue;
+    const U = !inS(tx, ty - 1), Dn = !inS(tx, ty + 1), L = !inS(tx - 1, ty), R = !inS(tx + 1, ty);
+    const base = ['#272c34', '#2a2f37', '#242830', '#2d323b'][hs(tx >> 2, ty >> 2) % 4];
+    for (let j = 0; j < P; j++) for (let i = 0; i < P; i++) {
+      let col = base;
+      if ((tx % 4 === 0 && i === 0) || (ty % 4 === 0 && j === 0)) col = '#1a1e24';
+      const h = hs(tx * 4 + i, ty * 4 + j);
+      const wv = hs(tx, ty * 3 + 1);
+      if (i === 1 && j === 2 && wv % 7 === 0) col = wv % 3 ? '#6a5a40' : '#ffd9a0';
+      if (U && j === 0 || L && i === 0) col = '#4c5564';
+      if (Dn && j === P - 1 || R && i === P - 1) col = '#101216';
+      put(tx * P + i, ty * P + j, col);
+    }
+  }
+  // hangar mouth on the right arm, facing the fight
+  for (let y = 115 * P; y < 135 * P; y++) for (let x = 375 * P; x < 400 * P; x++) put(x, y, (x + y) % 9 === 0 ? '#e8923a' : '#05070a');
+  for (const [x, y] of [[0, 125], [399, 105], [399, 144], [200, 0], [200, 249]]) for (let j = 0; j < P; j++) for (let i = 0; i < P; i++) put(x * P + i, y * P + j, '#ff3b3b');
+  c.putImageData(img, 0, 0); S.canvas = cv;
+}
+
+// ---------- duel state ----------
+let D = null; // the running duel
+const dEl = id => document.getElementById(id);
+
+const OPPONENTS = {
+  needle: { n: 'Needle', d: 'One spinal railgun, nuclear reactor, armoured flanks, no gunner. Hits like a train, turns like one. Stay off its nose.', f: () => needle() },
+  waspnest: { n: 'Waspnest', d: 'Eleven light guns, shields, generators. Death by a thousand cuts.', f: () => waspnest() },
+  bomber: { n: 'Bomber', d: 'Two bomb launchers, full crew, heavy armour. Watch for the red rings and get clear.', f: () => bomber() },
+  tug: { n: 'Tug', d: 'Warp tug with no guns. Target practice.', f: () => tug() },
+  mirror: { n: 'Mirror', d: 'Your own current design. Find its weak spot before it finds yours.', f: () => ({ hull: state.hull, parts: state.parts.map(p => [p.t, p.x, p.y]) }) }
+};
+
+function startDuel(oppKey) {
+  const me = buildShip({ parts: state.parts }, 'You', 0);
+  const opp = OPPONENTS[oppKey];
+  const them = buildShip(opp.f(), opp.n, 1);
+  me.pos = { x: 0, y: 0 }; me.head = 0;
+  them.pos = { x: 500, y: (Math.random() - 0.5) * 240 }; them.head = Math.PI;
+  them.orders = { range: 'long', flee: 0, priority: 'weap', helm: 'auto' };
+  const keepOrders = D && D.me ? D.me.orders : null;
+  me.orders.range = 'long'; me.orders.helm = 'pilot';
+  if (keepOrders) me.orders = Object.assign({}, keepOrders);
+  D = { me, them, ships: [me, them], oppKey, T: 0, clock: 0, acc: 0, speed: 1, shots: [], parts: [], log: [], frames: [],
+    lost: [[], []], pendingShots: [], proj: [], volley: [], mouse: null, input: { turn: 0, thrust: 0, strafe: 0, brake: false, boost: false, stick: null }, over: null, replay: null, cam: { x: 250, y: 0, ppt: 2, mode: 'both' }, xray: false, pending: [] };
+  me.locking = false; me.lock = 0; them.lock = 0;
+  const roster = loadCrew(); me.crew = assignCrew(me, roster); them.crew = aiCrew(them);
+  for (const sh of [me, them]) { sh.st = shipStats(sh); sh.battery = sh.st.store; sh.shield = sh.st.shieldMax; }
+  D.crewNews = null;
+  bakeSkin(me); bakeSkin(them);
+  if (!STATION.canvas) bakeStation();
+  recordFrame([]);
+  dEl('duel').hidden = false;
+  dEl('d-result').hidden = true; dEl('d-replay').hidden = true; dEl('d-controls').hidden = false; dEl('d-pick').hidden = true;
+  dEl('d-title').textContent = 'Duel · vs ' + them.name;
+  fitCamera();
+  setSpeed(1);
+  renderOrders(); renderHud(); renderLog();
+  log('Contact. ' + them.name + ' at ' + (dist(me, them) * 4 / 1000).toFixed(1) + ' km. Its layout is hidden: hits and scans reveal it.', 'sys');
+  if (!D.raf) D.raf = requestAnimationFrame(loop);
+}
+const dist = (a, b) => Math.hypot(a.pos.x - b.pos.x, a.pos.y - b.pos.y);
+const other = sh => sh === D.me ? D.them : D.me;
+
+function log(text, who) { D.log.push({ t: D.T, text, who }); if (D.log.length > 60) D.log.shift(); renderLog(); }
+
+// ---------- combat tick ----------
+function combatTick() {
+  D.T++;
+  const events = [], shotsRec = D.pendingShots.splice(0);
+  D.ships.forEach(sh => { if (!sh.dead && !sh.fled) { sh.st = shipStats(sh); sh.parts.forEach(p => { if (p.cd > 0) p.cd--; }); } });
+  D.lost[0][D.T] = 0; D.lost[1][D.T] = 0;
+  for (const sh of (Math.random() < 0.5 ? D.ships : [...D.ships].reverse())) fireAll(sh, other(sh), shotsRec);
+  for (const sh of D.ships) {
+    if (sh.dead || sh.fled) continue;
+    const st = sh.st = shipStats(sh);
+    if (!sh.brown && st.emitters) sh.shield = Math.min(st.shieldMax, sh.shield + engRegen(sh) * st.emitters);
+    if (st.engpost) { // engineer patches the worst-hit part a little every tick
+      let w = null; for (const p of sh.parts) if (p.alive && p.hp < p.max && (!w || p.hp / p.max < w.hp / w.max)) w = p;
+      if (w) w.hp = Math.min(w.max, w.hp + Math.max(1, Math.round(crewSkill(sh, 'engineer') / 3)) * (hasTrait(sh, 'engineer', 'wrench') ? 2 : 1));
+    }
+    sh.shield = Math.min(sh.shield, st.shieldMax);
+    const tg = other(sh);
+    if (st.scanner && !tg.dead && dist(sh, tg) < 300 && D.T % 3 === 0) {
+      const hidden = tg.parts.filter(p => p.alive && !p.known);
+      if (hidden.length) { const p = hidden[Math.floor(Math.random() * hidden.length)]; p.known = true; if (sh === D.me) log('Scanner reads their ' + PARTS[p.t].n.toLowerCase() + '.', 'me'); }
+    }
+  }
+  // end conditions
+  const me = D.me, them = D.them;
+  if (!D.over) {
+    if (me.dead && them.dead) endDuel('draw', 'Both ships destroyed.');
+    else if (me.dead) endDuel('lost', 'Your bridge was destroyed.');
+    else if (them.dead) endDuel('won', 'Their bridge is gone. ' + them.name + ' is a wreck.');
+    else if (me.fled) endDuel('fled', 'You broke off and escaped.');
+    else if (them.fled) endDuel('won', them.name + ' ran.');
+    else if (D.T >= 240) endDuel('draw', 'Time limit reached.');
+    else if (!me.st.dps && !them.st.dps) endDuel('draw', 'Neither ship has a working weapon left.');
+    else if (!them.st.gen && them.battery < 1) endDuel('won', them.name + ' has no power left. It drifts, helpless.');
+    else if (!me.st.gen && me.battery < 1) endDuel('lost', 'Your power is gone. You drift, helpless.');
+  }
+  recordFrame(shotsRec);
+}
+
+function fireAll(sh, tg, shotsRec) {
+  if (sh.dead || sh.fled) return;
+  const st = sh.st;
+  let pool = sh.battery + st.gen - st.idle - (sh.throttle > 0.05 ? st.burn : 0) - (sh.rcsFire > 0.05 ? st.rcsBurn : 0);
+  if (pool < 0) { if (!sh.brown && sh === D.me) log('Power failure. Shields down until power recovers.', 'bad'); sh.brown = true; sh.shield = 0; pool = 0; }
+  else sh.brown = false;
+  if (tg.dead || tg.fled) { sh.battery = Math.min(st.store, pool); return; }
+  const dx = tg.pos.x - sh.pos.x, dy = tg.pos.y - sh.pos.y, dd = Math.hypot(dx, dy);
+  const rel = angNorm(Math.atan2(dy, dx) - sh.head);
+  const tgSpeed = Math.hypot(tg.vel.x, tg.vel.y);
+  const pilot = sh === D.me && sh.orders.helm === 'pilot';
+  let starved = 0, changed = false;
+  if (!pilot) { // the computer flies this ship, so it also aims the rail and the bombs
+    for (const p of sh.parts) {
+      if (!p.alive || !(p.t === 'spinal' || p.t === 'bomb') || (p.cd || 0) > 0) continue;
+      const cost = PARTS[p.t].fire;
+      if (pool < cost) { starved++; continue; }
+      if (p.t === 'spinal') {
+        const ray = railRay(sh, p); aimRail(sh, ray);
+        if (!traceRail(ray, tg).length) continue;
+        pool -= cost; fireRail(sh, p, shotsRec);
+      } else if (dd < WEAPON.bomb.range) {
+        const lead = dd / BOMB.speed, aim = { x: tg.pos.x + tg.vel.x * lead + (Math.random() - 0.5) * (st.gunpost ? 12 : 24), y: tg.pos.y + tg.vel.y * lead + (Math.random() - 0.5) * (st.gunpost ? 12 : 24) };
+        if (Math.hypot(aim.x - sh.pos.x, aim.y - sh.pos.y) < BOMB.blast + sh.radius + 4) continue;
+        pool -= cost; fireBomb(sh, p, aim);
+      }
+    }
+  }
+  if (!(sh.lock >= 1)) { sh.starved = starved; sh.battery = Math.min(st.store, pool); return; }
+  for (const wt of WEAPON_ORDER) {
+    const W = WEAPON[wt];
+    for (const p of sh.parts) {
+      if (!p.alive || p.t !== wt) continue;
+      if (pilot && !sh.auto[p.g]) continue; // you fire this group yourself (unless set to auto)
+      if (dd > W.range) continue;
+      if (W.kind === 'turret' && Math.abs(rel) > 2.4) continue;
+      if (W.every && (p.cd || 0) > 0) continue;
+      const cost = volleyCost(wt);
+      if (pool < cost) { starved++; continue; }
+      pool -= cost;
+      if (W.every) p.cd = W.every;
+      changed = shoot(sh, tg, p, wt, dd, tgSpeed, shotsRec) || changed;
+    }
+  }
+  sh.starved = starved;
+  sh.battery = Math.min(st.store, pool);
+  if (changed) detachLoose(tg);
+}
+
+// Targeting factor for auto weapons: gun accuracy x target size x range x how fast the target crosses your sights x lock.
+function hitChance(sh, tg, wt) {
+  const W = WEAPON[wt], dx = tg.pos.x - sh.pos.x, dy = tg.pos.y - sh.pos.y, dd = Math.hypot(dx, dy) || 1;
+  if (dd > W.range || !(sh.lock >= 1)) return 0;
+  let acc = W.acc * Math.min(1, Math.sqrt(tg.st.tiles / W.sig));
+  if (dd > W.range * 0.6) acc *= 1 - (dd - W.range * 0.6) / (W.range * 0.4) * 0.5;
+  const rvx = tg.vel.x - sh.vel.x, rvy = tg.vel.y - sh.vel.y, trans = Math.abs(rvx * dy - rvy * dx) / dd;
+  acc /= 1 + trans / SPD * W.sig / 300;
+  acc *= gunMul(sh); // the pilot can work the guns, badly; a gunner does it properly, better with skill
+  return Math.min(0.97, acc);
+}
+function lockTime(sh, tg) { let t = 2.5; t *= lockMul(sh); if (sh.st.scanner) t *= 0.8; if (tg.parts.some(p => p.alive && p.t === 'jammer')) t *= 2; return t; }
+function updateLock(sh, dt) {
+  const tg = other(sh), want = sh === D.me && sh.orders.helm === 'pilot' ? sh.locking : true;
+  const ok = want && !tg.dead && !tg.fled && dist(sh, tg) < 1000, prev = sh.lock || 0;
+  sh.lock = ok ? Math.min(1, prev + dt / lockTime(sh, tg)) : Math.max(0, prev - dt * 0.8);
+  if (sh === D.me && prev < 1 && sh.lock >= 1) log('Target locked. Guns and missiles fire on their own.', 'good');
+}
+
+function shoot(sh, tg, p, wt, dd, tgSpeed, rec) {
+  const W = WEAPON[wt];
+  p.known = true;
+  const c = partCentre(p), from = localToWorld(sh, c.x, c.y);
+  const lands = Math.random() < hitChance(sh, tg, wt);
+  let to, hit = false, destroyed = [];
+  if (lands) {
+    const res = applyHit(sh, tg, PARTS[wt].dps * DMG * (W.every || 1), W, wt);
+    to = res.point; hit = res.hull ? 'hull' : 'shield'; destroyed = res.destroyed;
+  } else {
+    const a = Math.random() * Math.PI * 2, r = tg.radius + 2 + Math.random() * 4;
+    to = { x: tg.pos.x + Math.cos(a) * r, y: tg.pos.y + Math.sin(a) * r };
+  }
+  const shot = { wt, from, to, hit, side: sh.side, t0: D.clock, dur: W.kind === 'missile' ? 0.4 + dd * 0.005 : 0.12 + dd * 0.0012, destroyed };
+  D.shots.push(shot); rec.push(shot);
+  return destroyed.length > 0;
+}
+
+// ---------- aimed weapons ----------
+// Railgun: fires down the nose (the mount gimbals ~2° toward the target) and punches through every part in its line.
+function railRay(sh, p) { const c = partCentre(p); return { from: localToWorld(sh, p.x + PARTS[p.t].w, c.y), ux: Math.cos(sh.head), uy: Math.sin(sh.head), R: WEAPON.spinal.range }; }
+function aimPoint(tg) { // middle of what's left of the hull (a split hull's old centre can be empty space)
+  let x = 0, y = 0, n = 0;
+  for (const p of tg.parts) if (p.alive) { const c = partCentre(p), k = PARTS[p.t].w * PARTS[p.t].h; x += c.x * k; y += c.y * k; n += k; }
+  return n ? localToWorld(tg, x / n, y / n) : { ...tg.pos };
+}
+function aimRail(sh, ray) {
+  const tg = other(sh); if (tg.dead || tg.fled) return false;
+  const ap = aimPoint(tg), b = Math.atan2(ap.y - ray.from.y, ap.x - ray.from.x);
+  if (Math.abs(angNorm(b - sh.head)) > gimbal(sh)) return false;
+  ray.ux = Math.cos(b); ray.uy = Math.sin(b); return true;
+}
+function traceRail(ray, tg) {
+  const out = []; if (tg.dead || tg.fled) return out;
+  const rx = tg.pos.x - ray.from.x, ry = tg.pos.y - ray.from.y, along = rx * ray.ux + ry * ray.uy, perp = Math.abs(rx * ray.uy - ry * ray.ux);
+  if (along < -tg.radius || along > ray.R + tg.radius || perp > tg.radius + 1) return out;
+  const seen = new Set(), t1 = Math.min(ray.R, along + tg.radius + 1);
+  for (let t = Math.max(0, along - tg.radius - 1); t <= t1; t += 0.25) {
+    const l = worldToLocal(tg, ray.from.x + ray.ux * t, ray.from.y + ray.uy * t), cx = Math.floor(l.x), cy = Math.floor(l.y), i = cellAt(tg, cx, cy);
+    if (i >= 0 && tg.parts[i].alive && !seen.has(i)) { seen.add(i); out.push({ i, cx, cy }); }
+  }
+  return out;
+}
+function fireRail(sh, p, rec) {
+  const tg = other(sh), ray = railRay(sh, p); aimRail(sh, ray);
+  const err = (Math.random() - 0.5) * 2 * shakeOf(sh), ca = Math.cos(err), sa = Math.sin(err); // hand shake on the trigger
+  [ray.ux, ray.uy] = [ray.ux * ca - ray.uy * sa, ray.ux * sa + ray.uy * ca];
+  p.cd = WEAPON.spinal.every; p.known = true;
+  const cells = traceRail(ray, tg), destroyed = [];
+  let dmg = 90 * DMG, end = { x: ray.from.x + ray.ux * ray.R, y: ray.from.y + ray.uy * ray.R }, impact = null, hull = false, n = 0;
+  if (cells.length) {
+    impact = localToWorld(tg, cells[0].cx + 0.5, cells[0].cy + 0.5);
+    if (tg.shield > 0) { const a = Math.min(tg.shield, dmg); tg.shield -= a; dmg -= a; sh.dealt += a; }
+    for (const c of cells) {
+      if (dmg <= 0) { end = localToWorld(tg, c.cx + 0.5, c.cy + 0.5); break; }
+      const P = tg.parts[c.i]; if (!P.alive) continue;
+      P.known = true; hull = true; n++;
+      const take = Math.min(P.hp, dmg); P.hp -= take; dmg -= take; sh.dealt += take;
+      if (P.hp <= 0) destroyPart(tg, c.i, sh, 'spinal', destroyed);
+    }
+    if (!hull) end = impact;
+  }
+  const shot = { wt: 'spinal', from: ray.from, to: end, impact, hit: cells.length ? (hull ? 'hull' : 'shield') : false, side: sh.side, t0: D.clock, dur: 0.15, destroyed };
+  D.shots.push(shot); rec.push(shot);
+  if (destroyed.length) detachLoose(tg);
+  if (sh === D.me) log(!cells.length ? 'Rail missed. Put the nose on them.' : hull ? 'Rail hit: punched through ' + n + (n === 1 ? ' part.' : ' parts.') : 'Rail hit their shield.', cells.length ? 'good' : 'sys');
+  return cells.length > 0;
+}
+
+// Bomb: a slow shell that bursts where you aimed (or on contact). Blast hurts any ship in range, yours included.
+function fireBomb(sh, p, aim) {
+  const c = partCentre(p), from = localToWorld(sh, c.x, c.y);
+  let dx = aim.x - from.x, dy = aim.y - from.y; const L = Math.hypot(dx, dy) || 1, fuse = Math.min(L, WEAPON.bomb.range); dx /= L; dy /= L;
+  p.cd = WEAPON.bomb.every; p.known = true;
+  D.proj.push({ side: sh.side, owner: sh, x: from.x, y: from.y, ux: dx, uy: dy, fuse, flown: 0, from, land: { x: from.x + dx * fuse, y: from.y + dy * fuse }, t0: D.clock });
+}
+function stepProj(dt) {
+  for (const b of D.proj) {
+    if (b.dead) continue;
+    const step = Math.min(BOMB.speed * dt, b.fuse - b.flown);
+    b.x += b.ux * step; b.y += b.uy * step; b.flown += step;
+    let hitShip = false;
+    for (const sh of D.ships) {
+      if (sh === b.owner || sh.dead || sh.fled || Math.hypot(sh.pos.x - b.x, sh.pos.y - b.y) > sh.radius + 2) continue;
+      const l = worldToLocal(sh, b.x, b.y);
+      for (let j = -1; j <= 1 && !hitShip; j++) for (let i = -1; i <= 1 && !hitShip; i++) { const k = cellAt(sh, Math.floor(l.x) + i, Math.floor(l.y) + j); if (k >= 0 && sh.parts[k].alive) hitShip = true; }
+    }
+    if (hitShip || b.flown >= b.fuse - 1e-6) detonate(b);
+  }
+  D.proj = D.proj.filter(b => !b.dead);
+}
+function detonate(b) {
+  b.dead = true;
+  const at = { x: b.x, y: b.y }, R = BOMB.blast, by = b.owner;
+  const shot = { wt: 'bomb', from: b.from, to: at, hit: false, side: b.side, t0: D.clock, dur: 0.45, destroyed: [] };
+  boom(at, 3);
+  for (const sh of D.ships) {
+    if (sh.dead || sh.fled || Math.hypot(sh.pos.x - at.x, sh.pos.y - at.y) > sh.radius + R) continue;
+    const per = []; let total = 0;
+    sh.parts.forEach((P, i) => {
+      if (!P.alive) return; const d = PARTS[P.t]; let m = 1e9;
+      for (let y = 0; y < d.h; y++) for (let x = 0; x < d.w; x++) { const w = localToWorld(sh, P.x + x + 0.5, P.y + y + 0.5); m = Math.min(m, Math.hypot(w.x - at.x, w.y - at.y)); }
+      if (m < R) { const v = BOMB.dmg * DMG * (1 - m / R); per.push([i, v]); total += v; }
+    });
+    if (!total) continue;
+    let frac = 1;
+    if (sh.shield > 0) { const a = Math.min(sh.shield, total); sh.shield -= a; if (sh !== by) by.dealt += a; frac = (total - a) / total; }
+    shot.hit = frac > 0 ? 'hull' : (shot.hit || 'shield');
+    const before = shot.destroyed.length; let n = 0;
+    for (const [i, v] of per) {
+      const P = sh.parts[i]; if (!P.alive || frac <= 0) continue;
+      P.known = true; n++;
+      const take = Math.min(P.hp, v * frac); P.hp -= take; if (sh !== by) by.dealt += take;
+      if (P.hp <= 0) destroyPart(sh, i, by, 'bomb', shot.destroyed);
+    }
+    if (shot.destroyed.length > before) detachLoose(sh);
+    if (sh === D.me && by === D.me) log('Your own bomb caught you: ' + n + ' parts hit.', 'bad');
+    else if (by === D.me) log(frac > 0 ? 'Bomb hit: ' + n + ' parts in the blast.' : 'Bomb burst on their shield.', 'good');
+    else if (sh === D.me) log('Their bomb hit you: ' + n + ' parts in the blast.', 'bad');
+  }
+  if (!shot.hit && by === D.me) log('Bomb missed.', 'sys');
+  D.shots.push(shot); D.pendingShots.push(shot);
+}
+
+// ---------- your trigger ----------
+function pilotFire() {
+  if (!D || D.over || D.replay) return;
+  const sh = D.me; if (sh.dead || sh.fled) return;
+  const sp = sh.parts.filter(p => p.alive && p.t === 'spinal');
+  if (!sp.length) return;
+  const ready = sp.filter(p => !(p.cd > 0));
+  if (!ready.length) { flashFire('Charging'); return; }
+  if (D.clock < sh.actT) return; sh.actT = D.clock + ACT_LOCK;
+  for (const p of ready) {
+    if (sh.battery < PARTS.spinal.fire) { log('Not enough power for the rail: needs ' + PARTS.spinal.fire + '.', 'bad'); flashFire('No power'); break; }
+    sh.battery -= PARTS.spinal.fire; fireRail(sh, p, D.pendingShots);
+  }
+  renderHud();
+}
+function playerBomb(pt) {
+  if (!D || D.over || D.replay) return false;
+  const sh = D.me; if (sh.dead || sh.fled) return false;
+  const bs = sh.parts.filter(p => p.alive && p.t === 'bomb');
+  if (!bs.length) return false;
+  const p = bs.find(p => !(p.cd > 0));
+  if (!p) { log('Bomb launcher reloading.', 'sys'); return true; }
+  if (D.clock < sh.actT) return true;
+  if (sh.battery < PARTS.bomb.fire) { log('Not enough power for a bomb: needs ' + PARTS.bomb.fire + '.', 'bad'); return true; }
+  sh.battery -= PARTS.bomb.fire; sh.actT = D.clock + ACT_LOCK; fireBomb(sh, p, pt); renderHud(); return true;
+}
+function groupKinds(g) { return [...new Set(D.me.parts.filter(p => p.g === g && WEAPON[p.t]).map(p => PARTS[p.t].n.toLowerCase() + 's'))].join(', '); }
+function setAuto(g) {
+  if (!D || !D.me) return; D.me.auto[g] = !D.me.auto[g];
+  log('Group ' + g + ' (' + groupKinds(g) + ') ' + (D.me.auto[g] ? 'on auto: fires every time it reloads.' : 'back on your trigger.'), 'sys'); renderOrders();
+}
+// One press = the whole group fires, staggered a few hundredths apart. Power for the volley comes out of the battery at once.
+function fireGroup(g) {
+  if (!D || D.over || D.replay) return;
+  const sh = D.me, tg = D.them; if (sh.dead || sh.fled) return;
+  if (sh.orders.helm !== 'pilot') { setAuto(g); return; }
+  const guns = sh.parts.filter(p => p.alive && p.g === g && WEAPON_ORDER.includes(p.t));
+  if (!guns.length) return;
+  if (D.clock < sh.actT) return;
+  if (!(sh.lock >= 1)) { log(sh.locking ? 'Still locking. Group ' + g + ' needs a lock.' : 'No lock. Tap the enemy (or T) to lock, then fire.', 'sys'); flashGroup(g, 'No lock'); return; }
+  const dx = tg.pos.x - sh.pos.x, dy = tg.pos.y - sh.pos.y, dd = Math.hypot(dx, dy), rel = angNorm(Math.atan2(dy, dx) - sh.head);
+  let n = 0, cool = 0, far = 0, arc = 0, poor = 0;
+  for (const p of guns) {
+    const W = WEAPON[p.t];
+    if (p.cd > 0) { cool++; continue; }
+    if (dd > W.range) { far++; continue; }
+    if (W.kind === 'turret' && Math.abs(rel) > 2.4) { arc++; continue; }
+    const cost = volleyCost(p.t); if (sh.battery < cost) { poor++; continue; }
+    sh.battery -= cost; p.cd = W.every; p.known = true;
+    D.volley.push({ at: D.clock + n * 0.06, sh, p });
+    n++;
+  }
+  if (!n) { flashGroup(g, cool ? 'Reloading' : far ? 'Out of range' : arc ? 'No arc' : 'No power'); return; }
+  sh.actT = D.clock + ACT_LOCK;
+  if (poor) log('Power ran short: ' + poor + ' gun' + (poor > 1 ? 's' : '') + ' in group ' + g + ' didn’t fire.', 'bad');
+  renderOrders();
+}
+function stepVolley() {
+  if (!D.volley || !D.volley.length) return;
+  const due = D.volley.filter(v => v.at <= D.clock); if (!due.length) return;
+  D.volley = D.volley.filter(v => v.at > D.clock);
+  for (const v of due) {
+    const sh = v.sh, tg = other(sh);
+    if (!v.p.alive || sh.dead || tg.dead || tg.fled) continue;
+    const dd = dist(sh, tg);
+    if (shoot(sh, tg, v.p, v.p.t, dd, Math.hypot(tg.vel.x, tg.vel.y), D.pendingShots)) detachLoose(tg);
+  }
+}
+function flashGroup(g, t) { const b = dEl('d-g' + g); if (!b) return; b.dataset.flash = t; setTimeout(() => { delete b.dataset.flash; renderOrders(); }, 700); renderOrders(); }
+function toggleLock(on) {
+  const sh = D.me; sh.locking = on === undefined ? !sh.locking : on;
+  if (!sh.locking) sh.lock = Math.min(sh.lock || 0, 0.99);
+  log(sh.locking ? 'Locking on to ' + D.them.name + '…' : 'Lock released. Guns and missiles hold.', 'sys'); renderHud();
+}
+function flashFire(t) { const b = dEl('d-fire'); if (!b) return; b.dataset.flash = t; setTimeout(() => { delete b.dataset.flash; renderHud(); }, 600); renderHud(); }
+
+function applyHit(sh, tg, dmg, W, wt) {
+  const res = { hull: false, destroyed: [], point: null };
+  const toShooter = { x: sh.pos.x - tg.pos.x, y: sh.pos.y - tg.pos.y };
+  const L = Math.hypot(toShooter.x, toShooter.y) || 1;
+  if (tg.shield > 0) {
+    const a = Math.min(tg.shield, dmg); tg.shield -= a; dmg -= a; sh.dealt += a;
+    if (dmg <= 0) { res.point = { x: tg.pos.x + toShooter.x / L * (tg.radius + 1.2), y: tg.pos.y + toShooter.y / L * (tg.radius + 1.2) }; return res; }
+  }
+  res.hull = true;
+  // aim point: a known part of the ordered priority, else anywhere on the hull
+  const cells = [];
+  tg.parts.forEach((p, i) => { if (!p.alive) return; const d = PARTS[p.t]; for (let dy = 0; dy < d.h; dy++) for (let dx = 0; dx < d.w; dx++) cells.push({ i, x: p.x + dx, y: p.y + dy }); });
+  if (!cells.length) { res.point = { ...tg.pos }; return res; }
+  let pick = cells[Math.floor(Math.random() * cells.length)];
+  const kinds = PRIORITY_KINDS[sh.orders.priority];
+  if (kinds && Math.random() < 0.6) {
+    const pri = cells.filter(c => tg.parts[c.i].known && kinds.includes(PARTS[tg.parts[c.i].t].k));
+    if (pri.length) pick = pri[Math.floor(Math.random() * pri.length)];
+  }
+  // the shot enters from the side facing the shooter: walk outward from the aim cell; outermost part takes the hit first
+  const u = dirToLocal(tg, toShooter.x / L, toShooter.y / L);
+  const list = [], seen = new Set();
+  let x = pick.x + 0.5, y = pick.y + 0.5;
+  for (let k = 0; k < 400; k++) {
+    const cx = Math.floor(x), cy = Math.floor(y);
+    if (cx < -1 || cy < -1 || cx > tg.W || cy > tg.H) break;
+    const i = cellAt(tg, cx, cy);
+    if (i >= 0 && !seen.has(i)) { seen.add(i); list.push({ i, cx, cy }); }
+    x += u.x * 0.35; y += u.y * 0.35;
+  }
+  list.reverse();
+  for (const c of list) {
+    const P = tg.parts[c.i]; if (!P.alive) continue;
+    if (!res.point) res.point = localToWorld(tg, c.cx + 0.5, c.cy + 0.5);
+    P.known = true;
+    const take = Math.min(P.hp, dmg); P.hp -= take; dmg -= take; sh.dealt += take;
+    if (P.hp <= 0) destroyPart(tg, c.i, sh, wt, res.destroyed);
+    if (dmg <= 0 || !W.pen) break;
+  }
+  if (!res.point) res.point = { ...tg.pos };
+  return res;
+}
+
+function destroyPart(tg, i, by, wt, out) {
+  const P = tg.parts[i]; if (!P.alive) return;
+  const d = PARTS[P.t];
+  P.alive = false; P.hp = 0;
+  tg.lostTiles += d.w * d.h; D.lost[tg.side][D.T] = (D.lost[tg.side][D.T] || 0) + d.w * d.h;
+  const c = partCentre(P);
+  out.push({ x: c.x, y: c.y, big: d.w * d.h, ship: tg.side });
+  rebuildGrid(tg);
+  const whose = tg === D.me ? 'Your' : 'Their';
+  const how = wt ? ' (' + (by === D.me ? 'your ' : 'their ') + WEAPON[wt].n + ')' : '';
+  const role = Object.keys(ROLE_POST).find(r => ROLE_POST[r] === P.t);
+  if (role && tg.crew && tg.crew[role] && !tg.crew[role].hit) {
+    const c = tg.crew[role]; c.hit = true;
+    const armour = tg.parts.filter(q => q.alive && q.t === 'armour' && Math.abs(q.x - P.x) <= 2 && Math.abs(q.y - P.y) <= 2).length;
+    c.died = tg === D.me && Math.random() < Math.max(0.2, 0.65 - armour * 0.08);
+    if (tg === D.me) log(c.died ? cap(role) + ' ' + c.name + ' was killed.' : cap(role) + ' ' + c.name + ' is hurt but alive.', 'bad');
+  }
+  if (P.t === 'bridge') {
+    tg.dead = true; tg.spin = (Math.random() - 0.5) * 0.6; tg.killer = { wt, by: by.name, T: D.T };
+    log(whose + ' bridge destroyed' + how + '.', tg === D.me ? 'bad' : 'good');
+  } else if (['nuke', 'gen', 'spinal', 'hgun', 'warpL', 'warpM', 'warpH', 'shield', 'drive'].includes(P.t) || d.w * d.h >= 2) {
+    log(whose + ' ' + d.n.toLowerCase() + ' destroyed' + how + '.', tg === D.me ? 'bad' : 'good');
+  }
+  if (P.t === 'nuke') {
+    log((tg === D.me ? 'Your' : 'Their') + ' reactor breaches.', tg === D.me ? 'bad' : 'good');
+    tg.parts.forEach((Q, j) => {
+      if (!Q.alive) return; const q = partCentre(Q);
+      if (Math.hypot(q.x - c.x, q.y - c.y) < 3) { Q.hp -= 60; Q.known = true; if (Q.hp <= 0) destroyPart(tg, j, by, null, out); }
+    });
+  }
+}
+
+function detachLoose(sh) {
+  rebuildGrid(sh);
+  const bi = sh.parts.findIndex(p => p.alive && p.t === 'bridge');
+  if (bi < 0) return;
+  const seen = new Set([bi]), q = [bi];
+  while (q.length) {
+    const i = q.pop(), p = sh.parts[i], d = PARTS[p.t];
+    for (let dy = -1; dy <= d.h; dy++) for (let dx = -1; dx <= d.w; dx++) {
+      const edge = (dy === -1 || dy === d.h) !== (dx === -1 || dx === d.w); if (!edge) continue;
+      const j = cellAt(sh, p.x + dx, p.y + dy);
+      if (j >= 0 && !seen.has(j)) { seen.add(j); q.push(j); }
+    }
+  }
+  let n = 0;
+  sh.parts.forEach((p, i) => {
+    if (!p.alive || seen.has(i)) return;
+    p.alive = false; n += PARTS[p.t].w * PARTS[p.t].h;
+    const c = partCentre(p), w = localToWorld(sh, c.x, c.y);
+    for (let k = 0; k < 6; k++) D.parts.push({ x: w.x, y: w.y, vx: sh.vel.x + (Math.random() - 0.5) * 3, vy: sh.vel.y + (Math.random() - 0.5) * 3, t0: D.clock, life: 4, col: '#3a404a', size: 0.5, debris: true });
+  });
+  if (n) { sh.lostTiles += n; D.lost[sh.side][D.T] = (D.lost[sh.side][D.T] || 0) + n; log((sh === D.me ? 'Your' : 'Their') + ' hull splits: ' + n + (n === 1 ? ' tile breaks' : ' tiles break') + ' away.', sh === D.me ? 'bad' : 'good'); rebuildGrid(sh); }
+}
+
+// ---------- movement and standing orders ----------
+// Tactical AI, also your autopilot: kites when it outranges you, otherwise works round to your rear
+// (behind your turret arcs and onto your drives), sidesteps a spinal's line of fire, and backs off to recharge.
+function aiDecide(sh, tg, st, dd, to) {
+  const myR = Math.min(RANGES[sh.orders.range], Math.max(40, st.range * 0.8)), thR = tg.st.range || 0;
+  const spinal = st.spinalDps > 0 && st.spinalDps >= st.dps * 0.5;
+  const phi = Math.atan2(sh.pos.y - tg.pos.y, sh.pos.x - tg.pos.x);   // where I sit around them
+  const offNose = angNorm(phi - tg.head);                              // 0 = straight down their nose
+  sh.boost = false;
+  for (const b of D.proj) { // a shell coming down near me: get clear of the blast (doesn't always spot it in time)
+    if (b.side === sh.side || b.dead) continue;
+    if (b.seen === undefined) b.seen = Math.random() < 0.8;
+    const tLeft = (b.fuse - b.flown) / BOMB.speed, d = Math.hypot(sh.pos.x - b.land.x, sh.pos.y - b.land.y);
+    if (b.seen && tLeft < 1.8 && d < BOMB.blast + sh.radius + 6) { sh.boost = sh.battery > st.store * 0.2; return { des: Math.atan2(sh.pos.y - b.land.y, sh.pos.x - b.land.x), thr: 1 }; }
+  }
+  if (st.shieldMax && st.store && sh.shield < st.shieldMax * 0.15 && sh.battery < st.store * 0.15 && st.hp / sh.maxHP > 0.3) sh.recharge = true;
+  if (sh.recharge && (sh.shield > st.shieldMax * 0.7 || sh.battery > st.store * 0.6)) sh.recharge = false;
+  const theirSpinal = tg.parts.some(p => p.alive && p.t === 'spinal' && !(p.cd > 1));
+  if (theirSpinal && dd < WEAPON.spinal.range + 40 && Math.abs(offNose) < 0.3) {
+    sh.boost = sh.battery > st.store * 0.3;
+    const side = phi + (offNose >= 0 ? 1 : -1) * Math.PI / 2;
+    return { des: side + angNorm(to - side) * 0.3, thr: 1 };
+  }
+  if (sh.recharge) return dd < thR + 80 ? { des: to + Math.PI, thr: 1 } : { des: to, thr: 0 };
+  if (spinal) {
+    const R = Math.min(myR, Math.max(thR + 50, 120));
+    if (dd > R + 20) return { des: to, thr: 1 };
+    if (dd < R - 40) return { des: to, thr: -0.5 };
+    return { des: to, thr: 0 };
+  }
+  const kite = myR > thR + 40;
+  const R = kite ? Math.min(myR, thR + 60) : Math.max(50, myR * 0.75);
+  if (dd > R + 20) return { des: to, thr: 1 };
+  if (dd < R - 30) return { des: to + Math.PI + sh.orbit * 0.6, thr: 0.8 };
+  if (!kite) { const want = angNorm(tg.head + Math.PI - phi); if (Math.abs(want) > 0.3) sh.orbit = want > 0 ? -1 : 1; }
+  return { des: to + sh.orbit * (Math.PI / 2 - clamp((dd - R) * 0.02, -0.7, 0.7)), thr: 0.7 };
+}
+
+function steer(sh, dt) {
+  if (sh.dead || sh.fled) {
+    sh.pos.x += sh.vel.x * dt; sh.pos.y += sh.vel.y * dt; sh.head += sh.spin * dt; sh.throttle = 0;
+    sh.vel.x *= 1 - 0.05 * dt; sh.vel.y *= 1 - 0.05 * dt; return;
+  }
+  const st = sh.st, tg = other(sh);
+  updateLock(sh, dt);
+  // Newtonian-ish: main drives push forward only; thrusters (plus a little gyro/cold gas from the bridge) turn, brake and side-step.
+  const M = Math.max(1, st.mass), K = 2.2 * SPD;
+  let mainA = st.thrust / M * K * (st.engpost ? 0.9 + 0.015 * crewSkill(sh, 'engineer') : 0.85);
+  const rcsA = (st.rcs + 4) / M * K * 1.5;
+  let vmax = Math.min(14, st.thrust / M * 9) * SPD;
+  const turn = clamp(0.1 + 3 * Math.sqrt((st.rcs + 4) / M), 0.1, 2.6) * (0.85 + 0.03 * (crewSkill(sh, 'pilot') || 3));
+  const dx = tg.pos.x - sh.pos.x, dy = tg.pos.y - sh.pos.y, dd = Math.hypot(dx, dy), to = Math.atan2(dy, dx);
+  const hpFrac = st.hp / sh.maxHP;
+  const fleeing = sh.retreat || (sh.orders.flee > 0 && hpFrac < sh.orders.flee);
+  const pilot = sh === D.me && sh.orders.helm === 'pilot';
+  if (sh.boost && sh.battery > 1 && st.thrust) { mainA *= 2; vmax *= 1.6; sh.battery = Math.max(0, sh.battery - 8 * dt * (hasTrait(sh, 'pilot', 'hotshot') ? 0.7 : 1)); }
+  else if (sh.boost && sh === D.me && sh.battery <= 1) sh.boost = false;
+  const hx = Math.cos(sh.head), hy = Math.sin(sh.head);
+  let ax = 0, ay = 0, main = 0, rcs = 0;
+  const useRcs = (vx, vy, want) => { const m = Math.hypot(vx, vy); if (m < 1e-4) return; const a = Math.min(rcsA, want); ax += vx / m * a; ay += vy / m * a; rcs = Math.max(rcs, a / rcsA); };
+  if (pilot && !fleeing) {
+    const I = D.input;
+    sh.boost = I.boost;
+    if (I.stick && I.stick.mag > 0.15) {           // phone: point where to face; push past the ring to burn
+      const diff = angNorm(I.stick.ang - sh.head); sh.head += clamp(diff, -turn * dt, turn * dt);
+      if (I.stick.mag > 0.7 && Math.abs(diff) < 0.5) main = (I.stick.mag - 0.7) / 0.3;
+    } else sh.head += I.turn * turn * dt;          // A/D pivot on the spot
+    if (I.thrust > 0) main = 1;
+    if (I.thrust < 0 || I.brake) { const v = Math.hypot(sh.vel.x, sh.vel.y); useRcs(-sh.vel.x, -sh.vel.y, v / dt); }
+    if (I.strafe) useRcs(-hy * I.strafe, hx * I.strafe, rcsA);
+    ax += hx * mainA * main; ay += hy * mainA * main;
+  } else {
+    // flight computer (AI and autopilot): pick a heading and a velocity, then match it with drives + thrusters
+    let des = sh.head, thr = 0;
+    if (tg.dead) thr = 0;
+    else if (fleeing) { des = to + Math.PI; thr = 1; if (dd > 900) { sh.fled = true; log((sh === D.me ? 'You' : sh.name) + ' cleared the area.', sh === D.me ? 'sys' : 'good'); } }
+    else { const d = aiDecide(sh, tg, st, dd, to); des = d.des; thr = d.thr; }
+    const diff = angNorm(des - sh.head); sh.head += clamp(diff, -turn * dt, turn * dt);
+    const vt = Math.max(0, thr) * vmax, tvx = Math.cos(des) * vt, tvy = Math.sin(des) * vt;
+    const dvx = tvx - sh.vel.x, dvy = tvy - sh.vel.y, f = dvx * hx + dvy * hy;
+    if (f > 0 && Math.abs(angNorm(des - sh.head)) < 0.6) { const a = Math.min(mainA, f / dt); ax += hx * a; ay += hy * a; main = a / Math.max(1e-6, mainA); }
+    const rx = dvx - ax * dt, ry = dvy - ay * dt; useRcs(rx, ry, Math.hypot(rx, ry) / dt);
+  }
+  if (!st.thrust) main = 0;
+  sh.throttle = main; sh.rcsFire = rcs;
+  sh.vel.x += ax * dt; sh.vel.y += ay * dt;
+  sh.vel.x *= 1 - 0.04 * dt; sh.vel.y *= 1 - 0.04 * dt;   // a touch of drag so nothing drifts forever
+  const sp = Math.hypot(sh.vel.x, sh.vel.y);
+  if (vmax > 0 && sp > vmax) { sh.vel.x *= vmax / sp; sh.vel.y *= vmax / sp; }
+  sh.pos.x += sh.vel.x * dt; sh.pos.y += sh.vel.y * dt;
+  if (!sh.trail) sh.trail = [];
+  if (!sh.trail.length || Math.hypot(sh.pos.x - sh.trail[sh.trail.length - 1].x, sh.pos.y - sh.trail[sh.trail.length - 1].y) > 6) { sh.trail.push({ x: sh.pos.x, y: sh.pos.y }); if (sh.trail.length > 60) sh.trail.shift(); }
+  sh.parts.forEach(p => {
+    if (!p.alive || !WEAPON[p.t] || WEAPON[p.t].kind !== 'turret') return;
+    const c = partCentre(p), w = localToWorld(sh, c.x, c.y);
+    const a = clamp(angNorm(Math.atan2(tg.pos.y - w.y, tg.pos.x - w.x) - sh.head), -2.4, 2.4);
+    p.aim += clamp(angNorm(a - p.aim), -3 * dt, 3 * dt);
+  });
+}
+function separate() {
+  const a = D.me, b = D.them, dx = b.pos.x - a.pos.x, dy = b.pos.y - a.pos.y, dd = Math.hypot(dx, dy) || 1, min = (a.radius + b.radius) * 0.75;
+  if (dd < min) { const push = (min - dd) / 2; a.pos.x -= dx / dd * push; a.pos.y -= dy / dd * push; b.pos.x += dx / dd * push; b.pos.y += dy / dd * push; }
+}
+
+// ---------- replay recording ----------
+function recordFrame(shotsRec) {
+  D.frames.push({
+    T: D.T,
+    s: D.ships.map(sh => ({ x: sh.pos.x, y: sh.pos.y, h: sh.head, th: sh.throttle, sd: sh.shield, k: skinKeyOf(sh), kn: sh.parts.map(p => p.known ? 1 : 0).join(''), aims: sh.parts.map(p => p.aim) })),
+    shots: shotsRec.map(s => ({ wt: s.wt, from: { ...s.from }, to: { ...s.to }, hit: s.hit, side: s.side, dur: s.dur, destroyed: s.destroyed })),
+    log: D.log.filter(l => l.t === D.T).map(l => l.text)
+  });
+}
+function applyFrame(f, f2, frac) {
+  D.ships.forEach((sh, i) => {
+    const a = f.s[i], b = (f2 || f).s[i];
+    sh.pos.x = a.x + (b.x - a.x) * frac; sh.pos.y = a.y + (b.y - a.y) * frac;
+    sh.head = a.h + angNorm(b.h - a.h) * frac; sh.throttle = a.th; sh.shield = a.sd;
+    sh.parts.forEach((p, j) => {
+      const code = a.k[j];
+      p.alive = code !== 'x'; p.hp = code === '0' ? p.max : code === '1' ? p.max * 0.7 : code === '2' ? p.max * 0.3 : 0;
+      p.known = a.kn[j] === '1'; p.aim = a.aims[j];
+    });
+    rebuildGrid(sh);
+  });
+}
+
+const cap = s => s[0].toUpperCase() + s.slice(1);
+// After a fight: the dead go to the memorial, survivors learn (more from a win), sometimes they pick up a trait
+function settleCrew(kind) {
+  const roster = loadCrew(), news = [];
+  for (const [role, c0] of Object.entries(D.me.crew || {})) {
+    const c = roster.people.find(p => p.id === c0.id); if (!c) continue;
+    let died = c0.died;
+    if (!died && kind === 'lost' && Math.random() < 0.35) died = true; // went down with the ship
+    if (died) {
+      c.alive = false; c.died = new Date().toISOString().slice(0, 10); c.diedVs = D.them.name;
+      roster.memorial.unshift({ name: c.name, role: c.role, skill: c.skill, fights: c.fights + 1, wins: c.wins, traits: c.traits, died: c.died, vs: D.them.name });
+      news.push([cap(role) + ' ' + c.name, 'killed. Skill ' + c.skill.toFixed(1) + ', ' + (c.fights + 1) + (c.fights ? ' fights.' : ' fight.')]);
+      continue;
+    }
+    c.fights++; if (kind === 'won') c.wins++;
+    const before = c.skill, gain = (kind === 'won' ? 0.35 : kind === 'draw' ? 0.2 : 0.15) * (1 - c.skill / 12);
+    c.skill = Math.min(10, Math.round((c.skill + gain) * 10) / 10);
+    let tr = '';
+    if (Math.random() < 0.08) { // rare: a trait is something that happened to them
+      const opts = Object.keys(TRAITS).filter(t => !c.traits.includes(t) && (!TRAITS[t].role || TRAITS[t].role === c.role) && (t !== 'panic' || kind === 'lost') && !(t === 'panic' && c.traits.includes('cool')) && !(t === 'cool' && c.traits.includes('panic')));
+      const w = opts.length && pick(opts);
+      if (w) { c.traits.push(w); tr = ', now ' + TRAITS[w].n.toLowerCase(); }
+    }
+    news.push([cap(role) + ' ' + c.name, 'skill ' + before.toFixed(1) + ' → ' + c.skill.toFixed(1) + tr]);
+  }
+  if (!roster.people.some(p => p.alive && p.role === 'pilot')) { const r = newRecruit('pilot'); roster.people.push(r); news.push(['New pilot', r.name + ' signs on, skill ' + r.skill.toFixed(1)]); }
+  saveCrew(roster); D.crewNews = news;
+}
+function endDuel(kind, why) {
+  D.over = { kind, why, T: D.T };
+  settleCrew(kind);
+  log(why, kind === 'won' ? 'good' : kind === 'lost' ? 'bad' : 'sys');
+  setTimeout(showResult, 1800);
+}
+
+// ---------- rendering ----------
+const space = () => dEl('space');
+let STARS = null;
+function makeStars() { STARS = Array.from({ length: 260 }, () => ({ x: Math.random(), y: Math.random(), z: 0.15 + Math.random() * 0.85, b: Math.random() })); }
+
+function fitCamera() {
+  const cv = space(), a = D.me.pos, b = D.them.pos;
+  const w = cv.clientWidth, h = cv.clientHeight - 120;
+  const span = Math.max(Math.abs(a.x - b.x) + 80, (Math.abs(a.y - b.y) + 80) * w / Math.max(1, h));
+  D.cam.ppt = clamp(w / span, 0.03, 48);
+  D.cam.x = (a.x + b.x) / 2; D.cam.y = (a.y + b.y) / 2;
+}
+
+function draw() {
+  const cv = space(), dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.fillStyle = '#04060a'; c.fillRect(0, 0, w, h);
+  const cam = D.cam, ppt = cam.ppt;
+  const S = (x, y) => [(x - cam.x) * ppt + w / 2, (y - cam.y) * ppt + h / 2];
+  // stars
+  if (!STARS) makeStars();
+  for (const s of STARS) {
+    const sx = ((s.x * w - cam.x * s.z * 0.6) % w + w) % w, sy = ((s.y * h - cam.y * s.z * 0.6) % h + h) % h;
+    c.fillStyle = s.b > 0.93 ? '#9aa3b3' : s.b > 0.7 ? '#4a5262' : '#262c38';
+    const r = s.b > 0.93 ? 2 : 1; c.fillRect(sx | 0, sy | 0, r, r);
+  }
+  // station
+  const st = STATION;
+  if (st.canvas) {
+    const [sx, sy] = S(st.x, st.y);
+    c.imageSmoothingEnabled = ppt < 4;
+    c.drawImage(st.canvas, sx, sy, st.w * ppt, st.h * ppt);
+    if (st.w * ppt > 40) { c.font = '600 12px "IBM Plex Mono", monospace'; c.fillStyle = '#8a93a3'; c.fillText(st.name.toUpperCase() + ' · ' + st.w * 4 / 1000 + ' × ' + st.h * 4 / 1000 + ' KM', sx, sy - 8); }
+  }
+  // my weapon range ring
+  if (!D.over && !D.replay && D.me.st.range) {
+    const [mx, my] = S(D.me.pos.x, D.me.pos.y);
+    c.strokeStyle = 'rgba(232,146,58,0.22)'; c.setLineDash([4, 6]); c.lineWidth = 1;
+    c.beginPath(); c.arc(mx, my, D.me.st.range * ppt, 0, Math.PI * 2); c.stroke(); c.setLineDash([]);
+  }
+  // rail sight: nose line plus the ~2° gimbal cone; turns bright when the target sits inside it
+  const mySp = D.me.parts.find(p => p.alive && p.t === 'spinal');
+  if (mySp && !D.me.dead && !D.replay && D.me.orders.helm === 'pilot') {
+    const ray = railRay(D.me, mySp), R = ray.R, inCone = aimRail(D.me, ray), ready = !(mySp.cd > 0);
+    const [ax, ay] = S(ray.from.x, ray.from.y);
+    c.lineWidth = 1;
+    for (const s of [-1, 1]) { const a = D.me.head + s * gimbal(D.me), [bx, by] = S(ray.from.x + Math.cos(a) * R, ray.from.y + Math.sin(a) * R); c.strokeStyle = 'rgba(255,106,43,0.16)'; c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.stroke(); }
+    const [bx, by] = S(ray.from.x + ray.ux * R, ray.from.y + ray.uy * R);
+    c.strokeStyle = inCone ? (ready ? 'rgba(255,80,40,0.95)' : 'rgba(255,80,40,0.4)') : (ready ? 'rgba(255,106,43,0.5)' : 'rgba(255,106,43,0.18)');
+    c.lineWidth = inCone ? 2 : 1.5; c.setLineDash(inCone ? [] : [2, 6]);
+    c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.stroke(); c.setLineDash([]);
+  }
+  // debris & particles behind ships
+  drawParticles(c, S, ppt, true);
+  for (const sh of D.ships) drawShip(c, sh, S, ppt);
+  drawShots(c, S, ppt);
+  drawParticles(c, S, ppt, false);
+  drawOverlay(c, S, ppt);
+  // scale readout
+  dEl('d-zoom').textContent = ppt >= 16 ? (ppt / 16).toFixed(ppt >= 32 ? 0 : 1) + '×' : '1:' + Math.round(16 / ppt);
+}
+
+function drawShip(c, sh, S, ppt) {
+  if (sh.fled && !D.replay) return;
+  bakeSkin(sh);
+  const [x, y] = S(sh.pos.x, sh.pos.y), k = ppt / ART;
+  const size = Math.max(sh.W, sh.H) * ppt;
+  if (sh.trail && sh.trail.length > 1 && !D.replay) { // wake: shows motion when the ship is only a few pixels
+    const col = sh === D.me ? '232,146,58' : '255,90,74';
+    for (let i = 1; i < sh.trail.length; i++) {
+      const [ax, ay] = S(sh.trail[i - 1].x, sh.trail[i - 1].y), [bx, by] = S(sh.trail[i].x, sh.trail[i].y);
+      c.strokeStyle = 'rgba(' + col + ',' + (0.35 * i / sh.trail.length) + ')'; c.lineWidth = 1; c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.stroke();
+    }
+  }
+  c.save(); c.translate(x, y); c.rotate(sh.head); c.scale(k, k); c.translate(-sh.cx * ART, -sh.cy * ART);
+  // engine burn
+  if (!sh.dead && sh.throttle > 0.02) {
+    sh.parts.forEach(p => {
+      if (!p.alive || p.t !== 'drive' || !openBehind(sh, p)) return;
+      const len = (5 + 16 * sh.throttle) * (sh.boost ? 1.8 : 1) * (0.85 + Math.random() * 0.3), y0 = p.y * ART;
+      c.fillStyle = '#ff7a2a'; c.fillRect(p.x * ART - len, y0 + 2, len, 4);
+      c.fillStyle = '#ffc06a'; c.fillRect(p.x * ART - len * 0.6, y0 + 3, len * 0.6, 2);
+      c.fillStyle = '#fff1c8'; c.fillRect(p.x * ART - 3, y0 + 3, 3, 2);
+    });
+  }
+  if (!sh.dead && sh.rcsFire > 0.05) {
+    sh.parts.forEach(p => {
+      if (!p.alive || p.t !== 'rcs' || Math.random() > 0.6) return;
+      const a = Math.random() * Math.PI * 2, r = 4 + Math.random() * 5 * sh.rcsFire;
+      c.fillStyle = 'rgba(220,235,255,' + (0.5 + Math.random() * 0.4) + ')'; c.fillRect(p.x * ART + 4 + Math.cos(a) * r - 1, p.y * ART + 4 + Math.sin(a) * r - 1, 2, 2);
+    });
+  }
+  c.imageSmoothingEnabled = k < 1;
+  c.drawImage(sh.skin, 0, 0);
+  // turret barrels
+  sh.parts.forEach(p => {
+    if (!p.alive) return; const W = WEAPON[p.t]; if (!W || W.kind !== 'turret') return;
+    const cc = partCentre(p);
+    c.save(); c.translate(cc.x * ART, cc.y * ART); c.rotate(p.aim);
+    c.fillStyle = '#6a7585'; c.fillRect(0, -W.bw / 2, W.len, W.bw / 2);
+    c.fillStyle = '#1e2228'; c.fillRect(0, 0, W.len, W.bw / 2);
+    c.fillStyle = '#a3adbb'; c.fillRect(W.len - 1, -W.bw / 2, 1, W.bw);
+    c.restore();
+    c.fillStyle = '#5a6474'; c.fillRect(cc.x * ART - 1, cc.y * ART - 1, 2, 2);
+  });
+  // x-ray: your parts by type; theirs only where known
+  if (D.xray) {
+    sh.parts.forEach(p => {
+      if (!p.alive) return; if (sh !== D.me && !p.known) return;
+      const d = PARTS[p.t]; c.fillStyle = KIND_COL[d.k]; c.globalAlpha = 0.38;
+      c.fillRect(p.x * ART + 1, p.y * ART + 1, d.w * ART - 2, d.h * ART - 2); c.globalAlpha = 1;
+    });
+  }
+  c.restore();
+  // shield bubble
+  if (sh.shield > 0 && !sh.dead) {
+    c.strokeStyle = 'rgba(64,224,200,' + (0.12 + 0.25 * Math.min(1, sh.shield / Math.max(1, sh.st.shieldMax))) + ')'; c.lineWidth = Math.max(1, ppt * 0.15);
+    c.beginPath(); c.ellipse(x, y, (sh.W / 2 + 1.5) * ppt, (sh.H / 2 + 1.5) * ppt, sh.head, 0, Math.PI * 2); c.stroke();
+  }
+  // marker when the ship is tiny on screen
+  if (size < 18) {
+    const col = sh === D.me ? '#e8923a' : '#ff5a4a';
+    c.strokeStyle = col; c.lineWidth = 1.5; c.strokeRect(x - 11, y - 11, 22, 22);
+    if (!sh.dead) { c.beginPath(); c.moveTo(x + Math.cos(sh.head) * 11, y + Math.sin(sh.head) * 11); c.lineTo(x + Math.cos(sh.head) * 20, y + Math.sin(sh.head) * 20); c.stroke(); }
+    c.font = '600 11px "IBM Plex Mono", monospace'; c.fillStyle = col; c.fillText(sh === D.me ? 'YOU' : sh.name.toUpperCase(), x + 15, y + 4);
+  }
+}
+
+function drawOverlay(c, S, ppt) {
+  const me = D.me, tg = D.them, mono = '600 11px "IBM Plex Mono", monospace';
+  // shells in flight; enemy shells show where they will burst so you can get clear
+  for (const b of D.proj) {
+    const [x, y] = S(b.x, b.y), mine = b.side === me.side;
+    if (!mine) { const [lx, ly] = S(b.land.x, b.land.y); c.strokeStyle = 'rgba(255,90,74,0.7)'; c.setLineDash([4, 4]); c.lineWidth = 1.5; c.beginPath(); c.arc(lx, ly, Math.max(8, BOMB.blast * ppt), 0, Math.PI * 2); c.stroke(); c.setLineDash([]); }
+    c.fillStyle = mine ? '#ffd27a' : '#ff6a5a'; c.beginPath(); c.arc(x, y, Math.max(2.5, ppt * 0.6), 0, Math.PI * 2); c.fill();
+    c.strokeStyle = mine ? 'rgba(255,210,122,0.35)' : 'rgba(255,106,90,0.35)'; c.lineWidth = 1; c.beginPath(); c.moveTo(x, y); c.lineTo(x - b.ux * 14, y - b.uy * 14); c.stroke();
+  }
+  if (D.replay || me.dead) return;
+  // lock reticle
+  if (!tg.dead && !tg.fled && ((me.lock || 0) > 0 || me.locking)) {
+    const [x, y] = S(tg.pos.x, tg.pos.y), r = Math.max(16, tg.radius * ppt + 6), L = me.lock || 0, locked = L >= 1;
+    const col = locked ? '#ff5a4a' : '#e8b03a', k = Math.min(r * 0.45, 10), spin = locked ? 0 : (1 - L) * 0.8;
+    c.save(); c.translate(x, y); c.rotate(spin); c.strokeStyle = col; c.lineWidth = 2;
+    for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { c.beginPath(); c.moveTo(sx * r, sy * (r - k)); c.lineTo(sx * r, sy * r); c.lineTo(sx * (r - k), sy * r); c.stroke(); }
+    c.restore();
+    c.font = mono; c.fillStyle = col; c.fillText(locked ? 'LOCKED' : 'LOCK ' + Math.round(L * 100) + '%', x - r, y + r + 14);
+  }
+  // bomb aim at the mouse (PC)
+  const hasBomb = me.parts.some(p => p.alive && p.t === 'bomb');
+  if (hasBomb && D.mouse && me.orders.helm === 'pilot') {
+    const w = screenToWorld(D.mouse.x, D.mouse.y), d = Math.hypot(w.x - me.pos.x, w.y - me.pos.y), ok = d <= WEAPON.bomb.range;
+    const [x, y] = S(w.x, w.y), [mx, my] = S(me.pos.x, me.pos.y), r = Math.max(6, BOMB.blast * ppt);
+    c.strokeStyle = ok ? 'rgba(255,210,122,0.8)' : 'rgba(255,90,74,0.6)'; c.lineWidth = 1.5;
+    c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.moveTo(x - r - 5, y); c.lineTo(x - r + 3, y); c.moveTo(x + r - 3, y); c.lineTo(x + r + 5, y); c.stroke();
+    c.setLineDash([3, 6]); c.strokeStyle = 'rgba(255,210,122,0.25)'; c.beginPath(); c.moveTo(mx, my); c.lineTo(x, y); c.stroke(); c.setLineDash([]);
+    if (!ok) { c.font = mono; c.fillStyle = '#ff8a7a'; c.fillText('OUT OF RANGE', x + r + 6, y + 4); }
+  }
+}
+function screenToWorld(x, y) { const r = space().getBoundingClientRect(); return { x: D.cam.x + (x - r.left - r.width / 2) / D.cam.ppt, y: D.cam.y + (y - r.top - r.height / 2) / D.cam.ppt }; }
+function worldToScreen(p) { const r = space().getBoundingClientRect(); return { x: (p.x - D.cam.x) * D.cam.ppt + r.width / 2 + r.left, y: (p.y - D.cam.y) * D.cam.ppt + r.height / 2 + r.top }; }
+function handleTap(x, y) {
+  if (!D || D.over || D.replay || D.me.dead || D.me.orders.helm !== 'pilot') return;
+  const tg = D.them, s = worldToScreen(tg.pos), near = !tg.dead && Math.hypot(x - s.x, y - s.y) < Math.max(40, tg.radius * D.cam.ppt + 10);
+  if (near && !D.me.locking) { toggleLock(true); return; }
+  if (playerBomb(screenToWorld(x, y))) return;
+  if (near) toggleLock();
+}
+
+function drawShots(c, S, ppt) {
+  const now = D.clock;
+  D.shots = D.shots.filter(s => now - s.t0 < s.dur + 0.4);
+  for (const s of D.shots) {
+    const f = clamp((now - s.t0) / s.dur, 0, 1);
+    const [x0, y0] = S(s.from.x, s.from.y), [x1, y1] = S(s.to.x, s.to.y);
+    if (s.wt === 'spinal') {
+      const a = 1 - clamp((now - s.t0) / (s.dur + 0.35), 0, 1);
+      c.strokeStyle = 'rgba(255,106,43,' + a + ')'; c.lineWidth = Math.max(2, ppt * 0.7); c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
+      c.strokeStyle = 'rgba(255,241,200,' + a + ')'; c.lineWidth = Math.max(1, ppt * 0.2); c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
+    } else if (s.wt === 'bomb') {
+      const [bx, by] = S(s.to.x, s.to.y), a = 1 - f;
+      c.strokeStyle = 'rgba(255,190,90,' + a + ')'; c.lineWidth = 2; c.beginPath(); c.arc(bx, by, Math.max(6, BOMB.blast * ppt) * (0.3 + 0.7 * f), 0, Math.PI * 2); c.stroke();
+      c.fillStyle = 'rgba(255,120,40,' + a * 0.35 + ')'; c.fill();
+    } else if (f < 1) {
+      const px = x0 + (x1 - x0) * f, py = y0 + (y1 - y0) * f;
+      if (s.wt === 'missile') {
+        const bend = Math.sin(f * Math.PI) * 18 * (s.side ? -1 : 1);
+        const nx = -(y1 - y0), ny = x1 - x0, nl = Math.hypot(nx, ny) || 1;
+        const mx = px + nx / nl * bend, my = py + ny / nl * bend;
+        c.fillStyle = '#ffd27a'; c.fillRect(mx - 1.5, my - 1.5, 3, 3);
+        c.fillStyle = 'rgba(200,200,210,0.25)'; c.fillRect(mx - 4, my - 1, 3, 2);
+      } else {
+        const len = s.wt === 'hgun' ? 16 : 9, dx = x1 - x0, dy = y1 - y0, dl = Math.hypot(dx, dy) || 1;
+        c.strokeStyle = s.side === 0 ? '#ffd27a' : '#ff8a6a'; c.lineWidth = s.wt === 'hgun' ? 3 : 1.5;
+        c.beginPath(); c.moveTo(px - dx / dl * len, py - dy / dl * len); c.lineTo(px, py); c.stroke();
+      }
+    }
+    if (f >= 1 && !s.landed) {
+      s.landed = true;
+      if (s.hit && s.wt !== 'bomb') spark(s.impact || s.to, s.hit === 'shield' ? '#40e0c8' : '#ffb35c', s.wt === 'spinal' ? 14 : s.wt === 'hgun' ? 9 : 4);
+      for (const d of s.destroyed || []) { const tg = D.ships[d.ship !== undefined ? d.ship : 1 - s.side]; const w = localToWorld(tg, d.x, d.y); boom(w, d.big); }
+    }
+  }
+}
+function spark(p, col, n) { for (let k = 0; k < n; k++) D.parts.push({ x: p.x, y: p.y, vx: (Math.random() - 0.5) * 8, vy: (Math.random() - 0.5) * 8, t0: D.clock, life: 0.35 + Math.random() * 0.3, col, size: 0.25 }); }
+function boom(p, big) {
+  const n = 10 + big * 4;
+  for (let k = 0; k < n; k++) { const a = Math.random() * 6.28, v = Math.random() * (3 + big); D.parts.push({ x: p.x, y: p.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t0: D.clock, life: 0.5 + Math.random() * 0.8, col: ['#fff1c8', '#ffc06a', '#ff7a2a', '#8a2a10'][k % 4], size: 0.35 + Math.random() * 0.5 }); }
+  for (let k = 0; k < 3 + big; k++) D.parts.push({ x: p.x, y: p.y, vx: (Math.random() - 0.5) * 2.5, vy: (Math.random() - 0.5) * 2.5, t0: D.clock, life: 6, col: '#2c313a', size: 0.45, debris: true });
+}
+function drawParticles(c, S, ppt, debrisOnly) {
+  const now = D.clock;
+  D.parts = D.parts.filter(p => now - p.t0 < p.life);
+  for (const p of D.parts) {
+    if (!!p.debris !== debrisOnly) continue;
+    const age = now - p.t0, [x, y] = S(p.x + p.vx * age, p.y + p.vy * age), s = clamp(p.size * ppt, 1, p.debris ? 14 : 9);
+    c.globalAlpha = p.debris ? Math.min(1, (p.life - age)) : 1 - age / p.life;
+    c.fillStyle = p.col; c.fillRect(x - s / 2, y - s / 2, s, s);
+  }
+  c.globalAlpha = 1;
+}
+
+// ---------- loop ----------
+let lastT = 0;
+function loop(ts) {
+  D.raf = requestAnimationFrame(loop);
+  if (dEl('duel').hidden) { lastT = ts; return; }
+  const real = Math.min(0.05, (ts - (lastT || ts)) / 1000); lastT = ts;
+  if (D.replay) stepReplay(real);
+  else {
+    const dt = real * D.speed;
+    D.clock += dt;
+    if (dt > 0) {
+      D.ships.forEach(sh => steer(sh, dt)); separate(); stepProj(dt); stepVolley();
+      D.acc += dt;
+      while (D.acc >= TICK && !D.over) { D.acc -= TICK; combatTick(); renderHud(); renderOrders(); }
+      if (D.over) D.acc = 0;
+    }
+  }
+  updateCamera(real);
+  draw();
+}
+function updateCamera(dt) {
+  const cam = D.cam;
+  let tx = cam.x, ty = cam.y;
+  if (!D.ships.length) return;
+  if (cam.mode === 'both') { const alive = D.ships.filter(s => !s.fled || D.replay); tx = alive.reduce((a, s) => a + s.pos.x, 0) / alive.length; ty = alive.reduce((a, s) => a + s.pos.y, 0) / alive.length; }
+  else if (cam.mode === 'me') { tx = D.me.pos.x; ty = D.me.pos.y; }
+  const k = Math.min(1, dt * 4); cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
+}
+
+// ---------- HUD ----------
+function bar(id, frac, label) { const el = dEl(id); el.querySelector('i').style.width = clamp(frac, 0, 1) * 100 + '%'; el.querySelector('b').textContent = label; }
+function renderHud() {
+  const me = D.me, them = D.them, st = me.st;
+  dEl('d-tick').textContent = 'T ' + D.T;
+  bar('d-hull', st.hp / me.maxHP, Math.round(st.hp / me.maxHP * 100) + '%');
+  bar('d-shield', st.shieldMax ? me.shield / st.shieldMax : 0, st.shieldMax ? Math.round(me.shield) + '/' + st.shieldMax : 'none');
+  bar('d-power', st.store ? me.battery / st.store : (me.brown ? 0 : 1), st.store ? Math.round(me.battery) + '/' + st.store : (me.brown ? 'short' : 'no store'));
+  const known = them.parts.filter(p => p.known).length;
+  bar('d-tshield', them.st.shieldMax ? them.shield / them.st.shieldMax : 0, them.st.shieldMax ? Math.round(them.shield) : (them.shield > 0 ? Math.round(them.shield) : 'down'));
+  bar('d-intel', known / them.parts.length, known + '/' + them.parts.length + ' parts');
+  dEl('d-dist').textContent = (dist(me, them) * 4 / 1000).toFixed(2) + ' km · ' + Math.round(dist(me, them)) + ' tiles';
+  dEl('d-crew').textContent = Object.entries(me.crew || {}).map(([r, c]) => (crewSkill(me, r) ? '' : '✕ ') + c.name.split(' ')[1] + ' (' + r + ' ' + c.skill.toFixed(0) + ')').join(' · ') || 'No crew';
+  dEl('d-starved').hidden = !me.starved;
+  const fb = dEl('d-fire'), sp = me.parts.filter(p => p.alive && p.t === 'spinal');
+  fb.hidden = !sp.length || me.orders.helm !== 'pilot';
+  if (sp.length) { const cd = Math.max(0, Math.min(...sp.map(p => p.cd || 0))); fb.textContent = fb.dataset.flash || (cd > 0 ? 'Rail ' + cd : 'Rail'); fb.classList.toggle('ready', !cd && !fb.dataset.flash); }
+  const bb = dEl('d-bombst'), bs = me.parts.filter(p => p.alive && p.t === 'bomb');
+  bb.hidden = !bs.length || me.orders.helm !== 'pilot';
+  if (bs.length) { const cd = Math.max(0, Math.min(...bs.map(p => p.cd || 0))); bb.textContent = cd > 0 ? 'Bomb reloading ' + cd : (matchMedia('(pointer: coarse)').matches ? 'Bomb ready: tap a spot' : 'Bomb ready: click a spot'); bb.classList.toggle('ready', !cd); }
+  const lb = dEl('d-lockbtn'); lb.setAttribute('aria-pressed', !!me.locking); lb.hidden = me.orders.helm !== 'pilot';
+  lb.textContent = me.lock >= 1 ? 'Locked' : me.locking ? 'Lock ' + Math.round((me.lock || 0) * 100) + '%' : 'Lock';
+  bar('d-lock', me.lock || 0, me.lock >= 1 ? 'locked' : me.locking ? Math.round((me.lock || 0) * 100) + '%' : 'none');
+  const kinds = [['lgun', 'Light'], ['hgun', 'Heavy'], ['missile', 'Missile']].filter(([t]) => me.parts.some(p => p.alive && p.t === t));
+  dEl('d-tgt').textContent = !kinds.length ? 'No auto weapons' : kinds.map(([t, n]) => n + ' ' + (dist(me, them) > WEAPON[t].range ? 'out' : me.lock >= 1 ? Math.round(hitChance(me, them, t) * 100) + '%' : '–')).join(' · ');
+  dEl('d-boost').setAttribute('aria-pressed', !!me.boost);
+  dEl('d-flypad').hidden = me.orders.helm !== 'pilot' || !!D.over;
+  dEl('d-starved').textContent = me.starved ? me.starved + ' gun' + (me.starved > 1 ? 's' : '') + ' held: not enough power' : '';
+}
+function renderLog() {
+  const items = D.log.slice(-5);
+  dEl('d-log').innerHTML = items.map(l => '<li class="' + l.who + '"><span>T' + l.t + '</span> ' + l.text + '</li>').join('');
+}
+function renderOrders() {
+  const o = D.me.orders;
+  document.querySelectorAll('#d-orders [data-o]').forEach(b => b.setAttribute('aria-pressed', String(o[b.dataset.o]) === b.dataset.v));
+  dEl('d-helm').textContent = o.helm === 'pilot' ? 'Pilot: you' : 'Autopilot';
+  for (const g of [1, 2, 3]) {
+    const n = D.me.parts.filter(p => p.alive && p.g === g && WEAPON[p.t]).length, b = dEl('d-g' + g);
+    b.hidden = !D.me.parts.some(p => p.g === g && WEAPON[p.t]);
+    const gs = D.me.parts.filter(p => p.alive && p.g === g && WEAPON_ORDER.includes(p.t)), cd = gs.length ? Math.min(...gs.map(p => p.cd || 0)) : 0;
+    const auto = D.me.auto[g] || o.helm !== 'pilot';
+    b.textContent = b.dataset.flash || ('G' + g + ' ×' + n + (auto ? ' auto' : cd > 0 ? ' ' + cd : ''));
+    b.classList.toggle('ready', !auto && !cd && n > 0 && D.me.lock >= 1); b.classList.toggle('auto', auto); b.setAttribute('aria-pressed', auto);
+  }
+  dEl('d-xray').setAttribute('aria-pressed', D.xray);
+  dEl('d-follow').textContent = { both: 'Follow: both', me: 'Follow: you', free: 'Follow: off' }[D.cam.mode];
+}
+function setSpeed(s) { D.speed = s; document.querySelectorAll('#d-speed button').forEach(b => b.setAttribute('aria-pressed', Number(b.dataset.s) === s)); }
+
+function showResult() {
+  if (!D || !D.over || D.replay) return;
+  const me = D.me, them = D.them, o = D.over;
+  const title = { won: 'Victory', lost: 'Destroyed', fled: 'Escaped', draw: 'Draw' }[o.kind];
+  const known = them.parts.filter(p => p.known).length;
+  let killer = '';
+  if (me.killer) killer = 'Killed at T' + me.killer.T + ' by their ' + (me.killer.wt ? WEAPON[me.killer.wt].n : 'reactor blast') + ', which reached your bridge through the hull.';
+  dEl('d-res-title').textContent = title;
+  dEl('d-res-title').className = o.kind;
+  dEl('d-res-why').textContent = o.why;
+  dEl('d-res-stats').innerHTML = [
+    ['Fight lasted', o.T + ' ticks'],
+    ['You lost', me.lostTiles + ' of ' + me.tiles0 + ' tiles'],
+    ['They lost', them.lostTiles + ' of ' + them.tiles0 + ' tiles'],
+    ['Damage dealt', 'you ' + Math.round(me.dealt) + ' · them ' + Math.round(them.dealt)],
+    ['Intel on them', known + ' of ' + them.parts.length + ' parts'],
+    ...(D.crewNews || [])
+  ].map(r => '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>').join('');
+  dEl('d-res-killer').textContent = killer;
+  dEl('d-res-killer').hidden = !killer;
+  dEl('d-result').hidden = false;
+}
+
+// ---------- replay ----------
+function startReplay() {
+  dEl('d-result').hidden = true; dEl('d-controls').hidden = true; dEl('d-replay').hidden = false;
+  D.replay = { rt: 0, playing: true, last: -1 };
+  D.shots = []; D.parts = [];
+  D.xray = true; renderOrders();
+  const sl = dEl('d-rslider'); sl.max = D.frames.length - 1; sl.value = 0;
+  drawLossChart();
+}
+function stepReplay(dt) {
+  const R = D.replay, N = D.frames.length - 1;
+  if (R.playing) { R.rt += dt * 2; D.clock += dt * 2; if (R.rt >= N) { R.rt = N; R.playing = false; dEl('d-rplay').textContent = 'Play'; } }
+  const k = Math.floor(R.rt), frac = R.rt - k;
+  applyFrame(D.frames[k], D.frames[Math.min(N, k + 1)], frac);
+  if (k !== R.last) {
+    if (R.playing && k > R.last) {
+      for (let j = R.last + 1; j <= k; j++) D.frames[j].shots.forEach(s => D.shots.push({ ...s, t0: D.clock, landed: false }));
+    }
+    R.last = k;
+    dEl('d-rslider').value = k;
+    dEl('d-rtick').textContent = 'T ' + D.frames[k].T + ' / ' + D.frames[N].T;
+    const lines = []; for (let j = Math.max(0, k - 3); j <= k; j++) D.frames[j].log.forEach(t => lines.push('<li><span>T' + D.frames[j].T + '</span> ' + t + '</li>'));
+    dEl('d-log').innerHTML = lines.slice(-5).join('');
+  }
+}
+function drawLossChart() {
+  const cv = dEl('d-rchart'), dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  cv.width = w * dpr; cv.height = h * dpr; const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const N = D.frames.length, bw = w / Math.max(1, N), mid = h / 2;
+  let mx = 1; for (let t = 0; t < N; t++) mx = Math.max(mx, D.lost[0][t] || 0, D.lost[1][t] || 0);
+  c.fillStyle = '#1f2630'; c.fillRect(0, mid, w, 1);
+  for (let t = 0; t < N; t++) {
+    const a = D.lost[1][t] || 0, b = D.lost[0][t] || 0;
+    if (a) { c.fillStyle = '#e8923a'; c.fillRect(t * bw, mid - a / mx * (mid - 2), Math.max(1, bw - 1), a / mx * (mid - 2)); }
+    if (b) { c.fillStyle = '#ff5a4a'; c.fillRect(t * bw, mid + 1, Math.max(1, bw - 1), b / mx * (mid - 2)); }
+  }
+}
+
+// ---------- input ----------
+function initDuelInput() {
+  const cv = space(), ptrs = new Map();
+  let drag = null, pinch = null;
+  cv.addEventListener('contextmenu', e => { e.preventDefault(); });
+  cv.addEventListener('mousemove', e => { if (D) D.mouse = { x: e.clientX, y: e.clientY }; });
+  cv.addEventListener('mouseleave', () => { if (D) D.mouse = null; });
+  cv.addEventListener('pointerdown', e => { try { cv.setPointerCapture(e.pointerId); } catch (_) {} ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (ptrs.size === 1) drag = { x: e.clientX, y: e.clientY, cx: D.cam.x, cy: D.cam.y, moved: false }; else { drag = null; const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), ppt: D.cam.ppt }; } });
+  cv.addEventListener('pointermove', e => {
+    if (!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && ptrs.size >= 2) { const [a, b] = [...ptrs.values()]; D.cam.ppt = clamp(pinch.ppt * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d, 0.03, 48); return; }
+    if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.hypot(dx, dy) > 6) { drag.moved = true; if (D.cam.mode !== 'free') { D.cam.mode = 'free'; renderOrders(); } } if (drag.moved) { D.cam.x = drag.cx - dx / D.cam.ppt; D.cam.y = drag.cy - dy / D.cam.ppt; } }
+  });
+  const up = e => {
+    if (e.type === 'pointerup' && drag && !drag.moved && !pinch && ptrs.size === 1) { if (e.button === 2) { if (D.me.orders.helm === 'pilot') toggleLock(); } else handleTap(e.clientX, e.clientY); }
+    ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; if (!ptrs.size) drag = null;
+  };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('wheel', e => { e.preventDefault(); D.cam.ppt = clamp(D.cam.ppt * (e.deltaY < 0 ? 1.15 : 1 / 1.15), 0.03, 48); }, { passive: false });
+
+  dEl('d-zin').addEventListener('click', () => { D.cam.ppt = clamp(D.cam.ppt * 1.5, 0.03, 48); });
+  dEl('d-zout').addEventListener('click', () => { D.cam.ppt = clamp(D.cam.ppt / 1.5, 0.03, 48); });
+  dEl('d-follow').addEventListener('click', () => { D.cam.mode = { both: 'me', me: 'free', free: 'both' }[D.cam.mode]; renderOrders(); });
+  dEl('d-xray').addEventListener('click', () => { D.xray = !D.xray; renderOrders(); });
+  dEl('d-helm').addEventListener('click', () => { const o = D.me.orders; o.helm = o.helm === 'pilot' ? 'auto' : 'pilot'; renderOrders(); renderHud(); });
+  if (matchMedia('(pointer: coarse)').matches) [1, 2, 3].forEach(g => dEl('d-grprow').appendChild(dEl('d-g' + g))); // phone: groups sit by the thumb
+  [1, 2, 3].forEach(g => { // tap fires a volley; hold half a second to switch the group to auto
+    const b = dEl('d-g' + g); let t = null, longp = false;
+    b.addEventListener('pointerdown', e => { longp = false; t = setTimeout(() => { longp = true; setAuto(g); }, 450); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => b.addEventListener(ev, () => clearTimeout(t)));
+    b.addEventListener('click', e => { if (longp) { longp = false; return; } fireGroup(g); });
+    b.addEventListener('contextmenu', e => { e.preventDefault(); });
+  });
+  const brk = dEl('d-brake');
+  brk.addEventListener('pointerdown', e => { e.preventDefault(); D.input.brake = true; brk.setAttribute('aria-pressed', 'true'); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => brk.addEventListener(ev, () => { D.input.brake = false; brk.setAttribute('aria-pressed', 'false'); }));
+  dEl('d-fire').addEventListener('pointerdown', e => { e.preventDefault(); pilotFire(); });
+  dEl('d-lockbtn').addEventListener('click', () => toggleLock());
+  dEl('d-full').addEventListener('click', () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else goLandscape(); });
+  const bst = dEl('d-boost');
+  bst.addEventListener('pointerdown', e => { e.preventDefault(); D.input.boost = true; renderHud(); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => bst.addEventListener(ev, () => { D.input.boost = false; renderHud(); }));
+  // virtual stick: point where you want to fly; distance from centre = throttle
+  const stick = dEl('d-stick'), knob = stick.querySelector('i');
+  const stickAt = e => { const r = stick.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, R = r.width / 2;
+    const dx = e.clientX - cx, dy = e.clientY - cy, m = Math.min(1, Math.hypot(dx, dy) / R);
+    D.input.stick = { ang: Math.atan2(dy, dx), mag: m }; const k = Math.min(Math.hypot(dx, dy), R);
+    const a = Math.atan2(dy, dx); knob.style.transform = 'translate(' + Math.cos(a) * k + 'px,' + Math.sin(a) * k + 'px)'; };
+  stick.addEventListener('pointerdown', e => { e.preventDefault(); try { stick.setPointerCapture(e.pointerId); } catch (_) {} stickAt(e); });
+  stick.addEventListener('pointermove', e => { if (D.input.stick) stickAt(e); });
+  ['pointerup', 'pointercancel'].forEach(ev => stick.addEventListener(ev, () => { D.input.stick = null; knob.style.transform = ''; }));
+  const KEYS = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyQ: 'sl', KeyE: 'sr' };
+  const held = new Set();
+  const applyKeys = () => { D.input.turn = (held.has('right') ? 1 : 0) - (held.has('left') ? 1 : 0); D.input.thrust = (held.has('up') ? 1 : 0) - (held.has('down') ? 1 : 0); D.input.strafe = (held.has('sr') ? 1 : 0) - (held.has('sl') ? 1 : 0); };
+  document.addEventListener('keydown', e => {
+    if (dEl('duel').hidden || !D || !D.input) return;
+    if (KEYS[e.code]) { held.add(KEYS[e.code]); applyKeys(); e.preventDefault(); }
+    else if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) pilotFire(); }
+    else if ((e.code === 'KeyT' || e.code === 'Tab') && !e.repeat) { e.preventDefault(); if (D.me.orders.helm === 'pilot') toggleLock(); }
+    else if (['Digit1', 'Digit2', 'Digit3'].includes(e.code) && !e.repeat) { if (e.shiftKey) setAuto(+e.code.slice(5)); else fireGroup(+e.code.slice(5)); }
+    else if (e.code === 'KeyB' && !e.repeat && D.mouse) playerBomb(screenToWorld(D.mouse.x, D.mouse.y));
+    else if (e.key === 'Shift') { D.input.boost = true; }
+  });
+  document.addEventListener('keyup', e => {
+    if (!D || !D.input) return;
+    if (KEYS[e.code]) { held.delete(KEYS[e.code]); applyKeys(); }
+    else if (e.key === 'Shift') D.input.boost = false;
+  });
+  dEl('d-retreat').addEventListener('click', () => { D.me.retreat = !D.me.retreat; dEl('d-retreat').setAttribute('aria-pressed', D.me.retreat); log(D.me.retreat ? 'Breaking off. Get 3.6 km clear to escape.' : 'Retreat cancelled.', 'sys'); });
+  dEl('d-open-orders').addEventListener('click', () => { dEl('d-orders').hidden = !dEl('d-orders').hidden; });
+  dEl('d-close-orders').addEventListener('click', () => { dEl('d-orders').hidden = true; });
+  dEl('d-orders').addEventListener('click', e => { const b = e.target.closest('[data-o]'); if (!b) return; const v = b.dataset.v; D.me.orders[b.dataset.o] = b.dataset.o === 'flee' ? Number(v) : v; renderOrders(); });
+  dEl('d-speed').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (b) setSpeed(Number(b.dataset.s)); });
+  dEl('d-back').addEventListener('click', () => { dEl('duel').hidden = true; });
+  dEl('d-res-yard').addEventListener('click', () => { dEl('duel').hidden = true; });
+  dEl('d-res-again').addEventListener('click', () => startDuel(D.oppKey));
+  dEl('d-res-replay').addEventListener('click', startReplay);
+  dEl('d-rplay').addEventListener('click', () => { const R = D.replay; if (R.rt >= D.frames.length - 1) { R.rt = 0; R.last = -1; } R.playing = !R.playing; dEl('d-rplay').textContent = R.playing ? 'Pause' : 'Play'; });
+  dEl('d-rslider').addEventListener('input', e => { const R = D.replay; R.rt = Number(e.target.value); R.last = -1; R.playing = false; dEl('d-rplay').textContent = 'Play'; D.shots = []; });
+  dEl('d-rexit').addEventListener('click', () => { D.replay = null; dEl('d-replay').hidden = true; showResult(); });
+  dEl('d-pick-list').addEventListener('click', e => { const b = e.target.closest('[data-opp]'); if (b) startDuel(b.dataset.opp); });
+  dEl('d-pick-cancel').addEventListener('click', () => { dEl('d-pick').hidden = true; dEl('duel').hidden = true; });
+  new ResizeObserver(() => { if (D && D.replay) drawLossChart(); }).observe(dEl('d-replay'));
+}
+
+// Phones: full screen + landscape when you launch (Android honours the lock; iPhone shows a 'turn sideways' card instead)
+function goLandscape() {
+  const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (req && !document.fullscreenElement) {
+    try { const p = req.call(el, { navigationUI: 'hide' }); if (p && p.then) p.then(() => { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); }).catch(() => {}); } catch (_) {}
+  }
+}
+function openCrew() {
+  let el = document.getElementById('crew-sheet');
+  if (!el) {
+    el = document.createElement('div'); el.id = 'crew-sheet'; el.className = 'crew-sheet';
+    el.innerHTML = '<div class="crew-panel" role="dialog" aria-label="Crew"><div class="crew-head"><b>Crew</b><span class="spacer"></span><button class="btn" data-hire="pilot" type="button">Hire pilot</button><button class="btn" data-hire="gunner" type="button">Hire gunner</button><button class="btn" data-hire="engineer" type="button">Hire engineer</button><button class="btn" id="crew-close" type="button">Close</button></div><div class="crew-body"></div></div>';
+    document.body.appendChild(el);
+    el.addEventListener('click', e => {
+      if (e.target === el || e.target.id === 'crew-close') { el.hidden = true; return; }
+      const h = e.target.closest('[data-hire]'); if (h) { const r = loadCrew(); r.people.push(newRecruit(h.dataset.hire)); saveCrew(r); renderCrew(); }
+      const f = e.target.closest('[data-fire]'); if (f) { const r = loadCrew(); r.people = r.people.filter(p => p.id !== f.dataset.fire); saveCrew(r); renderCrew(); }
+    });
+  }
+  el.hidden = false; renderCrew();
+}
+function renderCrew() {
+  const r = loadCrew(), body = document.querySelector('#crew-sheet .crew-body');
+  const ship = { parts: state.parts.map(p => ({ t: p.t, alive: true })) }, aboard = assignCrew(ship, r);
+  const card = p => {
+    const on = Object.values(aboard).some(a => a.id === p.id), post = ROLE_POST[p.role];
+    const hasPost = state.parts.some(q => q.t === post);
+    return '<div class="crew-card' + (on ? ' on' : '') + '"><div class="crew-top"><b>' + p.name + '</b><span class="role">' + p.role + '</span></div>' +
+      '<div class="crew-skill"><i style="width:' + p.skill * 10 + '%"></i><span>skill ' + p.skill.toFixed(1) + '</span></div>' +
+      '<div class="crew-meta">' + p.fights + (p.fights === 1 ? ' fight · ' : ' fights · ') + p.wins + (p.wins === 1 ? ' win' : ' wins') + ' · since ' + p.joined + '</div>' +
+      (p.traits.length ? '<div class="crew-traits">' + p.traits.map(t => '<span title="' + TRAITS[t].d + '">' + TRAITS[t].n + '</span>').join('') + '</div>' : '') +
+      '<div class="crew-meta">' + (on ? 'Aboard: ' + (p.role === 'pilot' ? 'bridge' : p.role === 'gunner' ? 'gunnery post' : 'engineering post') : hasPost ? 'Reserve (a better ' + p.role + ' has the seat)' : 'Ashore: your ship has no ' + (p.role === 'gunner' ? 'gunnery post' : p.role === 'engineer' ? 'engineering post' : 'bridge')) + '</div>' +
+      (!on ? '<button class="btn small" data-fire="' + p.id + '" type="button">Dismiss</button>' : '') + '</div>';
+  };
+  const alive = r.people.filter(p => p.alive);
+  body.innerHTML = '<p class="crew-note">The best person for each station flies with you. Skill grows with every fight survived. If their station is destroyed they can die, and armour around the station improves their odds. The dead don\'t come back.</p>' +
+    ['pilot', 'gunner', 'engineer'].map(role => '<h4>' + cap(role) + 's</h4><div class="crew-grid">' + (alive.filter(p => p.role === role).sort((a, b) => b.skill - a.skill).map(card).join('') || '<div class="crew-meta">None. Hire one.</div>') + '</div>').join('') +
+    '<h4>Memorial</h4>' + (r.memorial.length ? '<table class="memorial">' + r.memorial.map(m => '<tr><td><b>' + m.name + '</b></td><td>' + m.role + ', skill ' + m.skill.toFixed(1) + '</td><td>' + m.fights + (m.fights === 1 ? ' fight, ' : ' fights, ') + m.wins + (m.wins === 1 ? ' win' : ' wins') + '</td><td>killed vs ' + m.vs + ', ' + m.died + '</td></tr>').join('') + '</table>' : '<div class="crew-meta">No one has died yet.</div>');
+}
+function openLaunch() {
+  if (matchMedia('(pointer: coarse)').matches) goLandscape();
+  const s = analyse();
+  if (s.errors) { setMsg('<strong>Not spaceworthy yet.</strong> Fix the ' + s.errors + ' problem' + (s.errors > 1 ? 's' : '') + ' in Details before launching.'); if (window.innerWidth < 1024) openDetails(true); return; }
+  if (!s.dps) setMsg('<strong>Heads up:</strong> this design has no weapons. You can still launch.');
+  dEl('d-pick-list').innerHTML = Object.entries(OPPONENTS).map(([k, o]) => '<button type="button" class="opp" data-opp="' + k + '"><b>' + o.n + '</b><span>' + o.d + '</span></button>').join('');
+  dEl('duel').hidden = false;
+  if (!D) { D = { me: buildShip({ parts: state.parts }, 'You', 0), them: null, ships: [], cam: { x: 0, y: 0, ppt: 14, mode: 'both' }, shots: [], parts: [], clock: 0, frames: [], log: [] }; D.them = D.me; D.ships = []; }
+  dEl('d-pick').hidden = false;
+}

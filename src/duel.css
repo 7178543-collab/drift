@@ -1,0 +1,159 @@
+/* ---------- Launch button + duel screen ---------- */
+.btn.launch { background: #e8923a; border-color: #e8923a; color: #1a0e04; font-weight: 700; font-family: 'Chakra Petch', var(--sans); letter-spacing: 0.08em; text-transform: uppercase; }
+[hidden] { display: none !important; }
+.duel { position: fixed; inset: 0; z-index: 30; background: #04060a; color: #d6dbe3; font-family: var(--sans); }
+.duel canvas#space { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+.duel .btn { background: rgba(13,17,24,0.88); border-color: #1f2630; border-radius: 4px; min-height: 44px; }
+.duel .seg { border-color: #1f2630; border-radius: 4px; align-items: center; background: rgba(13,17,24,0.88); }
+.duel .seg button { background: rgba(13,17,24,0.88); min-height: 44px; }
+.duel .seg button[aria-pressed="true"] { background: #e8923a; color: #1a0e04; }
+.hud-top { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: linear-gradient(#04060a, rgba(4,6,10,0)); pointer-events: none; }
+.hud-top > * { pointer-events: auto; }
+.d-title { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+.d-title b { font-family: 'Chakra Petch', var(--sans); font-size: 16px; letter-spacing: 0.06em; color: #e8923a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.d-title span { font-family: var(--mono); font-size: 12px; color: #8a93a3; }
+.hud-cards { position: absolute; top: 62px; left: 10px; right: 10px; display: flex; justify-content: space-between; gap: 8px; pointer-events: none; }
+.card { width: 210px; max-width: 48%; background: rgba(8,11,16,0.86); border: 1px solid #1f2630; border-radius: 4px; padding: 8px 10px; display: flex; flex-direction: column; gap: 5px; }
+.card h3 { margin: 0; font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em; color: #8a93a3; font-weight: 600; }
+.card.me h3 { color: #e8923a; } .card.them h3 { color: #ff5a4a; }
+.mbar { display: grid; grid-template-columns: 48px 1fr; align-items: center; gap: 6px; font-size: 11px; color: #8a93a3; }
+.mbar .tr { position: relative; height: 14px; background: #10141b; border: 1px solid #1f2630; border-radius: 2px; overflow: hidden; }
+.mbar i { position: absolute; inset: 0 auto 0 0; background: #5a6474; }
+.mbar b { position: absolute; inset: 0; text-align: center; font: 600 10px/14px var(--mono); color: #e6e9ee; text-shadow: 0 1px 2px #000; }
+.mbar.hull i { background: #b9c2cf; } .mbar.shield i { background: #2aa894; } .mbar.power i { background: #e8b03a; } .mbar.intel i { background: #3f9bd1; }
+.card .note { font-family: var(--mono); font-size: 11px; color: #8a93a3; }
+.card .warn { font-size: 11px; color: #ffcf5a; }
+.d-log { position: absolute; left: 10px; bottom: 112px; max-width: min(520px, calc(100% - 20px)); margin: 0; padding: 0; list-style: none; font-size: 12px; pointer-events: none; display: flex; flex-direction: column; gap: 2px; }
+.d-log li { background: rgba(8,11,16,0.78); padding: 3px 8px; border-left: 2px solid #3a4250; border-radius: 0 3px 3px 0; }
+.d-log li span { font-family: var(--mono); color: #6b7483; margin-right: 4px; }
+.d-log li.good { border-left-color: #e8923a; } .d-log li.bad { border-left-color: #ff5a4a; color: #ffb0a6; } .d-log li.sys { border-left-color: #3f9bd1; }
+.hud-bottom, .d-replay { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 6px; padding: 10px; flex-wrap: wrap; background: linear-gradient(rgba(4,6,10,0), #04060a 40%); }
+.zoomlabel { font-family: var(--mono); font-size: 12px; min-width: 44px; text-align: center; color: #e8923a; }
+.btn.danger[aria-pressed="true"] { background: #ff5a4a; color: #1a0605; border-color: #ff5a4a; }
+.btn[aria-pressed="true"] { border-color: #e8923a; color: #e8923a; }
+.d-sheet { position: absolute; right: 10px; bottom: 70px; width: min(340px, calc(100% - 20px)); background: #0b0f15; border: 1px solid #2a3340; border-radius: 6px; padding: 12px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 10px 40px rgba(0,0,0,0.6); }
+.d-sheet h3 { margin: 0; font-family: 'Chakra Petch', var(--sans); font-size: 15px; letter-spacing: 0.06em; color: #e8923a; display: flex; justify-content: space-between; align-items: center; }
+.d-sheet label { font-size: 11px; color: #8a93a3; letter-spacing: 0.08em; text-transform: uppercase; }
+.d-sheet .seg { display: flex; } .d-sheet .seg button { flex: 1; padding: 0 6px; font-size: 13px; }
+.d-sheet p { margin: 0; font-size: 12px; color: #8a93a3; }
+.d-modal { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(2,3,6,0.72); padding: 16px; }
+.d-box { width: min(460px, 100%); max-height: 100%; overflow: auto; background: #0b0f15; border: 1px solid #2a3340; border-radius: 6px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+.d-box h2 { margin: 0; font-family: 'Chakra Petch', var(--sans); font-size: 26px; letter-spacing: 0.08em; text-transform: uppercase; color: #e8923a; }
+.d-box h2.lost { color: #ff5a4a; } .d-box h2.draw, .d-box h2.fled { color: #b9c2cf; }
+.d-box p { margin: 0; font-size: 14px; color: #b9c2cf; }
+.d-box .killer { color: #ffb0a6; font-size: 13px; border-left: 2px solid #ff5a4a; padding-left: 8px; }
+.d-box table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.d-box td { padding: 6px 0; border-bottom: 1px solid #1f2630; } .d-box td:last-child { text-align: right; font-family: var(--mono); }
+.d-box .row .btn { flex: 1; }
+.d-box .btn.go { background: #e8923a; color: #1a0e04; border-color: #e8923a; font-weight: 700; }
+.opp { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 10px 12px; min-height: 56px; background: #10141b; border: 1px solid #1f2630; border-radius: 4px; }
+.opp:hover { border-color: #e8923a; } .opp b { font-family: 'Chakra Petch', var(--sans); font-size: 16px; letter-spacing: 0.05em; } .opp span { font-size: 13px; color: #8a93a3; }
+.d-replay input[type=range] { flex: 1 1 200px; accent-color: #e8923a; min-height: 44px; }
+.d-replay canvas { flex: 1 1 100%; order: 5; height: 40px; width: 100%; }
+.d-replay .legend { flex: 1 1 100%; order: 6; font-size: 11px; color: #8a93a3; font-family: var(--mono); }
+@media (max-width: 640px) {
+  .hud-cards { top: 58px; } .card { padding: 6px 8px; } .card .note { display: none; }
+  .mbar { grid-template-columns: 40px 1fr; }
+  .d-log { bottom: 120px; font-size: 11px; } .d-log li:nth-last-child(n+4) { display: none; }
+  .hud-bottom .btn { padding: 0 9px; font-size: 13px; }
+  #d-speed button { min-width: 34px; padding: 0 5px; font-size: 13px; }
+  .hud-top #d-back { padding: 0 9px; font-size: 13px; }
+  .d-title b { font-size: 14px; }
+  .btn.launch { padding: 0 10px; font-size: 13px; }
+}
+
+/* flight controls */
+.flypad { position: absolute; left: 0; right: 0; bottom: 112px; display: flex; justify-content: space-between; align-items: flex-end; padding: 0 14px; pointer-events: none; }
+.flypad > * { pointer-events: auto; }
+.stick { width: 132px; height: 132px; border-radius: 50%; border: 2px solid rgba(232,146,58,0.45); background: rgba(13,17,24,0.55); position: relative; touch-action: none; display: none; }
+.stick i { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px; border-radius: 50%; background: rgba(232,146,58,0.85); box-shadow: 0 0 0 2px #1a0e04 inset; }
+.flybtns { display: flex; flex-direction: column; gap: 10px; align-items: flex-end; margin-left: auto; }
+.duel .btn.fire, .duel .btn.boost { min-width: 120px; min-height: 56px; font-family: 'Chakra Petch', var(--sans); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; touch-action: none; user-select: none; -webkit-user-select: none; }
+.duel .btn.fire { border-color: #ff6a2b; color: #ff9a5c; }
+.duel .btn.fire.ready { background: #ff6a2b; color: #1a0605; }
+.duel .btn.boost[aria-pressed="true"] { background: #e8b03a; color: #1a0e04; border-color: #e8b03a; }
+.keyhint { flex: 1 1 100%; font-size: 11px; color: #6b7483; font-family: var(--mono); }
+@media (pointer: coarse), (max-width: 760px) {
+  .stick { display: block; }
+  .keyhint { display: none; }
+  .hud-bottom { top: 150px; bottom: auto; background: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 6px 10px; }
+  .hud-bottom::-webkit-scrollbar { display: none; }
+  .hud-bottom > * { flex: 0 0 auto; }
+  .flypad { bottom: 14px; }
+  .d-log { bottom: 170px; }
+}
+
+/* ---------- weapons HUD ---------- */
+.mbar.lock i { background: #ff5a4a; }
+.card .tgt { color: #ffcf8a; }
+.flyrow { display: flex; gap: 8px; }
+.duel .btn.lockbtn { min-width: 88px; min-height: 48px; font-family: 'Chakra Petch', var(--sans); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.duel .btn.lockbtn[aria-pressed="true"] { background: #ff5a4a; color: #1a0605; border-color: #ff5a4a; }
+.duel .btn.boost { min-width: 88px; min-height: 48px; }
+.duel .btn.fire { min-width: 184px; min-height: 64px; font-size: 18px; }
+.bombst { font: 600 11px var(--mono); color: #8a93a3; background: rgba(8,11,16,0.8); border: 1px solid #1f2630; border-radius: 3px; padding: 4px 8px; }
+.bombst.ready { color: #ffd27a; border-color: #8a6a2a; }
+.rotate { display: none; }
+#d-full { min-width: 44px; padding: 0 10px; font-size: 16px; }
+
+/* ---------- phone: landscape, full screen ---------- */
+@media (pointer: coarse) and (orientation: portrait) {
+  .rotate { display: flex; position: absolute; inset: 0; z-index: 60; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: #04060a; text-align: center; padding: 24px; }
+  .rotate b { font-family: 'Chakra Petch', var(--sans); font-size: 22px; letter-spacing: 0.08em; text-transform: uppercase; color: #e8923a; }
+  .rotate span { color: #8a93a3; font-size: 14px; }
+  .rotate::before { content: ''; width: 54px; height: 90px; border: 3px solid #e8923a; border-radius: 10px; animation: drift-rot 1.6s ease-in-out infinite; margin-bottom: 12px; }
+}
+@keyframes drift-rot { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+@media (orientation: landscape) and (max-height: 540px) {
+  .hud-top { padding: 4px 8px; gap: 6px; }
+  .duel .btn, .duel .seg button { min-height: 36px; font-size: 13px; }
+  #d-speed button { min-width: 32px; padding: 0 6px; }
+  .d-title b { font-size: 14px; } .d-title span { font-size: 11px; }
+  .hud-cards { top: 44px; left: 8px; right: 8px; }
+  .card { width: 176px; padding: 5px 8px; gap: 3px; }
+  .card h3 { font-size: 10px; }
+  .card .note { display: block; font-size: 10px; }
+  .mbar { grid-template-columns: 38px 1fr; font-size: 10px; } .mbar .tr { height: 11px; } .mbar b { font-size: 9px; line-height: 11px; }
+  .d-log { left: 50%; transform: translateX(-50%); top: 48px; bottom: auto; width: min(360px, calc(100% - 400px)); font-size: 11px; }
+  .d-log li:nth-last-child(n+3) { display: none; }
+  .hud-bottom { top: auto; bottom: 6px; left: 150px; right: 220px; width: auto; background: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 0 4px; justify-content: flex-start; }
+  .hud-bottom::-webkit-scrollbar { display: none; }
+  .hud-bottom > * { flex: 0 0 auto; }
+  .keyhint { display: none; }
+  .flypad { bottom: 8px; padding: 0 10px; }
+  .stick { display: block; width: 124px; height: 124px; }
+  .stick i { width: 48px; height: 48px; margin: -24px 0 0 -24px; }
+  .flybtns { gap: 6px; }
+  .duel .btn.fire { min-width: 176px; min-height: 58px; }
+  .duel .btn.lockbtn, .duel .btn.boost { min-height: 42px; min-width: 84px; }
+  .d-sheet { bottom: 60px; max-height: calc(100% - 70px); overflow: auto; }
+}
+
+/* ---------- crew roster ---------- */
+.crew-sheet { position: fixed; inset: 0; z-index: 80; background: rgba(2,4,8,0.7); display: flex; align-items: center; justify-content: center; padding: 12px; }
+.crew-sheet[hidden] { display: none; }
+.crew-panel { background: #0d1118; border: 1px solid #2a3340; border-radius: 6px; width: min(860px, 100%); max-height: 100%; display: flex; flex-direction: column; color: #d8dee8; }
+.crew-head { display: flex; gap: 6px; align-items: center; padding: 10px 12px; border-bottom: 1px solid #1f2630; flex-wrap: wrap; }
+.crew-head b { font-family: 'Chakra Petch', var(--sans); font-size: 18px; letter-spacing: 0.1em; text-transform: uppercase; color: #e8923a; }
+.crew-head .spacer { flex: 1; }
+.crew-body { overflow: auto; padding: 10px 12px 14px; }
+.crew-body h4 { margin: 12px 0 6px; font-family: 'Chakra Petch', var(--sans); text-transform: uppercase; letter-spacing: 0.08em; font-size: 12px; color: #8a93a3; }
+.crew-note { margin: 0; font-size: 13px; color: #8a93a3; }
+.crew-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.crew-card { border: 1px solid #1f2630; border-radius: 4px; padding: 8px; display: flex; flex-direction: column; gap: 5px; background: #0a0e14; }
+.crew-card.on { border-color: #e8923a; }
+.crew-top { display: flex; justify-content: space-between; gap: 6px; } .crew-top .role { font: 600 11px var(--mono); color: #8a93a3; text-transform: uppercase; }
+.crew-skill { position: relative; height: 14px; background: #151b24; border-radius: 2px; overflow: hidden; }
+.crew-skill i { position: absolute; inset: 0 auto 0 0; background: #3a8fd0; } .crew-skill span { position: relative; font: 600 10px var(--mono); padding-left: 6px; line-height: 14px; }
+.crew-meta { font-size: 11px; color: #8a93a3; }
+.crew-traits { display: flex; flex-wrap: wrap; gap: 4px; } .crew-traits span { font: 600 10px var(--mono); border: 1px solid #3a4452; border-radius: 3px; padding: 1px 5px; color: #ffcf8a; }
+.btn.small { min-height: 28px; font-size: 12px; align-self: flex-start; }
+.memorial { width: 100%; border-collapse: collapse; font-size: 12px; } .memorial td { border-top: 1px solid #1f2630; padding: 5px 6px; color: #aab2c0; }
+
+.duel .btn.grp { min-width: 74px; font-variant-numeric: tabular-nums; }
+.duel .btn.grp.ready { border-color: #ffb547; color: #ffb547; }
+.duel .btn.grp.auto { border-color: #5fd39a; color: #5fd39a; border-style: dashed; }
+.duel .btn#d-brake[aria-pressed="true"] { background: #6ab0ff; color: #04101c; border-color: #6ab0ff; }
+
+.duel .grprow:empty { display: none; }
+.duel .grprow .btn.grp { min-width: 0; flex: 1; }

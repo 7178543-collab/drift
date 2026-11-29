@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+"""Splice src/duel.{js,html,css} into index.html (the single-file playable build).
+
+index.html holds the shipyard; the combat screen lives in src/ and is pasted into
+three marked regions. Run from anywhere:  python3 tools/build.py
+"""
+import os, re, subprocess, sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+p = lambda *a: os.path.join(ROOT, *a)
+
+h = open(p('index.html'), encoding='utf-8').read()
+js = open(p('src', 'duel.js'), encoding='utf-8').read()
+dh = open(p('src', 'duel.html'), encoding='utf-8').read()
+css = open(p('src', 'duel.css'), encoding='utf-8').read()
+
+# JS: from the DUEL marker to the end of that <script>
+s = h.index('// ======================= DUEL'); e = h.index('</script>', s)
+h = h[:s] + js.rstrip() + '\n' + h[e:]
+# HTML: the <section class="duel"> block
+s = h.index('<section class="duel"'); e = h.index('</section>', s) + len('</section>')
+h = h[:s] + dh.strip() + h[e:]
+# CSS: from the duel marker to </style>
+s = h.index('/* ---------- Launch button + duel screen ---------- */'); e = h.index('</style>', s)
+h = h[:s] + css.rstrip() + '\n' + h[e:]
+
+open(p('index.html'), 'w', encoding='utf-8').write(h)
+
+# syntax-check every inline script
+bad = 0
+for i, m in enumerate(re.findall(r'<script>(.*?)</script>', h, re.S)):
+    tmp = f'/tmp/drift_check_{i}.js'
+    open(tmp, 'w').write(m)
+    r = subprocess.run(['node', '--check', tmp], capture_output=True, text=True)
+    if r.returncode:
+        bad += 1; print(r.stderr)
+print('built index.html,', 'scripts OK' if not bad else f'{bad} script(s) FAILED')
+sys.exit(1 if bad else 0)

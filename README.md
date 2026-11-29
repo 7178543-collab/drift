@@ -1,1 +1,18 @@
-# drift
+# DRIFT
+
+A browser space MMO in 2D pixel art, built around player-designed ships with secret layouts. It runs on PC and phone (landscape).
+
+**Play:** download `index.html` and open it in any browser. The whole game is one file and works offline.
+
+| Folder | What's in it |
+| --- | --- |
+| `index.html` | The playable build: the shipyard plus the combat screen spliced in |
+| `src/` | Combat screen source: `duel.js` (flight, weapons, crew, AI), `duel.html`, `duel.css` |
+| `tools/build.py` | Splices `src/` into `index.html` and syntax-checks it |
+| `tests/` | Playwright tests (PC and phone) and the AI-vs-AI balance runner |
+| `chatgpt/` | ChatGPT's modules and creative work |
+| `docs/` | The brief, art samples, overview |
+
+Team rules, file ownership and branches are in **AGENTS.md**. Handoffs between collaborators go in **HANDOFF.md**.
+
+Design doc and status report: https://claude.ai/artifact/SL8wizRyR5xQT7ibtd3T93 and https://claude.ai/artifact/W9C5oBT2Hbw4kB4bHh28yF (Taylor's links).

@@ -1,0 +1,106 @@
+<section class="duel" id="duel" aria-label="Duel" hidden>
+  <canvas id="space" aria-label="Space. Tap the enemy to lock on, tap a spot to drop a bomb, drag to pan, pinch or scroll to zoom."></canvas>
+  <div class="rotate" id="d-rotate"><b>Turn your phone sideways</b><span>DRIFT flies in landscape.</span></div>
+  <div class="hud-top">
+    <button class="btn" id="d-back" type="button">Shipyard</button>
+    <div class="d-title"><b id="d-title">Duel</b><span id="d-tick">T 0</span></div>
+    <span class="spacer"></span>
+    <button class="btn" id="d-full" type="button" aria-label="Full screen">⛶</button>
+    <div class="seg" id="d-speed" role="group" aria-label="Sim speed">
+      <button type="button" data-s="0" aria-label="Pause"><svg width="12" height="14" viewBox="0 0 12 14" aria-hidden="true"><rect x="1" y="1" width="3" height="12" fill="currentColor"></rect><rect x="8" y="1" width="3" height="12" fill="currentColor"></rect></svg></button><button type="button" data-s="1">1×</button><button type="button" data-s="2">2×</button><button type="button" data-s="4">4×</button>
+    </div>
+  </div>
+  <div class="hud-cards">
+    <div class="card me">
+      <h3>YOU</h3>
+      <div class="mbar hull" id="d-hull">Hull<div class="tr"><i></i><b></b></div></div>
+      <div class="mbar shield" id="d-shield">Shield<div class="tr"><i></i><b></b></div></div>
+      <div class="mbar power" id="d-power">Battery<div class="tr"><i></i><b></b></div></div>
+      <div class="note" id="d-crew"></div>
+      <div class="warn" id="d-starved" hidden></div>
+    </div>
+    <div class="card them">
+      <h3>CONTACT</h3>
+      <div class="mbar shield" id="d-tshield">Shield<div class="tr"><i></i><b></b></div></div>
+      <div class="mbar intel" id="d-intel">Intel<div class="tr"><i></i><b></b></div></div>
+      <div class="mbar lock" id="d-lock">Lock<div class="tr"><i></i><b></b></div></div>
+      <div class="note tgt" id="d-tgt"></div>
+      <div class="note" id="d-dist"></div>
+    </div>
+  </div>
+  <ol class="d-log" id="d-log" aria-live="polite"></ol>
+
+  <div class="hud-bottom" id="d-controls">
+    <div class="seg" role="group" aria-label="Zoom">
+      <button type="button" id="d-zout" aria-label="Zoom out">&minus;</button>
+      <span class="zoomlabel" id="d-zoom">1:1</span>
+      <button type="button" id="d-zin" aria-label="Zoom in">+</button>
+    </div>
+    <button class="btn" id="d-follow" type="button">Follow: both</button>
+    <button class="btn" id="d-xray" type="button" aria-pressed="false">X-ray</button>
+    <button class="btn" id="d-helm" type="button">Pilot: you</button>
+    <button class="btn grp" id="d-g1" type="button" aria-pressed="false">G1</button>
+    <button class="btn grp" id="d-g2" type="button" aria-pressed="false">G2</button>
+    <button class="btn grp" id="d-g3" type="button" aria-pressed="false">G3</button>
+    <button class="btn" id="d-open-orders" type="button">Orders</button>
+    <button class="btn danger" id="d-retreat" type="button" aria-pressed="false">Retreat</button>
+    <span class="keyhint">W thrust · A D turn on the spot · S brake · Q E slide · Shift boost · 1 2 3 fire a group volley · Shift+1 2 3 sets a group to auto (hold the button on a phone) · click the enemy or T to lock (auto guns fire) · Space fires the rail down your nose · click a spot to drop a bomb · right-drag pan · scroll zoom</span>
+  </div>
+
+  <div class="flypad" id="d-flypad">
+    <div class="stick" id="d-stick" role="application" aria-label="Flight stick: drag toward where you want to fly"><i></i></div>
+    <div class="flybtns">
+      <span class="bombst" id="d-bombst" hidden></span>
+      <div class="flyrow grprow" id="d-grprow"></div>
+      <div class="flyrow">
+        <button class="btn lockbtn" id="d-lockbtn" type="button" aria-pressed="false">Lock</button>
+        <button class="btn boost" id="d-brake" type="button" aria-pressed="false">Brake</button>
+        <button class="btn boost" id="d-boost" type="button" aria-pressed="false">Boost</button>
+      </div>
+      <button class="btn fire" id="d-fire" type="button" hidden>Rail</button>
+    </div>
+  </div>
+
+  <div class="d-sheet" id="d-orders" hidden>
+    <h3>Standing orders <button class="btn" id="d-close-orders" type="button">Close</button></h3>
+    <label>Keep range</label>
+    <div class="seg"><button type="button" data-o="range" data-v="close">Close 0.3 km</button><button type="button" data-o="range" data-v="medium">Medium 0.6 km</button><button type="button" data-o="range" data-v="long">Long 1 km</button></div>
+    <label>Flee at hull</label>
+    <div class="seg"><button type="button" data-o="flee" data-v="0">Never</button><button type="button" data-o="flee" data-v="0.25">25%</button><button type="button" data-o="flee" data-v="0.5">50%</button></div>
+    <label>Target priority</label>
+    <div class="seg"><button type="button" data-o="priority" data-v="any">Any</button><button type="button" data-o="priority" data-v="weap">Guns</button><button type="button" data-o="priority" data-v="prop">Drives</button><button type="button" data-o="priority" data-v="power">Power</button></div>
+    <p>Priority only works on parts you have found. Shots still hit whatever armour is in the way first.</p>
+  </div>
+
+  <div class="d-replay" id="d-replay" hidden>
+    <button class="btn" id="d-rplay" type="button">Pause</button>
+    <input type="range" id="d-rslider" min="0" max="1" value="0" aria-label="Replay position">
+    <span class="zoomlabel" id="d-rtick">T 0</span>
+    <button class="btn" id="d-rexit" type="button">Done</button>
+    <canvas id="d-rchart" aria-label="Tiles lost per tick"></canvas>
+    <div class="legend">Tiles lost per tick · orange up: theirs · red down: yours · X-ray shows what you knew</div>
+  </div>
+
+  <div class="d-modal" id="d-pick" hidden>
+    <div class="d-box">
+      <h2>Battle sim</h2>
+      <p>Pick an opponent. Their layout stays hidden until hits, gunfire and scans reveal it.</p>
+      <div id="d-pick-list" style="display: flex; flex-direction: column; gap: 6px"></div>
+      <button class="btn" id="d-pick-cancel" type="button">Back to shipyard</button>
+    </div>
+  </div>
+
+  <div class="d-modal" id="d-result" hidden>
+    <div class="d-box">
+      <h2 id="d-res-title">Victory</h2>
+      <p id="d-res-why"></p>
+      <p class="killer" id="d-res-killer" hidden></p>
+      <table id="d-res-stats"></table>
+      <div class="row">
+        <button class="btn go" id="d-res-replay" type="button">Watch replay</button>
+        <button class="btn" id="d-res-again" type="button">Rematch</button>
+        <button class="btn" id="d-res-yard" type="button">Edit ship</button>
+      </div>
+    </div>
+  </div>
+</section>
