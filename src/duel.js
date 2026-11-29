@@ -81,8 +81,12 @@ const WEAPON = {
 };
 const WEAPON_ORDER = ['hgun', 'missile', 'lgun']; // group weapons: need a lock; fire in volleys, then reload (each shot hits for `every` ticks' worth)
 const ACT_LOCK = 0.5; // seconds between your trigger presses (a whole volley is one press)
+const AIM_GAIN = 2.5; // the aim circle moves this much faster than your thumb
 const volleyCost = wt => PARTS[wt].fire * (WEAPON[wt].every || 1);
 const BOMB = { speed: 90, blast: 4.5, dmg: 70 };
+// How far your sensors can hold a lock (tiles). Every gun reaches further than any lock: past lock range you aim by hand.
+const LOCK_RANGE = { cockpit: 60, sensors: 90, firectl: 110, scanner: 130 };
+const SHOT_SPEED = { turret: 140, missile: 60 };   // tiles/s: an aimed round takes time to arrive, so lead the target
 const RAIL_GIMBAL = 0.05; // max rail gimbal (~3°) with a gunner; the pilot alone gets half
 const gimbal = sh => { const s = crewSkill(sh, 'gunner'); return RAIL_GIMBAL * (s ? 0.5 + 0.06 * s : 0.5); };
 const VISIBLE_OUTSIDE = new Set(['drive', 'rcs', 'solar', 'lgun', 'missile', 'hgun', 'spinal', 'bomb']);
@@ -158,8 +162,8 @@ function shipStats(sh) {
   sh.parts.forEach(p => {
     if (!p.alive) return; const d = PARTS[p.t];
     s.mass += d.m + d.w * d.h * HULL_MASS_PER_SLOT; s.tiles += d.w * d.h; s.hp += p.hp;
-    if (p.t === 'tank') s.tanks++; if (p.t === 'scanner') s.scanner = true; if (p.t === 'drones') s.drones = (s.drones || 0) + 1;
-    if (HELM.isHelm(p.t)) { s.store += HELM.count(p, 'batt') * HELM.MODS.batt.store + (sh.isPod ? 12 : 0); if (HELM.count(p, 'sensors')) s.scanner = true; s.firectl = HELM.count(p, 'firectl') > 0; s.gyros = HELM.count(p, 'gyro'); s.podF = HELM.count(p, 'podrcs') * HELM.MODS.podrcs.f; }
+    if (p.t === 'tank') s.tanks++; if (p.t === 'scanner') { s.scanner = true; s.scanPart = true; } if (p.t === 'drones') s.drones = (s.drones || 0) + 1;
+    if (HELM.isHelm(p.t)) { s.helmSensors = HELM.count(p, 'sensors') > 0; s.store += HELM.count(p, 'batt') * HELM.MODS.batt.store + (sh.isPod ? 12 : 0); if (HELM.count(p, 'sensors')) s.scanner = true; s.firectl = HELM.count(p, 'firectl') > 0; s.gyros = HELM.count(p, 'gyro'); s.podF = HELM.count(p, 'podrcs') * HELM.MODS.podrcs.f; }
     s.store += d.store || 0; s.shieldMax += d.shield || 0; if (d.shield) s.emitters++; s.idle += d.idle || 0; s.dps += d.dps || 0;
     if (p.t === 'spinal') s.spinalDps += d.dps;
     if (WEAPON[p.t]) s.range = Math.max(s.range, WEAPON[p.t].range);
@@ -169,6 +173,7 @@ function shipStats(sh) {
   s.fm = flightModel(sh);
   sh.parts.forEach(p => { if (!p.alive) return; const d = PARTS[p.t]; if (!d.gen) return; if (d.fuel && !s.tanks) return; s.gen += d.gen; });
   s.gunpost = !!crewSkill(sh, 'gunner'); s.engpost = !!crewSkill(sh, 'engineer');   // a seated gunner / engineer
+  s.lockR = !sh.parts.some(p => p.alive && HELM.isHelm(p.t)) ? 0 : s.scanPart ? LOCK_RANGE.scanner : s.firectl ? LOCK_RANGE.firectl : s.helmSensors ? LOCK_RANGE.sensors : LOCK_RANGE.cockpit;
   if (s.engpost) s.gen = Math.round(s.gen * (1 + 0.02 * crewSkill(sh, 'engineer')));
   return s;
 }
@@ -453,12 +458,12 @@ function fireAll(sh, tg, shotsRec) {
       }
     }
   }
-  if (!(sh.lock >= 1)) { sh.starved = starved; sh.battery = Math.min(st.store, pool); return; }
+  const locked = sh.lock >= 1;
+  if (!locked && pilot) { sh.starved = starved; sh.battery = Math.min(st.store, pool); return; }
   for (const wt of WEAPON_ORDER) {
     const W = WEAPON[wt];
     for (const p of sh.parts) {
       if (!p.alive || p.t !== wt) continue;
-      if (pilot && !sh.auto[p.g]) continue; // you fire this group yourself (unless set to auto)
       if (dd > W.range) continue;
       if (W.kind === 'turret' && Math.abs(rel) > 2.4) continue;
       if (W.every && (p.cd || 0) > 0) continue;
@@ -466,7 +471,8 @@ function fireAll(sh, tg, shotsRec) {
       if (pool < cost) { starved++; continue; }
       pool -= cost;
       if (W.every) p.cd = W.every;
-      changed = shoot(sh, tg, p, wt, dd, tgSpeed, shotsRec) || changed;
+      if (locked) changed = shoot(sh, tg, p, wt, dd, tgSpeed, shotsRec) || changed;
+      else changed = aimedShot(sh, tg, p, aiAim(sh, tg, p), shotsRec) || changed;   // the computer leads the target by eye
     }
   }
   sh.starved = starved;
@@ -488,9 +494,10 @@ function hitChance(sh, tg, wt) {
 function lockTime(sh, tg) { let t = 2.5; t *= lockMul(sh); if (sh.st.scanner) t *= 0.8; if (sh.st.firectl) t *= 0.8; if (tg.parts.some(p => p.alive && p.t === 'jammer')) t *= 2; return t; }
 function updateLock(sh, dt) {
   const tg = other(sh), want = sh === D.me && sh.orders.helm === 'pilot' ? sh.locking : true;
-  const ok = want && !tg.dead && !tg.fled && dist(sh, tg) < 1000, prev = sh.lock || 0;
+  const ok = want && !tg.dead && !tg.fled && dist(sh, tg) <= (sh.st.lockR || 0), prev = sh.lock || 0;
   sh.lock = ok ? Math.min(1, prev + dt / lockTime(sh, tg)) : Math.max(0, prev - dt * 0.8);
   if (sh === D.me && prev < 1 && sh.lock >= 1) log('Target locked. Guns and missiles fire on their own.', 'good');
+  if (sh === D.me && prev >= 1 && sh.lock < 1) log('Lock lost: they are past your ' + Math.round(sh.st.lockR) + '-tile lock range. Hold a group and drag to aim.', 'sys');
 }
 
 function shoot(sh, tg, p, wt, dd, tgSpeed, rec) {
@@ -509,6 +516,34 @@ function shoot(sh, tg, p, wt, dd, tgSpeed, rec) {
   const shot = { wt, from, to, hit, side: sh.side, t0: D.clock, dur: W.kind === 'missile' ? 0.4 + dd * 0.005 : 0.12 + dd * 0.0012, destroyed };
   D.shots.push(shot); rec.push(shot);
   return destroyed.length > 0;
+}
+
+// ---------- aimed group fire (no lock needed) ----------
+// The round flies to the point you picked at its own speed; it hits if the target is there when it arrives.
+function aimedShot(sh, tg, p, aim, rec) {
+  const W = WEAPON[p.t], c = partCentre(p), from = localToWorld(sh, c.x, c.y);
+  p.known = true;
+  let dx = aim.x - from.x, dy = aim.y - from.y; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
+  const reach = Math.min(L, W.range), t = reach / (SHOT_SPEED[W.kind] || 140);
+  const spread = (1.15 - W.acc * gunMul(sh)) * reach * 0.06;                     // gun and gunner wobble, grows with range
+  const end = { x: from.x + dx * reach + (Math.random() - 0.5) * 2 * spread, y: from.y + dy * reach + (Math.random() - 0.5) * 2 * spread };
+  const fut = { x: tg.pos.x + tg.vel.x * t, y: tg.pos.y + tg.vel.y * t };       // where they'll be when it gets there
+  const miss = Math.hypot(end.x - fut.x, end.y - fut.y), R = Math.max(1.5, tg.radius * 0.85);
+  let to = end, hit = false, destroyed = [];
+  if (!tg.dead && !tg.fled && miss < R && Math.random() < Math.min(1, Math.sqrt(tg.st.tiles / W.sig)) * 0.6 + 0.4) {
+    const res = applyHit(sh, tg, PARTS[p.t].dps * DMG * (W.every || 1), W, p.t);
+    to = res.point; hit = res.hull ? 'hull' : 'shield'; destroyed = res.destroyed;
+  }
+  const shot = { wt: p.t, from, to, hit, side: sh.side, t0: D.clock, dur: Math.max(0.12, t), destroyed };
+  D.shots.push(shot); rec.push(shot);
+  return destroyed.length > 0;
+}
+// the computer's aim when it has no lock: lead the target, with an error that a good gunner shrinks
+function aiAim(sh, tg, p) {
+  const c = partCentre(p), from = localToWorld(sh, c.x, c.y), W = WEAPON[p.t];
+  const t = Math.hypot(tg.pos.x - from.x, tg.pos.y - from.y) / (SHOT_SPEED[W.kind] || 140), sk = crewSkill(sh, 'gunner') || 2;
+  const err = tg.radius * (1.6 - 0.1 * sk) + Math.hypot(tg.vel.x, tg.vel.y) * t * 0.25;
+  return { x: tg.pos.x + tg.vel.x * t + (Math.random() - 0.5) * 2 * err, y: tg.pos.y + tg.vel.y * t + (Math.random() - 0.5) * 2 * err };
 }
 
 // ---------- aimed weapons ----------
@@ -645,18 +680,19 @@ function playerBomb(pt) {
 }
 function groupKinds(g) { return [...new Set(D.me.parts.filter(p => p.g === g && WEAPON[p.t]).map(p => PARTS[p.t].n.toLowerCase() + 's'))].join(', '); }
 function setAuto(g) {
-  if (!D || !D.me) return; D.me.auto[g] = !D.me.auto[g];
-  log('Group ' + g + ' (' + groupKinds(g) + ') ' + (D.me.auto[g] ? 'on auto: fires every time it reloads.' : 'back on your trigger.'), 'sys'); renderOrders();
+  if (!D || !D.me) return;
+  log(D.me.orders.helm !== 'pilot' ? 'Autopilot fires group ' + g + ' (' + groupKinds(g) + ') for you.' : 'Group ' + g + ' fires on its own while you hold a lock. Hold the button and drag to aim it by hand.', 'sys'); renderOrders();
 }
 // One press = the whole group fires, staggered a few hundredths apart. Power for the volley comes out of the battery at once.
-function fireGroup(g) {
+function fireGroup(g, aim) {
   if (!D || D.over || D.replay) return;
   const sh = D.me, tg = D.them; if (sh.dead || sh.fled) return;
   if (sh.orders.helm !== 'pilot') { setAuto(g); return; }
+  if (aim) return fireAimed(g, aim);
   const guns = sh.parts.filter(p => p.alive && p.g === g && WEAPON_ORDER.includes(p.t));
   if (!guns.length) return;
   if (D.clock < sh.actT) return;
-  if (!(sh.lock >= 1)) { log(sh.locking ? 'Still locking. Group ' + g + ' needs a lock.' : 'No lock. Tap the enemy (or T) to lock, then fire.', 'sys'); flashGroup(g, 'No lock'); return; }
+  if (!(sh.lock >= 1)) { log('No lock. Hold G' + g + ' and drag the circle to aim, or get within ' + Math.round(sh.st.lockR) + ' tiles and lock.', 'sys'); flashGroup(g, 'Hold to aim'); return; }
   const dx = tg.pos.x - sh.pos.x, dy = tg.pos.y - sh.pos.y, dd = Math.hypot(dx, dy), rel = angNorm(Math.atan2(dy, dx) - sh.head);
   let n = 0, cool = 0, far = 0, arc = 0, poor = 0;
   for (const p of guns) {
@@ -674,6 +710,25 @@ function fireGroup(g) {
   if (poor) log('Power ran short: ' + poor + ' gun' + (poor > 1 ? 's' : '') + ' in group ' + g + ' didn’t fire.', 'bad');
   renderOrders();
 }
+function fireAimed(g, aim) {
+  const sh = D.me, guns = sh.parts.filter(p => p.alive && p.g === g && WEAPON_ORDER.includes(p.t));
+  if (!guns.length || D.clock < sh.actT) return;
+  let n = 0, cool = 0, poor = 0;
+  for (const p of guns) {
+    const W = WEAPON[p.t];
+    if (p.cd > 0) { cool++; continue; }
+    const cost = volleyCost(p.t); if (sh.battery < cost) { poor++; continue; }
+    sh.battery -= cost; p.cd = W.every; p.known = true;
+    D.volley.push({ at: D.clock + n * 0.06, sh, p, aim: { x: aim.x, y: aim.y } });
+    n++;
+  }
+  if (!n) { flashGroup(g, cool ? 'Reloading' : 'No power'); return; }
+  sh.actT = D.clock + ACT_LOCK;
+  const far = guns.filter(p => Math.hypot(aim.x - sh.pos.x, aim.y - sh.pos.y) > WEAPON[p.t].range).length;
+  if (far) log('Aimed past their range: ' + far + ' gun' + (far > 1 ? 's' : '') + ' fall short.', 'sys');
+  if (poor) log('Power ran short: ' + poor + ' gun' + (poor > 1 ? 's' : '') + ' in group ' + g + ' didn’t fire.', 'bad');
+  renderOrders();
+}
 function stepVolley() {
   if (!D.volley || !D.volley.length) return;
   const due = D.volley.filter(v => v.at <= D.clock); if (!due.length) return;
@@ -682,7 +737,7 @@ function stepVolley() {
     const sh = v.sh, tg = other(sh);
     if (!v.p.alive || sh.dead || tg.dead || tg.fled) continue;
     const dd = dist(sh, tg);
-    if (shoot(sh, tg, v.p, v.p.t, dd, Math.hypot(tg.vel.x, tg.vel.y), D.pendingShots)) detachLoose(tg);
+    if (v.aim ? aimedShot(sh, tg, v.p, v.aim, D.pendingShots) : shoot(sh, tg, v.p, v.p.t, dd, Math.hypot(tg.vel.x, tg.vel.y), D.pendingShots)) detachLoose(tg);
   }
 }
 function flashGroup(g, t) { const b = dEl('d-g' + g); if (!b) return; b.dataset.flash = t; setTimeout(() => { delete b.dataset.flash; renderOrders(); }, 700); renderOrders(); }
@@ -1022,7 +1077,23 @@ function draw() {
     const [mx, my] = S(D.me.pos.x, D.me.pos.y);
     c.strokeStyle = 'rgba(232,146,58,0.22)'; c.setLineDash([4, 6]); c.lineWidth = 1;
     c.beginPath(); c.arc(mx, my, D.me.st.range * ppt, 0, Math.PI * 2); c.stroke(); c.setLineDash([]);
+    if (D.me.st.lockR) { // lock range: inside it the computer can hold a lock and the guns fire on their own
+      c.strokeStyle = 'rgba(64,224,200,0.25)'; c.setLineDash([2, 5]);
+      c.beginPath(); c.arc(mx, my, D.me.st.lockR * ppt, 0, Math.PI * 2); c.stroke(); c.setLineDash([]);
+    }
   }
+  if (D.aim && !D.over && !D.replay) { // the aim circle you're dragging from a group button
+    const r = space().getBoundingClientRect(), ax = D.aim.x - r.left, ay = D.aim.y - r.top, wp = screenToWorld(D.aim.x, D.aim.y);
+    const guns = D.me.parts.filter(p => p.alive && p.g === D.aim.g && WEAPON_ORDER.includes(p.t));
+    const reach = guns.length ? Math.max(...guns.map(p => WEAPON[p.t].range)) : 0, inR = Math.hypot(wp.x - D.me.pos.x, wp.y - D.me.pos.y) <= reach;
+    const [mx, my] = S(D.me.pos.x, D.me.pos.y), col = inR ? '#e8923a' : '#7a8494';
+    c.strokeStyle = col; c.lineWidth = 2; c.globalAlpha = 0.9;
+    c.beginPath(); c.arc(ax, ay, 18, 0, Math.PI * 2); c.stroke();
+    c.beginPath(); c.moveTo(ax - 26, ay); c.lineTo(ax - 10, ay); c.moveTo(ax + 10, ay); c.lineTo(ax + 26, ay); c.moveTo(ax, ay - 26); c.lineTo(ax, ay - 10); c.moveTo(ax, ay + 10); c.lineTo(ax, ay + 26); c.stroke();
+    c.setLineDash([3, 6]); c.lineWidth = 1; c.beginPath(); c.moveTo(mx, my); c.lineTo(ax, ay); c.stroke(); c.setLineDash([]);
+    c.fillStyle = col; c.font = '12px system-ui'; c.fillText('G' + D.aim.g + (inR ? '' : ' out of range'), ax + 22, ay - 20); c.globalAlpha = 1;
+  }
+  groupFill();
   // rail sight: nose line plus the ~2° gimbal cone; turns bright when the target sits inside it
   const mySp = D.me.parts.find(p => p.alive && p.t === 'spinal');
   if (mySp && !D.me.dead && !D.replay && D.me.orders.helm === 'pilot') {
@@ -1310,12 +1381,22 @@ function renderOrders() {
     const n = D.me.parts.filter(p => p.alive && p.g === g && WEAPON[p.t]).length, b = dEl('d-g' + g);
     b.hidden = !D.me.parts.some(p => p.g === g && WEAPON[p.t]);
     const gs = D.me.parts.filter(p => p.alive && p.g === g && WEAPON_ORDER.includes(p.t)), cd = gs.length ? Math.min(...gs.map(p => p.cd || 0)) : 0;
-    const auto = D.me.auto[g] || o.helm !== 'pilot';
+    const auto = o.helm !== 'pilot' || D.me.lock >= 1;   // locked on, your groups fire on their own
     b.textContent = b.dataset.flash || ('G' + g + ' ×' + n + (auto ? ' auto' : cd > 0 ? ' ' + cd : ''));
-    b.classList.toggle('ready', !auto && !cd && n > 0 && D.me.lock >= 1); b.classList.toggle('auto', auto); b.setAttribute('aria-pressed', auto);
+    b.classList.toggle('ready', !cd && n > 0); b.classList.toggle('auto', auto); b.setAttribute('aria-pressed', auto);
   }
   dEl('d-xray').setAttribute('aria-pressed', D.xray);
   dEl('d-follow').textContent = { both: 'Follow: both', me: 'Follow: you', free: 'Follow: off' }[D.cam.mode];
+}
+// each group button fills left to right as its guns reload
+function groupFill() {
+  if (!D || !D.me) return;
+  for (const g of [1, 2, 3]) {
+    const b = dEl('d-g' + g); if (!b || b.hidden) continue;
+    const gs = D.me.parts.filter(p => p.alive && p.g === g && WEAPON_ORDER.includes(p.t));
+    const f = gs.length ? gs.reduce((a, p) => a + 1 - Math.min(1, (p.cd || 0) / WEAPON[p.t].every), 0) / gs.length : 0;
+    b.style.setProperty('--fill', Math.round(f * 100) + '%');
+  }
 }
 function setSpeed(s) { D.speed = s; document.querySelectorAll('#d-speed button').forEach(b => b.setAttribute('aria-pressed', Number(b.dataset.s) === s)); }
 
@@ -1406,11 +1487,32 @@ function initDuelInput() {
   dEl('d-xray').addEventListener('click', () => { D.xray = !D.xray; renderOrders(); });
   dEl('d-helm').addEventListener('click', () => { const o = D.me.orders; o.helm = o.helm === 'pilot' ? 'auto' : 'pilot'; renderOrders(); renderHud(); });
   if (matchMedia('(pointer: coarse)').matches) [1, 2, 3].forEach(g => dEl('d-grprow').appendChild(dEl('d-g' + g))); // phone: groups sit by the thumb
-  [1, 2, 3].forEach(g => { // tap fires a volley; hold half a second to switch the group to auto
-    const b = dEl('d-g' + g); let t = null, longp = false;
-    b.addEventListener('pointerdown', e => { longp = false; t = setTimeout(() => { longp = true; setAuto(g); }, 450); });
-    ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => b.addEventListener(ev, () => clearTimeout(t)));
-    b.addEventListener('click', e => { if (longp) { longp = false; return; } fireGroup(g); });
+  // Group buttons, Farside style: tap = fire at your lock; hold and drag = a circle you steer onto the spot, release fires there.
+  [1, 2, 3].forEach(g => {
+    const b = dEl('d-g' + g);
+    b.addEventListener('pointerdown', e => {
+      if (!D || D.over || D.replay || D.me.orders.helm !== 'pilot') return;
+      e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (_) {}
+      const start = worldToScreen(D.them.pos), r = space().getBoundingClientRect();
+      D.aim = { g, id: e.pointerId, t0: performance.now(), px: e.clientX, py: e.clientY, moved: 0,
+        x: clamp(start.x, r.left + 20, r.right - 20), y: clamp(start.y, r.top + 20, r.bottom - 20) };
+    });
+    b.addEventListener('pointermove', e => {
+      const a = D && D.aim; if (!a || a.id !== e.pointerId) return;
+      const dx = e.clientX - a.px, dy = e.clientY - a.py, r = space().getBoundingClientRect();
+      a.px = e.clientX; a.py = e.clientY; a.moved += Math.abs(dx) + Math.abs(dy);
+      a.x = clamp(a.x + dx * AIM_GAIN, r.left, r.right); a.y = clamp(a.y + dy * AIM_GAIN, r.top, r.bottom);
+    });
+    const end = (e, cancel) => {
+      const a = D && D.aim; if (!a || a.id !== e.pointerId) return;
+      D.aim = null;
+      if (cancel) return;
+      const tap = a.moved < 8 && performance.now() - a.t0 < 250;
+      if (tap) fireGroup(g); else fireGroup(g, screenToWorld(a.x, a.y));
+    };
+    b.addEventListener('pointerup', e => end(e, false));
+    b.addEventListener('pointercancel', e => end(e, true));
+    b.addEventListener('click', e => { if (e.detail === 0) fireGroup(g); });   // keyboard / screen reader activation
     b.addEventListener('contextmenu', e => { e.preventDefault(); });
   });
   dEl('d-fire').addEventListener('pointerdown', e => { e.preventDefault(); pilotFire(); });

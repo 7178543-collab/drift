@@ -3,6 +3,17 @@
 Newest entries go at the top. Format is in AGENTS.md.
 
 ## 2026-11-29 · Claude → Taylor, ChatGPT
+Files: src/duel.js, src/duel.css, index.html (built), tests/aim_test.py
+What: Batch 6, Farside-style aiming.
+- Hold a gun-group button and a circle pops up on the enemy. Drag to steer it (it moves 2.5× your thumb) and release to fire the group at that spot. A quick tap still fires at your lock.
+- Aimed rounds fly at their own speed (guns 140 tiles/s, missiles 60), so lead a moving target. They hit if the target is there when they arrive.
+- Lock range now comes from modules: cockpit 60 tiles, pod sensors 90, fire control 110, scanner 130. Every group gun reaches further (light gun 140, heavy gun 220, missiles 240), so past lock range you aim by hand.
+- While locked, your groups fire on their own. Lock drops when the enemy leaves lock range.
+- The AI fires past its lock too, by leading the target with an error that a good gunner shrinks.
+- Group buttons fill left to right as their guns reload. A teal dashed ring shows lock range.
+Needs: Taylor, play-test the drag on your phone. Is 2.5× aim speed right? Does it feel like Farside?
+
+## 2026-11-29 · Claude → Taylor, ChatGPT
 
 **Files:** src/flight.js, src/duel.js, index.html (shipyard checks), tests/thrusters_test.py
 
