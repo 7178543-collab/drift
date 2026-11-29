@@ -417,8 +417,8 @@ function combatTick() {
   if (!D.over) {
     if (me.isPod) {   // only the pod is left: fly it home to the station, or don't make it
       if (me.dead) endDuel('lost', 'Your escape pod was destroyed. All hands lost.');
-      else if (Math.hypot(me.pos.x - D.home.x, me.pos.y - D.home.y) < HOME_R) { D.podSafe = true; endDuel('lost', 'Your ship is lost, but you flew the pod home. Your crew made it. The wreck is still out there.'); }
-      else if (D.T - D.ejectT >= POD_AIR) endDuel('lost', 'The pod’s air ran out before you reached the station. All hands lost.');
+      else if (Math.hypot(me.pos.x - D.home.x, me.pos.y - D.home.y) < HOME_R) { D.podSafe = true; endDuel('lost', 'Your ship is lost, but you flew the pod back to Taylor’s Rest. Your crew made it. The wreck is still out there.'); }
+      else if (D.T - D.ejectT >= POD_AIR) endDuel('lost', 'The pod’s air ran out before you reached Taylor’s Rest. All hands lost.');
       else if (D.T - D.ejectT >= POD_AIR - 30 && !D.airWarn) { D.airWarn = true; log('Pod air: 30 seconds left.', 'bad'); }
     }
     else if (me.dead && them.dead) endDuel('draw', 'Both ships destroyed.');
@@ -1215,12 +1215,12 @@ function drawOverlay(c, S, ppt) {
     c.strokeStyle = podMode ? '#5fd39a' : 'rgba(95,211,154,0.45)'; c.lineWidth = 1.5;
     c.beginPath(); c.arc(hx, hy, r, 0, Math.PI * 2); c.stroke();
     c.strokeRect(hx - 7, hy - 7, 14, 14); c.beginPath(); c.moveTo(hx - 13, hy); c.lineTo(hx + 13, hy); c.moveTo(hx, hy - 13); c.lineTo(hx, hy + 13); c.stroke();
-    c.font = mono; c.fillStyle = c.strokeStyle; c.fillText('HOME STATION', hx + 16, hy - 10);
+    c.font = mono; c.fillStyle = c.strokeStyle; c.fillText('TAYLOR’S REST', hx + 16, hy - 10);
     if (podMode && (hx < 0 || hy < 0 || hx > W || hy > H)) {
       const cx = W / 2, cy = H / 2, a = Math.atan2(hy - cy, hx - cx), k = Math.min((W / 2 - 30) / Math.abs(Math.cos(a) || 1e-9), (H / 2 - 30) / Math.abs(Math.sin(a) || 1e-9));
       const ex = cx + Math.cos(a) * k, ey = cy + Math.sin(a) * k, dist = Math.round(Math.hypot(D.home.x - me.pos.x, D.home.y - me.pos.y) * M_PER_TILE);
       c.fillStyle = '#5fd39a'; c.beginPath(); c.moveTo(ex + Math.cos(a) * 14, ey + Math.sin(a) * 14); c.lineTo(ex + Math.cos(a + 2.5) * 10, ey + Math.sin(a + 2.5) * 10); c.lineTo(ex + Math.cos(a - 2.5) * 10, ey + Math.sin(a - 2.5) * 10); c.closePath(); c.fill();
-      c.fillText('HOME ' + dist + ' m', ex - Math.cos(a) * 30 - 30, ey - Math.sin(a) * 22);
+      c.fillText('TAYLOR’S REST ' + dist + ' m', ex - Math.cos(a) * 30 - 30, ey - Math.sin(a) * 22);
     }
     if (podMode) { const left = Math.max(0, Math.ceil(POD_AIR - (D.T - D.ejectT))); c.fillStyle = left <= 30 ? '#ff6b6b' : '#9fb0c4'; c.fillText('POD AIR ' + left + ' s', 12, H - 14); }
   }

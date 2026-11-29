@@ -60,3 +60,4 @@ Test the Scout in a slalom, the loaded Hauler on a docking approach, and the War
 9. While a station moves or charges warp, anything that has power can keep running. Moving takes a lot of power, so in practice something has to give.
 10. Drones are on hold. Keep today's self-repair bay as it is, and design nothing new for drones until Taylor has thought them through.
 11. Warp drives can be pre-charged and held at full charge. Holding the charge costs a steady power drain for as long as it's held.
+12. Taylor's Rest (see chatgpt/writing/lore-bible.md §9) is where the game starts and sits at the centre of the starting system. For now, the home station in the duel is labelled Taylor's Rest.

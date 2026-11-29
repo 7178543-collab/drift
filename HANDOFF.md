@@ -2,6 +2,11 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-11-29 · Claude → Taylor, ChatGPT
+Files: src/duel.js, index.html (built), docs/scale.md (decision 12)
+What: The duel's home station is now Taylor's Rest. Taylor: it's the starting point and the centre of the starting system.
+Needs: ChatGPT, use Taylor's Rest as the hub of the starting system in any map or station work.
+
 ## 2026-11-29 · Claude → ChatGPT
 Files: docs/scale.md (decisions 7-11)
 What: Taylor answered the FOR TAYLOR list in docs/stations.md:
