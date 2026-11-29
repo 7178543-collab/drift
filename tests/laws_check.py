@@ -1,241 +1,437 @@
-"""Paper check for docs/laws.md (draft 3: calibre rounds).
+"""DRIFT draft 3.2 reference and regression checker. Run with plain python3.
 
-1. Compiles the stock blueprints with the laws and compares them with today's
-   hand-typed numbers (PARTS in index.html, WEAPON in src/duel.js).
-2. Probes for exploits.
-3. Optimises the smallest gun per calibre to see how damage per tile scales with size.
-Run: python3 tests/laws_check.py
+All coordinates, energies and rates are parameters of the fictional DRIFT game.
+Placed layouts are dictionaries mapping (x, y) design cells to component names.
 """
+from collections import deque
 import math
 
-# ---- units ---------------------------------------------------------------
-TILE_M = 4.0          # hull tile = 4 m = 4x4 design cells of 1 m
-DMG_MJ = 0.1          # 1 damage point = 0.1 MJ delivered
-
-# ---- core components: mass in tonnes per cell -----------------------------
+TILE_M = 4.0
+DMG_MJ = 0.1
 C = {
-    'barrel': 0.30, 'rail': 1.00, 'breech': 0.50, 'mag': 0.35, 'cap': 0.40,
-    'ring': 0.30, 'fc': 0.25, 'rad': 0.15, 'frame': 0.25,
-    'tube': 0.35, 'motor': 0.40, 'warhead': 0.50, 'seeker': 0.50,
+    'barrel': .30, 'rail': 1.00, 'breech': .50, 'mag': .35, 'cap': .40,
+    'ring': .30, 'fc': .25, 'rad': .15, 'frame': .25,
+    'tube': .35, 'motor': .40, 'warhead': .50, 'seeker': .50,
 }
-CAP_MJ, CAP_RATE = 2.0, 0.5   # capacitor: stores 2 MJ, recharges 0.5 MJ/s
-RAD_COOL = 0.5                # radiator fin, MJ/s
-EDGE_COOL = 0.10              # MJ/s per cell of the design's outer edge
+GUN_PARTS = set(C) - {'tube', 'motor', 'warhead', 'seeker'}
+NEIGHBOURS = ((1, 0), (-1, 0), (0, 1), (0, -1))
+CAP_MJ, CAP_RATE = 2.0, .5
+RAD_COOL, EDGE_COOL = .5, .10
+PROP_MJ_PER_KG, CHEM_EFF_MAX, GAS_SHARE = 4.0, .40, 1 / 3
+RAIL_EFF, RAIL_MJ_PER_M, RAIL_ACCEL = .30, 1.5, 32_000.
+RAIL_MIN_SLUG, SLUG_PER_B3, CHARGE_PER_B3 = .25, 10.0, 1.1
+PEN_SPEED, PEN_NS_PER_HP, FC_HORIZON, RANGE_CAP = 800., 100., 1., 400.
+MOUNT_FRAME_PER_B2, RING_T_PER_CELL = 4, 4.
+MAG_M3_PER_CELL, SLUG_T_PER_M3, POWDER_T_PER_M3 = .02, 8., 1.
+CASE_PER_CHARGE, HOLD_M3 = .5, 20.
+HE_COUPLING = .10
+WARHEAD_DMG, MOTOR_RANGE = 6., 240.
+ACCURACY_CAP, CONTROL_POWER = .98, .25
+ROUND = {'slug': (1., 1.), 'ap': (.75, 2.)}
+LIMITS = (16, 144, 512)
 
-# ---- the laws --------------------------------------------------------------
-PROP_MJ_PER_KG = 4.0          # chemical propellant
-CHEM_EFF_MAX = 0.40           # best share of propellant energy a slug can keep (real guns: ~30-40%)
-def chem_eff(L):              # longer barrel keeps more, diminishing returns
-    return CHEM_EFF_MAX * L / (L + 3.0)
-RAIL_EFF = 0.30               # capacitor energy -> slug energy
-RAIL_MJ_PER_M = 1.5           # most energy one rail metre can push
-GAS_SHARE = 1/3               # the powder gas has to be pushed down the barrel too: slug keeps m/(m + charge/3)
-PEN_SPEED = 800.0             # m/s: at or above this a slug carries on through parts
-PEN_NS_PER_HP = 100.0         # momentum used up per hp of part passed through
-FC_HORIZON = 1.0              # s of predicted flight = range
-RANGE_CAP = 400.0             # tiles, sensor limit
-# calibre law: a round's size grows with calibre (bore, in cells) cubed
-CHARGE_PER_B3 = 1.1           # kg of propellant a calibre-b round holds: 1.1 * b^3
-SLUG_PER_B3 = 10.0            # kg of slug: up to 10 * b^3
-MOUNT_FRAME_PER_B2 = 4        # frame cells the mount needs: 4 * b^2 (holds the firing load)
-RING_T_PER_CELL = 4.0         # a turret needs 1 ring cell per 4 t it carries
-HEAT_CAP = 1.0                # MJ per tonne = rated heat (h = 1)
-MELT_AT = 2.0
-MAG_M3_PER_CELL = 0.02        # magazine cell volume for rounds; refills 1 round per tick from cargo
-SLUG_T_PER_M3 = 8.0           # dense metal slug
-POWDER_T_PER_M3 = 1.0         # propellant in its case, air gaps included
-CASE_PER_CHARGE = 0.5         # casing mass per kg of propellant (cannon rounds only)
-HOLD_M3 = 20.0                # one cargo hold
-WARHEAD_DMG, MOTOR_RANGE = 6.0, 240.0
-# round types: (damage x, penetration budget x)
-ROUND = {'slug': (1.0, 1.0), 'ap': (0.75, 2.0)}
-HE_COUPLING = 0.10            # share of HE filler energy (4.2 MJ/kg) that reaches parts; filler <= 30% of the shell
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
 
 
 def mass(parts):
     return sum(C[k] * n for k, n in parts.items())
 
 
-def compile_gun(bp, rnd='slug'):
-    p, w, h, b = bp['parts'], bp['w'], bp['h'], bp['bore']
-    assert sum(p.values()) <= w * h, bp['name'] + ': too many cells'
-    m_slug = bp['slug_kg']
-    assert m_slug <= SLUG_PER_B3 * b ** 3 + 1e-9, bp['name'] + ': slug too big for calibre'
-    if bp['kind'] == 'chem':
-        L = p['barrel'] // b
-        assert p['breech'] >= b * b, bp['name'] + ': breech must be bore x bore'
-        assert bp['charge_kg'] <= CHARGE_PER_B3 * b ** 3 + 1e-9, bp['name'] + ': charge too big for calibre'
-        c = bp['charge_kg']
-        E = c * PROP_MJ_PER_KG * chem_eff(L) * m_slug / (m_slug + c * GAS_SHARE)
-        v = math.sqrt(2 * E * 1e6 / m_slug)
-        waste = bp['charge_kg'] * PROP_MJ_PER_KG - E
-        reload = 1 + b                                   # loader handles one calibre size per tick
-        power = round(2 + 1.2 * m_slug)                  # today's numbers; becomes ~1 (loader) once ammo is in
-        ammo = m_slug + c * (1 + CASE_PER_CHARGE)
-        vol = m_slug / SLUG_T_PER_M3 / 1000 + c / POWDER_T_PER_M3 / 1000
-    else:
-        L = p['rail']
-        e_cap = p['cap'] * CAP_MJ
-        E = min(e_cap * RAIL_EFF, RAIL_MJ_PER_M * L)
-        v = math.sqrt(2 * E * 1e6 / m_slug)
-        waste = e_cap - E
-        reload = math.ceil(e_cap / (p['cap'] * CAP_RATE))
-        power = round(e_cap)
-        ammo = m_slug
-        vol = m_slug / SLUG_T_PER_M3 / 1000
-    assert p.get('frame', 0) >= MOUNT_FRAME_PER_B2 * b * b, bp['name'] + ': mount too weak'
-    M = mass(p)
-    turret = p.get('ring', 0) > 0
+def chem_eff(length):
+    return CHEM_EFF_MAX * length / (length + 3)
+
+
+def adjacent(cell):
+    x, y = cell
+    return ((x + dx, y + dy) for dx, dy in NEIGHBOURS)
+
+
+def bounds(cells):
+    xs, ys = zip(*cells)
+    return min(xs), max(xs), min(ys), max(ys)
+
+
+def connected(cells):
+    first = next(iter(cells))
+    visited, queue = {first}, deque([first])
+    while queue:
+        for point in adjacent(queue.popleft()):
+            if point in cells and point not in visited:
+                visited.add(point)
+                queue.append(point)
+    return len(visited) == len(cells)
+
+
+def exterior_edges(cells):
+    """Count occupied faces incident to outside air, excluding sealed voids."""
+    xmin, xmax, ymin, ymax = bounds(cells)
+    border = xmin - 1, ymin - 1
+    visited, queue = {border}, deque([border])
+    count = 0
+    while queue:
+        for point in adjacent(queue.popleft()):
+            if point in cells:
+                count += 1
+            elif (xmin - 1 <= point[0] <= xmax + 1
+                  and ymin - 1 <= point[1] <= ymax + 1 and point not in visited):
+                visited.add(point)
+                queue.append(point)
+    return count
+
+
+def saturated_accuracy(base, cells, gain):
+    return ACCURACY_CAP - (ACCURACY_CAP - base) / (1 + gain * cells)
+
+
+def turret_inertia(cells):
+    rings = [point for point, part in cells.items() if part == 'ring']
+    cx = sum(x for x, _ in rings) / len(rings)
+    cy = sum(y for _, y in rings) / len(rings)
+    return sum(C[part] * ((x - cx) ** 2 + (y - cy) ** 2 + 1 / 6)
+               for (x, y), part in cells.items())
+
+
+def round_size(kind, slug, charge):
+    if kind == 'rail':
+        return slug, slug / SLUG_T_PER_M3 / 1000
+    # Packed powder and its case together take one litre per kg of powder.
+    return (slug + charge * (1 + CASE_PER_CHARGE),
+            slug / SLUG_T_PER_M3 / 1000 + charge / POWDER_T_PER_M3 / 1000)
+
+
+def rail_tick(phase, stored, bank, bank_rate, ship_power, control_power, cargo_ready):
+    """Advance one game tick. The return value is (phase, energy, fired)."""
+    if phase == 'load':
+        return ('charge' if cargo_ready else 'load'), 0., False
+    stored += min(bank - stored, bank_rate, max(0., ship_power - control_power))
+    if stored >= bank - 1e-9 and ship_power >= control_power:
+        return 'load', 0., True
+    return 'charge', stored, False
+
+
+def pack_layout(kind, bore, length, parts, width, height):
+    """Deterministic paper-check blueprint. Pilot-facing compiler uses placed cells."""
+    right = width - length
+    top = (height - bore) // 2
+    if top < 0 or right < (bore if kind == 'chem' else 0):
+        raise ValueError('barrel, rail or breech does not fit')
+    run = 'barrel' if kind == 'chem' else 'rail'
+    cells = {(x, y): run for x in range(right, width) for y in range(top, top + bore)}
+    if kind == 'chem':
+        cells.update({(x, y): 'breech' for x in range(right - bore, right)
+                      for y in range(top, top + bore)})
+    free = {(x, y) for x in range(width) for y in range(height)} - cells.keys()
+    frontier = {point for cell in cells for point in adjacent(cell) if point in free}
+    centre_y = top + (bore - 1) / 2
+    for part in ('ring', 'mag', 'cap', 'fc', 'rad', 'frame'):
+        for _ in range(parts.get(part, 0)):
+            require(frontier, 'components do not fit the design envelope')
+            point = min(frontier, key=lambda p: (abs(p[0] - right) + abs(p[1] - centre_y), p[1], p[0]))
+            cells[point] = part
+            free.remove(point)
+            frontier.remove(point)
+            frontier.update(n for n in adjacent(point) if n in free)
+    return cells
+
+
+def compile_layout(cells, kind, slug, charge=0., rnd='slug', ship_power=None):
+    require(bool(cells) and set(cells.values()) <= GUN_PARTS, 'invalid components')
+    require(kind in ('chem', 'rail') and rnd in ROUND, 'invalid weapon or round type')
+    require(math.isfinite(slug) and slug > 0, 'slug must be finite and positive')
+    require(math.isfinite(charge) and charge >= 0, 'charge must be finite and nonnegative')
+    require(ship_power is None or (math.isfinite(ship_power) and ship_power >= 0),
+            'ship power must be finite and nonnegative')
+    x0, x1, y0, y1 = bounds(cells)
+    w, h = x1 - x0 + 1, y1 - y0 + 1
+    # Validate the area before flood-filling the outside.
+    require(w * h <= LIMITS[-1], 'design exceeds Large area cap')
+    require(connected(cells), 'components must be connected')
+    parts = {k: 0 for k in sorted(GUN_PARTS)}
+    for part in cells.values():
+        parts[part] += 1
+    run = 'barrel' if kind == 'chem' else 'rail'
+    band = [p for p, part in cells.items() if part == run]
+    require(bool(band), 'missing barrel or rails')
+    bx0, bx1, by0, by1 = bounds(band)
+    length, b = bx1 - bx0 + 1, by1 - by0 + 1
+    require(1 <= b <= 3 and len(band) == length * b, 'barrel or rails must form one straight band')
+    require(not any(x > bx1 and by0 <= y <= by1 for x, y in cells), 'muzzle obstructed')
+    require(parts['frame'] >= MOUNT_FRAME_PER_B2 * b * b, 'mount too weak')
+    require(slug <= SLUG_PER_B3 * b ** 3 + 1e-9, 'slug too big for calibre')
+    M = mass(parts)
+    turret = parts['ring'] > 0
     if turret:
-        assert p['ring'] >= math.ceil(M / RING_T_PER_CELL), bp['name'] + ': not enough ring for its mass'
+        require(parts['ring'] >= math.ceil(M / RING_T_PER_CELL), 'turret ring too small')
+    control = CONTROL_POWER * parts['fc']
+    if kind == 'chem':
+        breech = {(x, y) for x in range(bx0 - b, bx0) for y in range(by0, by1 + 1)}
+        require({p for p, part in cells.items() if part == 'breech'} == breech and not parts['rail'],
+                'cannon needs one aligned breech and no rails')
+        require(charge <= CHARGE_PER_B3 * b ** 3 + 1e-9, 'charge too high for calibre')
+        E = charge * PROP_MJ_PER_KG * chem_eff(length) * slug / (slug + charge * GAS_SHARE)
+        waste = charge * PROP_MJ_PER_KG - E
+        reload = 1 + b
+        power = math.floor(2 + 1.2 * slug + .5)
+        bank = bank_rate = 0.
+    else:
+        require(parts['cap'] and not (parts['barrel'] or parts['breech'] or charge),
+                'rail needs capacitors and uses a slug-only round')
+        require(slug >= RAIL_MIN_SLUG * b ** 3, 'rail slug below calibre minimum')
+        bank, bank_rate = parts['cap'] * CAP_MJ, parts['cap'] * CAP_RATE
+        speed_limited_energy = slug * RAIL_ACCEL * length / 1e6
+        E = min(bank * RAIL_EFF, RAIL_MJ_PER_M * length, speed_limited_energy)
+        waste = bank - E
+        supply = bank_rate + control if ship_power is None else ship_power
+        recharge = min(bank_rate, max(0., supply - control))
+        reload = 1 + math.ceil(bank / recharge - 1e-9) if recharge else math.inf
+        power = bank
+    ammo, volume = round_size(kind, slug, charge)
+    require(volume > 0., 'round volume underflow')
+    capacity = parts['mag'] * MAG_M3_PER_CELL
+    magazine_rounds = math.floor((capacity + 1e-12) / volume)
+    require(magazine_rounds >= 1, 'magazine cannot hold one round')
+
+    v = math.sqrt(2 * E * 1e6 / slug)
     dmul, pmul = ROUND[rnd]
+    inertia = turret_inertia(cells) if turret else None
+    edges = exterior_edges(cells)
+    heat_cap = max(M, waste / 1.8)
     return dict(
-        dmg=E / DMG_MJ * dmul, v=v, pen=v >= PEN_SPEED, pen_hp=m_slug * v / PEN_NS_PER_HP * pmul,
-        range_tiles=min(RANGE_CAP, v * FC_HORIZON / TILE_M), every=reload, power=power, mass=M,
-        sig=1.45 * M + 2 if turret else None,
-        acc=0.86 - M / 360 + 0.05 * p.get('fc', 0) if turret else 1.0,
-        waste=waste, E=E, heat_per_s=waste / reload, heat_cap=M,
-        cool=EDGE_COOL * 2 * (w + h) + RAD_COOL * p.get('rad', 0),
-        ammo_kg=ammo, ammo_l=vol * 1000, mag_shots=int(p.get('mag', 0) * MAG_M3_PER_CELL / vol),
-        hold_shots=int(HOLD_M3 / vol), hold_t=HOLD_M3 / vol * ammo / 1000)
+        dmg=E / DMG_MJ * dmul, v=v, pen=v >= PEN_SPEED,
+        pen_hp=slug * v / PEN_NS_PER_HP * pmul,
+        range_tiles=min(RANGE_CAP, v * FC_HORIZON / TILE_M), every=reload, power=power,
+        bank=bank, bank_rate=bank_rate, control_power=control, mass=M,
+        sig=2 + 2 * math.sqrt(inertia / parts['ring']) if turret else None, inertia=inertia,
+        acc=saturated_accuracy(max(.30, .86 - M / 360), parts['fc'], .5) if turret else 1.,
+        waste=waste, E=E, heat_per_s=waste / reload, heat_cap=heat_cap,
+        cool=EDGE_COOL * edges + RAD_COOL * parts['rad'], edges=edges,
+        ammo_kg=ammo, ammo_l=volume * 1000, mag_shots=magazine_rounds,
+        hold_shots=math.floor(HOLD_M3 / volume), hold_t=HOLD_M3 / volume * ammo / 1000,
+        w=w, h=h, bore=b, length=length, parts=parts,
+        tile_area=math.ceil(w / 4) * math.ceil(h / 4))
+
+
+def compile_gun(bp, rnd='slug', ship_power=None):
+    """Compile a placed blueprint or pack a conventional count-based fixture."""
+    kind, parts, b = bp['kind'], bp['parts'], bp['bore']
+    cells = bp.get('cells')
+    if cells is None:
+        require(type(b) is int and 1 <= b <= 3, 'invalid blueprint calibre')
+        w, h = bp['w'], bp['h']
+        require(type(w) is int and type(h) is int and w >= 1 and h >= 1 and w * h <= LIMITS[-1],
+                'invalid design envelope')
+        require(set(parts) <= GUN_PARTS and all(type(n) is int and n >= 0 for n in parts.values()),
+                'invalid component counts')
+        run = 'barrel' if kind == 'chem' else 'rail'
+        length, remainder = divmod(parts.get(run, 0), b)
+        require(length and not remainder, 'component counts do not form a straight run')
+        require(parts.get('breech', 0) == (b * b if kind == 'chem' else 0)
+                and not parts.get('barrel' if kind == 'rail' else 'rail', 0), 'wrong breech or run')
+        require(sum(parts.values()) <= w * h, 'too many cells')
+        cells = pack_layout(kind, b, length, parts, w, h)
+    return compile_layout(cells, kind, bp['slug_kg'], bp.get('charge_kg', 0.), rnd, ship_power)
 
 
 def compile_missile(bp):
     p = bp['parts']
-    rnd = p['warhead'] + p['motor'] + p['seeker']
+    require(all(type(n) is int and n >= 0 for n in p.values()), 'invalid component counts')
+    require(0 < sum(p.values()) <= bp['w'] * bp['h'] <= LIMITS[-1], 'missile component area invalid')
+    seekers = p['seeker']
+    require(seekers >= 1, 'guidance needs a seeker')
+    rnd = p['warhead'] + p['motor'] + seekers
     return dict(dmg=WARHEAD_DMG * p['warhead'], range_tiles=MOTOR_RANGE * p['motor'] / TILE_M,
                 every=math.ceil(1 + rnd / 4), power=rnd + 1, mass=mass(p),
-                acc=0.8 + 0.1 * p['seeker'], sig=14 / p['seeker'])
+                guidance_power=CONTROL_POWER * seekers,
+                acc=saturated_accuracy(.8, seekers, 1.25), sig=14 / seekers)
+
+
+def shot_heat(s, heat):
+    h = heat / s['heat_cap']
+    output = 1 - .5 * min(1., max(0., h - 1))
+    new_heat = heat + s['waste'] + s['E'] * (1 - output)
+    return new_heat, output, new_heat >= 2 * s['heat_cap']
 
 
 def overdrive(s, seconds=300):
-    """Fire on every reload, never stop. Above rated heat, output falls (100% at h=1,
-    50% at h=2) and the lost share turns into heat. Melts at h=2.
-    Returns (s to h=1, s to meltdown, shots)."""
-    heat, t, shots, t1 = 0.0, 0, 0, None
-    while t < seconds:
-        h = heat / s['heat_cap']
-        if h >= MELT_AT:
-            return t1, t, shots
-        if t1 is None and h >= 1:
-            t1 = t
-        heat += s['waste'] + s['E'] * max(0.0, min(0.5, 0.5 * (h - 1)))
+    """Return (first rated-heat crossing, instant meltdown, shots fired)."""
+    if not math.isfinite(s['every']):
+        return None, None, 0
+    heat = 0.
+    first_rated = None
+    shots = 0
+    first_shot = s['every'] if s['bank'] else 0
+    for t in range(first_shot, seconds, s['every']):
+        heat, _, melted = shot_heat(s, heat)
         shots += 1
-        for _ in range(s['every']):
-            heat = max(0.0, heat - s['cool']); t += 1
-    return t1, None, shots
+        if first_rated is None and heat >= s['heat_cap']:
+            first_rated = t
+        if melted:
+            return first_rated, t, shots
+        heat = max(0., heat - s['cool'] * s['every'])
+    return first_rated, None, shots
 
 
-# ---- stock blueprints ----------------------------------------------------
 STOCK = {
-    'lgun': dict(name='Light gun', kind='chem', w=4, h=4, bore=1, slug_kg=5.1, charge_kg=0.928,
-                 parts=dict(barrel=4, breech=1, mag=2, ring=2, frame=4)),
+    'lgun': dict(name='Light gun', kind='chem', w=4, h=4, bore=1, slug_kg=5.1, charge_kg=1.1 * .973,
+                 parts=dict(barrel=3, breech=1, mag=2, ring=1, rad=1, frame=5)),
     'hgun': dict(name='Heavy gun', kind='chem', w=12, h=12, bore=2, slug_kg=23.2, charge_kg=8.17,
                  parts=dict(barrel=20, breech=4, mag=40, ring=10, rad=7, frame=55)),
     'spinal': dict(name='Spinal railgun', kind='rail', w=32, h=8, bore=1, slug_kg=9.73,
                    parts=dict(rail=32, cap=15, mag=8, frame=197)),
 }
 MISSILE = dict(name='Missile rack', w=4, h=4, parts=dict(tube=4, warhead=3, motor=4, seeker=1, frame=4))
-NOW = {
-    'lgun':   dict(dmg=8, every=2, power=8, range_tiles=140, mass=4, acc=0.85, sig=8, pen=False),
-    'hgun':   dict(dmg=90, every=3, power=30, range_tiles=220, mass=40, acc=0.75, sig=60, pen=True),
-    'spinal': dict(dmg=90, every=4, power=30, range_tiles=340, mass=90, acc=1.0, sig=None, pen=True),
-    'missile': dict(dmg=18, every=3, power=9, range_tiles=240, mass=6, acc=0.9, sig=14),
-}
 
 
-def smallest_gun(b, L, slug_kg=None):
-    """Leanest full-power turret of calibre b with an L-cell barrel: max charge, the lightest
-    slug the gas limit allows, one magazine, the mount frame, enough ring, and enough
-    radiators to stay under rated heat when firing nonstop."""
+def smallest_gun(b, length, slug_kg=None):
+    """Try a packed, sustained-fire turret for this length and round."""
     charge = CHARGE_PER_B3 * b ** 3
     slug = SLUG_PER_B3 * b ** 3 if slug_kg is None else slug_kg
-    parts = dict(barrel=b * L, breech=b * b, mag=1,
+    _, volume = round_size('chem', slug, charge)
+    minimum_mag = math.ceil(volume / MAG_M3_PER_CELL - 1e-12)
+    parts = dict(barrel=b * length, breech=b * b, mag=minimum_mag,
                  frame=MOUNT_FRAME_PER_B2 * b * b, ring=1, rad=0)
-    for _ in range(200):
-        for _ in range(5):
-            parts['ring'] = max(1, math.ceil(mass(parts) / RING_T_PER_CELL))
-        cells = sum(parts.values())
-        length = L + b                                   # barrel plus breech, nose to tail
-        w = max(b, math.ceil(cells / length))
-        bp = dict(name=f'cal {b}', kind='chem', w=length, h=w, bore=b, slug_kg=slug, charge_kg=charge, parts=dict(parts))
+    w = length + b
+    for rad in range(LIMITS[-1]):
+        parts['rad'] = rad
+        while parts['ring'] < math.ceil(mass(parts) / RING_T_PER_CELL):
+            parts['ring'] += 1
+        h = max(b, math.ceil(sum(parts.values()) / w))
+        if w * h > LIMITS[-1]:
+            break
+        bp = dict(kind='chem', w=w, h=h, bore=b, slug_kg=slug, charge_kg=charge, parts=parts)
         s = compile_gun(bp)
-        if s['heat_per_s'] <= s['cool']:
-            tiles = math.ceil(length / 4) * math.ceil(w / 4)
-            return s, tiles, parts, (length, w)
-        parts['rad'] += 1
-    raise RuntimeError('no cooling fix')
+        if s['heat_per_s'] <= s['cool'] and s['waste'] < 2 * s['heat_cap']:
+            return s, s['tile_area'], dict(parts), (s['w'], s['h'])
+    raise ValueError('no sustained-fire candidate fits the Large class')
 
 
-def fmt(x):
-    if x is None:
-        return '-'
-    if isinstance(x, bool):
-        return 'yes' if x else 'no'
-    return f'{x:.2f}' if isinstance(x, float) else str(x)
+def best_by_calibre():
+    winners = {}
+    for b in (1, 2, 3):
+        candidates = []
+        for length in range(2, 40):
+            try:
+                candidates.append(smallest_gun(b, length))
+            except ValueError as exc:
+                if 'no sustained-fire' not in str(exc):
+                    raise
+        winners[b] = max(candidates, key=lambda row: row[0]['dmg'] / row[0]['every'] / row[1])
+    return winners
+
+
+def expect(condition, message):
+    if not condition:
+        raise AssertionError(message)
+
+
+def rejects(fn, message):
+    try:
+        fn()
+    except ValueError as exc:
+        expect(message in str(exc), f'wrong rejection: {exc}')
+        return
+    raise AssertionError(f'expected rejection: {message}')
+
+
+def run_checks():
+    stock = {k: compile_gun(bp) for k, bp in STOCK.items()}
+    rail = stock['spinal']
+    rejects(lambda: compile_gun(dict(STOCK['spinal'], slug_kg=.001)), 'below calibre minimum')
+    light_rail = compile_gun(dict(STOCK['spinal'], slug_kg=.25))
+    expect(light_rail['v'] <= math.sqrt(2 * RAIL_ACCEL * 32) + 1e-9
+           and light_rail['range_tiles'] < RANGE_CAP and light_rail['waste'] > rail['waste'],
+           'rail velocity ceiling or waste energy')
+    print(f"OK  rail .001 kg rejected; .25 kg reaches {light_rail['range_tiles']:.1f} tiles, "
+          f"waste {light_rail['waste']:.2f} MJ")
+
+    square = {(x, y) for x in range(3) for y in range(3)}
+    expect(exterior_edges(square) == 12 and exterior_edges(square - {(1, 1)}) == 12
+           and exterior_edges(square - {(0, 1), (1, 1)}) == 16, 'exterior edge count')
+    expect(exterior_edges({(0, 0), (2, 2)}) == 8, 'empty envelope earned cooling')
+    print('OK  cooling counts exposed faces and excludes sealed voids')
+
+    ammo, vol = round_size('chem', 270, 29.7)
+    expect(math.isclose(ammo, 314.55) and math.isclose(vol * 1000, 63.45), 'casing accounting')
+    rejects(lambda: compile_gun(dict(STOCK['hgun'], parts=dict(STOCK['hgun']['parts'], mag=0))),
+            'magazine cannot hold one round')
+    big = dict(kind='chem', w=16, h=8, bore=3, slug_kg=270, charge_kg=29.7,
+               parts=dict(barrel=39, breech=9, mag=3, frame=36, ring=9, rad=28))
+    rejects(lambda: compile_gun(big), 'magazine cannot hold one round')
+    winners = best_by_calibre()
+    heavy, tiles, parts, box = winners[3]
+    expect(parts['mag'] == 4 and heavy['mag_shots'] >= 1, 'calibre-3 optimum cannot load')
+    print('OK  casing included; three magazine cells rejected for a 63.45 L round')
+
+    phase, stored, fired = rail_tick('load', 0., rail['bank'], rail['bank_rate'], 0., 0., False)
+    expect(phase == 'load' and not fired, 'empty rail chamber advanced')
+    phase, stored, fired = rail_tick('load', 0., rail['bank'], rail['bank_rate'], 7.5, 0., True)
+    expect((phase, stored, fired) == ('charge', 0., False), 'round loaded and charged in same tick')
+    power = (7.5, 0., 3.75, 7.5, 7.5, 3.75)
+    for i, supply in enumerate(power):
+        phase, stored, fired = rail_tick(phase, stored, rail['bank'], rail['bank_rate'], supply, 0., False)
+        expect(fired == (i == len(power) - 1), 'rail fired early or failed to fire')
+    expect(phase == 'load' and stored == 0. and rail['mag_shots'] > 1, 'chamber did not reset')
+    expect(rail['every'] == 5 and compile_gun(STOCK['spinal'], ship_power=3.75)['every'] == 9
+           and math.isinf(compile_gun(STOCK['spinal'], ship_power=0)['every']), 'rail charge budget')
+    print('OK  rail loads once, pauses without power, and fires before loading again')
+
+    model = dict(heat_cap=4., waste=5., E=2., cool=1., every=2, bank=0.)
+    expect(shot_heat(model, 3.) == (8., 1., True), 'immediate melt at threshold')
+    expect(shot_heat(model, 6.) == (11.5, .75, True), 'hot shot output timing')
+    expect(overdrive(model) == (0, 2, 2), 'cooling between shots or melt timing')
+    for s in stock.values():
+        expect(not shot_heat(s, 0.)[2], 'a legal cold gun melted on the first shot')
+    tiny = compile_gun(dict(kind='chem', w=4, h=3, bore=1, slug_kg=.3, charge_kg=1.1,
+                            parts=dict(barrel=3, breech=1, mag=1, frame=4)))
+    expect(not shot_heat(tiny, 0.)[2], 'legal cold light cannon could not fire once')
+    short_rail = compile_gun(dict(kind='rail', w=6, h=3, bore=1, slug_kg=.25,
+                                  parts=dict(rail=1, cap=12, mag=1, frame=4)))
+    expect(short_rail['heat_cap'] > short_rail['mass'] and not shot_heat(short_rail, 0.)[2],
+           'minimum heat capacity')
+    print('OK  cool, fire, heat, then immediate meltdown; cold-shot floor enforced')
+
+    controlled = dict(STOCK['hgun'], parts=dict(STOCK['hgun']['parts'], fc=4, frame=51))
+    controlled = compile_gun(controlled)
+    more_seekers = dict(MISSILE, parts=dict(MISSILE['parts'], seeker=3, frame=2))
+    expect(stock['hgun']['acc'] < controlled['acc'] < ACCURACY_CAP
+           and controlled['control_power'] == 1., 'fire-control saturation or power')
+    expect(compile_missile(MISSILE)['acc'] < compile_missile(more_seekers)['acc'] < ACCURACY_CAP
+           and compile_missile(more_seekers)['guidance_power'] == .75, 'seeker saturation or power')
+    rejects(lambda: compile_missile(dict(MISSILE, parts=more_seekers['parts'], w=3)),
+            'area invalid')
+    print('OK  fire control and seekers have diminishing returns, area and power costs')
+
+    near = {(0, 0): 'ring', (-1, 0): 'frame', (1, 0): 'cap', (2, 0): 'rad'}
+    far = dict(near)
+    far[(1, 0)], far[(2, 0)] = far[(2, 0)], far[(1, 0)]
+    expect(turret_inertia(far) > turret_inertia(near) and rail['sig'] is None, 'angular tracking')
+    print('OK  moving mass away from the ring raises inertia; fixed mount has no turret tracking')
+
+    print('\nStock checks (draft 3.2):')
+    for name, s in [*stock.items(), ('missile', compile_missile(MISSILE))]:
+        print(f"  {name}: {s['dmg']:.1f} dmg / {s['every']} s, range {s['range_tiles']:.0f} tiles, "
+              f"{s['mass']:.2f} t, acc {s['acc']:.3f}, sig {s['sig']}")
+        if 'heat_per_s' in s:
+            print(f"    {s['heat_per_s']:.2f}/{s['cool']:.2f} MJ/s, {s['ammo_kg']:.2f} kg / "
+                  f"{s['ammo_l']:.2f} L, buffer {s['mag_shots']}, push {overdrive(s)}")
+    print('\nBest sustained-fire packed turret by calibre:')
+    for b, (s, tiles, parts, box) in winners.items():
+        print(f"  {b}: {s['length']} m, {box[0]}x{box[1]} ({tiles} tiles), {s['mass']:.2f} t, "
+              f"{s['dmg']:.1f} / {s['every']} s, {s['dmg']/s['every']/tiles:.2f} dmg/s/tile, "
+              f"{s['range_tiles']:.0f} tiles, mag {parts['mag']} cells, {parts['rad']} rads, "
+              f"heat {s['heat_per_s']:.2f}/{s['cool']:.2f}, sig {s['sig']:.2f}")
+    he_fill = .3 * STOCK['hgun']['slug_kg']
+    print(f"\nUnchanged paper HE example: {stock['hgun']['dmg']:.0f} kinetic + "
+          f"{he_fill * 4.2 * HE_COUPLING / DMG_MJ:.0f} blast over ~1 tile")
 
 
 if __name__ == '__main__':
-    keys = ['dmg', 'every', 'power', 'range_tiles', 'mass', 'acc', 'sig', 'pen']
-    out = {k: compile_gun(bp) for k, bp in STOCK.items()}
-    out['missile'] = compile_missile(MISSILE)
-    for k, s in out.items():
-        print(f'\n{k}')
-        for f in keys:
-            if f not in NOW[k]:
-                continue
-            a, b = s.get(f), NOW[k][f]
-            delta = '' if a is None or b is None or isinstance(a, bool) or b == 0 else f'{(a - b) / b * 100:+.0f}%'
-            print(f'  {f:12} compiled {fmt(a):>7}   now {fmt(b):>7}  {delta}')
-        if 'heat_per_s' in s:
-            print(f'  heat {s["heat_per_s"]:.2f} MJ/s vs cooling {s["cool"]:.2f}, rated {s["heat_cap"]:.0f} MJ, '
-                  f'v {s["v"]:.0f} m/s, pen budget {s["pen_hp"]:.0f} hp, overdrive {overdrive(s)}')
-            print(f'  round {s["ammo_kg"]:.1f} kg / {s["ammo_l"]:.2f} L, magazine {s["mag_shots"]} shots, '
-                  f'20 m3 hold = {s["hold_shots"]} shots weighing {s["hold_t"]:.0f} t')
-
-    print('\nRound types on the stock heavy gun:')
-    for r in ROUND:
-        s = compile_gun(STOCK['hgun'], r)
-        print(f'  {r:5} {s["dmg"]:.0f} dmg, pen budget {s["pen_hp"]:.0f} hp')
-    he_fill = 0.3 * STOCK['hgun']['slug_kg']
-    print(f'  he    {compile_gun(STOCK["hgun"])["dmg"]:.0f} kinetic (no pen) + {he_fill * 4.2 * HE_COUPLING / DMG_MJ:.0f} blast over ~1 tile')
-
-    print('\nExploit probes:')
-    probes = [
-        dict(STOCK['lgun'], name='Light gun, 2 breech cells, extra charge', charge_kg=1.75, parts=dict(barrel=4, breech=2, mag=2, ring=2, frame=4)),
-        dict(STOCK['lgun'], name='Light gun, max calibre-1 charge', charge_kg=1.1),
-        dict(STOCK['lgun'], name='Light gun, 0.3 kg needle slug', slug_kg=0.3, charge_kg=1.1),
-        dict(STOCK['spinal'], name='Needle-slug rail', slug_kg=1.0),
-        dict(STOCK['spinal'], name='Overloaded rail (30 caps)', parts=dict(rail=32, cap=30, mag=8, frame=182)),
-    ]
-    for bp in probes:
-        try:
-            r = compile_gun(bp)
-            print(f'  {bp["name"]}: {r["dmg"]:.1f} dmg, v {r["v"]:.0f}, range {r["range_tiles"]:.0f}, pen {r["pen_hp"]:.0f} hp, '
-                  f'heat {r["heat_per_s"]:.2f}/{r["cool"]:.2f}, overdrive {overdrive(r)}')
-        except AssertionError as e:
-            print(f'  {bp["name"]}: REFUSED ({e})')
-
-    rail_r = compile_gun(STOCK['spinal']); can_r = compile_gun(STOCK['hgun'])
-    print(f'\nAmmo: rail round {rail_r["ammo_kg"]:.1f} kg / {rail_r["ammo_l"]:.2f} L for 90 dmg; '
-          f'heavy-gun round {can_r["ammo_kg"]:.1f} kg / {can_r["ammo_l"]:.2f} L for 90 dmg')
-
-    print('\nSlug choice on a calibre-2, 14 m barrel (max charge): heavy = damage, light = speed and range')
-    for m in (80, 40, 20, 10, 5):
-        s, tiles, parts, box = smallest_gun(2, 14, m)
-        print(f'  slug {m:>3} kg: {s["dmg"]:.0f} dmg, v {s["v"]:.0f} m/s, range {s["range_tiles"]:.0f} tiles, pen {fmt(s["pen"])} ({s["pen_hp"]:.0f} hp)')
-
-    print('\nSize scaling: leanest full-power turret per calibre (best barrel length):')
-    for b in (1, 2, 3):
-        best = None
-        for L in range(2, 40):
-            s, tiles, parts, box = smallest_gun(b, L)
-            if box[0] * box[1] > 512:                    # Large class cap
-                continue
-            dpt = s['dmg'] / s['every'] / tiles
-            if best is None or dpt > best[0]:
-                best = (dpt, L, s, tiles, parts, box)
-        dpt, L, s, tiles, parts, box = best
-        print(f'  calibre {b}: barrel {L} m, {box[0]}x{box[1]} cells = {tiles} tiles, {s["mass"]:.1f} t, '
-              f'{s["dmg"]:.0f} dmg every {s["every"]} s = {dpt:.1f} dmg/s per tile, '
-              f'range {s["range_tiles"]:.0f}, radiators {parts["rad"]}, heat {s["heat_per_s"]:.1f}/{s["cool"]:.1f}, sig {s["sig"]:.0f}')
+    try:
+        run_checks()
+    except (AssertionError, ValueError) as exc:
+        print(f'FAIL: {exc}')
+        raise SystemExit(1)
+    print('PASS')

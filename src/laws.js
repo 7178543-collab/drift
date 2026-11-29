@@ -1,4 +1,4 @@
-// ======================= LAWS: weapon component laws (docs/laws.md draft 3.1) =======================
+// ======================= LAWS: weapon component laws (docs/laws.md draft 3.2) =======================
 // Port of tests/laws_check.py. tests/laws_parity.py checks the two agree.
 // Units: design cell = 1 m, hull tile = 4 m, energy in MJ (1 power = 1 MJ), 1 damage = 0.1 MJ.
 (function (root) {
@@ -14,67 +14,134 @@
     MELT_AT: 2.0, MAG_M3_PER_CELL: 0.02, SLUG_T_PER_M3: 8.0, POWDER_T_PER_M3: 1.0, CASE_PER_CHARGE: 0.5,
     ROUND: { slug: { n: 'Slug', dmg: 1, pen: 1 }, ap: { n: 'AP', dmg: 0.75, pen: 2 }, he: { n: 'HE', dmg: 1, pen: 0 } },
     HE_FILL: 0.3, HE_MJ_PER_KG: 4.2, HE_COUPLING: 0.10,
-    CLASSES: [[16, 'Small'], [144, 'Medium'], [512, 'Large']]
+    CLASSES: [[16, 'Small'], [144, 'Medium'], [512, 'Large']],
+    RAIL_ACCEL: 32000, RAIL_MIN_SLUG: 0.25, ACC_CAP: 0.98, CONTROL_POWER: 0.25   // draft 3.2
   };
   const chemEff = len => L.CHEM_EFF_MAX * len / (len + 3);
-  const massOf = parts => Object.keys(parts).reduce((s, k) => s + L.MASS[k] * parts[k], 0);
+  const massOf = parts => Object.keys(parts).reduce((s, k) => s + (L.MASS[k] || 0) * parts[k], 0);
+  const key = (x, y) => x + ',' + y, N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const cellList = cells => Object.entries(cells).map(([k, t]) => { const [x, y] = k.split(',').map(Number); return { x, y, t }; });
+  const boundsOf = list => { let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; for (const c of list) { x0 = Math.min(x0, c.x); x1 = Math.max(x1, c.x); y0 = Math.min(y0, c.y); y1 = Math.max(y1, c.y); } return { x0, x1, y0, y1 }; };
 
-  // Leanest build for a spec: barrel/rail run, breech (cannon), one magazine cell, mount frame,
+  // (3.2) cooling: occupied faces touching air that reaches the outside. Sealed voids don't count.
+  function exteriorEdges(cells) {
+    const list = cellList(cells), b = boundsOf(list), start = key(b.x0 - 1, b.y0 - 1), seen = new Set([start]), q = [[b.x0 - 1, b.y0 - 1]];
+    let n = 0;
+    while (q.length) {
+      const [x, y] = q.pop();
+      for (const [dx, dy] of N4) {
+        const X = x + dx, Y = y + dy, k = key(X, Y);
+        if (cells[k]) n++;
+        else if (X >= b.x0 - 1 && X <= b.x1 + 1 && Y >= b.y0 - 1 && Y <= b.y1 + 1 && !seen.has(k)) { seen.add(k); q.push([X, Y]); }
+      }
+    }
+    return n;
+  }
+  // (3.2) turret tracking: angular inertia of the cell masses about the centre of the ring cells
+  function turretInertia(cells) {
+    const list = cellList(cells), rings = list.filter(c => c.t === 'ring');
+    const cx = rings.reduce((a, c) => a + c.x, 0) / rings.length, cy = rings.reduce((a, c) => a + c.y, 0) / rings.length;
+    return list.reduce((a, c) => a + (L.MASS[c.t] || 0) * ((c.x - cx) ** 2 + (c.y - cy) ** 2 + 1 / 6), 0);
+  }
+  const saturated = (base, n, gain) => L.ACC_CAP - (L.ACC_CAP - base) / (1 + gain * n);
+  // (3.2) a round's mass and volume, casing included, the same in cargo, magazine and chamber
+  function roundSize(kind, slug, charge) {
+    if (kind === 'rail') return { kg: slug, m3: slug / L.SLUG_T_PER_M3 / 1000 };
+    return { kg: slug + charge * (1 + L.CASE_PER_CHARGE), m3: slug / L.SLUG_T_PER_M3 / 1000 + charge / L.POWDER_T_PER_M3 / 1000 };
+  }
+  // (3.2) one railgun tick: load one round, then charge from what power is left after fire control, then fire
+  function railTick(phase, stored, bank, bankRate, shipPower, controlPower, cargoReady) {
+    if (phase === 'load') return { phase: cargoReady ? 'charge' : 'load', stored: 0, fired: false };
+    stored += Math.min(bank - stored, bankRate, Math.max(0, shipPower - controlPower));
+    if (stored >= bank - 1e-9 && shipPower >= controlPower) return { phase: 'load', stored: 0, fired: true };
+    return { phase: 'charge', stored, fired: false };
+  }
+
+  // Leanest build for a spec: barrel/rail run, breech (cannon), magazine for one round, mount frame,
   // enough turret ring for its mass, plus the radiators asked for.
   // spec = { kind: 'chem'|'rail', cal: 1..3, len: barrel or rail metres, slug: kg,
   //          charge: kg (chem), caps: count (rail), rad: radiators, round: 'slug'|'ap'|'he' }
   function build(spec) {
-    const b = spec.cal, parts = spec.kind === 'chem'
-      ? { barrel: b * spec.len, breech: b * b, mag: 1, frame: L.MOUNT_FRAME_PER_B2 * b * b, ring: 1, rad: spec.rad || 0 }
-      : { rail: b * spec.len, cap: spec.caps, mag: 1, frame: L.MOUNT_FRAME_PER_B2 * b * b, ring: 1, rad: spec.rad || 0 };
+    const b = spec.cal, rs = roundSize(spec.kind, spec.slug, spec.kind === 'chem' ? spec.charge : 0);
+    const mag = Math.max(1, Math.ceil(rs.m3 / L.MAG_M3_PER_CELL - 1e-12));
+    const parts = spec.kind === 'chem'
+      ? { barrel: b * spec.len, breech: b * b, mag, frame: L.MOUNT_FRAME_PER_B2 * b * b, ring: 1, rad: spec.rad || 0 }
+      : { rail: b * spec.len, cap: spec.caps, mag, frame: L.MOUNT_FRAME_PER_B2 * b * b, ring: 1, rad: spec.rad || 0 };
     for (let i = 0; i < 5; i++) parts.ring = Math.max(1, Math.ceil(massOf(parts) / L.RING_T_PER_CELL));
     const cells = Object.values(parts).reduce((a, c) => a + c, 0);
     const length = spec.len + b, width = Math.max(b, Math.ceil(cells / length));
     return { parts, cells, w: length, h: width };
   }
-
-  function compile(spec) {
-    const { parts, w, h } = build(spec);
-    return stats(spec, parts, w, h, true, []);
+  // Lay counted parts out in a w×h box the same way tests/laws_check.py pack_layout does:
+  // the run at the right edge, breech behind, then each part on the free cell touching the gun nearest the breech.
+  function pack(kind, b, len, parts, W, H) {
+    const right = W - len, top = Math.floor((H - b) / 2), cells = {}, run = kind === 'chem' ? 'barrel' : 'rail';
+    if (top < 0 || right < (kind === 'chem' ? b : 0)) return null;
+    for (let x = right; x < W; x++) for (let y = top; y < top + b; y++) cells[key(x, y)] = run;
+    if (kind === 'chem') for (let x = right - b; x < right; x++) for (let y = top; y < top + b; y++) cells[key(x, y)] = 'breech';
+    const free = p => p[0] >= 0 && p[0] < W && p[1] >= 0 && p[1] < H && !cells[key(p[0], p[1])];
+    const front = new Map();
+    for (const k of Object.keys(cells)) { const [x, y] = k.split(',').map(Number); for (const [dx, dy] of N4) if (free([x + dx, y + dy])) front.set(key(x + dx, y + dy), [x + dx, y + dy]); }
+    const cy = top + (b - 1) / 2;
+    for (const part of ['ring', 'mag', 'cap', 'fc', 'rad', 'frame']) for (let i = 0; i < (parts[part] || 0); i++) {
+      if (!front.size) return null;
+      let best = null, bk = null;
+      for (const p of front.values()) { const k = [Math.abs(p[0] - right) + Math.abs(p[1] - cy), p[1], p[0]]; if (!bk || k[0] < bk[0] || (k[0] === bk[0] && (k[1] < bk[1] || (k[1] === bk[1] && k[2] < bk[2])))) { bk = k; best = p; } }
+      cells[key(best[0], best[1])] = part; front.delete(key(best[0], best[1]));
+      for (const [dx, dy] of N4) { const q = [best[0] + dx, best[1] + dy]; if (free(q)) front.set(key(q[0], q[1]), q); }
+    }
+    return { cells };
   }
 
-  // The laws themselves. spec: kind, cal, len, slug, charge (chem), caps (rail), round. parts: cell counts.
-  function stats(spec, parts, w, h, turret, errors) {
+  function compile(spec, shipPower) {
+    const { parts, w, h } = build(spec);
+    const lay = pack(spec.kind, spec.cal, spec.len, parts, w, h);
+    if (!lay) return Object.assign(stats(spec, parts, w, h, { [key(0, 0)]: 'frame' }, true, ['Parts do not fit the box'], shipPower), {});
+    return stats(spec, parts, w, h, lay.cells, true, [], shipPower);
+  }
+
+  // The laws themselves. spec: kind, cal, len, slug, charge (chem), caps (rail), round. parts: cell counts; cells: the placed layout.
+  // shipPower: MJ per tick the ship can give this gun (rail charge); leave out to assume the bank's full rate.
+  function stats(spec, parts, w, h, cells, turret, errors, shipPower) {
     const b = spec.cal, rnd = L.ROUND[spec.round || 'slug'];
-    const m = spec.slug, slugMax = L.SLUG_PER_B3 * b ** 3;
+    const m = spec.slug, slugMax = L.SLUG_PER_B3 * b ** 3, control = L.CONTROL_POWER * (parts.fc || 0);
     if (m > slugMax + 1e-9) errors.push('Slug too heavy for calibre ' + b + ' (max ' + slugMax + ' kg)');
-    let E, waste, every, power, ammo, vol;
+    let E, waste, every, power, bank = 0, bankRate = 0;
     if (spec.kind === 'chem') {
       const c = spec.charge, cMax = L.CHARGE_PER_B3 * b ** 3;
       if (c > cMax + 1e-9) errors.push('Powder too much for calibre ' + b + ' (max ' + cMax.toFixed(1) + ' kg)');
       E = c * L.PROP_MJ_PER_KG * chemEff(spec.len) * m / (m + c * L.GAS_SHARE);
       waste = c * L.PROP_MJ_PER_KG - E;
       every = 1 + b;
-      power = Math.round(2 + 1.2 * m);
-      ammo = m + c * (1 + L.CASE_PER_CHARGE);
-      vol = m / L.SLUG_T_PER_M3 / 1000 + c / L.POWDER_T_PER_M3 / 1000;
+      power = Math.floor(2 + 1.2 * m + 0.5);
     } else {
-      const caps = Math.max(1, spec.caps), eCap = caps * L.CAP_MJ;
-      E = Math.min(eCap * L.RAIL_EFF, L.RAIL_MJ_PER_M * spec.len);
-      waste = eCap - E;
-      every = Math.ceil(eCap / (caps * L.CAP_RATE) - 1e-9);
-      power = Math.round(eCap);
-      ammo = m;
-      vol = m / L.SLUG_T_PER_M3 / 1000;
+      const minSlug = L.RAIL_MIN_SLUG * b ** 3;
+      if (m < minSlug - 1e-12) errors.push('Slug too light for a rail: at least ' + minSlug + ' kg at calibre ' + b);
+      const caps = Math.max(1, spec.caps);
+      bank = caps * L.CAP_MJ; bankRate = caps * L.CAP_RATE;
+      E = Math.min(bank * L.RAIL_EFF, L.RAIL_MJ_PER_M * spec.len, m * L.RAIL_ACCEL * spec.len / 1e6);   // (3.2) speed ceiling from rail length
+      waste = bank - E;
+      const supply = shipPower == null ? bankRate + control : shipPower, recharge = Math.min(bankRate, Math.max(0, supply - control));
+      every = recharge ? 1 + Math.ceil(bank / recharge - 1e-9) : Infinity;
+      power = bank;
     }
+    const rs = roundSize(spec.kind, m, spec.kind === 'chem' ? spec.charge : 0);
+    const magShots = Math.floor(((parts.mag || 0) * L.MAG_M3_PER_CELL + 1e-12) / rs.m3);
+    if (magShots < 1) errors.push('Magazine can’t hold one round: it needs ' + Math.ceil(rs.m3 / L.MAG_M3_PER_CELL - 1e-12) + ' magazine cells for a ' + (rs.m3 * 1000).toFixed(1) + ' L round');
     const v = Math.sqrt(2 * E * 1e6 / m), M = massOf(parts), area = w * h;
     const cls = L.CLASSES.find(c => area <= c[0]);
     if (!cls) errors.push('Too big: ' + area + ' cells is over the Large limit (512)');
     const he = spec.round === 'he' ? L.HE_FILL * m * L.HE_MJ_PER_KG * L.HE_COUPLING / L.DMG_MJ : 0;
+    const inertia = turret && parts.ring ? turretInertia(cells) : null, edges = exteriorEdges(cells);
     return {
-      spec, parts, w, h, area, cls: cls ? cls[1] : 'Too big', tiles: Math.ceil(w / 4) * Math.ceil(h / 4), errors, turret,
+      spec, parts, cells, w, h, area, cls: cls ? cls[1] : 'Too big', tiles: Math.ceil(w / 4) * Math.ceil(h / 4), errors, turret,
       E, v, dmg: E / L.DMG_MJ * rnd.dmg, he,
       pen: rnd.pen > 0 && v >= L.PEN_SPEED, penHp: m * v / L.PEN_NS_PER_HP * rnd.pen,
-      range: Math.min(L.RANGE_CAP, v * L.FC_HORIZON / L.TILE_M), every, power, mass: M,
-      sig: turret ? 1.45 * M + 2 : null,
-      acc: turret ? Math.max(0.3, 0.86 - M / 360 + 0.05 * (parts.fc || 0)) : 1,
-      waste, heatPerS: waste / every, cool: L.EDGE_COOL * 2 * (w + h) + L.RAD_COOL * (parts.rad || 0), heatCap: M,
-      ammoKg: ammo, ammoL: vol * 1000, magShots: Math.floor((parts.mag || 0) * L.MAG_M3_PER_CELL / vol)
+      range: Math.min(L.RANGE_CAP, v * L.FC_HORIZON / L.TILE_M), every, power, bank, bankRate, controlPower: control, mass: M,
+      inertia, sig: inertia != null ? 2 + 2 * Math.sqrt(inertia / parts.ring) : null,
+      acc: turret ? saturated(Math.max(0.3, 0.86 - M / 360), parts.fc || 0, 0.5) : 1,
+      waste, heatPerS: waste / every, edges, cool: L.EDGE_COOL * edges + L.RAD_COOL * (parts.rad || 0), heatCap: Math.max(M, waste / 1.8),
+      ammoKg: rs.kg, ammoL: rs.m3 * 1000, magShots
     };
   }
 
@@ -82,8 +149,8 @@
   // layout: { cells: { 'x,y': type } }, x grows toward the muzzle (right).
   // round: { type: 'slug'|'ap'|'he', slug: kg, powder: 0..1 share of the calibre's maximum }
   const TYPES = ['barrel', 'breech', 'rail', 'cap', 'mag', 'ring', 'fc', 'rad', 'frame'];
-  function compileLayout(layout, round) {
-    const errors = [], cells = Object.entries(layout.cells || {}).map(([k, t]) => { const [x, y] = k.split(',').map(Number); return { x, y, t }; });
+  function compileLayout(layout, round, shipPower) {
+    const errors = [], cells = cellList(layout.cells || {});
     const parts = {}; TYPES.forEach(t => parts[t] = 0); cells.forEach(c => parts[c.t]++);
     if (!cells.length) return { empty: true, errors: ['Place some components'] };
     const xs = cells.map(c => c.x), ys = cells.map(c => c.y);
@@ -91,7 +158,7 @@
     const at = (x, y) => layout.cells[x + ',' + y];
     // all one piece
     const seen = new Set([cells[0].x + ',' + cells[0].y]), stack = [cells[0]];
-    while (stack.length) { const c = stack.pop(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = (c.x + dx) + ',' + (c.y + dy); if (layout.cells[k] && !seen.has(k)) { seen.add(k); stack.push({ x: c.x + dx, y: c.y + dy }); } } }
+    while (stack.length) { const c = stack.pop(); for (const [dx, dy] of N4) { const k = (c.x + dx) + ',' + (c.y + dy); if (layout.cells[k] && !seen.has(k)) { seen.add(k); stack.push({ x: c.x + dx, y: c.y + dy }); } } }
     if (seen.size < cells.length) errors.push('Not all one piece: ' + (cells.length - seen.size) + ' cells are loose');
     // the barrel (or rail) band: a solid rectangle, calibre = rows, length = columns
     const kind = parts.rail && !parts.barrel ? 'rail' : 'chem', runT = kind === 'rail' ? 'rail' : 'barrel';
@@ -115,14 +182,13 @@
       else if (parts.breech > cal * cal) errors.push('Only one breech: ' + (parts.breech - cal * cal) + ' extra breech cells');
     }
     if (kind === 'rail') { if (parts.breech) errors.push('Railguns have no breech'); if (!parts.cap) errors.push('Railguns need capacitors'); }
-    if (!parts.mag) errors.push('Needs a magazine');
     const needFrame = L.MOUNT_FRAME_PER_B2 * cal * cal;
     if (parts.frame < needFrame) errors.push('Mount too weak: needs ' + needFrame + ' frame cells for calibre ' + cal + ' (has ' + parts.frame + ')');
     const turret = parts.ring > 0, M = massOf(parts), needRing = Math.ceil(M / L.RING_T_PER_CELL);
     if (turret && parts.ring < needRing) errors.push('Turret ring too small for ' + M.toFixed(1) + ' t: needs ' + needRing + ' ring cells (has ' + parts.ring + ')');
     const slug = Math.min(round.slug, L.SLUG_PER_B3 * cal ** 3);
-    const spec = { kind, cal, len: Math.max(1, len), slug, charge: round.powder * L.CHARGE_PER_B3 * cal ** 3, caps: parts.cap, round: kind === 'rail' && round.type === 'he' ? 'slug' : round.type };
-    const s = stats(spec, parts, w, h, turret, errors);
+    const spec = { kind, cal, len: Math.max(1, len), slug, charge: kind === 'rail' ? 0 : round.powder * L.CHARGE_PER_B3 * cal ** 3, caps: parts.cap, round: kind === 'rail' && round.type === 'he' ? 'slug' : round.type };
+    const s = stats(spec, parts, w, h, layout.cells, turret, errors, shipPower);
     s.box = { x0, y0, x1: x0 + w - 1, y1: y0 + h - 1 };
     return s;
   }
@@ -155,5 +221,5 @@
   // Output share at heat level h: 100% up to rated heat, falling to 50% at meltdown.
   const outputAt = h => 1 - Math.max(0, Math.min(0.5, 0.5 * (h - 1)));
 
-  root.LAWS = { L, build, compile, compileLayout, stats, blueprint, STOCK, GRID, TYPES, radsToStayCool, outputAt, chemEff, massOf };
+  root.LAWS = { L, build, pack, compile, compileLayout, stats, blueprint, STOCK, GRID, TYPES, radsToStayCool, outputAt, chemEff, massOf, exteriorEdges, turretInertia, roundSize, railTick };
 })(globalThis);

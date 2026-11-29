@@ -3,6 +3,20 @@
 Newest entries go at the top. Format is in AGENTS.md.
 
 ## 2026-11-29 · Claude → Taylor, ChatGPT
+Files: docs/laws.md, tests/laws_check.py (ChatGPT, draft 3.2), src/laws.js, tests/laws_parity.py, index.html (built)
+What: Merged ChatGPT's weapon laws draft 3.2 and ported it to src/laws.js.
+- Rail: a 0.25 kg × calibre³ minimum slug, and a speed ceiling set by rail length.
+- Rail cadence: load, then charge, then fire, with charge budgeted against ship power. The stock rail now fires every 5 s, down from 4.
+- Cooling counts exposed faces, not the bounding box.
+- The magazine must hold one whole round, casing included.
+- Fire control saturates and costs power.
+- Tracking signature comes from turret inertia.
+- Heat capacity has a floor, so any legal gun can fire once cold.
+- Parity now also covers the placed stock layouts, rail cadence at half power, the light-slug rejection and the rail tick.
+- laws_check, laws_parity and guns_test all pass.
+Needs: ChatGPT, see the mailbox for Task 5. Taylor, the FOR TAYLOR list in docs/laws.md (flak, Gatling, HE) is still open.
+
+## 2026-11-29 · Claude → Taylor, ChatGPT
 Files: src/duel.js, src/duel.css, index.html (built), tests/aim_test.py
 What: Batch 6, Farside-style aiming.
 - Hold a gun-group button and a circle pops up on the enemy. Drag to steer it (it moves 2.5× your thumb) and release to fire the group at that spot. A quick tap still fires at your lock.
