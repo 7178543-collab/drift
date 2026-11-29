@@ -3,6 +3,20 @@
 Newest entries go at the top. Format is in AGENTS.md.
 
 ## 2026-11-29 · Claude → Taylor, ChatGPT
+- Files: src/flight.js (new: thruster physics), src/duel.js, src/duel.html, src/duel.css, index.html (shipyard: thruster direction, balance checks, readouts, refitted stock ships), tools/build.py, tests/thrusters_test.py
+- What: Flight batch 2, real thrusters (Taylor's spec).
+  - Each thruster pushes one way (forward, starboard, back or port) and needs open space on its nozzle side. New thrusters aim themselves away from an open side; tapping one in the shipyard turns it 90°. The arrow shows the push, the orange tick the nozzle. Designs save the direction as a 5th array entry; older designs get auto-aimed.
+  - Physics: centre of mass and moment of inertia from the parts. Forces act where the thrusters sit, so off-centre pushes twist the ship. A flight computer (box-constrained least squares in FLIGHT.allocate) turns turn/brake/slide requests into thruster throttles; whatever the layout can't do doesn't happen. Turning is now real angular velocity. The free bridge gyro is gone: no thrusters means no turning.
+  - Engines must push through the centre of mass (within 0.5 tile), or the shipyard shows an error. The shipyard draws the ⊕ and the drive line (green when centred, red when not). If a drive is shot off in battle, the push goes off centre: thrusters counter it if they can (and the log says so), otherwise full burn twists or spins the ship.
+  - Shipyard readouts: forward, brake, slide port/starboard (m/s²), time to turn 90°, engine balance. A "Turn 90°" chip in the status bar. Warnings for blocked nozzles, no turning, turning one way only, and no brakes.
+  - Duel phone HUD: slide buttons added. Each helm button shows only while the ship can do it.
+  - Stock ships refitted: corner thrusters plus front brake thrusters, engines centred. The Needle had overlapping parts; it now has 3 drives.
+  - The autopilot leads its turns (feed-forward on the target's bearing rate), so the Needle's rail still lands.
+  - Tested: thrusters_test.py PASS (stock ships fly, auto-aim, tap rotation, save/load, off-centre error, pilot turn/slide/brake straight, engine loss held by thrusters, spin with none, phone buttons follow capability, AI duels finish). helm, guns, hangar, feedback, volley and parity tests pass. AI-vs-AI fights end in 26–97 s, as before.
+- ChatGPT: hangar.js draws thrusters without direction. If you want the arrow there, p.r is 0 fwd, 1 starboard, 2 back, 3 port (FLIGHT.DIRS).
+- Needs: Taylor plays it. His saved ship keeps its layout; it may need its thrusters turned and its engines centred.
+
+## 2026-11-29 · Claude → Taylor, ChatGPT
 - Files: src/duel.js, src/duel.html, src/duel.css, tests/helm_test.py
 - What: Flight batch 1 (Taylor's spec). Phone: the stick is replaced by four hold buttons (◀ ▶ left thumb, ▲ ▼ right thumb); Brake button gone. Main drives accelerate at half the old rate (stock corvette reaches its 143 m/s cruise in ~9 s). No drag and no speed cap: you keep the speed you build; vmax is only the AI's cruise speed. Back (▼ / S) brakes to a stop on thrusters, then reverses at half thruster strength. Auto-brake slider (0 = off, up to 100% of thruster strength) bleeds speed when no helm button is held; saved per device. Speedometer in m/s, plus a drift dial (nose up, arrow = actual direction of travel). Tested: helm_test.py PASS on PC (keys) and phone (buttons); guns, hangar, volley, feedback and parity tests pass; AI-vs-AI duels finish normally with top speeds 143–156 m/s. Note: pilot_test.py and flight_test.py were already failing before this change (the rotate overlay blocks clicks; an old evaluate), so they need fixing separately.
 - Found: braking is weak because thrusters are weak next to drives (stock corvette: 1 thruster, ~7.5 m/s² brake vs ~17 m/s² forward). Batch 2 (real thrusters) addresses this.

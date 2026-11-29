@@ -1,0 +1,88 @@
+// ======================= FLIGHT: thruster physics shared by the shipyard and the duel
+// Ship-local frame: +x = forward (nose, right on the shipyard grid), +y = starboard (down on the grid).
+// Each thruster pushes the ship one way (p.r: 0 fwd, 1 starboard, 2 back, 3 port) and needs open
+// space on its nozzle side (the opposite side). Forces act at the part's centre, so off-centre
+// thrust also twists the ship. Drives push +x only and must line up with the centre of mass.
+// A flight computer (box-constrained least squares) picks thruster throttles to deliver a wanted
+// force + twist; whatever it can't deliver simply doesn't happen.
+const FLIGHT = (() => {
+  const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+  const DIR_NAME = ['forward', 'starboard', 'back', 'port'];
+  const RCS_MUL = 1.5;          // thruster force units relative to the part's `rcs` stat (keeps old braking feel per thruster)
+  const DRIVE_TRIM = 0.5;       // drives may sit this far (tiles) off the centre of mass; the trim tabs absorb it
+  const K = 17.6;               // force / mass → tiles/s² (same as the duel's 2.2 * SPD)
+
+  // parts: [{t, x, y, r, alive}], open(x, y) → true when that cell is empty space; mass(p) → tonnes
+  function model(parts, open, massOf) {
+    let M = 0, mx = 0, my = 0;
+    const live = parts.filter(p => p.alive !== false);
+    live.forEach(p => { const d = PARTS[p.t], m = massOf(p); M += m; mx += m * (p.x + d.w / 2); my += m * (p.y + d.h / 2); });
+    const com = M ? { x: mx / M, y: my / M } : { x: 0, y: 0 };
+    let I = 0;
+    live.forEach(p => { const d = PARTS[p.t], m = massOf(p), rx = p.x + d.w / 2 - com.x, ry = p.y + d.h / 2 - com.y; I += m * (rx * rx + ry * ry + (d.w * d.w + d.h * d.h) / 12); });
+    I = Math.max(I, 1);
+    const thr = [], drives = [];
+    live.forEach(p => {
+      const d = PARTS[p.t];
+      if (p.t === 'rcs') {
+        const r = p.r == null ? 0 : p.r, [ux, uy] = DIRS[r], ok = open(p.x - ux, p.y - uy);
+        const rx = p.x + 0.5 - com.x, ry = p.y + 0.5 - com.y, F = d.rcs * RCS_MUL;
+        thr.push({ p, r, ux, uy, F, ok, rx, ry, fx: ux * F, fy: uy * F, tq: rx * uy * F - ry * ux * F });
+      } else if (p.t === 'drive') {
+        let ok = true; for (let dy = 0; dy < d.h; dy++) if (!open(p.x - 1, p.y + dy)) ok = false;
+        drives.push({ p, ok, F: d.thrust, ry: p.y + d.h / 2 - com.y });
+      }
+    });
+    const T = drives.filter(q => q.ok).reduce((a, q) => a + q.F, 0);
+    const off = T ? drives.filter(q => q.ok).reduce((a, q) => a + q.F * q.ry, 0) / T : 0;   // + = push line below (starboard of) the COM
+    const rg = Math.sqrt(I / Math.max(M, 1)) || 1;                                         // radius of gyration: makes twist comparable to force
+    const act = thr.filter(q => q.ok);
+    // normal matrix for the solver: weight twist harder than force so the computer keeps the ship from spinning first
+    const wT = 8 / rg, n = act.length, G = new Float64Array(n * n);
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) G[i * n + j] = act[i].fx * act[j].fx + act[i].fy * act[j].fy + wT * wT * act[i].tq * act[j].tq;
+    for (let i = 0; i < n; i++) G[i * n + i] += 1e-3 * act[i].F * act[i].F;   // tiny fuel cost: no thrusters fighting each other
+    const m = { M, com, I, rg, thr, act, drives, T, off, wT, G, u: new Float64Array(n), Fsum: act.reduce((a, q) => a + q.F, 0) };
+    m.caps = caps(m);
+    return m;
+  }
+
+  // throttles u (0..1) that come closest to the wanted force (fx, fy) and twist tq
+  function allocate(m, fx, fy, tq, iters) {
+    const n = m.act.length, u = m.u, G = m.G, w2 = m.wT * m.wT;
+    if (!n) return { fx: 0, fy: 0, tq: 0, use: 0 };
+    const h = new Float64Array(n);
+    for (let i = 0; i < n; i++) { const q = m.act[i]; h[i] = q.fx * fx + q.fy * fy + w2 * q.tq * tq; }
+    for (let it = 0; it < (iters || 12); it++) for (let i = 0; i < n; i++) {   // projected Gauss-Seidel
+      let g = -h[i]; for (let j = 0; j < n; j++) g += G[i * n + j] * u[j];
+      u[i] = Math.min(1, Math.max(0, u[i] - g / G[i * n + i]));
+    }
+    let ax = 0, ay = 0, at = 0, use = 0;
+    for (let i = 0; i < n; i++) { const q = m.act[i]; ax += q.fx * u[i]; ay += q.fy * u[i]; at += q.tq * u[i]; use += u[i]; }
+    return { fx: ax, fy: ay, tq: at, use: use / n };
+  }
+
+  // what this layout can do, flat out, with no twist left over (for the shipyard readout and the HUD buttons)
+  function caps(m) {
+    const big = m.Fsum * 4 + 1, out = {};
+    const run = (k, fx, fy, tq) => { m.u.fill(0); const r = allocate(m, fx, fy, tq, 60); out[k] = r; };
+    run('fwd', big, 0, 0); run('back', -big, 0, 0); run('port', 0, -big, 0); run('stbd', 0, big, 0);
+    run('ccw', 0, 0, -big * m.rg); run('cw', 0, 0, big * m.rg);
+    m.u.fill(0);
+    const acc = F => F / m.M * K * 4;                       // m/s²
+    const alpha = t => Math.abs(t) / m.I * K;               // rad/s²
+    return {
+      fwd: acc(Math.max(0, out.fwd.fx)), back: acc(Math.max(0, -out.back.fx)),
+      port: acc(Math.max(0, -out.port.fy)), stbd: acc(Math.max(0, out.stbd.fy)),
+      turn: Math.min(alpha(out.ccw.tq), alpha(out.cw.tq)), turnCcw: alpha(out.ccw.tq), turnCw: alpha(out.cw.tq),
+      driveAcc: acc(m.T * 0.5 * 0.85)                       // drives at the duel's MAIN_ACC (0.5) and untrained-crew factor (0.85)
+    };
+  }
+
+  // best push direction for a thruster at (x, y): away from an open side, preferring port/starboard (turning), then back (braking)
+  function autoDir(x, y, open, com) {
+    const pref = com && y + 0.5 < com.y ? [1, 3, 2, 0] : [3, 1, 2, 0];
+    for (const r of pref) { const [ux, uy] = DIRS[r]; if (open(x - ux, y - uy)) return r; }
+    return 2;
+  }
+  return { DIRS, DIR_NAME, RCS_MUL, DRIVE_TRIM, K, model, allocate, caps, autoDir };
+})();

@@ -95,7 +95,8 @@ function partHP(t) { if (t === 'bridge') return 30; const d = PARTS[t]; return d
 function buildShip(design, name, side) {
   const parts = design.parts.map(p => {
     const t = p.t || p[0], x = p.t ? p.x : p[1], y = p.t ? p.y : p[2], hp = partHP(t);
-    return { t, x, y, hp, max: hp, alive: true, known: VISIBLE_OUTSIDE.has(t), aim: 0, g: (p.t ? p.g : p[3]) || DEF_GROUP[t] || 0 };
+    const r = p.t ? p.r : p[4];
+    return { t, x, y, hp, max: hp, alive: true, known: VISIBLE_OUTSIDE.has(t), aim: 0, g: (p.t ? p.g : p[3]) || DEF_GROUP[t] || 0, r: r == null ? null : r };
   });
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
   parts.forEach(p => { const d = PARTS[p.t]; x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x + d.w); y1 = Math.max(y1, p.y + d.h); });
@@ -107,7 +108,12 @@ function buildShip(design, name, side) {
   rebuildGrid(sh);
   let cx = 0, cy = 0, n = 0;
   parts.forEach(p => { const d = PARTS[p.t]; for (let dy = 0; dy < d.h; dy++) for (let dx = 0; dx < d.w; dx++) { cx += p.x + dx + 0.5; cy += p.y + dy + 0.5; n++; } });
-  sh.cx = cx / n; sh.cy = cy / n; sh.tiles0 = n; sh.radius = Math.hypot(sh.W, sh.H) / 2;
+  sh.cx = cx / n; sh.cy = cy / n; sh.tiles0 = n;
+  // thrusters from older designs have no direction: point each away from an open side
+  const fm0 = flightModel(sh);
+  parts.forEach(p => { if (p.t === 'rcs' && p.r == null) p.r = FLIGHT.autoDir(p.x, p.y, (x, y) => cellAt(sh, x, y) === -1, fm0.com); });
+  const fm1 = flightModel(sh); sh.cx = fm1.com.x; sh.cy = fm1.com.y;   // the ship turns about its centre of mass
+  sh.radius = Math.hypot(sh.W, sh.H) / 2;
   sh.maxHP = parts.reduce((a, p) => a + p.max, 0);
   sh.st = shipStats(sh); sh.battery = sh.st.store; sh.shield = sh.st.shieldMax;
   return sh;
@@ -120,6 +126,8 @@ function rebuildGrid(sh) {
 function cellAt(sh, x, y) { return (x < 0 || y < 0 || x >= sh.W || y >= sh.H) ? -1 : sh.grid[y][x]; }
 function openBehind(sh, p) { const d = PARTS[p.t]; for (let dy = 0; dy < d.h; dy++) if (cellAt(sh, p.x - 1, p.y + dy) !== -1) return false; return true; }
 
+const partMass = p => { const d = PARTS[p.t]; return d.m + d.w * d.h * HULL_MASS_PER_SLOT; };
+function flightModel(sh) { return FLIGHT.model(sh.parts, (x, y) => cellAt(sh, x, y) === -1, partMass); }
 function shipStats(sh) {
   const s = { rcs: 0, rcsBurn: 0, mass: 0, thrust: 0, gen: 0, idle: 0, burn: 0, store: 0, shieldMax: 0, emitters: 0, tiles: 0, hp: 0, tanks: 0,
     gunpost: false, engpost: false, scanner: false, spinalDps: 0, dps: 0, range: 0 };
@@ -133,6 +141,7 @@ function shipStats(sh) {
     if (p.t === 'drive' && openBehind(sh, p)) { s.thrust += d.thrust; s.burn += d.burn; }
     if (p.t === 'rcs') { s.rcs += d.rcs; s.rcsBurn += d.burn; }
   });
+  s.fm = flightModel(sh);
   sh.parts.forEach(p => { if (!p.alive) return; const d = PARTS[p.t]; if (!d.gen) return; if (d.fuel && !s.tanks) return; s.gen += d.gen; });
   s.gunpost = s.gunpost && !!crewSkill(sh, 'gunner'); s.engpost = s.engpost && !!crewSkill(sh, 'engineer');
   if (s.engpost) s.gen = Math.round(s.gen * (1 + 0.02 * crewSkill(sh, 'engineer')));
@@ -191,7 +200,8 @@ function bakeSkin(sh) {
       if (openBehind(sh, p)) for (let j = 2; j < PH - 2; j++) { put(X0, Y0 + j, '#ff7a2a'); put(X0 + 1, Y0 + j, '#c4501c'); }
     } else if (p.t === 'rcs') {
       for (let j = 2; j < 6; j++) for (let i = 2; i < 6; i++) put(X0 + i, Y0 + j, (i === 2 || j === 2) ? '#3d4551' : '#1a1e24');
-      for (const [a, b] of [[3, 0], [4, 0], [3, 7], [4, 7], [7, 3], [7, 4], [0, 3], [0, 4]]) put(X0 + a, Y0 + b, '#6a7282');
+      const [ux, uy] = FLIGHT.DIRS[p.r || 0];   // nozzle on the side opposite the push
+      for (let k = 2; k < 6; k++) { const a = ux ? (ux > 0 ? 0 : 7) : k, b = uy ? (uy > 0 ? 0 : 7) : k, a2 = ux ? (ux > 0 ? 1 : 6) : k, b2 = uy ? (uy > 0 ? 1 : 6) : k; put(X0 + a, Y0 + b, '#8a93a3'); put(X0 + a2, Y0 + b2, '#6a7282'); }
     } else if (p.t === 'lgun') ring(1.2, 2.2, 3.4);
     else if (p.t === 'hgun') ring(3, 8, 10.5);
     else if (p.t === 'bomb') { ring(3.5, 5.5, 7.5); for (let j = -1; j < 1; j++) for (let i = -1; i < 1; i++) put(X0 + PW / 2 + i, Y0 + PH / 2 + j, '#ff7a2a'); }
@@ -297,11 +307,21 @@ const other = sh => sh === D.me ? D.them : D.me;
 
 function log(text, who) { D.log.push({ t: D.T, text, who }); if (D.log.length > 60) D.log.shift(); renderLog(); }
 
+// an engine shot off can leave the thrust off centre: say so once, and whether the thrusters can hold it
+function checkBalance(sh) {
+  const fm = sh.st.fm, off = Math.abs(fm.off) > FLIGHT.DRIVE_TRIM && sh.st.thrust > 0;
+  if (off && !sh.offWarned) {
+    sh.offWarned = true;
+    const tq = sh.st.thrust * MAIN_ACC * Math.abs(fm.off), hold = (fm.off > 0 ? fm.caps.turnCcw : fm.caps.turnCw) * fm.I / FLIGHT.K;
+    const who = sh === D.me ? 'Your' : sh.name + '’s';
+    log(who + ' thrust is off centre after losing a drive. ' + (hold >= tq ? 'Thrusters are holding it straight, so turning is slower.' : hold > 0 ? 'Thrusters can’t fully hold it: full burn drags the nose round.' : 'Nothing can hold it: full burn spins the ship.'), sh === D.me ? 'bad' : 'good');
+  } else if (!off) sh.offWarned = false;
+}
 // ---------- combat tick ----------
 function combatTick() {
   D.T++;
   const events = [], shotsRec = D.pendingShots.splice(0);
-  D.ships.forEach(sh => { if (!sh.dead && !sh.fled) { sh.st = shipStats(sh); sh.parts.forEach(p => { if (p.cd > 0) p.cd--; }); } });
+  D.ships.forEach(sh => { if (!sh.dead && !sh.fled) { sh.st = shipStats(sh); sh.parts.forEach(p => { if (p.cd > 0) p.cd--; }); checkBalance(sh); } });
   D.lost[0][D.T] = 0; D.lost[1][D.T] = 0;
   for (const sh of (Math.random() < 0.5 ? D.ships : [...D.ships].reverse())) fireAll(sh, other(sh), shotsRec);
   for (const sh of D.ships) {
@@ -746,54 +766,67 @@ function steer(sh, dt) {
   }
   const st = sh.st, tg = other(sh);
   updateLock(sh, dt);
-  // Newtonian-ish: main drives push forward only; thrusters (plus a little gyro/cold gas from the bridge) turn, brake and side-step.
-  // Main drives accelerate gently (hold forward to build speed); thrusters keep their old strength.
-  const M = Math.max(1, st.mass), K = 2.2 * SPD, KM = K * MAIN_ACC;
-  let mainA = st.thrust / M * KM * (st.engpost ? 0.9 + 0.015 * crewSkill(sh, 'engineer') : 0.85);
-  const rcsA = (st.rcs + 4) / M * K * 1.5;
+  // Newtonian: drives push forward only; each thruster pushes one way at its own spot, so it also twists the ship.
+  // A flight computer turns what you ask for (turn, brake, slide) into thruster throttles; what the layout can't do doesn't happen.
+  const fm = st.fm, M = Math.max(1, fm.M), K = FLIGHT.K, skP = crewSkill(sh, 'pilot');
+  let driveF = st.thrust * MAIN_ACC * (st.engpost ? 0.9 + 0.015 * crewSkill(sh, 'engineer') : 0.85);   // effective drive force
   let vmax = Math.min(14, st.thrust / M * 9) * SPD;
-  const turn = clamp(0.1 + 3 * Math.sqrt((st.rcs + 4) / M), 0.1, 2.6) * (0.85 + 0.03 * (crewSkill(sh, 'pilot') || 3));
+  const wmax = 2.6 * (0.85 + 0.03 * (skP || 3));                       // the fastest the pilot will let it spin (rad/s)
   const dx = tg.pos.x - sh.pos.x, dy = tg.pos.y - sh.pos.y, dd = Math.hypot(dx, dy), to = Math.atan2(dy, dx);
   const hpFrac = st.hp / sh.maxHP;
   const fleeing = sh.retreat || (sh.orders.flee > 0 && hpFrac < sh.orders.flee);
   const pilot = sh === D.me && sh.orders.helm === 'pilot';
-  if (sh.boost && sh.battery > 1 && st.thrust) { mainA *= 2; vmax *= 1.6; sh.battery = Math.max(0, sh.battery - 8 * dt * (hasTrait(sh, 'pilot', 'hotshot') ? 0.7 : 1)); }
+  if (sh.boost && sh.battery > 1 && st.thrust) { driveF *= 2; vmax *= 1.6; sh.battery = Math.max(0, sh.battery - 8 * dt * (hasTrait(sh, 'pilot', 'hotshot') ? 0.7 : 1)); }
   else if (sh.boost && sh === D.me && sh.battery <= 1) sh.boost = false;
   const hx = Math.cos(sh.head), hy = Math.sin(sh.head);
-  let ax = 0, ay = 0, main = 0, rcs = 0;
-  const useRcs = (vx, vy, want) => { const m = Math.hypot(vx, vy); if (m < 1e-4) return; const a = Math.min(rcsA, want); ax += vx / m * a; ay += vy / m * a; rcs = Math.max(rcs, a / rcsA); };
+  const vl = { x: sh.vel.x * hx + sh.vel.y * hy, y: -sh.vel.x * hy + sh.vel.y * hx };   // velocity in the ship's frame
+  const v = Math.hypot(vl.x, vl.y), big = fm.Fsum * 1.2 + 1, stopF = v / dt * M / K;     // force that would stop us this frame
+  let Fx = 0, Fy = 0, main = 0, wantW = 0;
+  if (sh.omega == null) sh.omega = 0;
   if (pilot && !fleeing) {
     const I = D.input;
     sh.boost = I.boost;
-    sh.head += I.turn * turn * dt;                 // turn buttons / A D: pivot on the spot
-    const v = Math.hypot(sh.vel.x, sh.vel.y);
-    if (I.thrust > 0) main = 1;
-    if (I.thrust < 0) {                            // back: brake to a stop, then reverse on thrusters
-      const fv = sh.vel.x * hx + sh.vel.y * hy;
-      if (fv > REV_STOP) useRcs(-sh.vel.x, -sh.vel.y, v / dt);           // still moving forward: stop
-      else {                                                            // stopped or going backward: reverse, keep it straight
-        const lx = sh.vel.x - fv * hx, ly = sh.vel.y - fv * hy, lat = Math.hypot(lx, ly);
-        useRcs(-hx, -hy, rcsA * REV_FRAC); if (lat > 0.01) useRcs(-lx, -ly, Math.min(rcsA * REV_FRAC, lat / dt));
-      }
-    } else if (!I.thrust && !I.strafe && autoBrake > 0 && v > 0) {
-      useRcs(-sh.vel.x, -sh.vel.y, Math.min(rcsA * autoBrake, v / dt));   // auto-brake bleeds off speed when you let go
+    wantW = I.turn * wmax;                                               // turn buttons / A D
+    if (I.thrust > 0) { main = 1; Fx = big; }                            // forward: drives, plus any forward-pushing thrusters
+    if (I.thrust < 0) {                                                  // back: brake to a stop, then reverse
+      if (vl.x > REV_STOP) { const k = Math.min(big, stopF) / (v || 1); Fx = -vl.x * k; Fy = -vl.y * k; }
+      else { Fx = -big; Fy = -Math.sign(vl.y) * Math.min(big, Math.abs(vl.y) / dt * M / K); }
+    } else if (!I.thrust && !I.strafe && autoBrake > 0 && v > 0) {      // auto-brake bleeds off speed when you let go
+      const k = Math.min(fm.Fsum * autoBrake, stopF) / v; Fx = -vl.x * k; Fy = -vl.y * k;
     }
-    if (I.strafe) useRcs(-hy * I.strafe, hx * I.strafe, rcsA);
-    ax += hx * mainA * main; ay += hy * mainA * main;
+    if (I.strafe) Fy = I.strafe * big;
   } else {
     // flight computer (AI and autopilot): pick a heading and a velocity, then match it with drives + thrusters
     let des = sh.head, thr = 0;
     if (tg.dead) thr = 0;
     else if (fleeing) { des = to + Math.PI; thr = 1; if (dd > 900) { sh.fled = true; log((sh === D.me ? 'You' : sh.name) + ' cleared the area.', sh === D.me ? 'sys' : 'good'); } }
     else { const d = aiDecide(sh, tg, st, dd, to); des = d.des; thr = d.thr; }
-    const diff = angNorm(des - sh.head); sh.head += clamp(diff, -turn * dt, turn * dt);
+    const diff = angNorm(des - sh.head), aMax = Math.max(0.05, fm.caps.turn);
+    // lead the turn: how fast the wanted heading itself is swinging (a target crossing the nose), smoothed
+    const rate = sh.lastDes == null ? 0 : clamp(angNorm(des - sh.lastDes) / dt, -wmax, wmax); sh.lastDes = des;
+    sh.desRate = (sh.desRate || 0) + (rate - (sh.desRate || 0)) * Math.min(1, dt * 4);
+    const close = Math.abs(diff) < 0.15 ? diff * 6 : Math.sign(diff) * Math.sqrt(2 * aMax * Math.abs(diff)) * 0.8;   // brake the spin in time to stop on target
+    wantW = clamp(sh.desRate + close, -wmax, wmax);
     const vt = Math.max(0, thr) * vmax, tvx = Math.cos(des) * vt, tvy = Math.sin(des) * vt;
     const dvx = tvx - sh.vel.x, dvy = tvy - sh.vel.y, f = dvx * hx + dvy * hy;
-    if (f > 0 && Math.abs(angNorm(des - sh.head)) < 0.6) { const a = Math.min(mainA, f / dt); ax += hx * a; ay += hy * a; main = a / Math.max(1e-6, mainA); }
-    const rx = dvx - ax * dt, ry = dvy - ay * dt; useRcs(rx, ry, Math.hypot(rx, ry) / dt);
+    let da = 0;
+    if (f > 0 && Math.abs(diff) < 0.6 && driveF > 0) { da = Math.min(driveF / M * K, f / dt); main = da / (driveF / M * K); }
+    const rx = dvx - hx * da * dt, ry = dvy - hy * da * dt;             // what's left for the thrusters, in the ship's frame
+    Fx = (rx * hx + ry * hy) / dt * M / K; Fy = (-rx * hy + ry * hx) / dt * M / K;
+    const fl = Math.hypot(Fx, Fy); if (fl > big) { Fx *= big / fl; Fy *= big / fl; }
   }
   if (!st.thrust) main = 0;
-  sh.throttle = main; sh.rcsFire = rcs;
+  // drives off the centre of mass twist the ship (small offsets are trimmed out at the yard)
+  const tqDrive = Math.abs(fm.off) > FLIGHT.DRIVE_TRIM ? -driveF * main * fm.off : 0;
+  const tqWant = (wantW - sh.omega) * fm.I / (K * 0.12) - tqDrive;
+  const got = FLIGHT.allocate(fm, Fx, Fy, tqWant);
+  fm.act.forEach((q, i) => { q.p.fire = fm.u[i]; });
+  sh.omega += (got.tq + tqDrive) / fm.I * K * dt;
+  sh.omega = clamp(sh.omega, -6, 6);
+  sh.head += sh.omega * dt;
+  const axl = (got.fx + driveF * main) / M * K, ayl = got.fy / M * K;
+  const ax = axl * hx - ayl * hy, ay = axl * hy + ayl * hx;
+  sh.throttle = main; sh.rcsFire = got.use;
   sh.vel.x += ax * dt; sh.vel.y += ay * dt;
   // no drag and no speed cap: you keep what you build. vmax is only the flight computer's cruise speed.
   sh.pos.x += sh.vel.x * dt; sh.pos.y += sh.vel.y * dt;
@@ -955,11 +988,16 @@ function drawShip(c, sh, S, ppt) {
       c.fillStyle = '#fff1c8'; c.fillRect(p.x * ART - 3, y0 + 3, 3, 2);
     });
   }
-  if (!sh.dead && sh.rcsFire > 0.05) {
+  if (!sh.dead) {   // thruster puffs come out of the nozzle, sized by how hard each one fires
     sh.parts.forEach(p => {
-      if (!p.alive || p.t !== 'rcs' || Math.random() > 0.6) return;
-      const a = Math.random() * Math.PI * 2, r = 4 + Math.random() * 5 * sh.rcsFire;
-      c.fillStyle = 'rgba(220,235,255,' + (0.5 + Math.random() * 0.4) + ')'; c.fillRect(p.x * ART + 4 + Math.cos(a) * r - 1, p.y * ART + 4 + Math.sin(a) * r - 1, 2, 2);
+      if (!p.alive || p.t !== 'rcs' || !(p.fire > 0.05)) return;
+      const [ux, uy] = FLIGHT.DIRS[p.r || 0];
+      for (let k = 0; k < 3; k++) {
+        if (Math.random() > 0.5 + p.fire * 0.5) continue;
+        const r = 4 + Math.random() * 10 * p.fire, j = (Math.random() - 0.5) * 3;
+        c.fillStyle = 'rgba(220,235,255,' + (0.45 + Math.random() * 0.45) + ')';
+        c.fillRect(p.x * ART + 4 - ux * r + uy * j - 1, p.y * ART + 4 - uy * r + ux * j - 1, 2, 2);
+      }
     });
   }
   c.imageSmoothingEnabled = k < 1;
@@ -1141,8 +1179,16 @@ function updateCamera(dt) {
 
 // ---------- HUD ----------
 function bar(id, frac, label) { const el = dEl(id); el.querySelector('i').style.width = clamp(frac, 0, 1) * 100 + '%'; el.querySelector('b').textContent = label; }
+// helm buttons only for what the ship can do right now (thrusters can be shot off)
+function renderHelm() {
+  const c = D.me.st.fm.caps, show = (id, on) => { const b = dEl(id); b.style.display = on ? '' : 'none'; };
+  show('d-left', c.turnCcw > 0.02); show('d-right', c.turnCw > 0.02);
+  show('d-fwd', D.me.st.thrust > 0 || c.fwd > 0.05); show('d-rev', c.back > 0.05);
+  show('d-sl', c.port > 0.05); show('d-sr', c.stbd > 0.05);
+}
 function renderHud() {
   const me = D.me, them = D.them, st = me.st;
+  renderHelm();
   dEl('d-tick').textContent = 'T ' + D.T;
   bar('d-hull', st.hp / me.maxHP, Math.round(st.hp / me.maxHP * 100) + '%');
   bar('d-shield', st.shieldMax ? me.shield / st.shieldMax : 0, st.shieldMax ? Math.round(me.shield) + '/' + st.shieldMax : 'none');
@@ -1293,7 +1339,7 @@ function initDuelInput() {
   const held = new Set();
   const applyKeys = () => { D.input.turn = (held.has('right') ? 1 : 0) - (held.has('left') ? 1 : 0); D.input.thrust = (held.has('up') ? 1 : 0) - (held.has('down') ? 1 : 0); D.input.strafe = (held.has('sr') ? 1 : 0) - (held.has('sl') ? 1 : 0); };
   // phone helm buttons: hold to turn / burn / brake; they share the key set so keys and buttons mix
-  [['d-left', 'left'], ['d-right', 'right'], ['d-fwd', 'up'], ['d-rev', 'down']].forEach(([id, k]) => {
+  [['d-left', 'left'], ['d-right', 'right'], ['d-fwd', 'up'], ['d-rev', 'down'], ['d-sl', 'sl'], ['d-sr', 'sr']].forEach(([id, k]) => {
     const b = dEl(id);
     const on = e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (_) {} held.add(k); applyKeys(); b.setAttribute('aria-pressed', 'true'); };
     const off = () => { held.delete(k); applyKeys(); b.setAttribute('aria-pressed', 'false'); };

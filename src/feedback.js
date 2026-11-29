@@ -86,7 +86,7 @@ const FEEDBACK = (() => {
     if (top) {
       button(top, document.getElementById('launch'));
       const brand = top.querySelector('.brand');
-      if (brand) { const t = document.createElement('span'); t.className = 'fb-tag'; t.textContent = DRIFT_BUILD; brand.appendChild(t); }
+      if (brand) { const t = document.createElement('small'); t.className = 'fb-tag'; t.textContent = DRIFT_BUILD; brand.appendChild(t); }
     }
   }
   if (document.readyState === 'loading') addEventListener('DOMContentLoaded', init); else init();
