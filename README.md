@@ -13,6 +13,6 @@ A browser space MMO in 2D pixel art, built around player-designed ships with sec
 | `chatgpt/` | ChatGPT's modules and creative work |
 | `docs/` | `direction.md` (current core design: read this first), the ChatGPT brief, art samples |
 
-Team rules, file ownership and branches are in **AGENTS.md**. Handoffs between collaborators go in **HANDOFF.md**.
+Team rules, file ownership and how work gets committed are in **AGENTS.md**. Handoffs between collaborators go in **HANDOFF.md**.
 
 Design doc and status report: https://claude.ai/artifact/SL8wizRyR5xQT7ibtd3T93 and https://claude.ai/artifact/W9C5oBT2Hbw4kB4bHh28yF (Taylor's links).

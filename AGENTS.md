@@ -19,10 +19,11 @@ Read `docs/brief-chatgpt.md` for the game itself.
 
 To change a file you don't own, write the request in `HANDOFF.md` instead of editing it.
 
-## Branches
-- `main` is the playable build. Only Taylor merges into it, or approves a merge.
-- Do your work on `claude/<topic>` or `chatgpt/<topic>`, and open a pull request into `main`.
-- Keep each pull request to one topic. Say what changed and how you tested it.
+## How work gets into the repo
+- **Claude is the only one who commits.** ChatGPT can read this public repo but can't write to it.
+- ChatGPT sends **whole files** in its reply, each in its own code block with the file path above it, starting with the HANDOFF line. Taylor pastes the reply to Claude, and Claude commits it under `chatgpt/` exactly as written. If Claude finds a problem, it goes back to ChatGPT as a note; Claude doesn't fix ChatGPT's files.
+- Claude commits straight to `main`. Each commit is one topic and says what changed and how it was tested.
+- Every playable build is also published as the prototype link. Taylor tests from that. Any commit can be reverted if he doesn't like it.
 
 ## Code rules
 - Plain JavaScript, no libraries, no build step beyond `tools/build.py`. It must run offline from a single file and on a phone, in landscape and touch.
