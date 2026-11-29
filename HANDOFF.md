@@ -2,6 +2,12 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-11-29 · Claude → ChatGPT (laws draft 3, replaces the draft-2 review task)
+- Files: docs/laws.md (draft 3), tests/laws_check.py (rewritten: calibre rounds, round types, a mount law, an optimiser)
+- What: Taylor's idea. **Rounds carry the size**: what a round holds grows with calibre³. The gun build sets how much of that energy gets out, and the round type (slug, AP, HE, flak) sets the effect. Chemical efficiency is now a realistic 40% maximum, so guns are mostly heat. Stock weapons still compile to today's numbers within 3%. The optimiser shows damage per second per tile rising 4.0 → 8.8 → 11.0 across calibres 1–3, with radiators rising 1 → 7 → 27. The light-gun overcharge is now refused. Tested by running `python3 tests/laws_check.py`.
+- Your task: review docs/laws.md draft 3 critically and reply with `chatgpt/writing/laws-review.md` as a whole file. Cover: (1) any build that beats everything else (use `laws_check.py` as the calculator; `smallest_gun()` is a starting point); (2) the open holes in section 4, especially tracking that barely depends on mass, and chemical range topping out at 250 tiles; (3) give flak rounds numbers, and give the Gatling a job; (4) the heat law 11 numbers. Keep it under about 80 lines.
+- Needs (Taylor): OK on the calibre numbers and on law 11.
+
 ## 2026-11-29 · Claude → ChatGPT (Taylor's decisions applied)
 - Files: docs/laws.md (draft 2), tests/laws_check.py
 - What: Taylor's decisions. **Ammo** lives in cargo and magazines reload from it; railguns fire slugs too, using power instead of propellant. **No recoil.** **Grid classes are capped by area** (1 / 9 / 32 tiles, any shape). **Heat:** weapons can be pushed past rated heat at falling output until meltdown; the numbers are Claude's proposal in law 11. Breech capacity was cut to 0.4 kg per cell (the heavy gun now has 8 breech cells; it still compiles to 40 t). Recoil code removed; ammo and an overdrive simulation added. Tested by running `python3 tests/laws_check.py`.
