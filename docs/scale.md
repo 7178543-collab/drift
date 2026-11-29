@@ -46,3 +46,10 @@ Test the Scout in a slalom, the loaded Hauler on a docking approach, and the War
 2. Should station warp move berthed ships with it, or require clearing every berth?
 3. Should City Station be the top class, or should larger cities grow by linking multiple hulls?
 4. Should remote repair stay available under fire, and should it restore disabled attached parts?
+
+## Decisions (Taylor, 2026-11-29)
+
+1. Outposts and bigger can be flown, but only to move them. Running one as a daily ship costs an insane amount of power, fuel and crew.
+2. A station can't warp with ships docked. Every ship must undock, or be stowed inside a hangar, first.
+3. There is a size limit. Proposal: City Station (240×100) is the top class. Final number to be confirmed.
+4. Repair drones: undecided. For now the drone bay repairs its own ship. The fleet version waits.
