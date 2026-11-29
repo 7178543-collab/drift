@@ -1,166 +1,260 @@
-# DRIFT: 30 random events
+# DRIFT: 30 random events — v2
 
-Status: proposed content and tuning for Taylor's approval.
-Source of agreed constraints: docs/direction.md, section 4.
-This document does not implement events or decide the AFK income ratio.
+Sources: docs/direction.md section 4, HANDOFF.md review, and index.html PARTS.
+Frequency is decided by Taylor. Event content and payout calibration remain
+proposals. This file neither implements events nor sets the AFK income ratio.
+
+## Changes from v1
+
+- Use an eligibility check every 15 minutes with a 75% event chance.
+- Replace the recovery/delivery activities in S02, S03, S05, S06, S10,
+  L05, L08, L09, L10, H08, and H10: eleven changed activities.
+- Add formation flying, signal triangulation, decoding, a power-routing
+  puzzle, an exclusive wreck choice, precision mining, a visibly signalled
+  trade trap, and two 60-second defence objectives.
+- Safe reward caps are now 1.5–2R. High reward caps are 2.5–3R.
+- Add current-part compatibility to every row.
+- Preserve event IDs for review and references. Existing instances must
+  retain their original rules; apply v2 only to newly created events.
 
 ## Shared rules
 
-The rules below apply to every row. A row cannot override zone safety,
-warning time, event frequency, or escape-pod protection.
+These rules apply to every row. Rows cannot override zone safety, warning
+time, frequency limits, or protected escape pods.
 
-### Scheduling and chance — proposed starting values
+### Scheduling and chance
 
-- One scheduler per player, shared by their ship and controlled drones.
-  Additional drones do not create additional event rolls.
-- Make one eligibility check every 20 minutes of deployed play.
-  Docking, changing zones, switching ships, or reconnecting does not reset it.
-- At a check, roll a 50% chance of offering one event. Otherwise offer none.
-- Filter rows by the current zone, trigger, available interaction support,
-  required equipment, reachable objectives, and applicable safety rules.
-- Select one eligible row using its relative weight. All initial weights
-  are 1: with N eligible rows, each has a conditional chance of 1/N.
-  Thus a particular eligible row has a 0.5/N chance at that check.
-- Do not roll separately for every row. At most one event can result.
-- No new event while an earlier event is unresolved. Never queue missed
-  events or create a burst of encounters when someone returns.
-- A started event consumes the same interval whether completed, ignored,
-  escaped, or failed. No instant reroll after changing equipment.
-- These are initial tuning proposals, not an agreed income target.
+- Decided by Taylor: check every 15 minutes of deployed play, with a 75%
+  chance of one event. With continuously eligible checks, the expected
+  interval is 15 / 0.75 = 20 minutes. This is an average, not a guarantee.
+- One scheduler per player, shared across their ship and controlled drones.
+  More drones do not create more rolls.
+- Preserve accumulated deployed time through docking, ship changes, zone
+  changes, and reconnects. Docked time does not advance deployed time.
+- At a scheduled check, first filter rows by zone, trigger, equipment,
+  implemented interactions, reachable objectives, and safety requirements.
+- If an event is already active or no rows qualify, skip that check.
+  Otherwise roll once at 75%; failure creates no event.
+- On success, select one eligible row by relative weight. All initial
+  weights are 1. With N eligible rows, each has selection probability 1/N
+  after a successful roll, or 0.75/N at an otherwise eligible check.
+- Do not roll 75% separately for every row.
+- Never queue missed checks, perform catch-up rolls, or offer a replacement
+  immediately after a declined, completed, escaped, or failed event.
+- Switching zones or equipment cannot force a fresh check.
+- Active encounters and eligibility gaps can make the observed average
+  interval longer than 20 minutes.
+- The frequency decision does not settle the active-versus-AFK income ratio.
 
-### Warnings, responses, and expiry
+### Warnings, responses, and deadlines
 
-- Every event displays its objective, countdown, relevant contact or area,
-  and consequence. Threat warnings use both HUD and scanner indicators;
-  a specialist scanner is not required to receive the warning.
-- Threats cannot steal, fire, jam, ram, or damage anything before the
-  entire stated warning window expires. They cannot begin already attached.
-- Threat warning windows are 30–60 seconds. All lethal rows below use 60.
-- Acknowledging a warning alone is not a successful response.
-- Rewards require a deliberate command issued after the event begins,
-  followed by the physical action listed in the row. Passive drone orders
-  and merely remaining nearby do not collect event rewards.
-- A manually commanded drone may complete an appropriate recovery or
-  mining action; all rewards still belong to the same event budget.
-- Reward windows are acquisition deadlines. Secure the target, finish
-  the specified scan, or complete the specified extraction before expiry.
-  A missed opportunity gives no reward and causes no concealed punishment.
-- A secured tow or rescued passenger may be delivered afterwards.
-  Do not despawn a target already secured by the player.
-- Offer objectives only within a reachable distance for the permitted
-  responder and its equipment. Offer equipment-specific events only when
-  that equipment is available. Do not invent teleporting recovery.
-- All distances use the game's existing scale: 1 tile = 4 m.
+- Show the objective, countdown, target or area, and consequence clearly.
+  Threat warnings use both HUD and contact markers. No specialist scanner
+  is required to receive a threat warning or see a trap's mandatory clues.
+- No event threat may steal, fire, jam, ram, or damage anything until its
+  entire warning expires. Threats cannot start already attached.
+- Threat warnings are 30–60 seconds. Every potentially lethal event below
+  gives 60 seconds.
+- Starting an optional interaction never shortens a threat warning.
+- Clicking acknowledgement alone is not a successful response.
+- Rewards require a command issued after the event begins and completion
+  of the specified objective. Existing passive drone orders do not qualify.
+- A manually commanded drone may perform an appropriate supported task,
+  but its payout remains inside the player's single event budget.
+- Recovery deadlines require securing the object before expiry. A secured
+  tow or item may be delivered afterwards; do not despawn secured property.
+- Scans, puzzles, mining actions, and choices must finish within their
+  stated deadlines. Defence objectives have separately stated warning and
+  defence phases; they are not limited to 60 seconds total.
+- Failed reward-only events grant nothing and have no hidden penalty.
+- Offer objectives only when the permitted responder can reach them and
+  complete the required action in time.
+- Display every required range, hold duration, tolerance, and power cost
+  before acceptance. Do not invent these thresholds after the player starts.
+- All world distances use the existing scale: 1 tile = 4 m.
 
-### Zone safety and bounded losses
+### Fairness and bounded losses
 
 - Safe: no event-generated attacks, theft, damage, or crew deaths.
-  Ignoring an event only forfeits its opportunity.
-- Low: scavengers take loose resource cargo, one unit at a time.
-  They never take fitted modules, blueprints, mission items, passengers,
-  or crew, and never damage ships or drones.
-- For low-risk theft rows, freeze the eligible cargo value at warning time.
-  The encounter's total theft is capped at the lesser of 3 resource units
-  or 5% of that value. Skip units that would exceed this cap.
-  If no unit qualifies, that theft row is ineligible.
-- Theft cannot begin before the warning expires. Subsequent attempts are
-  at least 20 seconds apart. Scavengers leave after 120 seconds of activity
-  or after reaching the cap, whichever comes first.
-- Driving a scavenger away prevents further attempts; stolen cargo is
-  recovered only if physically recovered. Never award duplicate cargo.
-- High: warned pirates can destroy an unattended ship. Encounter strength
-  comes from the zone's published threat budget, not an unseen counter
-  built specifically to defeat the player's secret design.
-- Provide at least one initially open escape route. Do not start event
-  threats during an existing fight or another immediate forced hazard.
-- Pirate groups stop pursuit after 180 seconds of hostile activity if the
-  encounter has not ended earlier. They do not receive endless reinforcements.
-- Event-generated threats never pursue into safe space.
-- Event-driven ship destruction must eject surviving crew into protected
-  escape pods. Event enemies cannot target, loot, capture, or damage those
-  pods. Lethal event rows remain disabled until this protection is implemented
-  consistently; do not make safety depend on silently losing a dice roll.
+  Ignoring or failing an event only loses the opportunity. A failed puzzle
+  closes its hatch; it never explodes.
+- Low: scavengers steal loose resource cargo one unit at a time. They never
+  steal fitted modules, blueprints, mission items, passengers, or crew.
+  Event actors do not damage ships or drones in low-risk rows.
+- For low-risk theft, record eligible cargo value at warning time. Permit
+  at most 3 units, and total stolen value must not exceed 5% of that value.
+  Both caps apply. Skip any unit that would exceed the value cap.
+- A theft row is ineligible if no cargo unit can be taken within those caps.
+- Theft attempts occur only after the warning, at least 20 seconds apart.
+  Scavengers leave after 120 seconds of activity or reaching the cap.
+- Repelling a scavenger stops future attempts. Already stolen cargo returns
+  only through physical recovery and cannot be duplicated.
+- High: warned pirates may destroy an unattended ship. Select opponents
+  from the published zone threat budget, not a hidden counter-fit tailored
+  to the player's secret build.
+- Leave an initially open escape route. Do not introduce threat events
+  during an existing fight or another immediate forced hazard.
+- Pirate pursuit lasts at most 180 seconds after hostility begins.
+  No endless reinforcements. Event enemies do not follow into safe space.
+- Event-driven ship loss ejects surviving crew into protected escape pods.
+  Event enemies cannot damage, capture, loot, or target those pods.
+- Disable lethal events until the shared protected-pod behavior works
+  consistently for player and relevant NPC crew.
+- Defence contracts are optional. Leaving forfeits the contract reward;
+  it does not add a fine or summon a punitive second wave.
+- If event enemies fail to spawn or path correctly, abort a defence event
+  without awarding a completion payment or penalizing the player.
 
-### Rewards and economy — proposed calibration
+### Rewards and economy
 
-- R is a fixed reference value: 60 seconds of net resource production by
-  a developer-selected baseline mining fit under standard conditions.
-- Calibrate R from that reference, not from the triggering player's wealth,
-  fitting, cargo, or recent income. Revisit it when production balance changes.
-- Values below are maximum gross event payouts, before the player's actual
-  travel, fuel, ammunition, or repair costs. They are tuning targets.
-- Resource rewards occupy real cargo capacity. Credits are paid only by
-  an identified NPC contract or station service, with a finite event budget.
-- Every object and payout has one event identity. Recovery, delivery, salvage,
-  and bounty payments share the row's total cap; none can be claimed twice.
-- Recovering the player's stolen cargo is restitution, not a fresh reward.
-- Stock salvage reveals no other player's blueprint. Rescue passengers
-  are NPCs, not free additions to the player's permanent crew.
-- Value unclaimed material at the same reference prices used for R.
-  Unclaimed material does not turn automatically into credits.
-- These payouts do not establish the overall active-versus-AFK income ratio.
+- R is the fixed reference value of 60 seconds of net resource production
+  by a developer-selected baseline mining fit under standard conditions.
+- Do not derive R from the player's wealth, cargo, fitting, or recent income.
+- Safe caps: 1.5–2R. Low opportunity caps: 1.75–2.25R.
+  High reward caps: 2.5–3R. These are proposed tuning values, not guaranteed
+  profit or a decision about total hourly earnings.
+- Payout caps cover combined resource, salvage, contract, and bounty value.
+  Actual travel, ammunition, fuel, and repair costs reduce net profit.
+- For a purchase of the player's goods, reimbursement of the goods'
+  reference value is separate from the stated service premium. The premium
+  is the event reward; the player does not keep the sold goods.
+- Resource rewards require real free cargo space. Never convert excess
+  cargo automatically into credits.
+- Credits come from an identified NPC buyer, employer, or station service
+  with a finite budget reserved for that event.
+- Each object, choice, and payout uses one event identity. Completing
+  several stages or using several ships does not multiply the reward.
+- Recovered stolen cargo is restitution, not a new reward.
+- Salvage never reveals another player's blueprint or provides free named
+  crew. Use stock materials and stock equipment data.
+- A choice between targets permits one claim only. The unchosen target is
+  assigned to an NPC or leaves; it cannot become a second free claim.
+- Avoid rewards for cosmetic button presses alone. Choices and puzzles
+  must accompany an in-world scan, extraction, position hold, or energy use.
+
+## Meaning of "Works with current parts?"
+
+This is equipment compatibility, not a claim that the event runs today.
+
+- yes: the required player hardware is represented in the current PARTS
+  list, or the action needs only ordinary flight and an event interaction.
+- no: the intended action needs missing hardware, such as a tractor/hitch,
+  external power coupler, or drone transmitter and receiver.
+- Every row still requires its event handlers, objectives, UI, and payout
+  ledger. A yes does not bypass the protected-pod gate for lethal events.
+- A cargo hold is storage, not proof that a scoop or transfer system is
+  implemented. Generic nearby cargo transfer must be supplied by the event
+  interaction system before cargo-recovery rows are enabled.
+- A battery and engineering station do not imply external power transfer.
+  S02 is therefore no until a suitable coupler exists.
+
+Relevant current definitions checked in index.html:
+
+| Capability | Current PARTS keys | Limitation |
+| --- | --- | --- |
+| Flight and manoeuvring | drive, rcs | Use actual ship acceleration and turning capability. |
+| Stock weapons | lgun, hgun, missile, spinal, bomb | Do not assume a nonlethal mode or unlimited ammunition/power. |
+| Scanning | scanner | Event-specific scan objectives still need implementation. |
+| Mining | miner | Finite deposits and targeted extraction still need event support. |
+| Salvage | salv | Defined in PARTS; working salvage interactions are not established by that fact. |
+| Storage | cargo, tank | Cargo/fuel transfers still need explicit interaction support. |
+| Power and engineering | gen, nuke, batt, engpost | No current external power-transfer part. |
+| Electronic warfare | jammer | Breaks locks; do not treat it as a universal communications transmitter. |
+| Hangar | hangar | Does not provide missing drone-control communications. |
 
 ## Event table
 
-Weights are relative selection weights after the shared 50% event roll.
-Each ID is stable; names and flavour text may change without changing identity.
+Every Weight 1 is a relative weight after the shared 75% event roll.
 
-| Trigger | Zone risk | Chance | Response window | What counts as a response | Reward or loss |
-| --- | --- | --- | --- | --- | --- |
-| S01 — Loose change: near a freight lane, a split container releases an intact resource canister; free cargo space required. | safe | Weight 1 | 60 s to recover | Select the canister, approach, and complete a scoop or cargo-transfer action. | Resource cargo worth up to 0.5R; ignored canister leaves sensor range. |
-| S02 — Drifting cargo hull: a derelict carrying refined ore crosses the local lane; tractor or hitch required. | safe | Weight 1 | 60 s to secure | Manually target and attach the tractor or hitch before the hull drifts away; deliver to the marked recycler. | Ore or recycler payment, combined cap 1R; no reward for an unsecured hull. |
-| S03 — Distress beacon: a civilian lifeboat requests recovery; rescue-transfer capability required. | safe | Weight 1 | 60 s to secure | Approach, accept the rescue, and complete passenger transfer; deliver to the marked station. | Station rescue payment up to 1R; if ignored, an NPC patrol rescues it instead. |
-| S04 — Survey glint: a prospector marks a short-lived mineral reflection; scanner required. | safe | Weight 1 | 60 s to scan | Select the marked rock and complete a scan from within the displayed range. | NPC survey payment up to 0.5R; no automatic mining or lasting yield bonus. |
-| S05 — Towline trouble: a service tug loses its unmanned load; tractor or hitch required. | safe | Weight 1 | 60 s to attach | Accept the recovery request, attach to the load, and bring it to the waiting tug. | Tow payment up to 1R; load ownership remains with the tug. |
-| S06 — Quiet black box: a decommissioned courier releases its recorder during disposal. | safe | Weight 1 | 60 s to recover | Select and recover the recorder, then deliver it to the issuing station. | Archive payment up to 0.75R; contents disclose no player designs or private information. |
-| S07 — Fuel courtesy: a stranded courier offers to buy a specified amount of fuel; spare transferable fuel required. | safe | Weight 1 | 60 s to transfer | Accept the displayed quantity and price, approach, and confirm the transfer. | Payment covers the reference value of transferred fuel plus a premium up to 0.5R; no automatic deduction. |
-| S08 — Clean salvage: a recycler authorizes removal of one marked bracket from an inert frame; salvager required. | safe | Weight 1 | 60 s to extract | Select the marked bracket and complete the salvage action. | Raw materials worth up to 0.75R; frame has no reactor, trap, or hidden hostile. |
-| S09 — Calibration pass: a station survey buoy requests a reading from a marked position; scanner required. | safe | Weight 1 | 60 s to record | Move into the displayed sampling area and explicitly activate the scan. | Service payment up to 0.5R; no penalty for declining. |
-| S10 — Lost tool crate: a maintenance tender broadcasts a nearby crate's identification code. | safe | Weight 1 | 60 s to recover | Identify and recover the marked crate, then return it to the tender. | Return payment up to 0.75R; the tools are not separately awarded. |
-| L01 — Hold picker: while carrying eligible resource cargo, one scavenger approaches the hold. | low | Weight 1 | 45 s warning | Leave its marked interception area before contact, or target and repel the scavenger. | Failure permits one-unit theft attempts under the shared cap; no hull or crew damage. |
-| L02 — Tail shadow: while hauling resources, a scavenger matches course behind the ship. | low | Weight 1 | 60 s warning | Break the marked rendezvous by changing course or speed, or drive the contact away. | Failure permits capped one-unit theft attempts; changing course does not automatically restore stolen cargo. |
-| L03 — Drone snatcher: a returning cargo drone carrying eligible resources attracts a scavenger. | low | Weight 1 | 60 s warning | Manually recall and dock the drone, redirect it outside the interception area, or repel the scavenger. | Theft can affect that drone's loose resources only, under the shared cap; the drone cannot be damaged or captured. |
-| L04 — False collector: a scavenger broadcasts an obviously unverified cargo-collection request and approaches. | low | Weight 1 | 45 s warning | Decline and leave the contact's approach area, or repel it; merely closing the message does not move the ship. | No cargo transfers through the message. Ignoring the physical approach permits capped one-unit theft attempts. |
-| L05 — Split ore pod: near a worked asteroid, an abandoned ore pod starts drifting away. | low | Weight 1 | 60 s to recover | Select and scoop the pod or direct a capable drone to recover it. | Ore worth up to 1R; ignore it and the opportunity expires without a second threat event. |
-| L06 — Last claim: an NPC prospector broadcasts a shallow seam before leaving; mining equipment required. | low | Weight 1 | 60 s to extract | Manually select the marked seam and extract its finite resource deposit. | Extracted ore worth up to 1.25R; unmined deposit becomes inaccessible after the window. |
-| L07 — Cold engine: an inert wreck exposes a removable drive casing; salvager required. | low | Weight 1 | 60 s to extract | Approach and complete salvage on the marked casing. | Materials worth up to 1.25R; no fitted engine or secret blueprint is awarded. |
-| L08 — Broken beacon: a survey probe requests its recorder be recovered before it drifts beyond contact. | low | Weight 1 | 60 s to recover | Select and recover the recorder, then deliver it to the issuing NPC survey office. | Delivery payment up to 1R; old survey data grants no permanent resource spawn. |
-| L09 — Slow tumble: a refined-material crate rotates beyond ordinary scoop alignment; tractor or hitch required. | low | Weight 1 | 60 s to secure | Manually attach the tractor or hitch, then recover the secured crate. | Refined material worth up to 1.5R; no reward from unattended proximity. |
-| L10 — Short tow: a disabled NPC miner requests a tow to a nearby service buoy; towing capability required. | low | Weight 1 | 60 s to attach | Accept the contract, attach the tow, and deliver the miner to the marked buoy. | Tow payment up to 1.5R; if ignored, the miner arranges other help rather than dying. |
-| H01 — Pirate approach: a hostile raider enters scanner range while the player is deployed. | high | Weight 1 | 60 s warning | Exit the displayed interception area through an open route, or actively engage the raider after choosing to stay. | Ignoring can lead to ship destruction after the warning; protected pods preserve surviving crew. Pirate salvage capped at 1R. |
-| H02 — Cargo ultimatum: a pirate demands a displayed amount of eligible resource cargo. | high | Weight 1 | 60 s warning | Escape, fight, or explicitly confirm the demanded transfer before expiry. Demand is capped at 10% of eligible cargo value measured at warning time. | Payment ends this encounter without an attack; no automatic payment. Ignoring permits a lethal attack. Pirate salvage capped at 1R. |
-| H03 — Relay hunter: a pirate approaches the controlling ship of an active drone group. | high | Weight 1 | 60 s warning | Recall drones and leave the interception area, or engage the pirate while retaining a route home. | After warning, ordinary combat may damage the relay and invoke chosen lost-signal orders; no instant scripted module deletion. Salvage capped at 1R. |
-| H04 — Mining ambush: a hostile pair announces its approach to a worked asteroid. | high | Weight 1 | 60 s warning | Stop mining and clear the marked interception area, or take a combat position and engage. | After warning, pirates attack and may destroy an unattended ship; no reinforcements. Combined salvage capped at 1.5R. |
-| H05 — Lane trap: pirates deploy across part of a travel lane, visibly leaving an escape corridor. | high | Weight 1 | 60 s warning | Steer through the marked open corridor, retreat beyond the encounter boundary, or engage the blockade. | Staying permits lethal combat after warning. No pre-warning warp disruption or invisible barrier. Combined salvage capped at 1.5R. |
-| H06 — Unstable asteroid: a scan reveals a rich fragment and clearly marked rupture radius; mining equipment required. | high | Weight 1 | 60 s warning until rupture | Manually extract the finite surface deposit, then leave the danger radius before the countdown ends; leaving immediately is also valid. | Extracted resources worth up to 2R. Remaining in the radius risks visible, distance-based damage and possible ship loss; no damage before expiry. |
-| H07 — Freight ghost: a derelict freight hull carrying refined ore crosses a debris corridor; tractor or hitch required. | high | Weight 1 | 60 s to secure | Select and attach to the hull, then deliver it to a marked recycler or recover its cargo. | Combined recovered cargo and hull salvage capped at 2.5R; no surprise pirate spawn or extra event roll. |
-| H08 — Fading distress: an NPC escape pod broadcasts a weak rescue signal; rescue-transfer capability required. | high | Weight 1 | 60 s to secure | Approach and complete rescue transfer, then deliver the survivors to the marked station. | Rescue payment up to 2R; an ignored pod enters protected emergency transit rather than killing its occupants. |
-| H09 — Exposed magazine: an already inert wreck reveals sealed ammunition containers; salvager required. | high | Weight 1 | 60 s to extract | Select the marked containers and complete their salvage operation. | Stock ammunition or materials worth up to 2R; contents are inert during recovery and reveal no player blueprint. |
-| H10 — Survey cache: a damaged NPC probe exposes a valuable recorder before drifting beyond range. | high | Weight 1 | 60 s to recover | Manually target and recover the recorder, then deliver it to the issuing survey office. | Payment up to 2R; no permanent map unlock, infinite resource marker, or automatically granted credits. |
+| Trigger | Zone risk | Chance | Response window | What counts as a response | Reward or loss | Works with current parts? |
+| --- | --- | --- | --- | --- | --- | --- |
+| S01 — Loose change: a freight container releases an intact resource canister; cargo space required. | safe | Weight 1 | 60 s to recover | Select the canister, approach, and complete the nearby cargo transfer. | Resource cargo up to 1.5R; missed canister drifts away. | yes |
+| S02 — Stuck service hatch: an inert maintenance vault requests external power; coupler and sufficient stored energy required. | safe | Weight 1 | 60 s to solve and open | Connect the external coupler and route power through a displayed three-switch circuit to the latch, keeping the indicated load below its limit; complete the priced energy transfer. | Vault cargo up to 2R; failure leaves the hatch shut, with no damage. Energy already supplied is not refunded. | no |
+| S03 — Distress triangulation: a civilian's transmitter is fading; scanner required. | safe | Weight 1 | 60 s to locate | Take scanner bearings from two marked, reachable positions and identify the intersection; an NPC rescue tug handles the pickup. | Rescue-service payment up to 2R; if ignored, another survey vessel locates the civilian. | yes |
+| S04 — Survey glint: a prospector requests verification of a mineral reflection; scanner required. | safe | Weight 1 | 60 s to scan | Approach the marked rock and complete an explicit scan within its displayed range. | Survey payment up to 1.5R; no automatic ore or lasting yield bonus. | yes |
+| S05 — Formation calibration: a service tug needs a moving sensor reference; drive and rcs required. | safe | Weight 1 | 60 s total | Accept and match the tug's speed and heading inside its marked offset zone for 20 continuous seconds; drifting out resets the hold timer. | Service payment up to 1.75R; missed alignment only forfeits payment. | yes |
+| S06 — Damaged recorder: a decommissioned courier's exposed recorder broadcasts corrupted packets; scanner required. | safe | Weight 1 | 60 s to decode | Scan in range, then arrange three received fragments using visible timestamps and checksums; transmit the verified sequence from the scan area. | Archive payment up to 1.75R; wrong sequences can be retried until expiry and reveal no player secrets. | yes |
+| S07 — Fuel courtesy: an NPC courier buys a displayed fuel quantity; tank and spare fuel required. | safe | Weight 1 | 60 s to transfer | Accept the exact quantity and price, approach, and explicitly confirm the transfer. | Reimbursement for fuel plus a premium up to 1.5R; no automatic fuel deduction. | yes |
+| S08 — Clean salvage: a recycler offers one marked bracket from an inert frame; salv and cargo space required. | safe | Weight 1 | 60 s to extract | Select the bracket and finish its physical salvage operation. | Materials up to 1.75R; no hidden reactor, trap, or hostile. | yes |
+| S09 — Calibration pass: a station buoy needs a reading from a specific position; scanner required. | safe | Weight 1 | 60 s to record | Enter the sampling area and explicitly complete the scan while holding position. | Service payment up to 1.5R; declining has no cost. | yes |
+| S10 — Two wrecks, one claim: a recycler offers either bulky alloy or compact electronics from two inert wrecks; scanner, salv, and cargo required. | safe | Weight 1 | 60 s to choose and extract | Scan the manifests, compare displayed volumes and values, choose one wreck, and finish salvage on its marked cache. | Either choice offers up to 2R; only the chosen cache is claimable. The choice is cargo efficiency versus material preference, not a hidden trap. | yes |
+| L01 — Hold picker: eligible resource cargo attracts a scavenger. | low | Weight 1 | 45 s warning | Fly beyond the marked interception boundary or actively repel the contact before it reaches the hold. | After warning, capped one-unit theft attempts; no hull or crew damage. | yes |
+| L02 — Tail shadow: a scavenger matches a loaded ship's course. | low | Weight 1 | 60 s warning | Change course or speed enough to break the displayed rendezvous, or actively drive the scavenger away. | Ignoring permits capped one-unit theft attempts; manoeuvring does not automatically return already stolen cargo. | yes |
+| L03 — Drone snatcher: a returning resource drone attracts a scavenger; functioning controlled drone required. | low | Weight 1 | 60 s warning | Manually dock the drone, redirect it outside the interception area, or repel the contact. | Only that drone's loose resources are exposed to the shared theft cap; no drone damage or capture. Requires missing drone-control communications. | no |
+| L04 — False collector: an unverified cargo-collection request accompanies an approaching scavenger. | low | Weight 1 | 45 s warning | Decline and leave its approach area, or repel it; closing the message alone does not stop the approach. | No message-triggered transfer. After warning, physical theft attempts obey the shared cap. | yes |
+| L05 — Thread the seam: a prospector identifies a thin ore pocket surrounded by worthless rock; miner and cargo required. | low | Weight 1 | 60 s to extract | Manually target three visibly marked extraction points in the displayed order and complete their mining work; incorrect points consume ordinary mining energy but yield nothing. | Finite ore up to 2R; no delivery and no permanent deposit multiplier. | yes |
+| L06 — Last claim: a departing NPC prospector exposes a shallow deposit; miner and cargo required. | low | Weight 1 | 60 s to extract | Select the marked deposit and mine it before the exposed seam becomes inaccessible. | Actually extracted ore up to 1.75R; no payment for unmined reserves. | yes |
+| L07 — Cold engine: an inert wreck exposes a removable casing; salv and cargo required. | low | Weight 1 | 60 s to extract | Approach and complete salvage on the marked casing. | Materials up to 2R; no fitted engine or secret blueprint. | yes |
+| L08 — Beacon alignment: an NPC survey beacon requests calibration; scanner required. | low | Weight 1 | 60 s to calibrate | Visit three reachable bearing markers in the shown order and take a fresh reading at each; send the combined calibration from the final marker. | Survey payment up to 2R; no recorder pickup, return trip, or permanent map unlock. | yes |
+| L09 — Too-good trade: a supposed merchant offers a resource exchange while visible unregistered contacts approach; eligible resource cargo required. | low | Weight 1 | 60 s warning from offer | Read the automatic red flags, reject the trade, and break the marked interception; alternatively approach to inspect and then withdraw. No transfer can be confirmed while its identity remains invalid. | It is a scavenger trap, not a real reward. Ignoring the warning permits capped one-unit theft after 60 s; accepting dialogue never waives the timer or transfers cargo. | yes |
+| L10 — Guard the load: an NPC miner requests protection from approaching scavengers; manoeuvring capability required. | low | Weight 1 | 60 s warning, then 60 s defence | Accept before warning expiry; during defence, repeatedly move into the highlighted approach lanes to force scavengers to break off, keeping the NPC's load intact for the full 60 s. | NPC payment up to 2.25R; each lane breach steals one NPC resource unit under the shared cap and fails the full-load objective. No ship damage; leaving gives no payment or fine. | yes |
+| H01 — Pirate approach: a hostile raider enters scanner range. | high | Weight 1 | 60 s warning | Leave the interception area through an open route, or actively engage the raider if choosing to stay. | After warning, an unattended ship may be destroyed; protected pods preserve surviving crew. Recoverable pirate salvage up to 2.5R. | yes |
+| H02 — Cargo ultimatum: a pirate demands a displayed amount of eligible cargo. | high | Weight 1 | 60 s warning | Escape, fight, or explicitly confirm the demanded transfer. Demand is capped at 10% of eligible cargo value recorded when warned. | Paying ends this encounter without attack; no automatic payment. Ignoring permits lethal combat. Recoverable pirate salvage up to 2.5R. | yes |
+| H03 — Relay hunter: a pirate targets the controller of a deployed drone group. | high | Weight 1 | 60 s warning | Recall drones and leave the interception area, or actively defend the controlling ship. | After warning, combat may damage the relay and trigger chosen lost-signal orders; no scripted instant module deletion. Salvage up to 2.5R. Missing drone transmitter/receiver required. | no |
+| H04 — Mining ambush: two hostiles approach a worked asteroid. | high | Weight 1 | 60 s warning | Stop mining and clear the interception area, or manoeuvre into a combat position and engage. | After warning, pirates may destroy an unattended ship. No reinforcements; combined recoverable salvage up to 3R. | yes |
+| H05 — Lane trap: pirates occupy part of a travel lane while a clear escape corridor remains open. | high | Weight 1 | 60 s warning | Steer through the displayed corridor, retreat beyond the encounter boundary, or actively fight the blockade. | Remaining permits lethal combat after warning; no early warp disruption or invisible barrier. Combined salvage up to 3R. | yes |
+| H06 — Unstable asteroid: a scan exposes a rich fragment and marked rupture radius; miner and cargo required. | high | Weight 1 | 60 s warning until rupture | Extract the finite surface deposit, then leave the danger radius before expiry; immediate retreat is also valid. | Extracted ore up to 3R. At expiry, displayed distance-based rupture damage can destroy a ship; no early damage. | yes |
+| H07 — Freight ghost: a refined-ore derelict drifts across a debris corridor; tractor or hitch required. | high | Weight 1 | 60 s to secure | Manually attach to the hull, then recover its cargo or deliver the secured hull to the marked recycler. | Combined cargo and hull value up to 3R; no surprise second event. Towing hardware is absent from current PARTS. | no |
+| H08 — Hold until jump: a damaged NPC courier requests protection while charging its escape drive; usable weapon and manoeuvring capability required. | high | Weight 1 | 60 s warning, then 60 s defence | Accept before warning expiry; manually engage the announced attackers and keep the courier alive for 60 s of hostile activity while it charges. | Courier payment and any salvage combined up to 3R. Courier jumps on success; failure grants no contract payment. Both sides' surviving civilian/player crew receive protected pods on ship loss. | yes |
+| H09 — Exposed magazine: an inert wreck exposes sealed ammunition containers; salv and cargo required. | high | Weight 1 | 60 s to extract | Select the containers and finish salvage before the wreck leaves the reachable area. | Stock ammunition or materials up to 2.5R; no hidden detonation or player-blueprint disclosure. | yes |
+| H10 — Silent relay: a survey station offers payment to restore a damaged unmanned relay; scanner required. | high | Weight 1 | 60 s to restore | Scan the relay, identify the healthy channel from displayed signal traces, then hold the marked alignment for 15 continuous seconds while transmitting the selected calibration command. | Station payment up to 2.5R; wrong selections reset calibration without damage. No pickup, delivery, or magical communications hardware: the scanner supplies a local calibration interface only. | yes |
 
 ## Shared implementation needs
 
-This is content for a reusable event system, not a request for thirty
-event-specific scripts. Rows should map to common trigger, objective,
-warning, encounter, and reward definitions.
+Use reusable handlers rather than one custom script per event.
 
-Required common capabilities:
+### Prototype first with existing hardware
 
-- Persistent scheduler, eligibility filters, weighted selection, and one
-  active event identity per player across their controlled fleet.
-- HUD/scanner warning markers and authoritative countdowns.
-- Range-based recovery, explicit cargo transfer, scan completion, extraction,
-  tractor/hitch attachment, delivery, and rescue transfer.
-- Finite resource deposits and uniquely owned event cargo.
+Equipment-compatible candidates with relatively simple objectives:
+
+- S04 and S09: explicit scan within a range or position zone.
+- S05: position, heading, and velocity matching with a continuous hold timer.
+- L01 and L02: warned approach, escape boundary, bounded resource theft.
+- L06: finite timed extraction, once the miner interaction works.
+- S08 and L07: timed salvage, once the defined salv part has a working action.
+
+These are development candidates, not assertions that those systems exist.
+
+### Reusable objective handlers
+
+- Scan-at-position, ordered waypoints, continuous position/velocity hold.
+- Finite extraction and ordered extraction targets.
+- One-of-two exclusive claims with visible manifests.
+- Visible-clue sequence puzzle and circuit-routing puzzle.
+- Explicit cargo/fuel transfer, recovery, towing, and delivery.
+- Signalled deception using existing warnings and interception behavior.
+- Timed defence with NPC survival or cargo-integrity conditions.
+- Shared failure, expiry, abort, and one-time settlement handling.
+
+Puzzle layouts must be solvable and their clues sufficient. Do not use
+hidden random answers, undisclosed timing tolerances, or repeated guessing
+as the intended solution. Spawn routes and holding zones must be reachable
+by the actual eligible ship.
+
+### Threat and safety handlers
+
+- Shared scheduler and persistent event identity across the controlled fleet.
+- Authoritative warning timers with no early hostile effects.
 - Scavenger approach, sequential theft, cargo caps, retreat, and restitution.
-- Pirate approach, delayed aggression, escape boundaries, finite pursuit,
-  zone-budget encounter selection, and safe-zone exclusion.
-- Protected escape-pod handling before enabling any lethal event.
-- One finite payout ledger covering cargo, salvage, and contract payments.
+- Zone-budget pirate selection, escape corridors, bounded pursuit.
+- Protected-pod behavior before enabling lethal rows.
+- For L10, NPC cargo protection uses an interception/avoidance handler;
+  it does not assume nonlethal weapons exist.
+- For H08, use a finite announced attacker group. Do not continuously spawn
+  stronger enemies to force failure or extend the defence timer.
 
-Keep rows requiring unavailable capabilities disabled. Do not replace a
-missing physical interaction with a button that immediately awards loot.
+### Economy and future equipment
 
-The table describes intended behavior; Claude should map it onto the agreed
-event schema when that schema exists. Taylor still decides the scheduler
-values, payout calibration, encounter budgets, and overall AFK economics.
+- Reserve one finite NPC payment budget per contract event.
+- Track claim ownership, unique cargo, actual transfers, and combined payouts.
+- Enable S02 only after an external power coupler and safe energy-transfer
+  action are available. Do not pretend engpost alone supplies that function.
+- Enable H07 only after tractor/hitch hardware and towing are available.
+- Enable L03 and H03 only after drone-control communications and associated
+  docking/lost-signal behavior exist.
+- Keep any row disabled while a required interaction or safety feature is
+  missing, even if its equipment compatibility column says yes.
+
+Taylor has decided the 15-minute / 75% schedule. Payout values, objective
+difficulty, encounter budgets, and the overall AFK income ratio still need
+playtesting and Taylor's decisions.
