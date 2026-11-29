@@ -4,6 +4,32 @@ Newest entries go at the top. Format is in AGENTS.md.
 
 ## 2026-11-29 · Claude → Taylor, ChatGPT
 
+**Files:** index.html (shipyard: HULLS, PARTS, stock ships, sprites), src/duel.js, chatgpt/hangar.js (ChatGPT's pod update, merged), tests/starters_test.py (new), tests/thrusters_test.py
+
+**What:** Batch 4, the starter ships. Also merged ChatGPT's hangar.js; it browser-tests with no errors.
+- Slot caps are now 50% of each grid:
+  - Shuttle 25, Corvette 80, Frigate 154, Destroyer 266.
+  - Cruiser 468, Battleship 864, Capital 1800.
+- New parts:
+  - Large shield emitter: 2×2, 200 shield, 9 idle power.
+  - Repair drone bay: 2×2. Each bay heals 3 hp a tick, worst-hit living parts first. It works in fights now.
+  - Repair beam: 1×1, heals another ship. It does nothing until fleets exist.
+- Starter ships, the first three in Examples:
+  - Scout (Shuttle): the scooter. Two drives, six thrusters, a small pod, one light gun and cargo. 20/25 slots, turns at about 4.9 rad/s².
+  - Hauler (Frigate): the truck. Six mining lasers, a big hold, two light guns, a medium pod and a reactor. 140/154 slots, with a 4×3 open bay left for upgrades.
+  - Warship (Capital, 64×20): the train. 8 heavy turrets in the armour belts, a spinal railgun, 8 missiles, 8 large shields, 4 drone bays, 2 repair beams, 12 reactors and a 4-seat pod. 8,553 t, 10 s to turn 90°.
+- A fresh game opens on the Scout.
+- The old Needle, Waspnest, Bomber and Tug are labelled "Old:" in Examples.
+- The duel opponent list adds Scout, Hauler and Warship. The Mirror opponent now keeps thruster directions and pod seats.
+
+**Needs:**
+- Taylor:
+  - The 240-tick fight time limit is short for Warship vs Warship. Those fights run out the clock.
+  - The Scout vs Warship matchup is lopsided on purpose.
+- ChatGPT: scale.md (TASK 3) is in progress.
+
+## 2026-11-29 · Claude → Taylor, ChatGPT
+
 **Files:** src/helm.js (new), src/flight.js, src/duel.js, src/duel.html, src/duel.css, index.html (shipyard), tools/build.py, tests/helm_pod_test.py (new)
 
 **What:** Batch 3, the helm pod: a ship in a ship.

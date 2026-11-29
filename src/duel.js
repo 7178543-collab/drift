@@ -158,7 +158,7 @@ function shipStats(sh) {
   sh.parts.forEach(p => {
     if (!p.alive) return; const d = PARTS[p.t];
     s.mass += d.m + d.w * d.h * HULL_MASS_PER_SLOT; s.tiles += d.w * d.h; s.hp += p.hp;
-    if (p.t === 'tank') s.tanks++; if (p.t === 'scanner') s.scanner = true;
+    if (p.t === 'tank') s.tanks++; if (p.t === 'scanner') s.scanner = true; if (p.t === 'drones') s.drones = (s.drones || 0) + 1;
     if (HELM.isHelm(p.t)) { s.store += HELM.count(p, 'batt') * HELM.MODS.batt.store + (sh.isPod ? 12 : 0); if (HELM.count(p, 'sensors')) s.scanner = true; s.firectl = HELM.count(p, 'firectl') > 0; s.gyros = HELM.count(p, 'gyro'); s.podF = HELM.count(p, 'podrcs') * HELM.MODS.podrcs.f; }
     s.store += d.store || 0; s.shieldMax += d.shield || 0; if (d.shield) s.emitters++; s.idle += d.idle || 0; s.dps += d.dps || 0;
     if (p.t === 'spinal') s.spinalDps += d.dps;
@@ -292,11 +292,14 @@ let D = null; // the running duel
 const dEl = id => document.getElementById(id);
 
 const OPPONENTS = {
+  scout: { n: 'Scout', d: 'The starter shuttle. Tiny, quick, one light gun. Hard to pin down, easy to break.', f: () => scout() },
+  hauler: { n: 'Hauler', d: 'Mining frigate with a big hold and two light guns. Steady, and tougher than it looks.', f: () => hauler() },
+  warship: { n: 'Warship', d: 'Capital ship. Heavy turrets, a railgun, missiles, big shields and repair drones. Slow to turn: get behind it.', f: () => warship() },
   needle: { n: 'Needle', d: 'One spinal railgun, nuclear reactor, armoured flanks, no gunner. Hits like a train, turns like one. Stay off its nose.', f: () => needle() },
   waspnest: { n: 'Waspnest', d: 'Eleven light guns, shields, generators. Death by a thousand cuts.', f: () => waspnest() },
   bomber: { n: 'Bomber', d: 'Two bomb launchers, full crew, heavy armour. Watch for the red rings and get clear.', f: () => bomber() },
   tug: { n: 'Tug', d: 'Warp tug with no guns. Target practice.', f: () => tug() },
-  mirror: { n: 'Mirror', d: 'Your own current design. Find its weak spot before it finds yours.', f: () => ({ hull: state.hull, parts: state.parts.map(p => [p.t, p.x, p.y]) }) }
+  mirror: { n: 'Mirror', d: 'Your own current design. Find its weak spot before it finds yours.', f: () => ({ hull: state.hull, parts: state.parts.map(p => ({ ...p, seats: p.seats && p.seats.slice(), mods: p.mods && p.mods.slice() })) }) }
 };
 
 function startDuel(oppKey) {
@@ -388,6 +391,11 @@ function combatTick() {
     if (st.engpost) { // engineer patches the worst-hit part a little every tick
       let w = null; for (const p of sh.parts) if (p.alive && p.hp < p.max && (!w || p.hp / p.max < w.hp / w.max)) w = p;
       if (w) w.hp = Math.min(w.max, w.hp + Math.max(1, Math.round(crewSkill(sh, 'engineer') / 3)) * (hasTrait(sh, 'engineer', 'wrench') ? 2 : 1));
+    }
+    if (st.drones && !sh.brown) {   // repair drones: patch the worst-hit living parts
+      let budget = st.drones * PARTS.drones.repair;
+      const hurt = sh.parts.filter(p => p.alive && p.hp < p.max).sort((a, b) => a.hp / a.max - b.hp / b.max);
+      for (const p of hurt) { if (budget <= 0) break; const add = Math.min(budget, p.max - p.hp); p.hp += add; budget -= add; }
     }
     sh.shield = Math.min(sh.shield, st.shieldMax);
     const tg = other(sh);

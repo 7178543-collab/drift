@@ -1309,7 +1309,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1129.1616';
+const DRIFT_BUILD = '1129.1702';
 
 const FEEDBACK = (() => {
   const errors = [];
@@ -1416,7 +1416,9 @@ const FEEDBACK = (() => {
   'use strict';
   const active = new WeakMap();
   const external = new Set(['drive', 'rcs', 'solar', 'lgun', 'hgun', 'missile', 'spinal', 'bomb']);
+  const helmPods = new Set(['helmS', 'helmM', 'helmL']);
   const steel = [65, 82, 97], cyan = [78, 207, 221], amber = [237, 170, 74];
+  const canopy = [101, 72, 149], glass = [144, 112, 190], seatLight = [220, 201, 255];
   const kinds = {
     crew: [0.58, [99, 137, 157]], prop: [0.75, [86, 122, 139]],
     power: [0.65, [150, 124, 73]], weap: [0.60, [118, 128, 140]],
@@ -1452,7 +1454,7 @@ const FEEDBACK = (() => {
         if (cells.has(y * hull.w + x)) overlap = true;
       }
       if (overlap) continue;
-      placed.push({ t: p.t, x: p.x, y: p.y, w: d.w, h: d.h, k: d.k });
+      placed.push({ t: p.t, x: p.x, y: p.y, w: d.w, h: d.h, kind: d.k, seats: d.seats, retired: d.retired });
       for (let y = p.y; y < p.y + d.h; y++) for (let x = p.x; x < p.x + d.w; x++) {
         cells.set(y * hull.w + x, { x, y });
       }
@@ -1495,15 +1497,49 @@ const FEEDBACK = (() => {
     }
     for (const p of placed) {
       const { t, x, y, w, h } = p;
-      if (!hidden && !external.has(t)) continue;
+      if (p.retired || (!hidden && !external.has(t))) continue;
       const b = (dx, dy, z, bw, bh, bz, col, glow) => box(x+dx, y+dy, z, bw, bh, bz, col, glow);
-      drawPart(t, b, w, h);
+      if (helmPods.has(t)) drawHelmPod(p, b);
+      else drawPart(t, b, w, h, p.kind);
+    }
+
+    function drawHelmPod({ x, y, w, h, seats }, b) {
+      const segments = 8;
+      const centerX = x + w / 2, centerY = y + h / 2;
+      const ring = (z, scale) => Array.from({ length: segments }, (_, i) => {
+        const angle = (i + .5) * 2 * Math.PI / segments;
+        return [centerX + Math.cos(angle) * w * scale, centerY + Math.sin(angle) * h * scale, z];
+      });
+      const tiers = [ring(.24, .45), ring(.35, .45), ring(.42, .45), ring(.70, .36), ring(.85, .23)];
+      const colors = [steel, amber, canopy, glass];
+      for (let tier = 0; tier < colors.length; tier++) {
+        const lower = tiers[tier], upper = tiers[tier + 1];
+        for (let i = 0; i < segments; i++) {
+          const j = (i + 1) % segments;
+          const a = lower[i], edge = lower[j], rise = upper[i];
+          const dx = edge[0] - a[0], dy = edge[1] - a[1], dz = rise[2] - a[2];
+          const normal = [dy * dz, -dx * dz, dx * (rise[1] - a[1]) - dy * (rise[0] - a[0])];
+          const length = Math.hypot(...normal);
+          face([a, edge, upper[j], rise], normal.map(n => n / length), colors[tier], tier === 1);
+        }
+      }
+      face(tiers[tiers.length - 1], [0, 0, 1], glass, false);
+      // Seat lights are baked into the canopy. Crew assignments stay private.
+      const rows = seats === 4 ? 2 : 1;
+      const columns = seats === 1 ? 1 : 2;
+      if (seats === 1 || seats === 2 || seats === 4) {
+        for (let row = 0; row < rows; row++) for (let col = 0; col < columns; col++) {
+          const sx = w * (.5 + (col - (columns - 1) / 2) * .17);
+          const sy = h * (.5 + (row - (rows - 1) / 2) * .19);
+          b(sx - w*.045, sy - h*.045, .85, w*.09, h*.09, .025, seatLight, true);
+        }
+      }
     }
 
     // All type-specific geometry is baked here. b emits a box in part-local
     // tile coordinates; a future component renderer can reuse the same emitter.
     // Concealment is checked before entry, so hidden types cannot leak details.
-    function drawPart(t, b, w, h) {
+    function drawPart(t, b, w, h, kind) {
       if (t === 'drive') {
         b(.08,.08,.24,w-.16,h-.16,.72,steel);
         b(-.09,.23,.38,.18,h-.46,.38,cyan,true);
@@ -1532,7 +1568,7 @@ const FEEDBACK = (() => {
         const count = t === 'bomb' ? 2 : 3;
         for (let i=0; i<count; i++) b(w*.25,.18+i*(h-.36)/count,.70,w*.5,(h-.36)/count*.55,.05,amber);
       } else {
-        const spec = kinds[PARTS[t] && PARTS[t].k] || kinds.def;
+        const spec = kinds[kind] || kinds.def;
         b(.08,.08,.24,w-.16,h-.16,t === 'armour' ? .06 : spec[0],spec[1]);
         if (t !== 'armour' && t !== 'frame') b(.18,.18,.24+spec[0],Math.max(.12,w-.36),.08,.025,cyan);
       }
@@ -1801,7 +1837,7 @@ function shipStats(sh) {
   sh.parts.forEach(p => {
     if (!p.alive) return; const d = PARTS[p.t];
     s.mass += d.m + d.w * d.h * HULL_MASS_PER_SLOT; s.tiles += d.w * d.h; s.hp += p.hp;
-    if (p.t === 'tank') s.tanks++; if (p.t === 'scanner') s.scanner = true;
+    if (p.t === 'tank') s.tanks++; if (p.t === 'scanner') s.scanner = true; if (p.t === 'drones') s.drones = (s.drones || 0) + 1;
     if (HELM.isHelm(p.t)) { s.store += HELM.count(p, 'batt') * HELM.MODS.batt.store + (sh.isPod ? 12 : 0); if (HELM.count(p, 'sensors')) s.scanner = true; s.firectl = HELM.count(p, 'firectl') > 0; s.gyros = HELM.count(p, 'gyro'); s.podF = HELM.count(p, 'podrcs') * HELM.MODS.podrcs.f; }
     s.store += d.store || 0; s.shieldMax += d.shield || 0; if (d.shield) s.emitters++; s.idle += d.idle || 0; s.dps += d.dps || 0;
     if (p.t === 'spinal') s.spinalDps += d.dps;
@@ -1935,11 +1971,14 @@ let D = null; // the running duel
 const dEl = id => document.getElementById(id);
 
 const OPPONENTS = {
+  scout: { n: 'Scout', d: 'The starter shuttle. Tiny, quick, one light gun. Hard to pin down, easy to break.', f: () => scout() },
+  hauler: { n: 'Hauler', d: 'Mining frigate with a big hold and two light guns. Steady, and tougher than it looks.', f: () => hauler() },
+  warship: { n: 'Warship', d: 'Capital ship. Heavy turrets, a railgun, missiles, big shields and repair drones. Slow to turn: get behind it.', f: () => warship() },
   needle: { n: 'Needle', d: 'One spinal railgun, nuclear reactor, armoured flanks, no gunner. Hits like a train, turns like one. Stay off its nose.', f: () => needle() },
   waspnest: { n: 'Waspnest', d: 'Eleven light guns, shields, generators. Death by a thousand cuts.', f: () => waspnest() },
   bomber: { n: 'Bomber', d: 'Two bomb launchers, full crew, heavy armour. Watch for the red rings and get clear.', f: () => bomber() },
   tug: { n: 'Tug', d: 'Warp tug with no guns. Target practice.', f: () => tug() },
-  mirror: { n: 'Mirror', d: 'Your own current design. Find its weak spot before it finds yours.', f: () => ({ hull: state.hull, parts: state.parts.map(p => [p.t, p.x, p.y]) }) }
+  mirror: { n: 'Mirror', d: 'Your own current design. Find its weak spot before it finds yours.', f: () => ({ hull: state.hull, parts: state.parts.map(p => ({ ...p, seats: p.seats && p.seats.slice(), mods: p.mods && p.mods.slice() })) }) }
 };
 
 function startDuel(oppKey) {
@@ -2031,6 +2070,11 @@ function combatTick() {
     if (st.engpost) { // engineer patches the worst-hit part a little every tick
       let w = null; for (const p of sh.parts) if (p.alive && p.hp < p.max && (!w || p.hp / p.max < w.hp / w.max)) w = p;
       if (w) w.hp = Math.min(w.max, w.hp + Math.max(1, Math.round(crewSkill(sh, 'engineer') / 3)) * (hasTrait(sh, 'engineer', 'wrench') ? 2 : 1));
+    }
+    if (st.drones && !sh.brown) {   // repair drones: patch the worst-hit living parts
+      let budget = st.drones * PARTS.drones.repair;
+      const hurt = sh.parts.filter(p => p.alive && p.hp < p.max).sort((a, b) => a.hp / a.max - b.hp / b.max);
+      for (const p of hurt) { if (budget <= 0) break; const add = Math.min(budget, p.max - p.hp); p.hp += add; budget -= add; }
     }
     sh.shield = Math.min(sh.shield, st.shieldMax);
     const tg = other(sh);
@@ -3143,13 +3187,13 @@ function openLaunch() {
 // Size class = slot budget. The canvas is room to shape the ship however you like:
 // long and thin, square, wedge. Only filled slots count toward the budget and the mass.
 const HULLS = {
-  shuttle:   { n: 'Shuttle',    slots: 18,   w: 10,  h: 5,  sym: '.' },
-  corvette:  { n: 'Corvette',   slots: 50,   w: 20,  h: 8,  sym: '>' },
-  frigate:   { n: 'Frigate',    slots: 98,   w: 28,  h: 11, sym: '=>' },
-  destroyer: { n: 'Destroyer',  slots: 180,  w: 38,  h: 14, sym: '=>>' },
-  cruiser:   { n: 'Cruiser',    slots: 336,  w: 52,  h: 18, sym: '<#>' },
-  battleship:{ n: 'Battleship', slots: 640,  w: 72,  h: 24, sym: '<##>' },
-  capital:   { n: 'Capital',    slots: 1440, w: 100, h: 36, sym: '<##=>' }
+  shuttle:   { n: 'Shuttle',    slots: 25,   w: 10,  h: 5,  sym: '.' },
+  corvette:  { n: 'Corvette',   slots: 80,   w: 20,  h: 8,  sym: '>' },
+  frigate:   { n: 'Frigate',    slots: 154,  w: 28,  h: 11, sym: '=>' },
+  destroyer: { n: 'Destroyer',  slots: 266,  w: 38,  h: 14, sym: '=>>' },
+  cruiser:   { n: 'Cruiser',    slots: 468,  w: 52,  h: 18, sym: '<#>' },
+  battleship:{ n: 'Battleship', slots: 864,  w: 72,  h: 24, sym: '<##>' },
+  capital:   { n: 'Capital',    slots: 1800, w: 100, h: 36, sym: '<##=>' }
 };
 const HULL_MASS_PER_SLOT = 2;
 
@@ -3180,6 +3224,9 @@ const PARTS = {
   frame:   { g: '=', n: 'Frame', k: 'def', w: 1, h: 1, m: 2, d: 'Bare structure. Joins parts and shapes the hull; carries power.' },
   armour:  { g: '#', n: 'Armour plate', k: 'def', w: 1, h: 1, m: 6, hp: 40, d: '40 hit points. Soaks hits on the face it covers.' },
   shield:  { g: 'O', n: 'Shield emitter', k: 'def', w: 1, h: 1, m: 5, idle: 3, shield: 40, d: '+40 shield, draws 3 power constantly.' },
+  shieldL: { g: 'O', n: 'Shield emitter, large', k: 'def', w: 2, h: 2, m: 18, idle: 9, shield: 200, d: '2×2. 200 shield, regenerates faster than four small emitters. Hungry: 9 power idle.' },
+  drones:  { g: 'd', n: 'Repair drone bay', k: 'def', w: 2, h: 2, m: 16, idle: 2, repair: 3, d: 'Drones patch your own damaged parts mid-fight: 3 hp a tick each bay, worst-hit parts first. They can\'t rebuild a destroyed part. 2 power idle.' },
+  rbeam:   { g: '+', n: 'Repair beam', k: 'ind', w: 1, h: 1, m: 8, idle: 1, beam: 6, d: 'Repairs another friendly ship within 60 tiles, 6 hp a tick. Ready for when fleets arrive: in a duel there\'s no one to repair.' },
   pd:      { g: 'p', n: 'Point defence', k: 'def', w: 1, h: 1, m: 3, idle: 1, d: 'Shoots down missiles and drones. 1 power.' },
   jammer:  { g: 'j', n: 'Jammer', k: 'ew', w: 1, h: 1, m: 4, idle: 1, fire: 3, d: 'Breaks enemy target locks. 3 power while active.' },
   scanner: { g: 's', n: 'Scanner', k: 'ew', w: 1, h: 1, m: 3, idle: 1, d: 'Finds hidden sites and reads enemy layouts.' },
@@ -3232,11 +3279,78 @@ function bomber() {
   p.push(RCS_AT(0, 0, 1), RCS_AT(8, 0, 1), RCS_AT(9, 0, 2), RCS_AT(0, 5, 3), RCS_AT(8, 5, 3), RCS_AT(9, 5, 2));
   return { hull: 'corvette', parts: p };
 }
+// ---- Starter ships: one per size band, each with room left to grow ----
+// mirrorY: parts drawn in the top half are copied below the centre line (thrusters flip port/starboard)
+function mirrorY(H, list) {
+  const out = [];
+  for (const p of list) {
+    out.push(p);
+    const [t, x, y, g, r, ...rest] = p, my = H - y - PARTS[t].h;
+    if (my !== y) out.push([t, x, my, g, r == null ? r : r === 1 ? 3 : r === 3 ? 1 : r, ...rest]);
+  }
+  return out;
+}
+// Scout: the scooter. Two drives, four corner thrusters, two brake thrusters, one light gun.
+function scout() {
+  const p = [RCS_AT(0, 0, 1), ['drive', 0, 1], ['drive', 0, 2], RCS_AT(0, 3, 3),
+    POD_AT('helmS', 1, 1, ['pilot'], ['podrcs', 'batt', '', '']),
+    ['gen', 3, 1], ['gen', 3, 2], ['tank', 5, 1], ['batt', 5, 2],
+    RCS_AT(5, 0, 1), RCS_AT(5, 3, 3), RCS_AT(6, 0, 2), ['lgun', 6, 1], ['cargo', 6, 2], RCS_AT(6, 3, 2)];
+  return { hull: 'shuttle', parts: p };
+}
+// Hauler: the truck. Big hold, mining lasers up front, two light guns, steady.
+function hauler() {
+  const H = 8, top = [];
+  top.push(RCS_AT(0, 0, 1), RCS_AT(1, 0, 1), ['frame', 0, 1], ['drive', 0, 2], ['drive', 0, 3]);
+  for (let x = 2; x <= 17; x++) top.push(['armour', x, 0]);
+  top.push(RCS_AT(18, 0, 1), RCS_AT(19, 0, 1), ['armour', 20, 0], RCS_AT(21, 0, 2), RCS_AT(21, 1, 2));
+  top.push(['batt', 1, 1], ['batt', 2, 1], ['tank', 3, 1], ['tank', 4, 1], ['tank', 3, 2], ['tank', 4, 2], ['batt', 5, 1], ['batt', 5, 2], ['batt', 5, 3]);
+  for (let x = 6; x <= 11; x++) for (let y = 1; y <= 3; y++) top.push(['cargo', x, y]);   // x12-15 left open: room for more hold, refinery, whatever comes
+  top.push(['shield', 16, 1], ['scanner', 16, 2], ['batt', 17, 1], ['batt', 17, 2]);
+  for (let x = 18; x <= 20; x++) top.push(['frame', x, 1]);
+  top.push(['miner', 20, 2], ['miner', 20, 3], ['lgun', 21, 2], ['miner', 21, 3]);
+  const p = mirrorY(H, top);
+  p.push(POD_AT('helmM', 1, 2, ['pilot', 'engineer'], ['podrcs', 'batt', 'armour', 'sensors', '']), ['batt', 1, 5], ['batt', 2, 5], ['nuke', 3, 3]);
+  return { hull: 'frigate', parts: p };
+}
+// Warship: the train. Slow, heavy, armoured. Heavy turrets on the belts, a spinal railgun, missiles in the nose,
+// large shields, repair drones, a big hold and a 4-seat pod.
+function warship() {
+  const H = 20, L = 64, top = [], used = new Set(), mark = (t, x, y) => { const d = PARTS[t]; for (let j = 0; j < d.h; j++) for (let i = 0; i < d.w; i++) used.add((x + i) + ',' + (y + j)); };
+  const put = (...q) => { top.push(q); mark(q[0], q[1], q[2]); };
+  const thr = (x, y, r) => { top.push(RCS_AT(x, y, r)); mark('rcs', x, y); };
+  for (const x of [12, 24, 36, 48]) put('hgun', x, 0);                       // turrets sit in the armour belt, clear to fire outward
+  for (let x = 0; x <= 5; x++) thr(x, 0, 1);                                // rear corner thrusters
+  for (let x = 54; x <= 59; x++) thr(x, 0, 1);                              // front corner thrusters
+  for (let y = 0; y <= 3; y++) thr(L - 1, y, 2);                            // brake thrusters in the nose
+  for (let y = 4; y <= 9; y++) put('drive', 0, y);
+  for (const y of [4, 6, 8]) put('nuke', 1, y);
+  for (const x of [10, 20, 30, 40]) put('shieldL', x, 4);
+  for (const x of [14, 34]) put('drones', x, 6);
+  put('rbeam', 50, 4);
+  for (const x of [38, 40, 42]) for (const y of [6, 8]) put('nuke', x, y);   // reactors amidships for the shields
+  for (let y = 5; y <= 8; y++) put('missile', L - 1, y);
+  for (let x = 18; x <= 30; x++) for (let y = 7; y <= 9; y++) if (!used.has(x + ',' + y)) put('cargo', x, y);
+  const keep = (x, y) => (x >= 6 && x <= 8 && y >= 8) || (x >= 55 && y === 9);   // room for the pod and the railgun on the centre line
+  for (let y = 0; y <= 9; y++) for (let x = 0; x < L; x++) {
+    if (used.has(x + ',' + y) || keep(x, y) || (x === L - 1 && y === 4) || (x === 0 && y <= 3 && y > 0 && false)) continue;
+    if (x === L - 1) continue;                                                // nose column stays as thrusters and missile tubes
+    const t = y <= 1 ? 'armour' : y === 2 ? (x % 6 === 3 ? 'pd' : 'armour') : y === 3 ? (x % 2 ? 'batt' : 'tank') : x < 6 ? 'batt' : x % 9 === 0 ? 'scanner' : x > 44 ? 'batt' : 'frame';
+    put(t, x, y);
+  }
+  const p = mirrorY(H, top);
+  p.push(POD_AT('helmL', 6, 9, ['pilot', 'gunner', 'engineer', 'gunner'], ['firectl', 'sensors', 'armour', 'armour', 'batt', 'booster']),
+    ['batt', 6, 8], ['batt', 7, 8], ['batt', 8, 8], ['spinal', 55, 9]);
+  return { hull: 'capital', parts: p };
+}
 const PRESETS = {
-  needle: { n: 'Needle (corvette, one spinal railgun, cockpit only)', f: needle },
-  waspnest: { n: 'Waspnest (corvette, eleven light guns)', f: waspnest },
-  bomber: { n: 'Bomber (corvette, two bomb launchers, two-seat pod)', f: bomber },
-  tug: { n: 'Tug (corvette, warp and little else)', f: tug },
+  scout: { n: 'Scout (shuttle, the starter: quick, one light gun)', f: scout },
+  hauler: { n: 'Hauler (frigate: miner and cargo)', f: hauler },
+  warship: { n: 'Warship (capital: slow, heavy, armoured)', f: warship },
+  needle: { n: 'Old: Needle (corvette, one spinal railgun, cockpit only)', f: needle },
+  waspnest: { n: 'Old: Waspnest (corvette, eleven light guns)', f: waspnest },
+  bomber: { n: 'Old: Bomber (corvette, two bomb launchers, two-seat pod)', f: bomber },
+  tug: { n: 'Old: Tug (corvette, warp and little else)', f: tug },
   empty: { n: 'Empty corvette', f: () => ({ hull: 'corvette', parts: [] }) }
 };
 
@@ -3547,6 +3661,17 @@ function makeSprite(id) {
       r(2, 5, W - 2, 4, 'steel'); r(2, H - 9, W - 2, 4, 'steel'); r(2, 5, W - 2, 1, 'white'); r(2, H - 9, W - 2, 1, 'white');
       for (let x = 8; x < W - 10; x += 8) { r(x, 3, 4, H - 6, 'red2'); r(x + 1, 4, 2, H - 8, 'red'); }
       r(W - 6, 9, 6, H - 18, 'cyan'); r(W - 3, 10, 3, H - 20, 'white'); r(3, 10, 6, H - 20, 'red2');
+      break;
+    case 'shieldL':
+      base(); ring(cx, cy, 13, 10, 'teal2'); ring(cx, cy, 9.5, 6, 'teal'); disc(cx, cy, 4, 'cyan'); r(cx - 2, 3, 4, 2, 'cyan'); r(cx - 2, H - 5, 4, 2, 'cyan');
+      break;
+    case 'drones':
+      base('plate2'); r(4, 4, W - 8, H - 8, 'out');
+      for (const [ax, ay] of [[9, 9], [W - 9, 9], [9, H - 9], [W - 9, H - 9]]) { disc(ax, ay, 3.2, 'light'); disc(ax, ay, 1.5, 'teal'); }
+      r(cx - 1, cy - 4, 2, 8, 'yellow'); r(cx - 4, cy - 1, 8, 2, 'yellow');
+      break;
+    case 'rbeam':
+      base(); disc(8, 8, 5, 'teal2'); r(7, 3, 2, 10, 'cyan'); r(3, 7, 10, 2, 'cyan'); disc(8, 8, 1.6, 'white');
       break;
     case 'shield':
       base(); ring(8, 8, 6, 4, 'teal2'); ring(8, 8, 4, 2.5, 'teal'); disc(8, 8, 1.8, 'cyan'); r(7, 2, 2, 1, 'cyan');
@@ -4002,7 +4127,7 @@ $('hangar-btn').addEventListener('click', openHangar);
 $('guns-btn').addEventListener('click', () => openGuns());
 let start = null;
 try { const saved = localStorage.getItem('drift-shipyard'); if (saved) start = decode(saved); } catch (e) {}
-setDesign(start || centred(waspnest()));
+setDesign(start || centred(scout()));
 partMsg();
 </script>
 </body>

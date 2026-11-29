@@ -12,7 +12,9 @@
   'use strict';
   const active = new WeakMap();
   const external = new Set(['drive', 'rcs', 'solar', 'lgun', 'hgun', 'missile', 'spinal', 'bomb']);
+  const helmPods = new Set(['helmS', 'helmM', 'helmL']);
   const steel = [65, 82, 97], cyan = [78, 207, 221], amber = [237, 170, 74];
+  const canopy = [101, 72, 149], glass = [144, 112, 190], seatLight = [220, 201, 255];
   const kinds = {
     crew: [0.58, [99, 137, 157]], prop: [0.75, [86, 122, 139]],
     power: [0.65, [150, 124, 73]], weap: [0.60, [118, 128, 140]],
@@ -48,7 +50,7 @@
         if (cells.has(y * hull.w + x)) overlap = true;
       }
       if (overlap) continue;
-      placed.push({ t: p.t, x: p.x, y: p.y, w: d.w, h: d.h, k: d.k });
+      placed.push({ t: p.t, x: p.x, y: p.y, w: d.w, h: d.h, kind: d.k, seats: d.seats, retired: d.retired });
       for (let y = p.y; y < p.y + d.h; y++) for (let x = p.x; x < p.x + d.w; x++) {
         cells.set(y * hull.w + x, { x, y });
       }
@@ -91,15 +93,49 @@
     }
     for (const p of placed) {
       const { t, x, y, w, h } = p;
-      if (!hidden && !external.has(t)) continue;
+      if (p.retired || (!hidden && !external.has(t))) continue;
       const b = (dx, dy, z, bw, bh, bz, col, glow) => box(x+dx, y+dy, z, bw, bh, bz, col, glow);
-      drawPart(t, b, w, h);
+      if (helmPods.has(t)) drawHelmPod(p, b);
+      else drawPart(t, b, w, h, p.kind);
+    }
+
+    function drawHelmPod({ x, y, w, h, seats }, b) {
+      const segments = 8;
+      const centerX = x + w / 2, centerY = y + h / 2;
+      const ring = (z, scale) => Array.from({ length: segments }, (_, i) => {
+        const angle = (i + .5) * 2 * Math.PI / segments;
+        return [centerX + Math.cos(angle) * w * scale, centerY + Math.sin(angle) * h * scale, z];
+      });
+      const tiers = [ring(.24, .45), ring(.35, .45), ring(.42, .45), ring(.70, .36), ring(.85, .23)];
+      const colors = [steel, amber, canopy, glass];
+      for (let tier = 0; tier < colors.length; tier++) {
+        const lower = tiers[tier], upper = tiers[tier + 1];
+        for (let i = 0; i < segments; i++) {
+          const j = (i + 1) % segments;
+          const a = lower[i], edge = lower[j], rise = upper[i];
+          const dx = edge[0] - a[0], dy = edge[1] - a[1], dz = rise[2] - a[2];
+          const normal = [dy * dz, -dx * dz, dx * (rise[1] - a[1]) - dy * (rise[0] - a[0])];
+          const length = Math.hypot(...normal);
+          face([a, edge, upper[j], rise], normal.map(n => n / length), colors[tier], tier === 1);
+        }
+      }
+      face(tiers[tiers.length - 1], [0, 0, 1], glass, false);
+      // Seat lights are baked into the canopy. Crew assignments stay private.
+      const rows = seats === 4 ? 2 : 1;
+      const columns = seats === 1 ? 1 : 2;
+      if (seats === 1 || seats === 2 || seats === 4) {
+        for (let row = 0; row < rows; row++) for (let col = 0; col < columns; col++) {
+          const sx = w * (.5 + (col - (columns - 1) / 2) * .17);
+          const sy = h * (.5 + (row - (rows - 1) / 2) * .19);
+          b(sx - w*.045, sy - h*.045, .85, w*.09, h*.09, .025, seatLight, true);
+        }
+      }
     }
 
     // All type-specific geometry is baked here. b emits a box in part-local
     // tile coordinates; a future component renderer can reuse the same emitter.
     // Concealment is checked before entry, so hidden types cannot leak details.
-    function drawPart(t, b, w, h) {
+    function drawPart(t, b, w, h, kind) {
       if (t === 'drive') {
         b(.08,.08,.24,w-.16,h-.16,.72,steel);
         b(-.09,.23,.38,.18,h-.46,.38,cyan,true);
@@ -128,7 +164,7 @@
         const count = t === 'bomb' ? 2 : 3;
         for (let i=0; i<count; i++) b(w*.25,.18+i*(h-.36)/count,.70,w*.5,(h-.36)/count*.55,.05,amber);
       } else {
-        const spec = kinds[PARTS[t] && PARTS[t].k] || kinds.def;
+        const spec = kinds[kind] || kinds.def;
         b(.08,.08,.24,w-.16,h-.16,t === 'armour' ? .06 : spec[0],spec[1]);
         if (t !== 'armour' && t !== 'frame') b(.18,.18,.24+spec[0],Math.max(.12,w-.36),.08,.025,cyan);
       }
