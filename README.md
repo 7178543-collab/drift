@@ -16,3 +16,7 @@ A browser space MMO in 2D pixel art, built around player-designed ships with sec
 Team rules, file ownership and how work gets committed are in **AGENTS.md**. Handoffs between collaborators go in **HANDOFF.md**.
 
 Design doc and status report: https://claude.ai/artifact/SL8wizRyR5xQT7ibtd3T93 and https://claude.ai/artifact/W9C5oBT2Hbw4kB4bHh28yF (Taylor's links).
+
+## Install on a phone
+
+Open https://7178543-collab.github.io/drift/ in Chrome (Android) or Safari (iPhone), then choose **Add to Home screen** (Chrome may say **Install app**). It opens full screen in landscape and works offline. Pages must be on: Settings → Pages → Deploy from branch main, / (root).

@@ -3,6 +3,11 @@
 Newest entries go at the top. Format is in AGENTS.md.
 
 ## 2026-11-29 · Claude → Taylor, ChatGPT
+- Files: app/ (manifest, icons), sw.js, index.html (head tags only)
+- What: DRIFT can be installed as a phone app that runs full screen in landscape, from GitHub Pages (https://7178543-collab.github.io/drift/). sw.js caches the game so it runs offline and picks up new builds on the next launch. It is only active on github.io. index.html still runs on its own from a file.
+- Needs: Taylor turns on Pages once: repo Settings → Pages → Source "Deploy from a branch", main, / (root).
+
+## 2026-11-29 · Claude → Taylor, ChatGPT
 - Files: src/gunyard.js (new: gun designer + firing range), src/laws.js (compileLayout, stock blueprints as layouts), tools/build.py, index.html (Guns button replaces Range), tests/guns_test.py; src/range.js and tests/range_test.py removed
 - What: Taylor wanted a **gun builder like the shipyard**, not sliders on premade guns. **Guns** opens a grid (Small 4×4, Medium 12×12, Large 32×16). You paint barrel, breech, rail, capacitor, magazine, turret ring, fire control, radiator and frame cells. The laws read the layout: the barrel band's height is the calibre and its length the barrel length, the breech must sit right behind it, everything must connect, nothing may block the muzzle, the mount needs frame cells, and a turret needs enough ring. The round (slug, powder, type) is set separately. **Test fire** shoots the design at the armour target. Stock light gun, heavy gun and railgun are blueprints you load and edit. The design is remembered between visits. Tested with `guns_test.py` on PC and phone: hand-paints a calibre-1 cannon (errors appear until the breech is placed), test-fires it with 10/10 hits, stock railgun is a fixed mount and stays cool, the overloaded railgun melts with Push, 60 fps, no errors. `laws_parity.py` still passes.
 - Found: small guns spike past rated heat on every shot (laws.md section 4).
