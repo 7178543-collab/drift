@@ -11,7 +11,7 @@ A browser space MMO in 2D pixel art, built around player-designed ships with sec
 | `tools/build.py` | Splices `src/` into `index.html` and syntax-checks it |
 | `tests/` | Playwright tests (PC and phone) and the AI-vs-AI balance runner |
 | `chatgpt/` | ChatGPT's modules and creative work |
-| `docs/` | The brief, art samples, overview |
+| `docs/` | `direction.md` (current core design: read this first), the ChatGPT brief, art samples |
 
 Team rules, file ownership and branches are in **AGENTS.md**. Handoffs between collaborators go in **HANDOFF.md**.
 

@@ -2,6 +2,8 @@
 
 You're joining a small team building **DRIFT**, a browser space MMO. Taylor owns the project and makes every decision. Claude owns the core game code and puts everyone's work together. You own the pieces listed below. We share the GitHub repo `7178543-collab/drift` (public: https://github.com/7178543-collab/drift). Read `AGENTS.md` first. If you can't push, Taylor carries files between us.
 
+**Read `docs/direction.md` first. It describes the current core design and takes priority over anything below that conflicts with it.**
+
 ## The game in brief
 - 2D top-down pixel art, inspired by Farside and EVE. Runs in a browser on PC and phone (landscape).
 - Shipbuilding is the core. Players place parts on a grid hull. Builds are secret: enemies only see what's visible from outside until they scan the ship or hit it.
