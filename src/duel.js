@@ -367,15 +367,15 @@ function ejectPod(sh, why) {
 
 function log(text, who) { D.log.push({ t: D.T, text, who }); if (D.log.length > 60) D.log.shift(); renderLog(); }
 
-// an engine shot off can leave the thrust off centre: say so once, and whether the thrusters can hold it
+// an engine shot off can leave the thrust off centre: say so once, and what the flight computer does about it
 function checkBalance(sh) {
   const fm = sh.st.fm, off = Math.abs(fm.off) > FLIGHT.DRIVE_TRIM && sh.st.thrust > 0;
   if (off && !sh.offWarned) {
     sh.offWarned = true;
-    const tq = sh.st.thrust * MAIN_ACC * Math.abs(fm.off), hold = (fm.off > 0 ? fm.caps.turnCcw : fm.caps.turnCw) * fm.I / FLIGHT.K;
-    const who = sh === D.me ? 'Your' : sh.name + '’s';
-    log(who + ' thrust is off centre after losing a drive. ' + (hold >= tq ? 'Thrusters are holding it straight, so turning is slower.' : hold > 0 ? 'Thrusters can’t fully hold it: full burn drags the nose round.' : 'Nothing can hold it: full burn spins the ship.'), sh === D.me ? 'bad' : 'good');
-  } else if (!off) sh.offWarned = false;
+    const who = sh === D.me ? 'Your' : sh.name + '’s', keep = fm.caps.driveRaw ? Math.round(100 * fm.caps.driveAcc / fm.caps.driveRaw) : 0;
+    log(who + ' thrust is off centre after losing a drive. The flight computer eases off the other side to fly straight: about ' + keep + '% of thrust left.', sh === D.me ? 'bad' : 'good');
+  }
+  if (!off) sh.offWarned = false;
 }
 // ---------- combat tick ----------
 function combatTick() {
@@ -880,15 +880,27 @@ function steer(sh, dt) {
     const fl = Math.hypot(Fx, Fy); if (fl > big) { Fx *= big / fl; Fy *= big / fl; }
   }
   if (!st.thrust) main = 0;
-  // drives off the centre of mass twist the ship (small offsets are trimmed out at the yard)
-  const tqDrive = Math.abs(fm.off) > FLIGHT.DRIVE_TRIM ? -driveF * main * fm.off : 0;
-  const tqWant = (wantW - sh.omega) * fm.I / (K * 0.12) - tqDrive;
-  const got = FLIGHT.allocate(fm, Fx, Fy, tqWant);
-  fm.act.forEach((q, i) => { if (q.p) q.p.fire = fm.u[i]; });
-  sh.omega += (got.tq + tqDrive) / fm.I * K * dt;
+  // one solver for drives and thrusters: drives are forward-only actuators at their own spot, throttled one by one.
+  // Off-centre drives help turn (tank steering) while you're burning; a lost drive is met by easing off the other side.
+  const dScale = st.thrust ? driveF / (st.thrust * FLIGHT.DRIVE_MUL) : 0;        // engineer skill and boost on top of the solver's drive force
+  const useDrives = main > 0 || !fm.thrTurns;                                      // coasting: thrusters turn the ship; no thrusters: the drives must
+  fm.act.forEach((q, i) => { fm.ub[i] = q.drive ? (useDrives && st.thrust ? 1 : 0) : 1; if (fm.u[i] > fm.ub[i]) fm.u[i] = fm.ub[i]; });
+  const tqWant = (wantW - sh.omega) * fm.I / (K * 0.12), fxWant = Fx + main * fm.T * FLIGHT.DRIVE_MUL;
+  if (!fxWant && !Fy && Math.abs(wantW - sh.omega) < 1e-4) fm.u.fill(0);           // nothing asked: everything off (no leftover trickle)
+  else FLIGHT.allocate(fm, fxWant, Fy, tqWant);
+  let gfx = 0, gfy = 0, gtq = 0, use = 0, nT = 0, dU = 0, nD = 0;
+  fm.act.forEach((q, i) => {
+    const u = fm.u[i], k = q.drive ? dScale : 1;
+    gfx += q.fx * u * k; gfy += q.fy * u * k; gtq += q.tq * u * k;
+    if (q.drive) { dU += u; nD++; } else { use += u; nT++; }
+    if (q.p) q.p.fire = u;
+  });
+  const got = { fx: gfx, fy: gfy, tq: gtq, use: nT ? use / nT : 0 };
+  main = nD ? dU / nD : 0;
+  sh.omega += got.tq / fm.I * K * dt;
   sh.omega = clamp(sh.omega, -6, 6);
   sh.head += sh.omega * dt;
-  const axl = (got.fx + driveF * main) / M * K, ayl = got.fy / M * K;
+  const axl = got.fx / M * K, ayl = got.fy / M * K;
   const ax = axl * hx - ayl * hy, ay = axl * hy + ayl * hx;
   sh.throttle = main; sh.rcsFire = got.use;
   sh.vel.x += ax * dt; sh.vel.y += ay * dt;
@@ -1048,10 +1060,12 @@ function drawShip(c, sh, S, ppt) {
   }
   c.save(); c.translate(x, y); c.rotate(sh.head); c.scale(k, k); c.translate(-sh.cx * ART, -sh.cy * ART);
   // engine burn
-  if (!sh.dead && sh.throttle > 0.02) {
+  if (!sh.dead) {
     sh.parts.forEach(p => {
       if (!p.alive || p.t !== 'drive' || !openBehind(sh, p)) return;
-      const len = (5 + 16 * sh.throttle) * (sh.boost ? 1.8 : 1) * (0.85 + Math.random() * 0.3), y0 = p.y * ART;
+      const th = D.replay || p.fire == null ? sh.throttle : p.fire;   // each drive burns at its own throttle
+      if (th < 0.02) return;
+      const len = (5 + 16 * th) * (sh.boost ? 1.8 : 1) * (0.85 + Math.random() * 0.3), y0 = p.y * ART;
       c.fillStyle = '#ff7a2a'; c.fillRect(p.x * ART - len, y0 + 2, len, 4);
       c.fillStyle = '#ffc06a'; c.fillRect(p.x * ART - len * 0.6, y0 + 3, len * 0.6, 2);
       c.fillStyle = '#fff1c8'; c.fillRect(p.x * ART - 3, y0 + 3, 3, 2);

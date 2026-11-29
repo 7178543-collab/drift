@@ -2,7 +2,8 @@
 // Ship-local frame: +x = forward (nose, right on the shipyard grid), +y = starboard (down on the grid).
 // Each thruster pushes the ship one way (p.r: 0 fwd, 1 starboard, 2 back, 3 port) and needs open
 // space on its nozzle side (the opposite side). Forces act at the part's centre, so off-centre
-// thrust also twists the ship. Drives push +x only and must line up with the centre of mass.
+// thrust also twists the ship. Drives push +x only; the computer throttles each drive on its own, so drives off the
+// centre of mass steer the ship like a tank and a lost drive is answered by easing off the other side.
 // A flight computer (box-constrained least squares) picks thruster throttles to deliver a wanted
 // force + twist; whatever it can't deliver simply doesn't happen.
 const FLIGHT = (() => {
@@ -11,6 +12,7 @@ const FLIGHT = (() => {
   const RCS_MUL = 1.5;          // thruster force units relative to the part's `rcs` stat (keeps old braking feel per thruster)
   const DRIVE_TRIM = 0.5;       // drives may sit this far (tiles) off the centre of mass; the trim tabs absorb it
   const K = 17.6;               // force / mass → tiles/s² (same as the duel's 2.2 * SPD)
+  const DRIVE_MUL = 0.5 * 0.85; // a drive's force in solver units: the duel's MAIN_ACC (0.5) × untrained-crew factor (0.85)
 
   // parts: [{t, x, y, r, alive}], open(x, y) → true when that cell is empty space; mass(p) → tonnes
   // extra: actuators with no part of their own (a gyro's pure twist, pod thrusters) as [{fx, fy, tq, F}]
@@ -31,18 +33,21 @@ const FLIGHT = (() => {
         thr.push({ p, r, ux, uy, F, ok, rx, ry, fx: ux * F, fy: uy * F, tq: rx * uy * F - ry * ux * F });
       } else if (p.t === 'drive') {
         let ok = true; for (let dy = 0; dy < d.h; dy++) if (!open(p.x - 1, p.y + dy)) ok = false;
-        drives.push({ p, ok, F: d.thrust, ry: p.y + d.h / 2 - com.y });
+        const ry = p.y + d.h / 2 - com.y, F = d.thrust * DRIVE_MUL;
+        drives.push({ p, ok, F: d.thrust, ry, drive: true, fx: F, fy: 0, tq: -ry * F, rx: p.x + d.w / 2 - com.x });
       }
     });
     const T = drives.filter(q => q.ok).reduce((a, q) => a + q.F, 0);
     const off = T ? drives.filter(q => q.ok).reduce((a, q) => a + q.F * q.ry, 0) / T : 0;   // + = push line below (starboard of) the COM
     const rg = Math.sqrt(I / Math.max(M, 1)) || 1;                                         // radius of gyration: makes twist comparable to force
-    const act = thr.filter(q => q.ok).concat((extra || []).map(e => Object.assign({ p: null, F: e.F || Math.hypot(e.fx || 0, e.fy || 0) || 1, fx: 0, fy: 0, tq: 0 }, e)));
+    const act = thr.filter(q => q.ok).concat(drives.filter(q => q.ok).map(q => Object.assign({}, q, { F: q.fx }))).concat((extra || []).map(e => Object.assign({ p: null, F: e.F || Math.hypot(e.fx || 0, e.fy || 0) || 1, fx: 0, fy: 0, tq: 0 }, e)));
     // normal matrix for the solver: weight twist harder than force so the computer keeps the ship from spinning first
     const wT = 8 / rg, n = act.length, G = new Float64Array(n * n);
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) G[i * n + j] = act[i].fx * act[j].fx + act[i].fy * act[j].fy + wT * wT * act[i].tq * act[j].tq;
     for (let i = 0; i < n; i++) G[i * n + i] += 1e-3 * act[i].F * act[i].F;   // tiny fuel cost: no thrusters fighting each other
-    const m = { M, com, I, rg, thr, act, drives, T, off, wT, G, u: new Float64Array(n), Fsum: act.reduce((a, q) => a + Math.hypot(q.fx, q.fy), 0) };   // translation only (a gyro adds none)
+    const nonDrive = act.filter(q => !q.drive);
+    const thrTurns = nonDrive.some(q => q.tq > 1e-3) && nonDrive.some(q => q.tq < -1e-3);   // can turn both ways without the drives
+    const m = { M, com, I, rg, thr, act, drives, T, off, wT, G, thrTurns, u: new Float64Array(n), ub: new Float64Array(n).fill(1), Fsum: act.reduce((a, q) => a + Math.hypot(q.fx, q.fy), 0) };   // translation only (a gyro adds none)
     m.caps = caps(m);
     return m;
   }
@@ -55,7 +60,7 @@ const FLIGHT = (() => {
     for (let i = 0; i < n; i++) { const q = m.act[i]; h[i] = q.fx * fx + q.fy * fy + w2 * q.tq * tq; }
     for (let it = 0; it < (iters || 12); it++) for (let i = 0; i < n; i++) {   // projected Gauss-Seidel
       let g = -h[i]; for (let j = 0; j < n; j++) g += G[i * n + j] * u[j];
-      u[i] = Math.min(1, Math.max(0, u[i] - g / G[i * n + i]));
+      u[i] = Math.min(m.ub[i], Math.max(0, u[i] - g / G[i * n + i]));
     }
     let ax = 0, ay = 0, at = 0, use = 0;
     for (let i = 0; i < n; i++) { const q = m.act[i]; ax += q.fx * u[i]; ay += q.fy * u[i]; at += q.tq * u[i]; use += u[i]; }
@@ -66,6 +71,7 @@ const FLIGHT = (() => {
   function caps(m) {
     const big = m.Fsum * 4 + 1, out = {};
     const run = (k, fx, fy, tq) => { m.u.fill(0); const r = allocate(m, fx, fy, tq, 60); out[k] = r; };
+    m.ub.fill(1);
     run('fwd', big, 0, 0); run('back', -big, 0, 0); run('port', 0, -big, 0); run('stbd', 0, big, 0);
     run('ccw', 0, 0, -big * m.rg); run('cw', 0, 0, big * m.rg);
     m.u.fill(0);
@@ -75,7 +81,8 @@ const FLIGHT = (() => {
       fwd: acc(Math.max(0, out.fwd.fx)), back: acc(Math.max(0, -out.back.fx)),
       port: acc(Math.max(0, -out.port.fy)), stbd: acc(Math.max(0, out.stbd.fy)),
       turn: Math.min(alpha(out.ccw.tq), alpha(out.cw.tq)), turnCcw: alpha(out.ccw.tq), turnCw: alpha(out.cw.tq),
-      driveAcc: acc(m.T * 0.5 * 0.85)                       // drives at the duel's MAIN_ACC (0.5) and untrained-crew factor (0.85)
+      driveAcc: acc(Math.max(0, out.fwd.fx)),                // straight-line push the computer can hold: drives (eased off if unbalanced) + forward thrusters
+      driveRaw: acc(m.T * DRIVE_MUL)                         // every drive flat out
     };
   }
 
@@ -92,5 +99,5 @@ const FLIGHT = (() => {
     if (alone && podF) for (const [ux, uy] of DIRS) out.push({ fx: ux * podF, fy: uy * podF, F: podF });
     return out;
   }
-  return { DIRS, DIR_NAME, RCS_MUL, DRIVE_TRIM, K, model, allocate, caps, autoDir, extras };
+  return { DIRS, DIR_NAME, RCS_MUL, DRIVE_TRIM, DRIVE_MUL, K, model, allocate, caps, autoDir, extras };
 })();

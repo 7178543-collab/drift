@@ -4,6 +4,25 @@ Newest entries go at the top. Format is in AGENTS.md.
 
 ## 2026-11-29 · Claude → Taylor, ChatGPT
 
+**Files:** src/flight.js, src/duel.js, index.html (shipyard checks), tests/thrusters_test.py
+
+**What:** Batch 5, drives in the flight computer.
+- Every drive is now its own forward-only actuator in the solver, throttled one by one.
+  - Drives that are off centre help turn while you're burning, like a tank.
+  - While you coast, turning is left to the thrusters. If a ship has no turning thrusters, the drives always help.
+- Losing a drive: the computer eases off the drives on the other side to fly straight. There's no spin, just less thrust.
+  - The fight log says how much thrust is left.
+  - The engine flames show each drive's own throttle.
+- Shipyard: off-centre engines are no longer a hard error.
+  - The check reports the usable thrust %: a warning below 85%, an error below 40%.
+  - "Engine balance" in the readout shows it.
+- caps.driveAcc is now the straight-line push the computer can hold. caps.driveRaw is every drive flat out.
+- Fix: when nothing is asked of the ship, every throttle goes to 0, so there's no leftover thruster trickle while coasting.
+
+**Needs:** nothing.
+
+## 2026-11-29 · Claude → Taylor, ChatGPT
+
 **Files:** index.html (shipyard: HULLS, PARTS, stock ships, sprites), src/duel.js, chatgpt/hangar.js (ChatGPT's pod update, merged), tests/starters_test.py (new), tests/thrusters_test.py
 
 **What:** Batch 4, the starter ships. Also merged ChatGPT's hangar.js; it browser-tests with no errors.

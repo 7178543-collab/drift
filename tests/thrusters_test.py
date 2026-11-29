@@ -56,7 +56,10 @@ with sync_playwright() as p:
         // lose the top drive: thrust goes off centre
         reset(); const drv=me.parts.filter(p=>p.alive&&p.t==='drive').sort((a,b)=>a.y-b.y); drv[0].alive=false; drv[1].alive=false; rebuildGrid(me); me.st=shipStats(me);
         r.off=+me.st.fm.off.toFixed(2); I.thrust=1; step(4); r.headHeld=+me.head.toFixed(3);
-        me.parts.forEach(p=>{if(p.t==='rcs')p.alive=false}); rebuildGrid(me); me.st=shipStats(me); me.omega=0; me.head=0; step(4); r.headNoRcs=+me.head.toFixed(2);
+        // no thrusters at all: the drives do everything
+        me.parts.forEach(p=>{ if(p.t==='rcs') p.alive=false; if(p.t==='drive') p.alive=true; }); rebuildGrid(me); me.st=shipStats(me);
+        reset(); I.thrust=1; I.turn=1; step(2); r.tankTurn=+me.head.toFixed(2);
+        reset(); drv[0].alive=false; rebuildGrid(me); me.st=shipStats(me); I.thrust=1; step(4); r.headNoRcs=+me.head.toFixed(2); r.fwdNoRcs=+(me.vel.x*M_PER_TILE).toFixed(1);
         I.thrust=0; return r; }""")
     check('pilot turns both ways', f['turnR'] > 0.5 and f['turnL'] < -0.5, json.dumps(f))
     check('letting go stops the spin', f['spinStops'])
@@ -64,7 +67,8 @@ with sync_playwright() as p:
     check('brakes on thrusters, flies straight under thrust', f['brakes'] and f['straightUnderThrust'])
     check('drive loss puts thrust off centre', abs(f['off']) > 0.5)
     check('thrusters hold it nearly straight', abs(f['headHeld']) < 0.3)
-    check('no thrusters: it spins', abs(f['headNoRcs']) > 1.0)
+    check('no thrusters: the computer eases off the other drive and flies straight', abs(f['headNoRcs']) < 0.3 and f['fwdNoRcs'] > 5, json.dumps({k: f[k] for k in ('headNoRcs', 'fwdNoRcs', 'tankTurn')}))
+    check('no thrusters: off-centre drives still steer (tank turn)', abs(f['tankTurn']) > 0.15)
     # 4. HUD buttons follow capabilities (phone)
     ctx = b.new_context(viewport={'width': 844, 'height': 390}, has_touch=True, is_mobile=True); ph = ctx.new_page()
     ph.on('pageerror', lambda e: errs.append(str(e))); ph.route('**/fonts.googleapis.com/**', lambda r: r.abort())
@@ -76,7 +80,7 @@ with sync_playwright() as p:
     ph.screenshot(path=f'{SHOTS}/thrusters_phone.png')
     ph.evaluate("D.me.parts.forEach(p=>{ if(p.t==='rcs') p.alive=false }); rebuildGrid(D.me); D.me.st=shipStats(D.me); renderHelm()")
     vis2 = ph.evaluate("['d-left','d-right','d-fwd','d-rev','d-sl','d-sr'].map(i=>dEl(i).offsetParent!==null)")
-    check('phone: only forward is left when every thruster is lost', vis2 == [False, False, True, False, False, False], str(vis2))
+    check('phone: every thruster lost: forward and drive steering left, no brake or slide', vis2[2] and not vis2[3] and not vis2[4] and not vis2[5], str(vis2))
     # 5. AI duels still finish
     res = []
     for opp in ['needle', 'waspnest', 'bomber', 'tug']:
