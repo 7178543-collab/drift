@@ -13,7 +13,8 @@ const FLIGHT = (() => {
   const K = 17.6;               // force / mass → tiles/s² (same as the duel's 2.2 * SPD)
 
   // parts: [{t, x, y, r, alive}], open(x, y) → true when that cell is empty space; mass(p) → tonnes
-  function model(parts, open, massOf) {
+  // extra: actuators with no part of their own (a gyro's pure twist, pod thrusters) as [{fx, fy, tq, F}]
+  function model(parts, open, massOf, extra) {
     let M = 0, mx = 0, my = 0;
     const live = parts.filter(p => p.alive !== false);
     live.forEach(p => { const d = PARTS[p.t], m = massOf(p); M += m; mx += m * (p.x + d.w / 2); my += m * (p.y + d.h / 2); });
@@ -36,12 +37,12 @@ const FLIGHT = (() => {
     const T = drives.filter(q => q.ok).reduce((a, q) => a + q.F, 0);
     const off = T ? drives.filter(q => q.ok).reduce((a, q) => a + q.F * q.ry, 0) / T : 0;   // + = push line below (starboard of) the COM
     const rg = Math.sqrt(I / Math.max(M, 1)) || 1;                                         // radius of gyration: makes twist comparable to force
-    const act = thr.filter(q => q.ok);
+    const act = thr.filter(q => q.ok).concat((extra || []).map(e => Object.assign({ p: null, F: e.F || Math.hypot(e.fx || 0, e.fy || 0) || 1, fx: 0, fy: 0, tq: 0 }, e)));
     // normal matrix for the solver: weight twist harder than force so the computer keeps the ship from spinning first
     const wT = 8 / rg, n = act.length, G = new Float64Array(n * n);
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) G[i * n + j] = act[i].fx * act[j].fx + act[i].fy * act[j].fy + wT * wT * act[i].tq * act[j].tq;
     for (let i = 0; i < n; i++) G[i * n + i] += 1e-3 * act[i].F * act[i].F;   // tiny fuel cost: no thrusters fighting each other
-    const m = { M, com, I, rg, thr, act, drives, T, off, wT, G, u: new Float64Array(n), Fsum: act.reduce((a, q) => a + q.F, 0) };
+    const m = { M, com, I, rg, thr, act, drives, T, off, wT, G, u: new Float64Array(n), Fsum: act.reduce((a, q) => a + Math.hypot(q.fx, q.fy), 0) };   // translation only (a gyro adds none)
     m.caps = caps(m);
     return m;
   }
@@ -84,5 +85,12 @@ const FLIGHT = (() => {
     for (const r of pref) { const [ux, uy] = DIRS[r]; if (open(x - ux, y - uy)) return r; }
     return 2;
   }
-  return { DIRS, DIR_NAME, RCS_MUL, DRIVE_TRIM, K, model, allocate, caps, autoDir };
+  // gyro and pod-thruster actuators for a ship: gyros always; pod thrusters only once the pod is flying alone
+  function extras(gyros, podF, alone, rg) {
+    const out = [];
+    if (gyros) { out.push({ tq: gyros * HELM.MODS.gyro.tq, F: gyros * HELM.MODS.gyro.tq / Math.max(1, rg) }, { tq: -gyros * HELM.MODS.gyro.tq, F: gyros * HELM.MODS.gyro.tq / Math.max(1, rg) }); }
+    if (alone && podF) for (const [ux, uy] of DIRS) out.push({ fx: ux * podF, fy: uy * podF, F: podF });
+    return out;
+  }
+  return { DIRS, DIR_NAME, RCS_MUL, DRIVE_TRIM, K, model, allocate, caps, autoDir, extras };
 })();

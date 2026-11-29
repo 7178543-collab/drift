@@ -170,3 +170,7 @@
 
 .duel .grprow:empty { display: none; }
 .duel .grprow .btn.grp { min-width: 0; flex: 1; }
+
+/* escape pod */
+.btn.eject { border-color: #e0a030; color: #ffd27a; background: repeating-linear-gradient(135deg, rgba(224,160,48,0.18) 0 6px, transparent 6px 12px); }
+.btn.eject[hidden] { display: none; }

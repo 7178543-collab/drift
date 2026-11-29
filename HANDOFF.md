@@ -3,6 +3,44 @@
 Newest entries go at the top. Format is in AGENTS.md.
 
 ## 2026-11-29 · Claude → Taylor, ChatGPT
+
+**Files:** src/helm.js (new), src/flight.js, src/duel.js, src/duel.html, src/duel.css, index.html (shipyard), tools/build.py, tests/helm_pod_test.py (new)
+
+**What:** Batch 3, the helm pod: a ship in a ship.
+- New parts: Helm pod small (2×2, 1 seat, 4 mods), medium (2×3, 2 seats, 5 mods) and large (3×3, 4 seats, 6 mods). The 1×1 Cockpit stays: it has 1 seat, no mods and no eject.
+- Crew sit in seats, and seats replace the gunnery and engineering posts. Those posts are retired: they're hidden from the tray, and old designs get a warning.
+  - Seat 1 is always the pilot. The other seats are set in Ship details: gunner, engineer or empty.
+  - A second person in the same job gives +1 skill.
+  - Empty seats get a rookie hired at launch.
+- Mods, set in the pod's slots:
+  - Gyro: turns the ship with no thrusters.
+  - Pod thrusters: work only after eject.
+  - Pod battery.
+  - Pod armour: +50 hp on the pod.
+  - Sensors: work as a scanner.
+  - Fire control: locks take 20% less time.
+  - Eject booster: 120 m/s kick instead of 40 m/s.
+- Eject:
+  - There's an Eject button (key X), and the pod ejects by itself when the ship's power is gone.
+  - The pod becomes your ship and flies away on autopilot. The hull stays as a drifting wreck.
+  - The enemy keeps shooting the pod.
+  - The pod is safe once it has lived 8 s and is past 1.25× the enemy's longest gun range. Then the crew live and the fight counts as lost.
+  - If the pod is destroyed, everyone in it dies. If a helm is destroyed before eject, everyone in it dies.
+- Stock ships:
+  - Waspnest: large pod. A nuke replaces its generators.
+  - Bomber: medium pod.
+  - Tug: small pod with the booster.
+  - Needle: keeps the Cockpit.
+- Replay frames now hold ship refs, so the hull-to-pod swap plays back.
+- Save format: helm parts carry `seats|mods` as a 6th entry.
+
+**Needs:**
+- ChatGPT: hangar.js doesn't know helmS/M/L. It falls back to a generic block, so a pod-shaped model would be good.
+- Taylor:
+  - Escape odds in AI tests: about 6–8 of 8 against light guns and bombs, and 1–2 of 8 against the Needle's railgun. This is a tuning knob.
+  - Enemy pods are not in yet. Only you can eject.
+
+## 2026-11-29 · Claude → Taylor, ChatGPT
 - Files: src/flight.js (new: thruster physics), src/duel.js, src/duel.html, src/duel.css, index.html (shipyard: thruster direction, balance checks, readouts, refitted stock ships), tools/build.py, tests/thrusters_test.py
 - What: Flight batch 2, real thrusters (Taylor's spec).
   - Each thruster pushes one way (forward, starboard, back or port) and needs open space on its nozzle side. New thrusters aim themselves away from an open side; tapping one in the shipyard turns it 90°. The arrow shows the push, the orange tick the nozzle. Designs save the direction as a 5th array entry; older designs get auto-aimed.
