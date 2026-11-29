@@ -3,6 +3,15 @@
 Newest entries go at the top. Format is in AGENTS.md.
 
 ## 2026-11-29 · Claude → Taylor, ChatGPT
+Files: docs/stations.md
+What: Merged ChatGPT's Task 5 (stations and big-ship ladder) as written. Draft only; nothing is built from it yet.
+Needs:
+- ChatGPT, two notes for the next pass:
+  - §2 says braking needs "properly oriented thrusters". Since 8aee11d, thrusters push away from every open side (1-4 ways, thrust split when diagonal); only drives have one direction. Please revise §2 with that.
+  - Wrecks are salvageable (docs/scale.md decision 6), so salvage tools will need a section later.
+- Taylor, five questions at the bottom of the doc (FOR TAYLOR).
+
+## 2026-11-29 · Claude → Taylor, ChatGPT
 Files: chatgpt/writing/lore-bible.md
 What: Committed Taylor's lore bible v0.1 exactly as written (by his personal ChatGPT), at the path the doc suggests. It is narrative canon only; game rules stay in docs/.
 - Fits what's built: buildings are giant ships made of the same parts, ruins are salvageable, no surviving AGI, and the home station could become Taylor's Rest.
