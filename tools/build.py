@@ -3,7 +3,8 @@
 
 index.html holds the shipyard; the combat screen lives in src/ and is pasted into
 three marked regions. chatgpt/hangar.js is pasted verbatim into its own <script>;
-src/laws.js + src/gunyard.js go in another.
+src/laws.js + src/gunyard.js + src/feedback.js go in another;
+feedback.js gets the build stamp (Toronto MMDD.HHMM).
 Run from anywhere:  python3 tools/build.py
 """
 import os, re, subprocess, sys
@@ -37,7 +38,12 @@ else:
     h = h[:s] + '<script>\n' + HM + '\n' + hg.rstrip() + '\n</script>\n' + h[s:]
 
 # Laws + gun designer: src/laws.js and src/gunyard.js in their own <script>, just before the hangar one
-rg = open(p('src', 'laws.js'), encoding='utf-8').read().rstrip() + '\n' + open(p('src', 'gunyard.js'), encoding='utf-8').read().rstrip()
+from datetime import datetime
+from zoneinfo import ZoneInfo
+stamp = datetime.now(ZoneInfo('America/Toronto')).strftime('%m%d.%H%M')
+fb = open(p('src', 'feedback.js'), encoding='utf-8').read().replace("const DRIFT_BUILD = 'dev';", f"const DRIFT_BUILD = '{stamp}';")
+rg = (open(p('src', 'laws.js'), encoding='utf-8').read().rstrip() + '\n' + open(p('src', 'gunyard.js'), encoding='utf-8').read().rstrip()
+      + '\n' + fb.rstrip())
 RM = '// ======================= RANGE+LAWS: generated from src/laws.js and src/gunyard.js by tools/build.py, do not edit here'
 if RM in h:
     s = h.index(RM); e = h.index('</script>', s)

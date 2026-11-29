@@ -89,6 +89,7 @@
   <select id="gy-stock" aria-label="Load a stock blueprint"><option value="">Stock blueprints…</option>${Object.entries(LAWS.STOCK).map(([k, s]) => `<option value="${k}">${s.n}</option>`).join('')}</select>
   <span class="gy-seg" style="margin:0"><button class="btn" id="gy-m-design" type="button">Design</button><button class="btn" id="gy-m-test" type="button">Test fire</button></span>
   <span class="spacer"></span>
+  <button class="btn" id="gy-fb" type="button">Feedback</button>
   <button class="btn" id="gy-close" type="button">Shipyard</button></div>
 <div class="gy-main">
   <div class="gy-side">
@@ -146,6 +147,7 @@
   // ---------- wiring ----------
   function wire() {
     $g('gy-close').onclick = closeGuns;
+    $g('gy-fb').onclick = () => FEEDBACK.open();
     document.addEventListener('keydown', e => { const s = $g('gy-sheet'); if (s && !s.hidden && e.key === 'Escape') closeGuns(); });
     $g('gy-m-design').onclick = () => setMode('design');
     $g('gy-m-test').onclick = $g('gy-go').onclick = () => setMode('test');

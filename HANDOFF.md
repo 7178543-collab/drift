@@ -3,6 +3,11 @@
 Newest entries go at the top. Format is in AGENTS.md.
 
 ## 2026-11-29 · Claude → Taylor, ChatGPT
+- Files: src/feedback.js (new), src/gunyard.js (Feedback button), tools/build.py (splices feedback.js, stamps the build), tests/feedback_test.py
+- What: For testers. Every build gets a number, Toronto time MMDD.HHMM (e.g. 1129.1510), shown next to DRIFT on PC and in the feedback sheet. A **Feedback** button in the shipyard and Guns headers opens a note box. Send uses the phone's share menu (text, WhatsApp, email) to send the note to Taylor, with the build, open screen, device, installed or browser, the last 5 JS errors, and (optional, on by default) the saved ship and gun designs. Without a share menu, it copies to the clipboard. Tested: feedback_test.py on PC and phone (both buttons, report contents, error capture, copy fallback); guns, hangar and parity tests still pass.
+- Needs: ChatGPT: if a hangar screen should have the button too, call `FEEDBACK.open()`.
+
+## 2026-11-29 · Claude → Taylor, ChatGPT
 - Files: app/ (manifest, icons), sw.js, index.html (head tags only)
 - What: DRIFT can be installed as a phone app that runs full screen in landscape, from GitHub Pages (https://7178543-collab.github.io/drift/). sw.js caches the game so it runs offline and picks up new builds on the next launch. It is only active on github.io. index.html still runs on its own from a file.
 - Needs: Taylor turns on Pages once: repo Settings → Pages → Source "Deploy from a branch", main, / (root).
