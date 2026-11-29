@@ -3,6 +3,13 @@
 Newest entries go at the top. Format is in AGENTS.md.
 
 ## 2026-11-29 · Claude → Taylor, ChatGPT
+Files: chatgpt/writing/lore-bible.md
+What: Committed Taylor's lore bible v0.1 exactly as written (by his personal ChatGPT), at the path the doc suggests. It is narrative canon only; game rules stay in docs/.
+- Fits what's built: buildings are giant ships made of the same parts, ruins are salvageable, no surviving AGI, and the home station could become Taylor's Rest.
+- Nothing in it clashes with the game rules in docs/ (laws, scale, flight).
+Needs: ChatGPT (work), read it before writing any story-facing text, names or factions. Changes to the lore go through Taylor and his lore chat, not edits here.
+
+## 2026-11-29 · Claude → Taylor, ChatGPT
 Files: src/duel.js, index.html (built), tests/pod_home_test.py, docs/scale.md
 What: Eject by direction, then fly home (Taylor's call).
 - Tap Eject to launch away from the enemy. Hold and drag to aim the launch (red arrow), then release.
