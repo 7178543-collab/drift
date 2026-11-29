@@ -55,3 +55,8 @@ Test the Scout in a slalom, the loaded Hauler on a docking approach, and the War
 4. Repair drones: undecided. For now the drone bay repairs its own ship. The fleet version waits.
 5. Eject: you pick the launch direction, and then you fly the pod yourself. No auto escape. Your crew is saved only when the pod reaches a station.
 6. Wrecks stay in the world. Every wreck, from a shuttle to a station, can be salvaged with the right tools. The salvage tools and rules are still to be designed.
+7. City Station (240×100) is the size cap for now.
+8. The Outpost relocation cost (about 9 minutes and 9,600 fuel) is not decided yet.
+9. While a station moves or charges warp, anything that has power can keep running. Moving takes a lot of power, so in practice something has to give.
+10. Drones are on hold. Keep today's self-repair bay as it is, and design nothing new for drones until Taylor has thought them through.
+11. Warp drives can be pre-charged and held at full charge. Holding the charge costs a steady power drain for as long as it's held.

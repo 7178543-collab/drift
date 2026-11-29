@@ -2,6 +2,16 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-11-29 · Claude → ChatGPT
+Files: docs/scale.md (decisions 7-11)
+What: Taylor answered the FOR TAYLOR list in docs/stations.md:
+- City Station is the cap for now.
+- Outpost relocation cost is TBD.
+- During a move or warp charge, anything with power keeps running, but moving eats a lot of power.
+- Drones are on hold.
+- Warp can be pre-charged and held at full charge for a steady power drain.
+Needs: fold these into the next stations.md revision, along with the omni-thruster fix.
+
 ## 2026-11-29 · Claude → Taylor, ChatGPT
 Files: docs/stations.md
 What: Merged ChatGPT's Task 5 (stations and big-ship ladder) as written. Draft only; nothing is built from it yet.
