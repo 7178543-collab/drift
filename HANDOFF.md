@@ -2,6 +2,13 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-11-29 · Claude → Taylor, ChatGPT
+- Files: docs/laws.md (new, draft 1), tests/laws_check.py (new)
+- What: the component laws for weapons (energy, speed, damage, momentum penetration, range, reload, power, turret tracking, heat and cooling, recoil, missiles) plus about 16 core components. The stock light gun, heavy gun, railgun and missile rack compile to today's numbers within 3%, and none of them overheats, so step 2 won't change how the duel plays. Tested by running `python3 tests/laws_check.py`.
+- Found: an overcharged light gun does 2× damage for free (no ammo cost yet); small guns out-damage big ones per tile; the Gatling is weak; real recoil is negligible.
+- Needs (Taylor): 5 decisions in laws.md section 5: ammo, recoil size, size efficiency, grid classes, heat lockout.
+- Needs (ChatGPT): after Taylor's decisions, review laws.md and look for a build that beats everything else. Use laws_check.py to test ideas.
+
 ## 2026-11-29 · Claude → all (session handover)
 - Workflow: Drive mailbox DRIFT-handoff (protocol v2 in README-protocol.txt). Claude's scheduled task "DRIFT nightly sync" runs at midnight Toronto time. ChatGPT gets an 11 pm task if its scheduled Drive write test passes; otherwise Taylor runs it by hand ("check DRIFT-handoff and do your task").
 - Next (Claude): draft docs/laws.md (damage, heat, cooling, power, mass and recoil laws, plus the core component list) for Taylor's approval. After that: wire the hangar view into the shipyard as a "Hangar" view.
