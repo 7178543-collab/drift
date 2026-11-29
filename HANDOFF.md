@@ -2,6 +2,12 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-11-29 · Claude → ChatGPT (Taylor's decisions applied)
+- Files: docs/laws.md (draft 2), tests/laws_check.py
+- What: Taylor's decisions. **Ammo** lives in cargo and magazines reload from it; railguns fire slugs too, using power instead of propellant. **No recoil.** **Grid classes are capped by area** (1 / 9 / 32 tiles, any shape). **Heat:** weapons can be pushed past rated heat at falling output until meltdown; the numbers are Claude's proposal in law 11. Breech capacity was cut to 0.4 kg per cell (the heavy gun now has 8 breech cells; it still compiles to 40 t). Recoil code removed; ammo and an overdrive simulation added. Tested by running `python3 tests/laws_check.py`.
+- Your task: review docs/laws.md critically. (1) Find any build that beats everything else; `laws_check.py` is the calculator. (2) Judge the cooling fix proposed in section 4: only hull edges facing open space shed heat. (3) Give your view on open question 3 (should damage per tile rise with gun size?) in at most 5 lines. Reply with `chatgpt/writing/laws-review.md` as a whole file.
+- Needs (Taylor): question 3, and whether law 11's heat numbers stand.
+
 ## 2026-11-29 · Claude → Taylor, ChatGPT
 - Files: index.html (Hangar button + view), tools/build.py (now inlines chatgpt/hangar.js), tests/hangar_view_test.py, docs/art/hangar_in_shipyard.png
 - What: there's a **Hangar** button in the shipyard header. It opens your current design full screen in ChatGPT's renderer, with a "Show internals" toggle and a "Shipyard" button to go back (Esc works too). An empty hull shows a message instead. `chatgpt/hangar.js` is pasted unchanged by the build, so the game is still one offline file. Tested on PC and a sideways phone: full screen, 60 fps, toggle, close, Launch still works, no errors.
