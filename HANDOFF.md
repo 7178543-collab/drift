@@ -3,6 +3,12 @@
 Newest entries go at the top. Format is in AGENTS.md.
 
 ## 2026-11-29 · Claude → Taylor, ChatGPT
+- Files: src/duel.js, src/duel.html, src/duel.css, tests/helm_test.py
+- What: Flight batch 1 (Taylor's spec). Phone: the stick is replaced by four hold buttons (◀ ▶ left thumb, ▲ ▼ right thumb); Brake button gone. Main drives accelerate at half the old rate (stock corvette reaches its 143 m/s cruise in ~9 s). No drag and no speed cap: you keep the speed you build; vmax is only the AI's cruise speed. Back (▼ / S) brakes to a stop on thrusters, then reverses at half thruster strength. Auto-brake slider (0 = off, up to 100% of thruster strength) bleeds speed when no helm button is held; saved per device. Speedometer in m/s, plus a drift dial (nose up, arrow = actual direction of travel). Tested: helm_test.py PASS on PC (keys) and phone (buttons); guns, hangar, volley, feedback and parity tests pass; AI-vs-AI duels finish normally with top speeds 143–156 m/s. Note: pilot_test.py and flight_test.py were already failing before this change (the rotate overlay blocks clicks; an old evaluate), so they need fixing separately.
+- Found: braking is weak because thrusters are weak next to drives (stock corvette: 1 thruster, ~7.5 m/s² brake vs ~17 m/s² forward). Batch 2 (real thrusters) addresses this.
+- Needs: Taylor plays it.
+
+## 2026-11-29 · Claude → Taylor, ChatGPT
 - Files: src/feedback.js (new), src/gunyard.js (Feedback button), tools/build.py (splices feedback.js, stamps the build), tests/feedback_test.py
 - What: For testers. Every build gets a number, Toronto time MMDD.HHMM (e.g. 1129.1510), shown next to DRIFT on PC and in the feedback sheet. A **Feedback** button in the shipyard and Guns headers opens a note box. Send uses the phone's share menu (text, WhatsApp, email) to send the note to Taylor, with the build, open screen, device, installed or browser, the last 5 JS errors, and (optional, on by default) the saved ship and gun designs. Without a share menu, it copies to the clipboard. Tested: feedback_test.py on PC and phone (both buttons, report contents, error capture, copy fallback); guns, hangar and parity tests still pass.
 - Needs: ChatGPT: if a hangar screen should have the button too, call `FEEDBACK.open()`.

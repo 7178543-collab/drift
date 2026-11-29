@@ -44,18 +44,33 @@
     <button class="btn grp" id="d-g3" type="button" aria-pressed="false">G3</button>
     <button class="btn" id="d-open-orders" type="button">Orders</button>
     <button class="btn danger" id="d-retreat" type="button" aria-pressed="false">Retreat</button>
-    <span class="keyhint">W thrust · A D turn on the spot · S brake · Q E slide · Shift boost · 1 2 3 fire a group volley · Shift+1 2 3 sets a group to auto (hold the button on a phone) · click the enemy or T to lock (auto guns fire) · Space fires the rail down your nose · click a spot to drop a bomb · right-drag pan · scroll zoom</span>
+    <span class="keyhint">W forward · A D turn · S brake, then reverse · Q E slide · Shift boost · 1 2 3 fire a group volley · Shift+1 2 3 sets a group to auto (hold the button on a phone) · click the enemy or T to lock (auto guns fire) · Space fires the rail down your nose · click a spot to drop a bomb · right-drag pan · scroll zoom</span>
   </div>
 
   <div class="flypad" id="d-flypad">
-    <div class="stick" id="d-stick" role="application" aria-label="Flight stick: drag toward where you want to fly"><i></i></div>
+    <div class="flyleft">
+      <div class="gauge" id="d-gauge" aria-label="Speed">
+        <canvas id="d-drift" width="88" height="88" aria-label="Drift: which way you are moving compared to your nose"></canvas>
+        <div class="spd"><b id="d-spd">0</b><small>m/s</small></div>
+      </div>
+      <label class="abrake">Auto-brake <input type="range" id="d-ab" min="0" max="100" step="5" value="0" aria-label="Auto-brake strength"><span id="d-abv">Off</span></label>
+      <div class="flyrow helm">
+        <button class="btn helmbtn" id="d-left" type="button" aria-label="Turn left">&#9664;</button>
+        <button class="btn helmbtn" id="d-right" type="button" aria-label="Turn right">&#9654;</button>
+      </div>
+    </div>
     <div class="flybtns">
       <span class="bombst" id="d-bombst" hidden></span>
-      <div class="flyrow grprow" id="d-grprow"></div>
       <div class="flyrow">
-        <button class="btn lockbtn" id="d-lockbtn" type="button" aria-pressed="false">Lock</button>
-        <button class="btn boost" id="d-brake" type="button" aria-pressed="false">Brake</button>
-        <button class="btn boost" id="d-boost" type="button" aria-pressed="false">Boost</button>
+        <div class="flycol">
+          <div class="flyrow grprow" id="d-grprow"></div>
+          <button class="btn lockbtn" id="d-lockbtn" type="button" aria-pressed="false">Lock</button>
+          <button class="btn boost" id="d-boost" type="button" aria-pressed="false">Boost</button>
+        </div>
+        <div class="flycol helm">
+          <button class="btn helmbtn" id="d-fwd" type="button" aria-label="Forward">&#9650;</button>
+          <button class="btn helmbtn" id="d-rev" type="button" aria-label="Back: brake, then reverse">&#9660;</button>
+        </div>
       </div>
       <button class="btn fire" id="d-fire" type="button" hidden>Rail</button>
     </div>

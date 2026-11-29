@@ -75,6 +75,12 @@ const DEF_GROUP = { lgun: 1, hgun: 2, missile: 3 };
 const KIND_COL = { crew: '#b38cff', prop: '#5fb0ff', power: '#ffb547', weap: '#ff5a4a', def: '#9aa8bb', ew: '#40e0c8', ind: '#c2a060' };
 const RANGES = { close: 80, medium: 140, long: 240 };
 const SPD = 8; // flight speeds scale with the 10x wider battlespace
+const MAIN_ACC = 0.5;   // main-drive acceleration scale (halved so a typical ship takes ~10 s to reach fighting speed)
+const REV_STOP = 0.4;   // below this speed (tiles/s), holding back reverses instead of braking
+const REV_FRAC = 0.5;   // reverse thrust, as a share of thruster strength
+const M_PER_TILE = 4;
+const AB_KEY = 'drift.autobrake';
+let autoBrake = 0;    // 0..1, set by the HUD slider
 const PRIORITY_KINDS = { any: null, weap: ['weap'], prop: ['prop'], power: ['power'] };
 
 const HEXC = {};
@@ -269,7 +275,7 @@ function startDuel(oppKey) {
   me.orders.range = 'long'; me.orders.helm = 'pilot';
   if (keepOrders) me.orders = Object.assign({}, keepOrders);
   D = { me, them, ships: [me, them], oppKey, T: 0, clock: 0, acc: 0, speed: 1, shots: [], parts: [], log: [], frames: [],
-    lost: [[], []], pendingShots: [], proj: [], volley: [], mouse: null, input: { turn: 0, thrust: 0, strafe: 0, brake: false, boost: false, stick: null }, over: null, replay: null, cam: { x: 250, y: 0, ppt: 2, mode: 'both' }, xray: false, pending: [] };
+    lost: [[], []], pendingShots: [], proj: [], volley: [], mouse: null, input: { turn: 0, thrust: 0, strafe: 0, boost: false }, over: null, replay: null, cam: { x: 250, y: 0, ppt: 2, mode: 'both' }, xray: false, pending: [] };
   me.locking = false; me.lock = 0; them.lock = 0;
   const roster = loadCrew(); me.crew = assignCrew(me, roster); them.crew = aiCrew(them);
   for (const sh of [me, them]) { sh.st = shipStats(sh); sh.battery = sh.st.store; sh.shield = sh.st.shieldMax; }
@@ -741,8 +747,9 @@ function steer(sh, dt) {
   const st = sh.st, tg = other(sh);
   updateLock(sh, dt);
   // Newtonian-ish: main drives push forward only; thrusters (plus a little gyro/cold gas from the bridge) turn, brake and side-step.
-  const M = Math.max(1, st.mass), K = 2.2 * SPD;
-  let mainA = st.thrust / M * K * (st.engpost ? 0.9 + 0.015 * crewSkill(sh, 'engineer') : 0.85);
+  // Main drives accelerate gently (hold forward to build speed); thrusters keep their old strength.
+  const M = Math.max(1, st.mass), K = 2.2 * SPD, KM = K * MAIN_ACC;
+  let mainA = st.thrust / M * KM * (st.engpost ? 0.9 + 0.015 * crewSkill(sh, 'engineer') : 0.85);
   const rcsA = (st.rcs + 4) / M * K * 1.5;
   let vmax = Math.min(14, st.thrust / M * 9) * SPD;
   const turn = clamp(0.1 + 3 * Math.sqrt((st.rcs + 4) / M), 0.1, 2.6) * (0.85 + 0.03 * (crewSkill(sh, 'pilot') || 3));
@@ -758,12 +765,19 @@ function steer(sh, dt) {
   if (pilot && !fleeing) {
     const I = D.input;
     sh.boost = I.boost;
-    if (I.stick && I.stick.mag > 0.15) {           // phone: point where to face; push past the ring to burn
-      const diff = angNorm(I.stick.ang - sh.head); sh.head += clamp(diff, -turn * dt, turn * dt);
-      if (I.stick.mag > 0.7 && Math.abs(diff) < 0.5) main = (I.stick.mag - 0.7) / 0.3;
-    } else sh.head += I.turn * turn * dt;          // A/D pivot on the spot
+    sh.head += I.turn * turn * dt;                 // turn buttons / A D: pivot on the spot
+    const v = Math.hypot(sh.vel.x, sh.vel.y);
     if (I.thrust > 0) main = 1;
-    if (I.thrust < 0 || I.brake) { const v = Math.hypot(sh.vel.x, sh.vel.y); useRcs(-sh.vel.x, -sh.vel.y, v / dt); }
+    if (I.thrust < 0) {                            // back: brake to a stop, then reverse on thrusters
+      const fv = sh.vel.x * hx + sh.vel.y * hy;
+      if (fv > REV_STOP) useRcs(-sh.vel.x, -sh.vel.y, v / dt);           // still moving forward: stop
+      else {                                                            // stopped or going backward: reverse, keep it straight
+        const lx = sh.vel.x - fv * hx, ly = sh.vel.y - fv * hy, lat = Math.hypot(lx, ly);
+        useRcs(-hx, -hy, rcsA * REV_FRAC); if (lat > 0.01) useRcs(-lx, -ly, Math.min(rcsA * REV_FRAC, lat / dt));
+      }
+    } else if (!I.thrust && !I.strafe && autoBrake > 0 && v > 0) {
+      useRcs(-sh.vel.x, -sh.vel.y, Math.min(rcsA * autoBrake, v / dt));   // auto-brake bleeds off speed when you let go
+    }
     if (I.strafe) useRcs(-hy * I.strafe, hx * I.strafe, rcsA);
     ax += hx * mainA * main; ay += hy * mainA * main;
   } else {
@@ -781,9 +795,7 @@ function steer(sh, dt) {
   if (!st.thrust) main = 0;
   sh.throttle = main; sh.rcsFire = rcs;
   sh.vel.x += ax * dt; sh.vel.y += ay * dt;
-  sh.vel.x *= 1 - 0.04 * dt; sh.vel.y *= 1 - 0.04 * dt;   // a touch of drag so nothing drifts forever
-  const sp = Math.hypot(sh.vel.x, sh.vel.y);
-  if (vmax > 0 && sp > vmax) { sh.vel.x *= vmax / sp; sh.vel.y *= vmax / sp; }
+  // no drag and no speed cap: you keep what you build. vmax is only the flight computer's cruise speed.
   sh.pos.x += sh.vel.x * dt; sh.pos.y += sh.vel.y * dt;
   if (!sh.trail) sh.trail = [];
   if (!sh.trail.length || Math.hypot(sh.pos.x - sh.trail[sh.trail.length - 1].x, sh.pos.y - sh.trail[sh.trail.length - 1].y) > 6) { sh.trail.push({ x: sh.pos.x, y: sh.pos.y }); if (sh.trail.length > 60) sh.trail.shift(); }
@@ -1098,6 +1110,25 @@ function loop(ts) {
   }
   updateCamera(real);
   draw();
+  renderGauge();
+}
+// speedometer + drift arrow: nose points up, the arrow shows which way you are actually moving
+let gaugeT = 0;
+function renderGauge() {
+  const now = performance.now(); if (now - gaugeT < 80) return; gaugeT = now;
+  const me = D.me; if (!me) return;
+  const v = Math.hypot(me.vel.x, me.vel.y), el = dEl('d-spd');
+  el.textContent = Math.round(v * M_PER_TILE);
+  const cv = dEl('d-drift'), c = cv.getContext('2d'), W = cv.width, R = W / 2;
+  c.clearRect(0, 0, W, W);
+  c.strokeStyle = '#2a3444'; c.lineWidth = 3; c.beginPath(); c.arc(R, R, R - 4, 0, Math.PI * 2); c.stroke();
+  c.fillStyle = '#8a93a3'; c.beginPath(); c.moveTo(R, 10); c.lineTo(R - 8, 26); c.lineTo(R + 8, 26); c.closePath(); c.fill();   // your nose
+  if (v * M_PER_TILE >= 1) {
+    const a = Math.atan2(me.vel.y, me.vel.x) - me.head - Math.PI / 2, L = R - 12;   // heading-relative, nose = up
+    const ex = R + Math.cos(a) * L, ey = R + Math.sin(a) * L;
+    c.strokeStyle = '#ffd27a'; c.lineWidth = 6; c.lineCap = 'round'; c.beginPath(); c.moveTo(R, R); c.lineTo(ex, ey); c.stroke();
+    c.fillStyle = '#ffd27a'; c.beginPath(); c.arc(ex, ey, 7, 0, Math.PI * 2); c.fill();
+  }
 }
 function updateCamera(dt) {
   const cam = D.cam;
@@ -1252,27 +1283,28 @@ function initDuelInput() {
     b.addEventListener('click', e => { if (longp) { longp = false; return; } fireGroup(g); });
     b.addEventListener('contextmenu', e => { e.preventDefault(); });
   });
-  const brk = dEl('d-brake');
-  brk.addEventListener('pointerdown', e => { e.preventDefault(); D.input.brake = true; brk.setAttribute('aria-pressed', 'true'); });
-  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => brk.addEventListener(ev, () => { D.input.brake = false; brk.setAttribute('aria-pressed', 'false'); }));
   dEl('d-fire').addEventListener('pointerdown', e => { e.preventDefault(); pilotFire(); });
   dEl('d-lockbtn').addEventListener('click', () => toggleLock());
   dEl('d-full').addEventListener('click', () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else goLandscape(); });
   const bst = dEl('d-boost');
   bst.addEventListener('pointerdown', e => { e.preventDefault(); D.input.boost = true; renderHud(); });
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => bst.addEventListener(ev, () => { D.input.boost = false; renderHud(); }));
-  // virtual stick: point where you want to fly; distance from centre = throttle
-  const stick = dEl('d-stick'), knob = stick.querySelector('i');
-  const stickAt = e => { const r = stick.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, R = r.width / 2;
-    const dx = e.clientX - cx, dy = e.clientY - cy, m = Math.min(1, Math.hypot(dx, dy) / R);
-    D.input.stick = { ang: Math.atan2(dy, dx), mag: m }; const k = Math.min(Math.hypot(dx, dy), R);
-    const a = Math.atan2(dy, dx); knob.style.transform = 'translate(' + Math.cos(a) * k + 'px,' + Math.sin(a) * k + 'px)'; };
-  stick.addEventListener('pointerdown', e => { e.preventDefault(); try { stick.setPointerCapture(e.pointerId); } catch (_) {} stickAt(e); });
-  stick.addEventListener('pointermove', e => { if (D.input.stick) stickAt(e); });
-  ['pointerup', 'pointercancel'].forEach(ev => stick.addEventListener(ev, () => { D.input.stick = null; knob.style.transform = ''; }));
   const KEYS = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyQ: 'sl', KeyE: 'sr' };
   const held = new Set();
   const applyKeys = () => { D.input.turn = (held.has('right') ? 1 : 0) - (held.has('left') ? 1 : 0); D.input.thrust = (held.has('up') ? 1 : 0) - (held.has('down') ? 1 : 0); D.input.strafe = (held.has('sr') ? 1 : 0) - (held.has('sl') ? 1 : 0); };
+  // phone helm buttons: hold to turn / burn / brake; they share the key set so keys and buttons mix
+  [['d-left', 'left'], ['d-right', 'right'], ['d-fwd', 'up'], ['d-rev', 'down']].forEach(([id, k]) => {
+    const b = dEl(id);
+    const on = e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (_) {} held.add(k); applyKeys(); b.setAttribute('aria-pressed', 'true'); };
+    const off = () => { held.delete(k); applyKeys(); b.setAttribute('aria-pressed', 'false'); };
+    b.addEventListener('pointerdown', on); ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => b.addEventListener(ev, off));
+    b.addEventListener('contextmenu', e => e.preventDefault());
+  });
+  const ab = dEl('d-ab');
+  const setAB = v => { autoBrake = v / 100; ab.value = v; dEl('d-abv').textContent = v ? v + '%' : 'Off'; try { localStorage.setItem(AB_KEY, v); } catch (_) {} };
+  ab.addEventListener('input', () => setAB(+ab.value));
+  let abSaved = 0; try { abSaved = +(localStorage.getItem(AB_KEY) || 0) || 0; } catch (_) {}
+  setAB(abSaved);
   document.addEventListener('keydown', e => {
     if (dEl('duel').hidden || !D || !D.input) return;
     if (KEYS[e.code]) { held.add(KEYS[e.code]); applyKeys(); e.preventDefault(); }
