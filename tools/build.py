@@ -2,7 +2,8 @@
 """Splice src/duel.{js,html,css} into index.html (the single-file playable build).
 
 index.html holds the shipyard; the combat screen lives in src/ and is pasted into
-three marked regions. chatgpt/hangar.js is pasted verbatim into its own <script>.
+three marked regions. chatgpt/hangar.js is pasted verbatim into its own <script>;
+src/laws.js + src/range.js go in another.
 Run from anywhere:  python3 tools/build.py
 """
 import os, re, subprocess, sys
@@ -34,6 +35,16 @@ if HM in h:
 else:
     s = h.index('<script>\n// ======================= DUEL')
     h = h[:s] + '<script>\n' + HM + '\n' + hg.rstrip() + '\n</script>\n' + h[s:]
+
+# Laws + firing range: src/laws.js and src/range.js in their own <script>, just before the hangar one
+rg = open(p('src', 'laws.js'), encoding='utf-8').read().rstrip() + '\n' + open(p('src', 'range.js'), encoding='utf-8').read().rstrip()
+RM = '// ======================= RANGE+LAWS: generated from src/laws.js and src/range.js by tools/build.py, do not edit here'
+if RM in h:
+    s = h.index(RM); e = h.index('</script>', s)
+    h = h[:s] + RM + '\n' + rg + '\n' + h[e:]
+else:
+    s = h.index('<script>\n' + HM)
+    h = h[:s] + '<script>\n' + RM + '\n' + rg + '\n</script>\n' + h[s:]
 
 open(p('index.html'), 'w', encoding='utf-8').write(h)
 

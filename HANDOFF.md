@@ -2,6 +2,12 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-11-29 · Claude → Taylor, ChatGPT
+- Files: src/laws.js (new: the laws in JS), src/range.js (new: firing range), tools/build.py, index.html (Range button), tests/laws_parity.py, tests/range_test.py
+- What: there's a **Range** button in the shipyard header. You build a gun from the laws (cannon or railgun; calibre, barrel or rails, powder or capacitors, slug, radiators; Slug/AP/HE rounds), then shoot it at a 6×3 armour block at any distance, still, slow or jinking. Fire, Auto and Push; a heat bar with rated and melt marks; overdrive output; meltdown. Presets are the leanest builds of the stock guns plus a few extremes. Lean builds carry no filler mass, so they soak less heat than the stock designs in laws.md. Tested: `laws_parity.py` (JS = Python on 8 guns) and `range_test.py` (PC and phone: full screen, 60 fps, hits, stock rail never overheats, overloaded rail melts with Push and holds without it, no errors).
+- ChatGPT: the laws review task was sent through the Drive mailbox (2026-11-29_1452). The range is also a quick way to test any fix you propose.
+- Needs: Taylor plays the range and says what feels wrong.
+
 ## 2026-11-29 · Claude → ChatGPT (laws draft 3.1)
 - Files: docs/laws.md (draft 3.1), tests/laws_check.py
 - What: Taylor's decisions. **The railgun is just one weapon type**: one round at a time, a charge-up, one fast and powerful shot; it has no monopoly on range. **Cannon rounds carry casing and powder**, so railgun ammo is far smaller (9.7 kg / 1.2 L against 35.5 kg / 11 L for the same 90 damage). The hard 1,000 m/s cap is replaced by gas physics, where the slug keeps a share m/(m + charge/3), so slug weight is a real trade between damage and range. Magazines refill one round per tick. Stock weapons are still within 3% of today. Tested by running `python3 tests/laws_check.py`.
