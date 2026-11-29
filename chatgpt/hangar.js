@@ -66,9 +66,13 @@
       }
       faces.push({ v, normal, color, glow, center, depth: 0, shade: 1 });
     }
-    function box(x, y, z, w, h, height, color, glow = false, sides = [true, true, true, true]) {
+    function box(x, y, z, w, h, height, color, glow = false, sides = [true, true, true, true], seam = [0, 0, 0, 0]) {
       const X = x + w, Y = y + h, Z = z + height;
-      face([[x,y,Z],[X,y,Z],[X,Y,Z],[x,Y,Z]], [0,0,1], color, glow);
+      // Thin inset edges form panel seams without adding faces. Only hull
+      // tiles supply insets; decorative part geometry keeps its full footprint.
+      const left = x + seam[0], right = X - seam[1];
+      const back = y + seam[2], front = Y - seam[3];
+      face([[left,back,Z],[right,back,Z],[right,front,Z],[left,front,Z]], [0,0,1], color, glow);
       if (sides[0]) face([[x,y,z],[x,Y,z],[x,Y,Z],[x,y,Z]], [-1,0,0], color, glow);
       if (sides[1]) face([[X,Y,z],[X,y,z],[X,y,Z],[X,Y,Z]], [1,0,0], color, glow);
       if (sides[2]) face([[X,y,z],[x,y,z],[x,y,Z],[X,y,Z]], [0,-1,0], color, glow);
@@ -81,12 +85,21 @@
       // Identical tile plating for every concealed type; even multi-tile
       // internals do not reveal equipment boundaries, height or category.
       box(x, y, 0, 1, 1, 0.24, steel, false,
-        [!occupied(x-1,y), !occupied(x+1,y), !occupied(x,y-1), !occupied(x,y+1)]);
+        [!occupied(x-1,y), !occupied(x+1,y), !occupied(x,y-1), !occupied(x,y+1)],
+        [x % 4 === 0 ? .025 : 0, x % 4 === 3 ? .025 : 0,
+         y % 4 === 0 ? .025 : 0, y % 4 === 3 ? .025 : 0]);
     }
     for (const p of placed) {
-      const { t, x, y, w, h, k } = p;
+      const { t, x, y, w, h } = p;
       if (!hidden && !external.has(t)) continue;
       const b = (dx, dy, z, bw, bh, bz, col, glow) => box(x+dx, y+dy, z, bw, bh, bz, col, glow);
+      drawPart(t, b, w, h);
+    }
+
+    // All type-specific geometry is baked here. b emits a box in part-local
+    // tile coordinates; a future component renderer can reuse the same emitter.
+    // Concealment is checked before entry, so hidden types cannot leak details.
+    function drawPart(t, b, w, h) {
       if (t === 'drive') {
         b(.08,.08,.24,w-.16,h-.16,.72,steel);
         b(-.09,.23,.38,.18,h-.46,.38,cyan,true);
@@ -115,7 +128,7 @@
         const count = t === 'bomb' ? 2 : 3;
         for (let i=0; i<count; i++) b(w*.25,.18+i*(h-.36)/count,.70,w*.5,(h-.36)/count*.55,.05,amber);
       } else {
-        const spec = kinds[k] || kinds.def;
+        const spec = kinds[PARTS[t] && PARTS[t].k] || kinds.def;
         b(.08,.08,.24,w-.16,h-.16,t === 'armour' ? .06 : spec[0],spec[1]);
         if (t !== 'armour' && t !== 'frame') b(.18,.18,.24+spec[0],Math.max(.12,w-.36),.08,.025,cyan);
       }
