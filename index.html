@@ -369,7 +369,7 @@ textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px sol
     <button class="btn only-pc" id="clear" type="button">Clear</button>
     <button class="btn" id="crew-btn" type="button">Crew</button>
     <button class="btn" id="hangar-btn" type="button">Hangar</button>
-    <button class="btn" id="range-btn" type="button">Range</button>
+    <button class="btn" id="guns-btn" type="button">Guns</button>
     <button class="btn launch" id="launch" type="button">Launch</button>
     <button class="btn primary only-phone" id="open-details" type="button">Details</button>
   </header>
@@ -546,7 +546,7 @@ textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px sol
   </div>
 </section>
 <script>
-// ======================= RANGE+LAWS: generated from src/laws.js and src/range.js by tools/build.py, do not edit here
+// ======================= RANGE+LAWS: generated from src/laws.js and src/gunyard.js by tools/build.py, do not edit here
 // ======================= LAWS: weapon component laws (docs/laws.md draft 3.1) =======================
 // Port of tests/laws_check.py. tests/laws_parity.py checks the two agree.
 // Units: design cell = 1 m, hull tile = 4 m, energy in MJ (1 power = 1 MJ), 1 damage = 0.1 MJ.
@@ -583,14 +583,19 @@ textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px sol
   }
 
   function compile(spec) {
-    const b = spec.cal, rnd = L.ROUND[spec.round || 'slug'], errors = [];
     const { parts, w, h } = build(spec);
-    let m = spec.slug, slugMax = L.SLUG_PER_B3 * b ** 3;
+    return stats(spec, parts, w, h, true, []);
+  }
+
+  // The laws themselves. spec: kind, cal, len, slug, charge (chem), caps (rail), round. parts: cell counts.
+  function stats(spec, parts, w, h, turret, errors) {
+    const b = spec.cal, rnd = L.ROUND[spec.round || 'slug'];
+    const m = spec.slug, slugMax = L.SLUG_PER_B3 * b ** 3;
     if (m > slugMax + 1e-9) errors.push('Slug too heavy for calibre ' + b + ' (max ' + slugMax + ' kg)');
     let E, waste, every, power, ammo, vol;
     if (spec.kind === 'chem') {
       const c = spec.charge, cMax = L.CHARGE_PER_B3 * b ** 3;
-      if (c > cMax + 1e-9) errors.push('Charge too big for calibre ' + b + ' (max ' + cMax.toFixed(1) + ' kg)');
+      if (c > cMax + 1e-9) errors.push('Powder too much for calibre ' + b + ' (max ' + cMax.toFixed(1) + ' kg)');
       E = c * L.PROP_MJ_PER_KG * chemEff(spec.len) * m / (m + c * L.GAS_SHARE);
       waste = c * L.PROP_MJ_PER_KG - E;
       every = 1 + b;
@@ -598,10 +603,10 @@ textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px sol
       ammo = m + c * (1 + L.CASE_PER_CHARGE);
       vol = m / L.SLUG_T_PER_M3 / 1000 + c / L.POWDER_T_PER_M3 / 1000;
     } else {
-      const eCap = spec.caps * L.CAP_MJ;
+      const caps = Math.max(1, spec.caps), eCap = caps * L.CAP_MJ;
       E = Math.min(eCap * L.RAIL_EFF, L.RAIL_MJ_PER_M * spec.len);
       waste = eCap - E;
-      every = Math.ceil(eCap / (spec.caps * L.CAP_RATE) - 1e-9);
+      every = Math.ceil(eCap / (caps * L.CAP_RATE) - 1e-9);
       power = Math.round(eCap);
       ammo = m;
       vol = m / L.SLUG_T_PER_M3 / 1000;
@@ -609,18 +614,87 @@ textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px sol
     const v = Math.sqrt(2 * E * 1e6 / m), M = massOf(parts), area = w * h;
     const cls = L.CLASSES.find(c => area <= c[0]);
     if (!cls) errors.push('Too big: ' + area + ' cells is over the Large limit (512)');
-    let he = 0;
-    if (spec.round === 'he') he = L.HE_FILL * m * L.HE_MJ_PER_KG * L.HE_COUPLING / L.DMG_MJ;
+    const he = spec.round === 'he' ? L.HE_FILL * m * L.HE_MJ_PER_KG * L.HE_COUPLING / L.DMG_MJ : 0;
     return {
-      spec, parts, w, h, area, cls: cls ? cls[1] : 'Too big', tiles: Math.ceil(w / 4) * Math.ceil(h / 4), errors,
+      spec, parts, w, h, area, cls: cls ? cls[1] : 'Too big', tiles: Math.ceil(w / 4) * Math.ceil(h / 4), errors, turret,
       E, v, dmg: E / L.DMG_MJ * rnd.dmg, he,
       pen: rnd.pen > 0 && v >= L.PEN_SPEED, penHp: m * v / L.PEN_NS_PER_HP * rnd.pen,
       range: Math.min(L.RANGE_CAP, v * L.FC_HORIZON / L.TILE_M), every, power, mass: M,
-      sig: 1.45 * M + 2, acc: Math.max(0.3, 0.86 - M / 360),
+      sig: turret ? 1.45 * M + 2 : null,
+      acc: turret ? Math.max(0.3, 0.86 - M / 360 + 0.05 * (parts.fc || 0)) : 1,
       waste, heatPerS: waste / every, cool: L.EDGE_COOL * 2 * (w + h) + L.RAD_COOL * (parts.rad || 0), heatCap: M,
-      ammoKg: ammo, ammoL: vol * 1000, magShots: Math.floor(parts.mag * L.MAG_M3_PER_CELL / vol)
+      ammoKg: ammo, ammoL: vol * 1000, magShots: Math.floor((parts.mag || 0) * L.MAG_M3_PER_CELL / vol)
     };
   }
+
+  // ---------- compile a placed design (the gun designer) ----------
+  // layout: { cells: { 'x,y': type } }, x grows toward the muzzle (right).
+  // round: { type: 'slug'|'ap'|'he', slug: kg, powder: 0..1 share of the calibre's maximum }
+  const TYPES = ['barrel', 'breech', 'rail', 'cap', 'mag', 'ring', 'fc', 'rad', 'frame'];
+  function compileLayout(layout, round) {
+    const errors = [], cells = Object.entries(layout.cells || {}).map(([k, t]) => { const [x, y] = k.split(',').map(Number); return { x, y, t }; });
+    const parts = {}; TYPES.forEach(t => parts[t] = 0); cells.forEach(c => parts[c.t]++);
+    if (!cells.length) return { empty: true, errors: ['Place some components'] };
+    const xs = cells.map(c => c.x), ys = cells.map(c => c.y);
+    const x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0 + 1, h = Math.max(...ys) - y0 + 1;
+    const at = (x, y) => layout.cells[x + ',' + y];
+    // all one piece
+    const seen = new Set([cells[0].x + ',' + cells[0].y]), stack = [cells[0]];
+    while (stack.length) { const c = stack.pop(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = (c.x + dx) + ',' + (c.y + dy); if (layout.cells[k] && !seen.has(k)) { seen.add(k); stack.push({ x: c.x + dx, y: c.y + dy }); } } }
+    if (seen.size < cells.length) errors.push('Not all one piece: ' + (cells.length - seen.size) + ' cells are loose');
+    // the barrel (or rail) band: a solid rectangle, calibre = rows, length = columns
+    const kind = parts.rail && !parts.barrel ? 'rail' : 'chem', runT = kind === 'rail' ? 'rail' : 'barrel';
+    if (parts.rail && parts.barrel) errors.push('Pick one: barrel (cannon) or rails (railgun), not both');
+    const run = cells.filter(c => c.t === runT);
+    let cal = 1, len = 0, bx0 = 0, bx1 = -1, by0 = 0;
+    if (!run.length) errors.push('No barrel or rails: place a straight run of barrel (cannon) or rail (railgun) cells');
+    else {
+      bx0 = Math.min(...run.map(c => c.x)); bx1 = Math.max(...run.map(c => c.x));
+      by0 = Math.min(...run.map(c => c.y)); const by1 = Math.max(...run.map(c => c.y));
+      cal = by1 - by0 + 1; len = bx1 - bx0 + 1;
+      if (run.length !== cal * len) errors.push('The ' + (kind === 'rail' ? 'rails' : 'barrel') + ' must be one solid straight block (calibre = its height)');
+      if (cal > 3) errors.push('Calibre ' + cal + ' is too wide: 3 rows at most');
+      for (const c of cells) if (c.x > bx1 && c.y >= by0 && c.y <= by1) { errors.push('Something sits in front of the muzzle'); break; }
+    }
+    cal = Math.min(cal, 3);
+    if (kind === 'chem' && run.length) {
+      let ok = true;
+      for (let y = by0; y < by0 + cal; y++) for (let x = bx0 - cal; x < bx0; x++) if (at(x, y) !== 'breech') ok = false;
+      if (!ok) errors.push('Needs a ' + cal + '×' + cal + ' breech right behind the barrel');
+      else if (parts.breech > cal * cal) errors.push('Only one breech: ' + (parts.breech - cal * cal) + ' extra breech cells');
+    }
+    if (kind === 'rail') { if (parts.breech) errors.push('Railguns have no breech'); if (!parts.cap) errors.push('Railguns need capacitors'); }
+    if (!parts.mag) errors.push('Needs a magazine');
+    const needFrame = L.MOUNT_FRAME_PER_B2 * cal * cal;
+    if (parts.frame < needFrame) errors.push('Mount too weak: needs ' + needFrame + ' frame cells for calibre ' + cal + ' (has ' + parts.frame + ')');
+    const turret = parts.ring > 0, M = massOf(parts), needRing = Math.ceil(M / L.RING_T_PER_CELL);
+    if (turret && parts.ring < needRing) errors.push('Turret ring too small for ' + M.toFixed(1) + ' t: needs ' + needRing + ' ring cells (has ' + parts.ring + ')');
+    const slug = Math.min(round.slug, L.SLUG_PER_B3 * cal ** 3);
+    const spec = { kind, cal, len: Math.max(1, len), slug, charge: round.powder * L.CHARGE_PER_B3 * cal ** 3, caps: parts.cap, round: kind === 'rail' && round.type === 'he' ? 'slug' : round.type };
+    const s = stats(spec, parts, w, h, turret, errors);
+    s.box = { x0, y0, x1: x0 + w - 1, y1: y0 + h - 1 };
+    return s;
+  }
+
+  // Stock blueprints as layouts: barrel band centred, breech behind, the rest filled in from the back.
+  function blueprint(kind, cal, len, fill, W, H) {
+    const cells = {}, by = Math.floor((H - cal) / 2), bx = W - len;
+    for (let y = by; y < by + cal; y++) for (let x = bx; x < W; x++) cells[x + ',' + y] = kind === 'rail' ? 'rail' : 'barrel';
+    if (kind === 'chem') for (let y = by; y < by + cal; y++) for (let x = bx - cal; x < bx; x++) cells[x + ',' + y] = 'breech';
+    const order = []; for (const [t, n] of fill) for (let i = 0; i < n; i++) order.push(t);
+    // fill outward from the barrel's back, nearest cells first, never in front of the muzzle
+    const free = [];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (!cells[x + ',' + y]) free.push({ x, y, d: Math.abs(x - bx) + Math.abs(y - (by + (cal - 1) / 2)) });
+    free.sort((a, b) => a.d - b.d || a.y - b.y || a.x - b.x);
+    order.forEach((t, i) => { const f = free[i]; if (f) cells[f.x + ',' + f.y] = t; });
+    return { cells };
+  }
+  const STOCK = {
+    lgun:  { n: 'Stock light gun', cls: 'S', layout: () => blueprint('chem', 1, 3, [['mag', 2], ['ring', 1], ['rad', 1], ['frame', 5]], 4, 4), round: { type: 'slug', slug: 5.1, powder: 0.973 } },
+    hgun:  { n: 'Stock heavy gun', cls: 'M', layout: () => blueprint('chem', 2, 10, [['mag', 40], ['ring', 10], ['rad', 7], ['frame', 55]], 12, 12), round: { type: 'slug', slug: 23.2, powder: 8.17 / 8.8 } },
+    rail:  { n: 'Stock railgun', cls: 'L', layout: () => blueprint('rail', 1, 32, [['cap', 15], ['mag', 8], ['frame', 197]], 32, 16), round: { type: 'slug', slug: 9.73, powder: 1 } }
+  };
+  const GRID = { S: { n: 'Small', w: 4, h: 4 }, M: { n: 'Medium', w: 12, h: 12 }, L: { n: 'Large', w: 32, h: 16 } };
 
   // Fewest radiators that keep nonstop fire under rated heat.
   function radsToStayCool(spec) {
@@ -630,336 +704,413 @@ textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px sol
   // Output share at heat level h: 100% up to rated heat, falling to 50% at meltdown.
   const outputAt = h => 1 - Math.max(0, Math.min(0.5, 0.5 * (h - 1)));
 
-  root.LAWS = { L, build, compile, radsToStayCool, outputAt, chemEff, massOf };
+  root.LAWS = { L, build, compile, compileLayout, stats, blueprint, STOCK, GRID, TYPES, radsToStayCool, outputAt, chemEff, massOf };
 })(globalThis);
-// ======================= RANGE: firing range for feeling the weapon laws =======================
-// Build a gun from the laws (src/laws.js), shoot it at a jinking armour block, watch heat climb
-// into overdrive and meltdown. Test stand only: guns aim freely here whatever their mount.
+// ======================= GUNS: weapon designer + firing range =======================
+// Design mode: paint components on a grid, like the shipyard. Stats come only from the layout
+// through the laws (src/laws.js, LAWS.compileLayout). Test mode: fire the design at a jinking
+// armour block, with heat, overdrive and meltdown. Test stand: every gun aims freely here.
 (function (root) {
   'use strict';
-  const PRESETS = {
-    lgun:   { n: 'Stock light gun', kind: 'chem', cal: 1, len: 4,  slug: 5.1,  charge: 0.928, caps: 15, round: 'slug' },
-    hgun:   { n: 'Stock heavy gun', kind: 'chem', cal: 2, len: 10, slug: 23.2, charge: 8.17,  caps: 15, round: 'slug' },
-    rail:   { n: 'Stock railgun',   kind: 'rail', cal: 1, len: 32, slug: 9.73, charge: 1.1,   caps: 15, round: 'slug' },
-    big:    { n: 'Calibre-3 cannon', kind: 'chem', cal: 3, len: 13, slug: 270,  charge: 29.7,  caps: 15, round: 'slug' },
-    needle: { n: 'Needle sniper',   kind: 'chem', cal: 1, len: 12, slug: 0.4,  charge: 1.1,   caps: 15, round: 'slug' },
-    hotrail:{ n: 'Overloaded railgun', kind: 'rail', cal: 1, len: 32, slug: 9.73, charge: 1.1, caps: 30, round: 'slug', rad: 0 }
+  const COMP = {
+    barrel: { n: 'Barrel', c: '#9aa8bb', d: 'Straight run toward the nose. Rows tall = calibre, length = barrel length.' },
+    breech: { n: 'Breech', c: '#e8923a', d: 'Cannon only. Calibre × calibre, right behind the barrel.' },
+    rail:   { n: 'Rail', c: '#7fe8ff', d: 'Railgun barrel. Each metre pushes at most 1.5 MJ.' },
+    cap:    { n: 'Capacitor', c: '#ffd24a', d: 'Railgun only. Stores 2 MJ per cell.' },
+    mag:    { n: 'Magazine', c: '#c2a060', d: 'Holds rounds; refills one a tick from cargo.' },
+    ring:   { n: 'Turret ring', c: '#b38cff', d: 'Makes it a turret: 1 cell per 4 t. None = fixed, aim by turning.' },
+    fc:     { n: 'Fire control', c: '#40e0c8', d: '+5% accuracy each.' },
+    rad:    { n: 'Radiator', c: '#5fb0ff', d: 'Sheds 0.5 MJ/s of heat.' },
+    frame:  { n: 'Frame', c: '#56606e', d: 'Structure. The mount needs 4 × calibre² cells.' }
   };
-  const TARGET = { cols: 6, rows: 3, hp: 40 };           // armour block, 1 tile per plate (4 m)
-  const SPEEDS = { still: 0, slow: 6, fast: 14 };        // tiles/s jink speed
-  let R = null;                                          // range state while open
+  const TARGET = { cols: 6, rows: 3, hp: 40 };
+  const SPEEDS = { still: 0, slow: 6, fast: 14 };
+  const SAVE_KEY = 'drift.gun.v1';
+  let G = null;
 
   const css = `
-.range-sheet { position: fixed; inset: 0; z-index: 86; background: #05070a; color: #d8dee8; display: flex; flex-direction: column; font-size: 13px; }
-.range-sheet[hidden] { display: none; }
-.range-head { display: flex; gap: 6px; align-items: center; padding: 6px 10px; border-bottom: 1px solid #1f2630; flex-wrap: wrap; }
-.range-head b { font-family: 'Chakra Petch', var(--sans, sans-serif); font-size: 18px; letter-spacing: 0.1em; text-transform: uppercase; color: #e8923a; }
-.range-head .spacer { flex: 1; }
-.range-head select { max-width: 170px; }
-.range-main { flex: 1; min-height: 0; display: flex; }
-.range-side { width: 290px; flex: none; overflow-y: auto; padding: 8px 10px 12px; border-right: 1px solid #1f2630; }
-.range-side h4 { margin: 10px 0 4px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #7d8896; }
-.range-row { display: grid; grid-template-columns: 92px 1fr 62px; align-items: center; gap: 6px; margin: 3px 0; }
-.range-row input[type=range] { width: 100%; accent-color: #e8923a; }
-.range-row output { text-align: right; font-variant-numeric: tabular-nums; }
-.range-seg { display: flex; gap: 4px; flex-wrap: wrap; }
-.range-seg button { flex: 1; min-width: 0; padding: 5px 4px; }
-.range-stats { display: grid; grid-template-columns: 1fr auto; gap: 1px 8px; font-variant-numeric: tabular-nums; }
-.range-stats span:nth-child(odd) { color: #9aa8bb; }
-.range-err { color: #ff8a7a; margin: 4px 0; }
-.range-hint { color: #7d8896; font-size: 12px; margin: 6px 0 0; }
-.range-stage { flex: 1; min-width: 0; position: relative; }
-.range-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
-.range-ctl { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; pointer-events: none; }
-.range-ctl > * { pointer-events: auto; }
-.range-ctl .fire { background: #e8923a; border-color: #e8923a; color: #1a0e04; font-weight: 700; min-width: 84px; }
-.range-ctl .spacer { flex: 1; pointer-events: none; }
-@media (max-width: 900px) { .range-side { width: 250px; } .range-row { grid-template-columns: 78px 1fr 54px; } }
+.gy-sheet { position: fixed; inset: 0; z-index: 86; background: #05070a; color: #d8dee8; display: flex; flex-direction: column; font-size: 13px; }
+.gy-sheet[hidden] { display: none; }
+.gy-head { display: flex; gap: 6px; align-items: center; padding: 6px 10px; border-bottom: 1px solid #1f2630; flex-wrap: wrap; }
+.gy-head b { font-family: 'Chakra Petch', var(--sans, sans-serif); font-size: 18px; letter-spacing: 0.1em; text-transform: uppercase; color: #e8923a; }
+.gy-head .spacer { flex: 1; }
+.gy-head select { max-width: 160px; }
+.gy-main { flex: 1; min-height: 0; display: flex; }
+.gy-side { width: 290px; flex: none; overflow-y: auto; padding: 8px 10px 12px; border-right: 1px solid #1f2630; }
+.gy-side h4 { margin: 10px 0 4px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #7d8896; }
+.gy-side h4:first-child { margin-top: 0; }
+.gy-pal { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.gy-pal button { display: flex; align-items: center; gap: 6px; padding: 5px 6px; text-align: left; min-width: 0; }
+.gy-pal i { width: 12px; height: 12px; flex: none; border-radius: 2px; }
+.gy-pal span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gy-desc { color: #9aa8bb; font-size: 12px; margin: 5px 0 0; min-height: 2.4em; }
+.gy-seg { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+.gy-seg button { flex: 1; min-width: 0; padding: 5px 4px; }
+.gy-row { display: grid; grid-template-columns: 70px 1fr 62px; align-items: center; gap: 6px; margin: 3px 0; }
+.gy-row input[type=range] { width: 100%; accent-color: #e8923a; }
+.gy-row output { text-align: right; font-variant-numeric: tabular-nums; }
+.gy-stats { display: grid; grid-template-columns: 1fr auto; gap: 1px 8px; font-variant-numeric: tabular-nums; }
+.gy-stats span:nth-child(odd) { color: #9aa8bb; }
+.gy-err { color: #ff8a7a; margin: 3px 0; }
+.gy-ok { color: #6fdc8c; margin: 3px 0; }
+.gy-hint { color: #7d8896; font-size: 12px; margin: 6px 0 0; }
+.gy-stage { flex: 1; min-width: 0; position: relative; }
+.gy-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.gy-ctl { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; pointer-events: none; }
+.gy-ctl > * { pointer-events: auto; }
+.gy-ctl .fire { background: #e8923a; border-color: #e8923a; color: #1a0e04; font-weight: 700; min-width: 84px; }
+.gy-ctl .spacer { flex: 1; pointer-events: none; }
+.gy-sheet [data-mode] { display: none; }
+.gy-sheet.design [data-mode~="design"], .gy-sheet.test [data-mode~="test"] { display: revert; }
+.gy-sheet.design .gy-ctl[data-mode~="design"], .gy-sheet.test .gy-ctl[data-mode~="test"] { display: flex; }
+@media (max-width: 900px) { .gy-side { width: 250px; } .gy-row { grid-template-columns: 58px 1fr 54px; } }
 `;
-
-  function el(tag, attrs, html) { const e = document.createElement(tag); Object.assign(e, attrs || {}); if (html != null) e.innerHTML = html; return e; }
-  const $r = id => document.getElementById(id);
+  const $g = id => document.getElementById(id);
   const fmt = (x, d = 0) => Number(x).toLocaleString('en-CA', { minimumFractionDigits: d, maximumFractionDigits: d });
 
-  function openRange() {
-    let sheet = $r('range-sheet');
+  // ---------- state ----------
+  function freshState() {
+    const st = { cls: 'S', layout: { cells: {} }, round: { type: 'slug', slug: 5.1, powder: 1 }, tool: 'barrel', erase: false, mode: 'design',
+      gun: null, heat: 0, cd: 0, dead: false, shots: 0, hits: 0, dealt: 0, t0: 0, clock: 0, proj: [], fx: [], target: null,
+      dist: 120, speed: 'slow', auto: false, push: false, raf: 0, last: 0, log: '', logT: 0, respawnAt: 0, paint: null };
+    try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && s.layout && LAWS.GRID[s.cls]) Object.assign(st, { cls: s.cls, layout: s.layout, round: s.round }); else loadStock(st, 'lgun'); }
+    catch (_) { loadStock(st, 'lgun'); }
+    return st;
+  }
+  function loadStock(st, k) { const S = LAWS.STOCK[k]; st.cls = S.cls; st.layout = S.layout(); st.round = Object.assign({}, S.round); }
+  function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ cls: G.cls, layout: G.layout, round: G.round })); } catch (_) {} }
+  function recompile() { G.gun = LAWS.compileLayout(G.layout, G.round); }
+  const calOf = () => (G.gun && G.gun.spec ? G.gun.spec.cal : 1);
+  const slugMax = () => LAWS.L.SLUG_PER_B3 * calOf() ** 3;
+  const slugFromPos = pos => Math.exp(Math.log(0.1) + (Math.log(slugMax()) - Math.log(0.1)) * pos / 1000);
+  const posFromSlug = kg => Math.round((Math.log(Math.max(0.1, kg)) - Math.log(0.1)) / (Math.log(slugMax()) - Math.log(0.1)) * 1000);
+
+  // ---------- open / close ----------
+  function openGuns() {
+    let sheet = $g('gy-sheet');
     if (!sheet) {
-      document.head.appendChild(el('style', { id: 'range-css' }, css));
-      sheet = el('div', { id: 'range-sheet', className: 'range-sheet' });
-      sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-label', 'Firing range');
+      const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+      sheet = document.createElement('div'); sheet.id = 'gy-sheet'; sheet.className = 'gy-sheet design';
+      sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-label', 'Gun designer');
       sheet.innerHTML = `
-<div class="range-head"><b>Range</b>
-  <select id="rg-preset" aria-label="Load a test gun">${Object.entries(PRESETS).map(([k, p]) => `<option value="${k}">${p.n}</option>`).join('')}</select>
+<div class="gy-head"><b>Guns</b>
+  <select id="gy-stock" aria-label="Load a stock blueprint"><option value="">Stock blueprints…</option>${Object.entries(LAWS.STOCK).map(([k, s]) => `<option value="${k}">${s.n}</option>`).join('')}</select>
+  <span class="gy-seg" style="margin:0"><button class="btn" id="gy-m-design" type="button">Design</button><button class="btn" id="gy-m-test" type="button">Test fire</button></span>
   <span class="spacer"></span>
-  <button class="btn" id="rg-close" type="button">Shipyard</button></div>
-<div class="range-main">
-  <div class="range-side" id="rg-side">
-    <div class="range-seg" id="rg-kind"><button class="btn" data-kind="chem" type="button">Cannon</button><button class="btn" data-kind="rail" type="button">Railgun</button></div>
-    <h4>Gun</h4>
-    <div class="range-row"><label for="rg-cal">Calibre</label><input id="rg-cal" type="range" min="1" max="3" step="1"><output id="rg-cal-o"></output></div>
-    <div class="range-row"><label for="rg-len" id="rg-len-l">Barrel</label><input id="rg-len" type="range" min="2" max="40" step="1"><output id="rg-len-o"></output></div>
-    <div class="range-row" id="rg-charge-row"><label for="rg-charge">Powder</label><input id="rg-charge" type="range" min="5" max="100" step="1"><output id="rg-charge-o"></output></div>
-    <div class="range-row" id="rg-caps-row"><label for="rg-caps">Capacitors</label><input id="rg-caps" type="range" min="1" max="40" step="1"><output id="rg-caps-o"></output></div>
-    <div class="range-row"><label for="rg-slug">Slug</label><input id="rg-slug" type="range" min="0" max="1000" step="1"><output id="rg-slug-o"></output></div>
-    <div class="range-row"><label for="rg-rad">Radiators</label><input id="rg-rad" type="range" min="0" max="60" step="1"><output id="rg-rad-o"></output></div>
-    <div class="range-seg"><button class="btn" id="rg-autorad" type="button">Just enough radiators</button></div>
+  <button class="btn" id="gy-close" type="button">Shipyard</button></div>
+<div class="gy-main">
+  <div class="gy-side">
+    <div data-mode="design">
+      <h4>Grid</h4>
+      <div class="gy-seg" id="gy-cls">${Object.entries(LAWS.GRID).map(([k, g]) => `<button class="btn" data-cls="${k}" type="button">${g.n} ${g.w}×${g.h}</button>`).join('')}</div>
+      <h4>Components</h4>
+      <div class="gy-pal" id="gy-pal">${Object.entries(COMP).map(([k, c]) => `<button class="btn" data-t="${k}" type="button"><i style="background:${c.c}"></i><span>${c.n}</span></button>`).join('')}</div>
+      <div class="gy-seg"><button class="btn" id="gy-erase" type="button">Erase</button><button class="btn" id="gy-clear" type="button">Clear grid</button></div>
+      <p class="gy-desc" id="gy-desc"></p>
+    </div>
     <h4>Round</h4>
-    <div class="range-seg" id="rg-round"><button class="btn" data-round="slug" type="button">Slug</button><button class="btn" data-round="ap" type="button">AP</button><button class="btn" data-round="he" type="button">HE</button></div>
-    <div id="rg-err"></div>
+    <div class="gy-seg" id="gy-round"><button class="btn" data-round="slug" type="button">Slug</button><button class="btn" data-round="ap" type="button">AP</button><button class="btn" data-round="he" type="button">HE</button></div>
+    <div class="gy-row"><label for="gy-slug">Slug</label><input id="gy-slug" type="range" min="0" max="1000" step="1"><output id="gy-slug-o"></output></div>
+    <div class="gy-row" id="gy-powder-row"><label for="gy-powder">Powder</label><input id="gy-powder" type="range" min="5" max="100" step="1"><output id="gy-powder-o"></output></div>
+    <div id="gy-check"></div>
     <h4>What the laws give</h4>
-    <div class="range-stats" id="rg-stats"></div>
-    <h4>Target</h4>
-    <div class="range-row"><label for="rg-dist">Distance</label><input id="rg-dist" type="range" min="20" max="420" step="5"><output id="rg-dist-o"></output></div>
-    <div class="range-seg" id="rg-speed"><button class="btn" data-speed="still" type="button">Still</button><button class="btn" data-speed="slow" type="button">Slow</button><button class="btn" data-speed="fast" type="button">Jinking</button></div>
-    <p class="range-hint">Target: 6×3 armour plates, 40 hp each (24×12 m). Test stand: every gun aims freely here.</p>
+    <div class="gy-stats" id="gy-stats"></div>
+    <div data-mode="test">
+      <h4>Target</h4>
+      <div class="gy-row"><label for="gy-dist">Distance</label><input id="gy-dist" type="range" min="20" max="420" step="5"><output id="gy-dist-o"></output></div>
+      <div class="gy-seg" id="gy-speed"><button class="btn" data-speed="still" type="button">Still</button><button class="btn" data-speed="slow" type="button">Slow</button><button class="btn" data-speed="fast" type="button">Jinking</button></div>
+      <p class="gy-hint">Target: 6×3 armour plates, 40 hp each (24×12 m). Test stand: every gun aims freely here.</p>
+    </div>
   </div>
-  <div class="range-stage"><canvas id="rg-cv" aria-label="Firing range"></canvas>
-    <div class="range-ctl">
-      <button class="btn fire" id="rg-fire" type="button">Fire</button>
-      <button class="btn" id="rg-auto" type="button" aria-pressed="false">Auto</button>
-      <button class="btn" id="rg-push" type="button" aria-pressed="false">Push</button>
+  <div class="gy-stage"><canvas id="gy-cv" aria-label="Gun grid"></canvas>
+    <div class="gy-ctl" data-mode="design"><span class="gy-hint" id="gy-tip" style="pointer-events:none"></span><span class="spacer"></span><button class="btn fire" id="gy-go" type="button">Test fire</button></div>
+    <div class="gy-ctl" data-mode="test">
+      <button class="btn fire" id="gy-fire" type="button">Fire</button>
+      <button class="btn" id="gy-auto" type="button" aria-pressed="false">Auto</button>
+      <button class="btn" id="gy-push" type="button" aria-pressed="false">Push</button>
       <span class="spacer"></span>
-      <button class="btn" id="rg-reset" type="button">New target</button>
-      <button class="btn" id="rg-rebuild" type="button">Cool / rebuild</button>
+      <button class="btn" id="gy-reset" type="button">New target</button>
+      <button class="btn" id="gy-rebuild" type="button">Cool / rebuild</button>
+      <button class="btn" id="gy-back" type="button">Design</button>
     </div></div>
 </div>`;
       document.body.appendChild(sheet);
       wire();
     }
     sheet.hidden = false;
-    R = R || { spec: null, gun: null, heat: 0, cd: 0, dead: false, shots: 0, hits: 0, dealt: 0, t0: 0, clock: 0,
-      proj: [], fx: [], target: null, dist: 160, speed: 'slow', auto: false, push: false, raf: 0, last: 0, log: '' };
-    if (!R.spec) loadPreset('lgun');
-    newTarget(); resetGun(); syncUI();
-    R.last = performance.now(); cancelAnimationFrame(R.raf); R.raf = requestAnimationFrame(frame);
+    G = G || freshState();
+    recompile(); newTarget(); resetGun(); setMode(G.mode); syncUI();
+    G.last = performance.now(); cancelAnimationFrame(G.raf); G.raf = requestAnimationFrame(frame);
   }
-  function closeRange() { if (R) cancelAnimationFrame(R.raf); const s = $r('range-sheet'); if (s) s.hidden = true; }
-
-  function loadPreset(k) {
-    const p = PRESETS[k];
-    R.spec = { kind: p.kind, cal: p.cal, len: p.len, slug: p.slug, charge: p.charge, caps: p.caps, round: p.round, rad: 0 };
-    R.spec.rad = p.rad != null ? p.rad : LAWS.radsToStayCool(R.spec);
-    recompile();
-  }
-  function recompile() { R.gun = LAWS.compile(R.spec); }
-  function resetGun() { R.heat = 0; R.cd = 0; R.dead = false; R.shots = 0; R.hits = 0; R.dealt = 0; R.t0 = R.clock; R.log = ''; R.meltT = null; R.proj = []; }
-  function newTarget() {
-    R.target = { x: R.dist, y: 0, vy: 0, nextJink: 0, hp: Array.from({ length: TARGET.rows }, () => Array(TARGET.cols).fill(TARGET.hp)) };
+  function closeGuns() { if (G) cancelAnimationFrame(G.raf); const s = $g('gy-sheet'); if (s) s.hidden = true; }
+  function setMode(m) {
+    if (m === 'test' && G.gun.errors.length) { m = 'design'; flash(G.gun.errors[0]); }
+    G.mode = m; const s = $g('gy-sheet'); s.classList.toggle('design', m === 'design'); s.classList.toggle('test', m === 'test');
+    $g('gy-cv').setAttribute('aria-label', m === 'design' ? 'Gun grid' : 'Firing range');
+    if (m === 'test') { newTarget(); resetGun(); }
+    syncUI();
   }
 
-  // slug slider is logarithmic between 0.1 kg and the calibre's maximum
-  const slugMax = () => LAWS.L.SLUG_PER_B3 * R.spec.cal ** 3;
-  const slugFromPos = pos => Math.exp(Math.log(0.1) + (Math.log(slugMax()) - Math.log(0.1)) * pos / 1000);
-  const posFromSlug = kg => Math.round((Math.log(Math.max(0.1, kg)) - Math.log(0.1)) / (Math.log(slugMax()) - Math.log(0.1)) * 1000);
-  const chargeMax = () => LAWS.L.CHARGE_PER_B3 * R.spec.cal ** 3;
-
+  // ---------- wiring ----------
   function wire() {
-    $r('rg-close').onclick = closeRange;
-    document.addEventListener('keydown', e => { const s = $r('range-sheet'); if (s && !s.hidden && e.key === 'Escape') closeRange(); });
-    $r('rg-preset').onchange = e => { loadPreset(e.target.value); resetGun(); syncUI(); };
-    $r('rg-kind').onclick = e => { const b = e.target.closest('[data-kind]'); if (!b) return; R.spec.kind = b.dataset.kind; if (R.spec.kind === 'rail' && R.spec.round === 'he') R.spec.round = 'slug'; changed(); };
-    $r('rg-round').onclick = e => { const b = e.target.closest('[data-round]'); if (!b) return; R.spec.round = b.dataset.round; changed(); };
-    $r('rg-speed').onclick = e => { const b = e.target.closest('[data-speed]'); if (!b) return; R.speed = b.dataset.speed; syncUI(); };
-    const slide = (id, fn) => $r(id).addEventListener('input', e => { fn(Number(e.target.value)); changed(); });
-    slide('rg-cal', v => { const sf = R.spec.slug / slugMax(), cf = R.spec.charge / chargeMax(); R.spec.cal = v; R.spec.slug = +(sf * slugMax()).toPrecision(3); R.spec.charge = cf * chargeMax(); });
-    slide('rg-len', v => { R.spec.len = v; });
-    slide('rg-charge', v => { R.spec.charge = chargeMax() * v / 100; });
-    slide('rg-caps', v => { R.spec.caps = v; });
-    slide('rg-slug', v => { R.spec.slug = +slugFromPos(v).toPrecision(3); });
-    slide('rg-rad', v => { R.spec.rad = v; });
-    $r('rg-autorad').onclick = () => { R.spec.rad = LAWS.radsToStayCool(R.spec); changed(); };
-    $r('rg-dist').addEventListener('input', e => { R.dist = Number(e.target.value); R.target.x = R.dist; syncUI(); });
-    $r('rg-fire').onclick = () => fire(true);
-    $r('rg-auto').onclick = () => { R.auto = !R.auto; syncUI(); };
-    $r('rg-push').onclick = () => { R.push = !R.push; syncUI(); };
-    $r('rg-reset').onclick = () => { newTarget(); R.dealt = 0; R.hits = 0; R.shots = 0; R.t0 = R.clock; };
-    $r('rg-rebuild').onclick = () => { resetGun(); };
+    $g('gy-close').onclick = closeGuns;
+    document.addEventListener('keydown', e => { const s = $g('gy-sheet'); if (s && !s.hidden && e.key === 'Escape') closeGuns(); });
+    $g('gy-m-design').onclick = () => setMode('design');
+    $g('gy-m-test').onclick = $g('gy-go').onclick = () => setMode('test');
+    $g('gy-back').onclick = () => setMode('design');
+    $g('gy-stock').onchange = e => { if (!e.target.value) return; loadStock(G, e.target.value); e.target.value = ''; changed(); };
+    $g('gy-cls').onclick = e => { const b = e.target.closest('[data-cls]'); if (!b) return; G.cls = b.dataset.cls; const g = LAWS.GRID[G.cls];
+      for (const k of Object.keys(G.layout.cells)) { const [x, y] = k.split(',').map(Number); if (x >= g.w || y >= g.h) delete G.layout.cells[k]; } changed(); };
+    $g('gy-pal').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; G.tool = b.dataset.t; G.erase = false; syncUI(); };
+    $g('gy-erase').onclick = () => { G.erase = !G.erase; syncUI(); };
+    $g('gy-clear').onclick = () => { G.layout.cells = {}; changed(); };
+    $g('gy-round').onclick = e => { const b = e.target.closest('[data-round]'); if (!b) return; G.round.type = b.dataset.round; changed(); };
+    $g('gy-slug').addEventListener('input', e => { G.round.slug = +slugFromPos(Number(e.target.value)).toPrecision(3); changed(); });
+    $g('gy-powder').addEventListener('input', e => { G.round.powder = Number(e.target.value) / 100; changed(); });
+    $g('gy-dist').addEventListener('input', e => { G.dist = Number(e.target.value); G.target.x = G.dist; syncUI(); });
+    $g('gy-speed').onclick = e => { const b = e.target.closest('[data-speed]'); if (!b) return; G.speed = b.dataset.speed; syncUI(); };
+    $g('gy-fire').onclick = () => fire(true);
+    $g('gy-auto').onclick = () => { G.auto = !G.auto; syncUI(); };
+    $g('gy-push').onclick = () => { G.push = !G.push; syncUI(); };
+    $g('gy-reset').onclick = () => { newTarget(); G.dealt = 0; G.hits = 0; G.shots = 0; G.t0 = G.clock; };
+    $g('gy-rebuild').onclick = resetGun;
+    const cv = $g('gy-cv');
+    cv.addEventListener('pointerdown', e => { if (G.mode !== 'design') return; cv.setPointerCapture(e.pointerId); G.paint = { id: e.pointerId, last: null }; paintAt(e); });
+    cv.addEventListener('pointermove', e => { if (G.paint && G.paint.id === e.pointerId) paintAt(e); else if (G.mode === 'design') hoverAt(e); });
+    const end = e => { if (G.paint && G.paint.id === e.pointerId) { G.paint = null; changed(); } };
+    cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+    cv.addEventListener('pointerleave', () => { if (G) G.hover = null; });
   }
-  function changed() { recompile(); resetGun(); syncUI(); }
+  function changed() { recompile(); resetGun(); save(); syncUI(); }
 
+  // ---------- grid editing ----------
+  function gridGeom() {
+    const cv = $g('gy-cv'), W = cv.clientWidth, H = cv.clientHeight - 50, g = LAWS.GRID[G.cls];
+    const cell = Math.max(6, Math.floor(Math.min((W - 40) / g.w, (H - 30) / g.h)));
+    return { cell, ox: Math.floor((W - cell * g.w) / 2), oy: Math.floor(16 + (H - 16 - cell * g.h) / 2), g };
+  }
+  function cellAt(e) {
+    const r = $g('gy-cv').getBoundingClientRect(), { cell, ox, oy, g } = gridGeom();
+    const x = Math.floor((e.clientX - r.left - ox) / cell), y = Math.floor((e.clientY - r.top - oy) / cell);
+    return x >= 0 && y >= 0 && x < g.w && y < g.h ? { x, y } : null;
+  }
+  function paintAt(e) {
+    const c = cellAt(e); if (!c) return; const k = c.x + ',' + c.y;
+    if (G.paint.last === k) return; G.paint.last = k;
+    if (G.erase) delete G.layout.cells[k]; else G.layout.cells[k] = G.tool;
+    recompile(); syncStats();
+  }
+  function hoverAt(e) { G.hover = cellAt(e); }
+
+  // ---------- UI sync ----------
   function syncUI() {
-    const s = R.spec, g = R.gun, rail = s.kind === 'rail';
-    document.querySelectorAll('#rg-kind [data-kind]').forEach(b => b.setAttribute('aria-pressed', b.dataset.kind === s.kind));
-    document.querySelectorAll('#rg-round [data-round]').forEach(b => { b.setAttribute('aria-pressed', b.dataset.round === s.round); b.hidden = rail && b.dataset.round === 'he'; });
-    document.querySelectorAll('#rg-speed [data-speed]').forEach(b => b.setAttribute('aria-pressed', b.dataset.speed === R.speed));
-    $r('rg-charge-row').hidden = rail; $r('rg-caps-row').hidden = !rail;
-    $r('rg-len-l').textContent = rail ? 'Rails' : 'Barrel';
-    $r('rg-cal').value = s.cal; $r('rg-cal-o').textContent = s.cal;
-    $r('rg-len').value = s.len; $r('rg-len-o').textContent = s.len + ' m';
-    $r('rg-charge').value = Math.round(s.charge / chargeMax() * 100); $r('rg-charge-o').textContent = fmt(s.charge, s.charge < 10 ? 2 : 1) + ' kg';
-    $r('rg-caps').value = s.caps; $r('rg-caps-o').textContent = s.caps;
-    $r('rg-slug').value = posFromSlug(s.slug); $r('rg-slug-o').textContent = fmt(s.slug, s.slug < 10 ? 2 : 0) + ' kg';
-    $r('rg-rad').value = s.rad; $r('rg-rad-o').textContent = s.rad;
-    $r('rg-dist').value = R.dist; $r('rg-dist-o').textContent = R.dist + ' t';
-    $r('rg-auto').setAttribute('aria-pressed', R.auto); $r('rg-push').setAttribute('aria-pressed', R.push);
-    $r('rg-err').innerHTML = g.errors.map(e => '<div class="range-err">' + e + '</div>').join('');
-    const row = (k, v) => '<span>' + k + '</span><span>' + v + '</span>';
-    $r('rg-stats').innerHTML = [
+    if (!G || !G.gun) return;
+    const s = $g('gy-sheet');
+    $g('gy-m-design').setAttribute('aria-pressed', G.mode === 'design'); $g('gy-m-test').setAttribute('aria-pressed', G.mode === 'test');
+    s.querySelectorAll('#gy-cls [data-cls]').forEach(b => b.setAttribute('aria-pressed', b.dataset.cls === G.cls));
+    s.querySelectorAll('#gy-pal [data-t]').forEach(b => b.setAttribute('aria-pressed', !G.erase && b.dataset.t === G.tool));
+    $g('gy-erase').setAttribute('aria-pressed', G.erase);
+    $g('gy-desc').textContent = G.erase ? 'Erase: tap or drag over cells to clear them.' : COMP[G.tool].n + ' (' + LAWS.L.MASS[G.tool].toFixed(2) + ' t per cell): ' + COMP[G.tool].d;
+    const rail = G.gun.spec && G.gun.spec.kind === 'rail';
+    s.querySelectorAll('#gy-round [data-round]').forEach(b => { b.setAttribute('aria-pressed', b.dataset.round === G.round.type); b.hidden = rail && b.dataset.round === 'he'; });
+    $g('gy-powder-row').hidden = rail;
+    $g('gy-slug').value = posFromSlug(G.round.slug); $g('gy-slug-o').textContent = fmt(Math.min(G.round.slug, slugMax()), G.round.slug < 10 ? 2 : 0) + ' kg';
+    const cMax = LAWS.L.CHARGE_PER_B3 * calOf() ** 3;
+    $g('gy-powder').value = Math.round(G.round.powder * 100); $g('gy-powder-o').textContent = fmt(G.round.powder * cMax, cMax < 10 ? 2 : 1) + ' kg';
+    s.querySelectorAll('#gy-speed [data-speed]').forEach(b => b.setAttribute('aria-pressed', b.dataset.speed === G.speed));
+    $g('gy-dist').value = G.dist; $g('gy-dist-o').textContent = G.dist + ' t';
+    $g('gy-auto').setAttribute('aria-pressed', G.auto); $g('gy-push').setAttribute('aria-pressed', G.push);
+    syncStats();
+  }
+  function syncStats() {
+    const g = G.gun, ok = !g.errors.length;
+    $g('gy-check').innerHTML = ok ? '<div class="gy-ok">Ready to test fire.</div>' : g.errors.map(e => '<div class="gy-err">' + e + '</div>').join('');
+    $g('gy-go').disabled = !ok; $g('gy-m-test').disabled = !ok;
+    const n = Object.keys(G.layout.cells).length;
+    $g('gy-tip').textContent = n ? n + ' cells · nose points right →' : 'Tap or drag to place. Nose points right →';
+    if (g.empty || !g.spec) { $g('gy-stats').innerHTML = ''; return; }
+    const row = (k, v) => '<span>' + k + '</span><span>' + v + '</span>', sp = g.spec;
+    $g('gy-stats').innerHTML = [
+      row('Type', (sp.kind === 'rail' ? 'Railgun' : 'Cannon') + ', calibre ' + sp.cal + ', ' + sp.len + ' m'),
       row('Damage', fmt(g.dmg) + (g.he ? ' + ' + fmt(g.he) + ' blast' : '')),
       row('Every', g.every + ' s  (' + fmt(g.dmg / g.every, 1) + '/s)'),
       row('Speed', fmt(g.v) + ' m/s'),
       row('Range', fmt(g.range) + ' tiles (' + fmt(g.range * 4) + ' m)'),
       row('Penetrates', g.pen ? 'yes, ' + fmt(g.penHp) + ' hp deep' : 'no'),
       row('Heat in', fmt(g.heatPerS, 1) + ' MJ/s'),
-      row('Cooling', fmt(g.cool, 1) + ' MJ/s'),
+      row('Cooling', fmt(g.cool, 1) + ' MJ/s' + (g.heatPerS > g.cool ? ' ⚠' : '')),
       row('Rated heat', fmt(g.heatCap) + ' MJ'),
       row('Mass', fmt(g.mass, 1) + ' t'),
       row('Size', g.w + '×' + g.h + ' m, ' + g.tiles + ' tile' + (g.tiles === 1 ? '' : 's') + ' (' + g.cls + ')'),
-      row('Tracking', 'sig ' + fmt(g.sig)),
+      row('Mount', g.turret ? 'turret, tracking sig ' + fmt(g.sig) : 'fixed: aim by turning'),
+      row('Accuracy', Math.round(g.acc * 100) + '%'),
       row('Power / shot', g.power),
       row('Round', fmt(g.ammoKg, 1) + ' kg, ' + fmt(g.ammoL, 1) + ' L'),
+      row('Magazine', g.magShots + ' rounds'),
     ].join('');
   }
 
-  // ---------- firing ----------
+  // ---------- range ----------
+  function resetGun() { G.heat = 0; G.cd = 0; G.dead = false; G.shots = 0; G.hits = 0; G.dealt = 0; G.t0 = G.clock; G.meltT = null; G.proj = []; }
+  function newTarget() { G.target = { x: G.dist, y: 0, vy: 0, nextJink: 0, hp: Array.from({ length: TARGET.rows }, () => Array(TARGET.cols).fill(TARGET.hp)) }; }
+  function flash(msg) { if (G) { G.log = msg; G.logT = G.clock; } }
+
   function fire(manual) {
-    const g = R.gun, t = R.target;
-    if (R.dead || R.cd > 0 || g.errors.length) return false;
-    const h = R.heat / g.heatCap;
-    if (!manual && !R.push && (R.heat + g.waste) / g.heatCap > 1) return false;   // auto holds below rated heat
-    if (R.target.x > g.range) { if (manual) flash('Out of range'); return false; }
-    const out = LAWS.outputAt(h), vT = g.v / 4;                         // tiles/s
-    // lead the target assuming it keeps its current velocity, plus a little aim error
-    // aim at a surviving plate (the gunner picks what's left), leading the target
+    const g = G.gun, t = G.target;
+    if (G.mode !== 'test' || G.dead || G.cd > 0 || g.errors.length) return false;
+    const h = G.heat / g.heatCap;
+    if (!manual && !G.push && h >= 1) return false;                                  // auto only fires below rated heat
+    if (t.x > g.range) { if (manual) flash('Out of range'); return false; }
+    const out = LAWS.outputAt(h), vT = g.v / 4;
     const alive = []; t.hp.forEach((row, r) => { if (row.some(v => v > 0)) alive.push(r); });
     const aimY = alive.length ? alive[Math.floor(Math.random() * alive.length)] - TARGET.rows / 2 + 0.5 : 0;
     let tof = t.x / vT; for (let i = 0; i < 3; i++) tof = Math.hypot(t.x, t.y + aimY + t.vy * tof) / vT;
     const err = (1 - g.acc) * 0.004 * (Math.random() * 2 - 1);
     const ang = Math.atan2(t.y + aimY + t.vy * tof, t.x) + err;
-    R.proj.push({ x: 0, y: 0, vx: Math.cos(ang) * vT, vy: Math.sin(ang) * vT, dmg: g.dmg * out, he: g.he * out, pen: g.pen, penHp: g.penHp, life: g.range / vT + 0.5, kind: R.spec.kind });
-    R.heat += g.waste + g.E * (1 - out);
-    R.cd = g.every; R.shots++;
-    R.fx.push({ t: R.clock, x: 0, y: 0, kind: 'muzzle' });
-    if (R.heat / g.heatCap >= LAWS.L.MELT_AT) meltdown();
+    G.proj.push({ x: 0, y: 0, vx: Math.cos(ang) * vT, vy: Math.sin(ang) * vT, dmg: g.dmg * out, he: g.he * out, pen: g.pen, penHp: g.penHp, life: g.range / vT + 0.5, kind: g.spec.kind });
+    G.heat += g.waste + g.E * (1 - out);
+    G.cd = g.every; G.shots++;
+    G.fx.push({ t: G.clock, x: 0, y: 0, kind: 'muzzle' });
+    if (G.heat / g.heatCap >= LAWS.L.MELT_AT) { G.dead = true; G.meltT = G.clock - G.t0; G.fx.push({ t: G.clock, x: 0, y: 0, kind: 'melt' }); flash('MELTDOWN after ' + G.shots + ' shots'); }
     return true;
   }
-  function meltdown() { R.dead = true; R.meltT = R.clock - R.t0; R.fx.push({ t: R.clock, x: 0, y: 0, kind: 'melt' }); flash('MELTDOWN after ' + R.shots + ' shots'); }
-  function flash(msg) { R.log = msg; R.logT = R.clock; }
-
   function hitTarget(p) {
-    const t = R.target, H = TARGET.rows, W = TARGET.cols;
+    const t = G.target, H = TARGET.rows, W = TARGET.cols;
     const row = Math.floor(p.y - (t.y - H / 2)); if (row < 0 || row >= H) return false;
     let dmg = p.dmg, budget = p.pen ? p.penHp : Infinity, col = 0, landed = false;
     while (col < W && t.hp[row][col] <= 0) col++;
-    if (col >= W) return false;                                         // row already gone: flies through
+    if (col >= W) return false;
     for (; col < W && dmg > 0; col++) {
       if (t.hp[row][col] <= 0) continue;
       const take = Math.min(t.hp[row][col], dmg);
-      t.hp[row][col] -= take; dmg -= take; R.dealt += take; landed = true;
+      t.hp[row][col] -= take; dmg -= take; G.dealt += take; landed = true;
       if (!p.pen) break;
-      budget -= TARGET.hp; if (budget <= 0) break;                      // out of momentum
+      budget -= TARGET.hp; if (budget <= 0) break;
     }
-    if (p.he > 0) {                                                     // blast over the plates around the impact
+    if (p.he > 0) {
       const c0 = Math.min(col, W - 1), cells = [];
       for (let r = row - 1; r <= row + 1; r++) for (let c = c0 - 1; c <= c0 + 1; c++) if (r >= 0 && r < H && c >= 0 && c < W && t.hp[r][c] > 0) cells.push([r, c]);
-      cells.forEach(([r, c]) => { const take = Math.min(t.hp[r][c], p.he / cells.length); t.hp[r][c] -= take; R.dealt += take; });
+      cells.forEach(([r, c]) => { const take = Math.min(t.hp[r][c], p.he / cells.length); t.hp[r][c] -= take; G.dealt += take; });
     }
-    if (landed) R.hits++;
-    R.fx.push({ t: R.clock, x: t.x - W / 2 + Math.min(col, W - 1), y: p.y, kind: p.pen ? 'pen' : 'hit' });
-    if (t.hp.every(r => r.every(v => v <= 0))) { flash('Target destroyed in ' + fmt(R.clock - R.t0, 1) + ' s'); R.respawnAt = R.clock + 0.9; }
+    if (landed) G.hits++;
+    G.fx.push({ t: G.clock, x: t.x - W / 2 + Math.min(col, W - 1), y: p.y, kind: p.pen ? 'pen' : 'hit' });
+    if (t.hp.every(r => r.every(v => v <= 0))) { flash('Target destroyed in ' + fmt(G.clock - G.t0, 1) + ' s'); G.respawnAt = G.clock + 0.9; }
     return true;
   }
-
   function step(dt) {
-    const g = R.gun, t = R.target;
-    R.clock += dt;
-    R.cd = Math.max(0, R.cd - dt);
-    if (R.respawnAt && R.clock >= R.respawnAt) { R.respawnAt = 0; newTarget(); }
-    if (!R.dead) R.heat = Math.max(0, R.heat - g.cool * dt);
-    // target jinks: new random sideways speed every 1-2.5 s, kept within +-20 tiles of the line
-    const sp = SPEEDS[R.speed];
-    if (R.clock >= t.nextJink) { t.vy = sp * (Math.random() * 2 - 1); t.nextJink = R.clock + 1 + Math.random() * 1.5; }
+    const g = G.gun, t = G.target;
+    G.clock += dt;
+    if (G.mode !== 'test' || g.errors.length) return;
+    G.cd = Math.max(0, G.cd - dt);
+    if (G.respawnAt && G.clock >= G.respawnAt) { G.respawnAt = 0; newTarget(); }
+    if (!G.dead) G.heat = Math.max(0, G.heat - g.cool * dt);
+    const sp = SPEEDS[G.speed];
+    if (G.clock >= t.nextJink) { t.vy = sp * (Math.random() * 2 - 1); t.nextJink = G.clock + 1 + Math.random() * 1.5; }
     if (Math.abs(t.y) > 20 && Math.sign(t.y) === Math.sign(t.vy)) t.vy = -t.vy;
     if (!sp) t.vy = 0;
     t.y += t.vy * dt;
-    if (R.auto && !R.dead && R.cd <= 0) fire(false);
-    for (const p of R.proj) {
+    if (G.auto && !G.dead && G.cd <= 0) fire(false);
+    for (const p of G.proj) {
       const px = p.x; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
       const front = t.x - TARGET.cols / 2;
       if (!p.done && px < front && p.x >= front) {
-        // y at the moment it crossed the front face
         const f = (front - px) / (p.x - px), y = p.y - p.vy * dt * (1 - f);
         p.done = hitTarget({ y, dmg: p.dmg, he: p.he, pen: p.pen, penHp: p.penHp });
         if (p.done) p.life = 0;
       }
     }
-    R.proj = R.proj.filter(p => p.life > 0);
-    R.fx = R.fx.filter(f => R.clock - f.t < 0.6);
+    G.proj = G.proj.filter(p => p.life > 0);
+    G.fx = G.fx.filter(f => G.clock - f.t < 0.6);
   }
 
   // ---------- drawing ----------
-  function draw() {
-    const cv = $r('rg-cv'), dpr = Math.min(2, window.devicePixelRatio || 1);
-    const W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return;
-    if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
-    const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
-    c.fillStyle = '#05070a'; c.fillRect(0, 0, W, H);
-    const g = R.gun, t = R.target, span = Math.max(R.dist + 20, Math.min(g.range, 420) + 10);
+  function canvas2d() {
+    const cv = $g('gy-cv'), dpr = Math.min(2, window.devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight;
+    if (!W || !H) return null;
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = '#05070a'; c.fillRect(0, 0, W, H);
+    return { c, W, H };
+  }
+  function drawDesign() {
+    const k = canvas2d(); if (!k) return; const { c } = k, { cell, ox, oy, g } = gridGeom();
+    // grid
+    c.fillStyle = '#0b1017'; c.fillRect(ox, oy, cell * g.w, cell * g.h);
+    c.strokeStyle = '#18212c'; c.lineWidth = 1;
+    for (let x = 0; x <= g.w; x++) { c.beginPath(); c.moveTo(ox + x * cell + 0.5, oy); c.lineTo(ox + x * cell + 0.5, oy + g.h * cell); c.stroke(); }
+    for (let y = 0; y <= g.h; y++) { c.beginPath(); c.moveTo(ox, oy + y * cell + 0.5); c.lineTo(ox + g.w * cell, oy + y * cell + 0.5); c.stroke(); }
+    // 4x4 tile marks
+    c.strokeStyle = '#26323f';
+    for (let x = 0; x <= g.w; x += 4) { c.beginPath(); c.moveTo(ox + x * cell + 0.5, oy); c.lineTo(ox + x * cell + 0.5, oy + g.h * cell); c.stroke(); }
+    for (let y = 0; y <= g.h; y += 4) { c.beginPath(); c.moveTo(ox, oy + y * cell + 0.5); c.lineTo(ox + g.w * cell, oy + y * cell + 0.5); c.stroke(); }
+    // cells
+    for (const [key, t] of Object.entries(G.layout.cells)) {
+      const [x, y] = key.split(',').map(Number), px = ox + x * cell, py = oy + y * cell;
+      c.fillStyle = COMP[t].c; c.fillRect(px + 1, py + 1, cell - 1, cell - 1);
+      if (cell >= 14) { c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(px + 1, py + cell - 3, cell - 1, 2); }
+      if ((t === 'barrel' || t === 'rail') && cell >= 10) { c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(px + 1, py + cell / 2 - 1, cell - 1, 2); }
+      if (t === 'rad' && cell >= 12) { c.fillStyle = 'rgba(0,0,0,0.3)'; for (let i = 3; i < cell - 2; i += 4) c.fillRect(px + i, py + 2, 1, cell - 3); }
+    }
+    // hover ghost
+    if (G.hover && !G.paint) { const px = ox + G.hover.x * cell, py = oy + G.hover.y * cell; c.strokeStyle = G.erase ? '#ff5a4a' : COMP[G.tool].c; c.lineWidth = 2; c.strokeRect(px + 1, py + 1, cell - 2, cell - 2); }
+    // nose arrow and labels
+    c.fillStyle = '#7d8896'; c.font = '11px monospace';
+    c.fillText('◀ REAR', ox, oy - 5); const t = 'MUZZLE ▶'; c.fillText(t, ox + g.w * cell - c.measureText(t).width, oy - 5);
+    if (G.gun && G.gun.box && !G.gun.errors.length) { const b = G.gun.box; c.strokeStyle = 'rgba(111,220,140,0.5)'; c.setLineDash([4, 3]); c.strokeRect(ox + b.x0 * cell, oy + b.y0 * cell, (b.x1 - b.x0 + 1) * cell, (b.y1 - b.y0 + 1) * cell); c.setLineDash([]); }
+    if (G.log && G.clock - G.logT < 3) { c.fillStyle = '#ff8a7a'; c.font = 'bold 13px monospace'; c.fillText(G.log, ox, oy + g.h * cell + 18); }
+  }
+  function drawRange() {
+    const k = canvas2d(); if (!k) return; const { c, W, H } = k;
+    const g = G.gun, t = G.target, span = Math.max(G.dist + 20, Math.min(g.range, 420) + 10);
     const ppt = (W - 60) / span, ox = 30, oy = H * 0.45, S = (x, y) => [ox + x * ppt, oy + y * ppt];
-    // grid every 50 tiles
     c.strokeStyle = '#111a24'; c.lineWidth = 1; c.font = '11px monospace'; c.fillStyle = '#3a4656';
     for (let x = 0; x <= span; x += 50) { const [sx] = S(x, 0); c.beginPath(); c.moveTo(sx, 0); c.lineTo(sx, H); c.stroke(); c.fillText(x + ' t', sx + 3, 14); }
-    // range ring
-    const [rx] = S(g.range, 0);
     c.strokeStyle = 'rgba(232,146,58,0.6)'; c.setLineDash([5, 5]); c.beginPath(); c.arc(ox, oy, g.range * ppt, -0.5, 0.5); c.stroke(); c.setLineDash([]);
-    c.fillStyle = '#e8923a'; c.fillText('range ' + fmt(g.range), Math.min(rx, W - 80) - 30, oy - g.range * ppt * Math.sin(0.5) - 6);
-    // gun
-    const melted = R.dead, hl = R.heat / g.heatCap;
-    const glow = Math.min(1, hl / 2), r = Math.round(90 + 165 * glow), gg = Math.round(110 - 40 * glow), bb = Math.round(130 - 100 * glow);
-    c.fillStyle = melted ? '#3a2a22' : `rgb(${r},${gg},${bb})`;
-    c.fillRect(ox - 10, oy - 6, 22, 12);
-    c.fillRect(ox + 8, oy - 2, Math.max(10, g.spec.len * 1.2), 4);
-    // target plates
+    const hl = G.heat / g.heatCap, glow = Math.min(1, hl / 2);
+    c.fillStyle = G.dead ? '#3a2a22' : `rgb(${Math.round(90 + 165 * glow)},${Math.round(110 - 40 * glow)},${Math.round(130 - 100 * glow)})`;
+    c.fillRect(ox - 10, oy - 6, 22, 12); c.fillRect(ox + 8, oy - 2, Math.max(10, g.spec.len * 1.2), 4);
     const tw = Math.max(2, ppt);
     for (let rr = 0; rr < TARGET.rows; rr++) for (let cc = 0; cc < TARGET.cols; cc++) {
       const hp = t.hp[rr][cc]; if (hp <= 0) continue;
-      const [sx, sy] = S(t.x - TARGET.cols / 2 + cc, t.y - TARGET.rows / 2 + rr);
-      const f = hp / TARGET.hp; c.fillStyle = `rgb(${Math.round(70 + 90 * (1 - f))},${Math.round(90 * f + 40)},${Math.round(110 * f + 40)})`;
+      const [sx, sy] = S(t.x - TARGET.cols / 2 + cc, t.y - TARGET.rows / 2 + rr), f = hp / TARGET.hp;
+      c.fillStyle = `rgb(${Math.round(70 + 90 * (1 - f))},${Math.round(90 * f + 40)},${Math.round(110 * f + 40)})`;
       c.fillRect(sx, sy, Math.max(2, tw - 1), Math.max(2, tw - 1));
     }
     if (tw < 6) { const [sx, sy] = S(t.x, t.y); c.strokeStyle = '#9aa8bb'; c.strokeRect(sx - 10, sy - 8, 20, 16); }
-    // projectiles
-    for (const p of R.proj) {
+    for (const p of G.proj) {
       const [sx, sy] = S(p.x, p.y), [tx, ty] = S(p.x - p.vx * 0.03, p.y - p.vy * 0.03);
       c.strokeStyle = p.kind === 'rail' ? '#7fe8ff' : '#ffd27a'; c.lineWidth = p.kind === 'rail' ? 2.5 : 2;
       c.beginPath(); c.moveTo(tx, ty); c.lineTo(sx, sy); c.stroke();
     }
-    // effects
-    for (const f of R.fx) {
-      const a = 1 - (R.clock - f.t) / 0.6, [sx, sy] = S(f.x, f.y);
+    for (const f of G.fx) {
+      const a = 1 - (G.clock - f.t) / 0.6, [sx, sy] = S(f.x, f.y);
       if (f.kind === 'melt') { c.fillStyle = `rgba(255,120,40,${a})`; c.beginPath(); c.arc(sx, sy, 40 * (1.2 - a), 0, 7); c.fill(); }
       else { c.fillStyle = f.kind === 'muzzle' ? `rgba(255,210,120,${a})` : f.kind === 'pen' ? `rgba(127,232,255,${a})` : `rgba(255,180,90,${a})`; c.beginPath(); c.arc(sx, sy, f.kind === 'muzzle' ? 6 : 5 + 6 * (1 - a), 0, 7); c.fill(); }
     }
-    // heat bar
     const bx = 12, by = 26, bw = Math.min(260, W - 24), bh = 12, frac = Math.min(1, hl / LAWS.L.MELT_AT);
     c.fillStyle = '#121922'; c.fillRect(bx, by, bw, bh);
     c.fillStyle = hl < 1 ? '#40e0c8' : hl < 1.5 ? '#ffb547' : '#ff5a4a'; c.fillRect(bx, by, bw * frac, bh);
-    c.fillStyle = '#d8dee8'; c.fillRect(bx + bw / 2 - 1, by - 3, 2, bh + 6);
-    c.fillStyle = '#d8dee8'; c.font = '12px monospace';
-    const outPct = Math.round(LAWS.outputAt(hl) * 100);
-    c.fillText(melted ? 'MELTED' : 'Heat ' + Math.round(hl * 100) + '% of rated' + (hl > 1 ? '  ·  OVERDRIVE, output ' + outPct + '%' : ''), bx, by + bh + 14);
+    c.fillStyle = '#d8dee8'; c.fillRect(bx + bw / 2 - 1, by - 3, 2, bh + 6); c.font = '12px monospace';
+    c.fillText(G.dead ? 'MELTED' : 'Heat ' + Math.round(hl * 100) + '% of rated' + (hl > 1 ? '  ·  OVERDRIVE, output ' + Math.round(LAWS.outputAt(hl) * 100) + '%' : ''), bx, by + bh + 14);
     c.fillStyle = '#7d8896'; c.fillText('rated', bx + bw / 2 - 16, by - 5); c.fillText('melt', bx + bw - 28, by - 5);
-    // score line
-    const secs = Math.max(0.001, R.clock - R.t0);
-    const line = 'Shots ' + R.shots + '  ·  hits ' + R.hits + (R.shots ? ' (' + Math.round(R.hits / R.shots * 100) + '%)' : '') +
-      '  ·  dealt ' + fmt(R.dealt) + '  ·  ' + fmt(R.dealt / secs, 1) + '/s' + (R.cd > 0 && !melted ? '  ·  reload ' + fmt(R.cd, 1) + ' s' : '');
-    c.fillStyle = '#9aa8bb'; c.fillText(line, bx, by + bh + 30);
-    if (R.log && R.clock - R.logT < 3) { c.fillStyle = melted ? '#ff8a6a' : '#e8923a'; c.font = 'bold 15px monospace'; c.fillText(R.log, bx, by + bh + 50); }
+    const secs = Math.max(0.001, G.clock - G.t0);
+    c.fillStyle = '#9aa8bb';
+    c.fillText('Shots ' + G.shots + '  ·  hits ' + G.hits + (G.shots ? ' (' + Math.round(G.hits / G.shots * 100) + '%)' : '') + '  ·  dealt ' + fmt(G.dealt) + '  ·  ' + fmt(G.dealt / secs, 1) + '/s', bx, by + bh + 30);
+    if (t.x > g.range) { c.fillStyle = '#ff8a7a'; c.fillText('Target is out of range: move it closer', bx, by + bh + 46); }
+    if (G.log && G.clock - G.logT < 3) { c.fillStyle = G.dead ? '#ff8a6a' : '#e8923a'; c.font = 'bold 15px monospace'; c.fillText(G.log, bx, by + bh + 64); }
   }
-
   function frame(now) {
-    const s = $r('range-sheet'); if (!s || s.hidden) return;
-    const dt = Math.min(0.05, (now - R.last) / 1000); R.last = now;
-    const sub = 4; for (let i = 0; i < sub; i++) step(dt / sub);
-    draw();
-    const fb = $r('rg-fire'); fb.disabled = R.dead || R.cd > 0 || R.gun.errors.length > 0;
-    fb.textContent = R.dead ? 'Melted' : R.cd > 0 ? fmt(R.cd, 1) + ' s' : 'Fire';
-    R.raf = requestAnimationFrame(frame);
+    const s = $g('gy-sheet'); if (!s || s.hidden) return;
+    const dt = Math.min(0.05, (now - G.last) / 1000); G.last = now;
+    for (let i = 0; i < 4; i++) step(dt / 4);
+    if (G.mode === 'design') drawDesign(); else drawRange();
+    const fb = $g('gy-fire'); fb.disabled = G.dead || G.cd > 0;
+    fb.textContent = G.dead ? 'Melted' : G.cd > 0 ? fmt(G.cd, 1) + ' s' : 'Fire';
+    G.raf = requestAnimationFrame(frame);
   }
 
-  root.openRange = openRange;
-  root.closeRange = closeRange;
-  root.RANGE_TEST = { state: () => R, fire, step, PRESETS };
+  root.openGuns = openGuns;
+  root.closeGuns = closeGuns;
+  root.GUNS_TEST = { state: () => G, fire, step, setMode, changed, COMP };
 })(globalThis);
 </script>
 <script>
@@ -3311,7 +3462,7 @@ initDuelInput();
 $('launch').addEventListener('click', openLaunch);
 $('crew-btn').addEventListener('click', openCrew);
 $('hangar-btn').addEventListener('click', openHangar);
-$('range-btn').addEventListener('click', () => openRange());
+$('guns-btn').addEventListener('click', () => openGuns());
 let start = null;
 try { const saved = localStorage.getItem('drift-shipyard'); if (saved) start = decode(saved); } catch (e) {}
 setDesign(start || centred(waspnest()));

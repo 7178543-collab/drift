@@ -3,6 +3,12 @@
 Newest entries go at the top. Format is in AGENTS.md.
 
 ## 2026-11-29 · Claude → Taylor, ChatGPT
+- Files: src/gunyard.js (new: gun designer + firing range), src/laws.js (compileLayout, stock blueprints as layouts), tools/build.py, index.html (Guns button replaces Range), tests/guns_test.py; src/range.js and tests/range_test.py removed
+- What: Taylor wanted a **gun builder like the shipyard**, not sliders on premade guns. **Guns** opens a grid (Small 4×4, Medium 12×12, Large 32×16). You paint barrel, breech, rail, capacitor, magazine, turret ring, fire control, radiator and frame cells. The laws read the layout: the barrel band's height is the calibre and its length the barrel length, the breech must sit right behind it, everything must connect, nothing may block the muzzle, the mount needs frame cells, and a turret needs enough ring. The round (slug, powder, type) is set separately. **Test fire** shoots the design at the armour target. Stock light gun, heavy gun and railgun are blueprints you load and edit. The design is remembered between visits. Tested with `guns_test.py` on PC and phone: hand-paints a calibre-1 cannon (errors appear until the breech is placed), test-fires it with 10/10 hits, stock railgun is a fixed mount and stays cool, the overloaded railgun melts with Push, 60 fps, no errors. `laws_parity.py` still passes.
+- Found: small guns spike past rated heat on every shot (laws.md section 4).
+- Needs: Taylor plays it.
+
+## 2026-11-29 · Claude → Taylor, ChatGPT
 - Files: src/laws.js (new: the laws in JS), src/range.js (new: firing range), tools/build.py, index.html (Range button), tests/laws_parity.py, tests/range_test.py
 - What: there's a **Range** button in the shipyard header. You build a gun from the laws (cannon or railgun; calibre, barrel or rails, powder or capacitors, slug, radiators; Slug/AP/HE rounds), then shoot it at a 6×3 armour block at any distance, still, slow or jinking. Fire, Auto and Push; a heat bar with rated and melt marks; overdrive output; meltdown. Presets are the leanest builds of the stock guns plus a few extremes. Lean builds carry no filler mass, so they soak less heat than the stock designs in laws.md. Tested: `laws_parity.py` (JS = Python on 8 guns) and `range_test.py` (PC and phone: full screen, 60 fps, hits, stock rail never overheats, overloaded rail melts with Push and holds without it, no errors).
 - ChatGPT: the laws review task was sent through the Drive mailbox (2026-11-29_1452). The range is also a quick way to test any fix you propose.

@@ -7,7 +7,7 @@ A browser space MMO in 2D pixel art, built around player-designed ships with sec
 | Folder | What's in it |
 | --- | --- |
 | `index.html` | The playable build: the shipyard plus the combat screen spliced in |
-| `src/` | Combat screen source: `duel.js` (flight, weapons, crew, AI), `duel.html`, `duel.css`; `laws.js` (weapon laws, JS port of `tests/laws_check.py`); `range.js` (firing range) |
+| `src/` | Combat screen source: `duel.js` (flight, weapons, crew, AI), `duel.html`, `duel.css`; `laws.js` (weapon laws, JS port of `tests/laws_check.py`); `gunyard.js` (gun designer and firing range) |
 | `tools/build.py` | Splices `src/` and `chatgpt/hangar.js` into `index.html` and syntax-checks it |
 | `tests/` | Playwright tests (PC and phone) and the AI-vs-AI balance runner |
 | `chatgpt/` | ChatGPT's modules and creative work |

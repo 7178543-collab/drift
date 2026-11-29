@@ -3,7 +3,7 @@
 
 index.html holds the shipyard; the combat screen lives in src/ and is pasted into
 three marked regions. chatgpt/hangar.js is pasted verbatim into its own <script>;
-src/laws.js + src/range.js go in another.
+src/laws.js + src/gunyard.js go in another.
 Run from anywhere:  python3 tools/build.py
 """
 import os, re, subprocess, sys
@@ -36,9 +36,9 @@ else:
     s = h.index('<script>\n// ======================= DUEL')
     h = h[:s] + '<script>\n' + HM + '\n' + hg.rstrip() + '\n</script>\n' + h[s:]
 
-# Laws + firing range: src/laws.js and src/range.js in their own <script>, just before the hangar one
-rg = open(p('src', 'laws.js'), encoding='utf-8').read().rstrip() + '\n' + open(p('src', 'range.js'), encoding='utf-8').read().rstrip()
-RM = '// ======================= RANGE+LAWS: generated from src/laws.js and src/range.js by tools/build.py, do not edit here'
+# Laws + gun designer: src/laws.js and src/gunyard.js in their own <script>, just before the hangar one
+rg = open(p('src', 'laws.js'), encoding='utf-8').read().rstrip() + '\n' + open(p('src', 'gunyard.js'), encoding='utf-8').read().rstrip()
+RM = '// ======================= RANGE+LAWS: generated from src/laws.js and src/gunyard.js by tools/build.py, do not edit here'
 if RM in h:
     s = h.index(RM); e = h.index('</script>', s)
     h = h[:s] + RM + '\n' + rg + '\n' + h[e:]

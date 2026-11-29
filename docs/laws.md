@@ -125,6 +125,7 @@ The leanest full-power turret per calibre, as the optimiser in `laws_check.py` f
 - **Mass barely hurts:** the lean calibre-3 gun weighs 33 t and still tracks better than today's heavy gun. Tracking might need to depend on calibre, not just mass.
 - **Gatling is weak** (about 48 damage per 2 s from 4×4 tiles). Give it flak and the anti-drone job.
 - The Large class (32 tiles) is only used by rails so far.
+- **Small guns have a tiny heat buffer** (found in the gun designer): a 3.2 t light gun is rated for 3.2 MJ, but one shot dumps 3.5 MJ. It spikes past rated heat on every shot and cools before the next one. Auto fire therefore fires whenever the gun is below rated heat (a spike over it is allowed). Rated heat might need a floor, or should count the heat a shot adds.
 
 ## 5. Decisions
 | # | Question | Status |
