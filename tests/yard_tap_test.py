@@ -13,7 +13,7 @@ with sync_playwright() as p:
     tap = """([sx,sy,wob])=>{ const g=document.getElementById('grid'), r=g.getBoundingClientRect(), x=r.left+(sx+0.5)*cellPx, y=r.top+(sy+0.5)*cellPx;
       const ev=(t,dx)=>g.dispatchEvent(new PointerEvent(t,{bubbles:true,pointerId:7,pointerType:'touch',isPrimary:true,clientX:x+dx,clientY:y+dx/2,button:0}));
       ev('pointerdown',0); ev('pointermove',wob); ev('pointerup',wob); return state.parts.length; }"""
-    pg.evaluate("()=>{ setDesign({hull:Object.keys(HULLS).find(k=>HULLS[k].w>=20)||state.hull, parts:[]}); selected='cargo'; mirrorMode=false; render(); }")
+    pg.evaluate("()=>{ setDesign({hull:Object.keys(HULLS).find(k=>HULLS[k].w>=20)||state.hull, parts:[]}); { const H=HULLS[state.hull]; for(let y=0;y<H.h;y++) for(let x=0;x<H.w;x++) state.blocks[x+','+y]=1; } selected='cargo'; mirrorMode=false; render(); }")
     d = pg.evaluate("()=>[PARTS.cargo.w,PARTS.cargo.h,HULLS[state.hull].w,HULLS[state.hull].h]")
     n = pg.evaluate(tap, [6, 6, 12])
     check('a tap with a 12 px finger wobble still places the part', n == 1, json.dumps(d))

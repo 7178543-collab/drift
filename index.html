@@ -491,6 +491,7 @@ textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px sol
       <div class="pinfo" id="pinfo" hidden aria-live="polite"></div>
       <div class="tools">
         <div class="seg" role="group" aria-label="Mode">
+          <button type="button" id="mode-hull" aria-pressed="false" title="Lay or remove hull blocks: tap or drag">Hull</button>
           <button type="button" id="mode-place" aria-pressed="true">Place</button>
           <button type="button" id="mode-select" aria-pressed="false">Select</button>
           <button type="button" id="mode-remove" class="danger" aria-pressed="false">Remove</button>
@@ -2005,7 +2006,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1130.1626';
+const DRIFT_BUILD = '1130.1643';
 
 const FEEDBACK = (() => {
   const errors = [];
@@ -2588,7 +2589,7 @@ const SHOT_SPEED = { turret: 180, missile: 110 };
 const MSL = { speed: 110, turn: 2.2, seek: 70, cone: 0.9 };   // tiles/s, rad/s, seeker reach (tiles), seeker half-angle (rad)   // tiles/s: an aimed round takes time to arrive, so lead the target
 const RAIL_GIMBAL = 0.05; // max rail gimbal (~3°) with a gunner; the pilot alone gets half
 const gimbal = sh => { const s = crewSkill(sh, 'gunner'); return RAIL_GIMBAL * (s ? 0.5 + 0.06 * s : 0.5); };
-const VISIBLE_OUTSIDE = new Set(['drive', 'rcs', 'solar', 'lgun', 'missile', 'hgun', 'spinal', 'bomb']);
+const VISIBLE_OUTSIDE = new Set(['blk', 'drive', 'rcs', 'solar', 'lgun', 'missile', 'hgun', 'spinal', 'bomb']);
 const DEF_GROUP = { lgun: 1, hgun: 2, missile: 3 };
 const KIND_COL = { crew: '#b38cff', prop: '#5fb0ff', power: '#ffb547', weap: '#ff5a4a', def: '#9aa8bb', ew: '#40e0c8', ind: '#c2a060' };
 const RANGES = { close: 100, medium: 200, long: 360 };
@@ -2616,6 +2617,10 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function partHP(t) { if (t === 'bridge') return 30; const d = PARTS[t]; return d.hp || 10 * d.w * d.h; }
 
 function buildShip(design, name, side) {
+  if (design.blocks && design.blocks.length) {   // block hull: every block without a part on it is a bare hull tile
+    const cov = new Set(); for (const p of design.parts) { const t = p.t || p[0], x = p.t ? p.x : p[1], y = p.t ? p.y : p[2], d = PD({ t, o: (p.t ? p.o : p[6]) & 3 }); for (let dy = 0; dy < d.h; dy++) for (let dx = 0; dx < d.w; dx++) cov.add((x + dx) + ',' + (y + dy)); }
+    design = { ...design, parts: design.parts.concat(design.blocks.filter(([x, y]) => !cov.has(x + ',' + y)).map(([x, y]) => ({ t: 'blk', x, y }))) };
+  }
   const parts = design.parts.map(p => {
     const t = p.t || p[0], x = p.t ? p.x : p[1], y = p.t ? p.y : p[2], hp = partHP(t);
     const r = p.t ? p.r : p[4];
@@ -2818,7 +2823,7 @@ function startDuel(oppKey) {
     if (typeof setMsg === 'function') setMsg('<strong>Career: parts missing.</strong> You need ' + careerShort(state.parts).map(s => s.need - s.own + ' more ' + PARTS[s.t].n.toLowerCase()).join(', ') + '. Salvage them, buy them with scrap in Ship details, or switch to Sandbox.');
     return;
   }
-  const me = buildShip({ parts: state.parts }, 'You', 0);
+  const me = buildShip({ parts: state.parts, blocks: blockList() }, 'You', 0);
   const opp = OPPONENTS[oppKey];
   const them = buildShip(opp.f(), opp.n, 1);
   me.pos = { x: 0, y: 0 }; me.head = 0;
@@ -2942,7 +2947,7 @@ function leaveSalvage() {
 // Career mode: starter parts are free. Any other part needs a banked copy in the store, or scrap to buy one.
 // Scrap comes from melting banked parts. Parts lost with your ship (destroyed, or the whole hull) leave the store.
 // Sandbox (the default): build anything, as before. Salvage still banks.
-const ECON = { FREE: new Set(['helmS', 'bridge', 'life', 'drive', 'rcs', 'solar', 'gen', 'batt', 'tank', 'lgun', 'frame', 'armour', 'cargo', 'salv']),
+const ECON = { FREE: new Set(['blk', 'helmS', 'bridge', 'life', 'drive', 'rcs', 'solar', 'gen', 'batt', 'tank', 'lgun', 'frame', 'armour', 'cargo', 'salv']),
   CAREER: 'drift.career', SCRAP: 'drift.scrap' };
 const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (_) { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
@@ -4559,6 +4564,7 @@ const PARTS = {
   hgun:    { g: 'H', n: 'Heavy gun', k: 'weap', w: 4, h: 4, m: 40, fire: 10, dps: 30, arc: 1, d: 'Group weapon: lock a target, then fire its group. Volley of 90 damage every 3 ticks, 30 power. Struggles to track fast, small ships. Needs a clear line out.' },
   spinal:  { g: 'S', n: 'Spinal railgun', k: 'weap', w: 8, h: 2, m: 90, fire: 30, dps: 22, spinal: 1, d: 'Aimed by you. 90 damage a shot, every 4 ticks, 30 power. Punches through every part in its line. Fires the way it faces: forward, or turned for a broadside. Aim by turning the ship. Nothing may sit in its line of fire.' },
   bomb:    { g: 'b', n: 'Bomb launcher', k: 'weap', w: 2, h: 2, m: 30, fire: 20, dps: 12, arc: 1, d: 'Aimed by you: click or tap a spot. Lobs a slow shell that bursts there, 70 damage at the centre falling off over 4.5 tiles (18 m). Reloads in 5 ticks, 20 power. Ships can dodge it, and the blast hurts you too.' },
+  blk:     { g: '.', n: 'Hull block', k: 'def', w: 1, h: 1, m: 0, hp: 10, hidden: true, d: 'Empty hull: shapes the ship. 2 t, 10 hit points. Fit parts onto it later.' },
   frame:   { g: '=', n: 'Frame', k: 'def', w: 1, h: 1, m: 2, d: 'Bare structure. Joins parts and shapes the hull; carries power.' },
   armour:  { g: '#', n: 'Armour plate', k: 'def', w: 1, h: 1, m: 6, hp: 40, d: '40 hit points. Soaks hits on the face it covers.' },
   shield:  { g: 'O', n: 'Shield emitter', k: 'def', w: 1, h: 1, m: 5, idle: 3, shield: 40, d: '+40 shield, draws 3 power constantly.' },
@@ -4693,7 +4699,15 @@ const PRESETS = {
   empty: { n: 'Empty corvette', f: () => ({ hull: 'corvette', parts: [] }) }
 };
 
-let state = { hull: 'corvette', parts: [] }; // parts: [{t, x, y}]
+let state = { hull: 'corvette', parts: [], blocks: {} }; // parts: [{t, x, y}]; blocks: {'x,y': 1} = the hull's shape (parts sit on blocks)
+const bkey = (x, y) => x + ',' + y;
+const isBlock = (x, y) => !!state.blocks[bkey(x, y)];
+const blockList = () => Object.keys(state.blocks).map(k => k.split(',').map(Number));
+function blocksUnder(parts) {   // older designs have no blocks: the hull is exactly the cells under their parts
+  const b = {}; for (const p of parts) { const t = Array.isArray(p) ? p[0] : p.t, x = Array.isArray(p) ? p[1] : p.x, y = Array.isArray(p) ? p[2] : p.y, o = (Array.isArray(p) ? p[6] : p.o) & 3, d = PD({ t, o });
+    for (let dy = 0; dy < d.h; dy++) for (let dx = 0; dx < d.w; dx++) b[bkey(x + dx, y + dy)] = 1; }
+  return b;
+}
 
 // Hangar view: show-only 3D-look model of the current design (renderer is ChatGPT's chatgpt/hangar.js).
 let hangarApi = null;
@@ -4719,7 +4733,8 @@ function drawHangar() {
   $('hangar-empty').hidden = !empty; $('hangar-cv').hidden = empty;
   $('hangar-name').textContent = HULLS[state.hull].n + ' · ' + state.parts.length + ' parts';
   if (empty || typeof renderHangar !== 'function') return;
-  const design = { hull: state.hull, parts: state.parts.map(p => ({ t: p.t, x: p.x, y: p.y, o: p.o & 3 })) };   // o: facing, 0-3 quarter turns clockwise
+  const occ = occupancy(), design = { hull: state.hull, parts: state.parts.map(p => ({ t: p.t, x: p.x, y: p.y, o: p.o & 3 }))   // o: facing, 0-3 quarter turns clockwise
+    .concat(blockList().filter(([x, y]) => !occ[y] || occ[y][x] === -1).map(([x, y]) => ({ t: 'blk', x, y, o: 0 }))) };   // bare hull blocks show too
   hangarApi = renderHangar($('hangar-cv'), design, PARTS, HULLS, { showHidden: $('hangar-inside').getAttribute('aria-pressed') === 'true' });
 }
 function closeHangar() { if (hangarApi) { hangarApi.stop(); hangarApi = null; } $('hangar-sheet').hidden = true; }
@@ -4730,6 +4745,7 @@ let mirrorMode = (() => { try { return localStorage.getItem('drift.mirror') !== 
 // the twin of a part across the hull's centre line (top <-> bottom); a part turned down faces up in the mirror
 const mirrorOf = (t, x, y, o) => { const d = PD({ t, o }), H = HULLS[state.hull]; return { x, y: H.h - y - d.h, o: (o & 1) ? (4 - o) & 3 : o }; };
 let selectMode = false;
+let hullMode = false;   // tap / drag lays hull blocks (or clears empty ones)
 let sel = new Set();
 let gdrag = null; // {kind:'move'|'box', start, cur, i, moved}
 let ghost = null;
@@ -4747,12 +4763,12 @@ function occupancy() {
   return occ;
 }
 function usedSlots() { return state.parts.reduce((n, p) => n + PD(p).w * PD(p).h, 0); }
-function overBudget(t) { return usedSlots() + PARTS[t].w * PARTS[t].h > HULLS[state.hull].slots; }
+function overBudget() { return false; }   // block hulls: no slot budget, your size is your blocks
+function offHull(t, x, y, o) { const d = PD({ t, o }); for (let dy = 0; dy < d.h; dy++) for (let dx = 0; dx < d.w; dx++) if (!isBlock(x + dx, y + dy)) return true; return false; }
 function fits(t, x, y, occ, o) {
   const H = HULLS[state.hull], d = PD({ t, o });
-  if (overBudget(t)) return false;
   if (x < 0 || y < 0 || x + d.w > H.w || y + d.h > H.h) return false;
-  for (let dy = 0; dy < d.h; dy++) for (let dx = 0; dx < d.w; dx++) if (occ[y + dy][x + dx] !== -1) return false;
+  for (let dy = 0; dy < d.h; dy++) for (let dx = 0; dx < d.w; dx++) if (occ[y + dy][x + dx] !== -1 || !isBlock(x + dx, y + dy)) return false;
   return true;
 }
 
@@ -4770,8 +4786,8 @@ function analyse() {
     s.cargo += d.cargo || 0; if (d.retired) s.retired++; if (HELM.isHelm(p.t)) { s.bridges++; s.seats += d.seats || 0; }
     s.used += d.w * d.h; s.counts[p.t] = (s.counts[p.t] || 0) + 1;
   });
-  s.slots = H.slots;
-  s.mass += s.used * HULL_MASS_PER_SLOT;
+  s.blocks = Object.keys(state.blocks).length; s.slots = s.blocks;
+  s.mass += Math.max(s.used, s.blocks) * HULL_MASS_PER_SLOT; s.hp += Math.max(0, s.blocks - s.used) * PARTS.blk.hp;
   s.speed = s.thrust ? Math.round(s.thrust / s.mass * 100) : 0;
   s.cruise = s.gen - s.idle - s.burn;
   s.combat = s.cruise - s.fire;
@@ -4792,41 +4808,32 @@ function analyse() {
   if (s.bridges > 1) { issues.push(['e', s.bridges + ' helms. A ship gets exactly one.']); state.parts.forEach((p, i) => HELM.isHelm(p.t) && flag(i)); }
   if (s.retired) issues.push(['w', s.retired + ' retired crew post' + (s.retired > 1 ? 's' : '') + ': crew now sit in the helm pod, so ' + (s.retired > 1 ? 'these are' : 'this is') + ' just structure.']);
 
-  // Connectivity from the bridge (4-way through occupied slots)
+  // Connectivity: every hull block must join the helm's blocks, edge to edge
   const bi = state.parts.findIndex(p => HELM.isHelm(p.t));
-  if (bi >= 0) {
-    const seen = new Set([bi]), q = [bi];
-    while (q.length) {
-      const i = q.pop(), p = state.parts[i], d = PD(p);
-      for (let dy = -1; dy <= d.h; dy++) for (let dx = -1; dx <= d.w; dx++) {
-        const edge = (dy === -1 || dy === d.h) !== (dx === -1 || dx === d.w);
-        if (!edge) continue;
-        const y = p.y + dy, x = p.x + dx;
-        if (y < 0 || x < 0 || y >= H.h || x >= H.w) continue;
-        const j = occ[y][x];
-        if (j >= 0 && !seen.has(j)) { seen.add(j); q.push(j); }
-      }
-    }
-    const loose = state.parts.map((_, i) => i).filter(i => !seen.has(i));
-    if (loose.length) { issues.push(['e', loose.length + ' part' + (loose.length > 1 ? 's' : '') + ' not connected to the helm. Parts must touch, edge to edge.']); loose.forEach(flag); }
+  if (s.blocks) {
+    const start = bi >= 0 ? bkey(state.parts[bi].x, state.parts[bi].y) : Object.keys(state.blocks)[0], seen = new Set([start]), q = [start];
+    while (q.length) { const [x, y] = q.pop().split(',').map(Number); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = bkey(x + dx, y + dy); if (state.blocks[k] && !seen.has(k)) { seen.add(k); q.push(k); } } }
+    const loose = Object.keys(state.blocks).filter(k => !seen.has(k));
+    if (loose.length) { issues.push(['e', loose.length + ' hull block' + (loose.length > 1 ? 's' : '') + ' not joined to the helm. Blocks must touch, edge to edge.']); loose.forEach(k => { const [x, y] = k.split(',').map(Number); flagged.add(y + ',' + x); }); }
   }
+  const offs = state.parts.map((p, i) => i).filter(i => offHull(state.parts[i].t, state.parts[i].x, state.parts[i].y, state.parts[i].o | 0));
+  if (offs.length) { issues.push(['e', offs.length + ' part' + (offs.length > 1 ? 's' : '') + ' off the hull. Parts sit on hull blocks.']); offs.forEach(flag); }
 
   // Empty slots connected to the canvas border are open space outside the ship.
   const outside = Array.from({ length: H.h }, () => Array(H.w).fill(false)), fq = [];
   for (let y = 0; y < H.h; y++) for (let x = 0; x < H.w; x++)
-    if ((x === 0 || y === 0 || x === H.w - 1 || y === H.h - 1) && occ[y][x] === -1) { outside[y][x] = true; fq.push([x, y]); }
+    if ((x === 0 || y === 0 || x === H.w - 1 || y === H.h - 1) && occ[y][x] === -1 && !isBlock(x, y)) { outside[y][x] = true; fq.push([x, y]); }
   while (fq.length) {
     const [x, y] = fq.pop();
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const nx = x + dx, ny = y + dy;
-      if (nx >= 0 && ny >= 0 && nx < H.w && ny < H.h && !outside[ny][nx] && occ[ny][nx] === -1) { outside[ny][nx] = true; fq.push([nx, ny]); }
+      if (nx >= 0 && ny >= 0 && nx < H.w && ny < H.h && !outside[ny][nx] && occ[ny][nx] === -1 && !isBlock(nx, ny)) { outside[ny][nx] = true; fq.push([nx, ny]); }
     }
   }
   const isOut = (x, y) => x < 0 || y < 0 || x >= H.w || y >= H.h || outside[y][x];
-  if (s.used > s.slots) issues.push(['e', 'Over the slot budget: ' + s.used + ' used, hull allows ' + s.slots + '.']);
   const clearRay = (x, y, dx, dy, self) => {
     for (x += dx, y += dy; x >= 0 && y >= 0 && x < H.w && y < H.h; x += dx, y += dy) {
-      if (occ[y][x] !== -1 && occ[y][x] !== self) return false;
+      if ((occ[y][x] !== -1 && occ[y][x] !== self) || (occ[y][x] === -1 && isBlock(x, y))) return false;
     }
     return true;
   };
@@ -4892,11 +4899,13 @@ const sign = n => '<span class="' + (n < 0 ? 'neg' : 'pos') + '">' + (n > 0 ? '+
 function encode() { return 'DRIFT1.' + btoa(JSON.stringify({ h: state.hull, p: state.parts.map(p => {
   const a = [p.t, p.x, p.y, p.g || 0, p.r == null ? null : p.r, HELM.isHelm(p.t) && PARTS[p.t].seats ? HELM.pack(p) : null, p.o & 3];
   while (a.length > 3 && (a[a.length - 1] === null || a[a.length - 1] === 0)) a.pop();   // short codes; slot 6 = facing
-  return a; }) })); }
+  return a; }), b: blockList().flat() })); }
 function decode(code) {
   const raw = JSON.parse(atob(code.trim().replace(/^DRIFT1\./, '')));
   if (!HULLS[raw.h] || !Array.isArray(raw.p)) throw new Error('bad');
-  return { hull: raw.h, parts: raw.p.filter(a => PARTS[a[0]]).map(a => ({ t: a[0], x: a[1] | 0, y: a[2] | 0, g: (a[3] | 0) || undefined, r: roleOf(a[0]) === 'rcs' && a[4] != null ? a[4] & 3 : undefined, o: FIXED_FACING.has(a[0]) ? undefined : (a[6] & 3) || undefined, ...(HELM.isHelm(a[0]) ? HELM.fit(HELM.unpack({ t: a[0] }, a[5])) : {}) })) };
+  const d = { hull: raw.h, parts: raw.p.filter(a => PARTS[a[0]]).map(a => ({ t: a[0], x: a[1] | 0, y: a[2] | 0, g: (a[3] | 0) || undefined, r: roleOf(a[0]) === 'rcs' && a[4] != null ? a[4] & 3 : undefined, o: FIXED_FACING.has(a[0]) ? undefined : (a[6] & 3) || undefined, ...(HELM.isHelm(a[0]) ? HELM.fit(HELM.unpack({ t: a[0] }, a[5])) : {}) })) };
+  if (Array.isArray(raw.b)) { d.blocks = []; for (let k = 0; k + 1 < raw.b.length; k += 2) d.blocks.push([raw.b[k] | 0, raw.b[k + 1] | 0]); }
+  return d;
 }
 
 
@@ -4927,6 +4936,10 @@ function makeSprite(id) {
   };
   const cx = W / 2, cy = H / 2;
   switch (id) {
+    case 'blk':   // bare hull plating
+      r(0, 0, W, H, 'hull'); r(0, 0, W, 1, 'plate'); r(0, 0, 1, H, 'plate'); r(0, H - 1, W, 1, 'out'); r(W - 1, 0, 1, H, 'out');
+      r(3, 3, 1, 1, 'rivet'); r(12, 3, 1, 1, 'rivet'); r(3, 12, 1, 1, 'rivet'); r(12, 12, 1, 1, 'rivet');
+      break;
     case 'frame':
       r(0, 0, W, H, 'out'); r(1, 1, W - 2, H - 2, 'hull');
       for (let i = 1; i < 15; i++) { r(i, i, 1, 1, 'light'); r(15 - i, i, 1, 1, 'light'); }
@@ -5096,7 +5109,7 @@ function renderTray() {
     '<button type="button" role="tab" class="tab" data-tab="' + k + '" aria-selected="' + (k === tab) + '">' + name.replace(' and ', ' & ') + '</button>').join('');
   $('groups').innerHTML = GROUPS.map(([k, name]) =>
     '<div class="group' + (k === tab ? ' on' : '') + '" role="tabpanel"><h3>' + name + '</h3><div class="chips">' +
-    Object.entries(PARTS).filter(([, d]) => d.k === k && !d.retired).map(([id, d]) =>
+    Object.entries(PARTS).filter(([, d]) => d.k === k && !d.retired && !d.hidden).map(([id, d]) =>
       '<button type="button" class="chip" data-part="' + id + '" aria-pressed="' + (id === selected && !eraseMode && !selectMode) + '">' +
       '<img class="g" alt="" src="' + spriteURL(id) + '"><span class="t">' + d.n + '<small>' + d.w + '×' + d.h + ' · ' + Math.round(d.m * 10) / 10 + ' t' + (career() && !isFree(id) ? ' · own ' + ownedOf(id) + ' · ' + partPrice(id) + ' scrap' : '') + '</small></span></button>').join('') +
     '</div></div>').join('');
@@ -5122,6 +5135,8 @@ function renderGrid(s) {
   c.fillStyle = '#1b4566';
   for (let x = 0; x <= H.w; x += 5) c.fillRect(x * cell, 0, 1, H.h * cell);
   for (let y = 0; y <= H.h; y += 5) c.fillRect(0, y * cell, H.w * cell, 1);
+  for (const k of Object.keys(state.blocks)) { const [x, y] = k.split(',').map(Number); if (occ[y] && occ[y][x] === -1) { drawSprite(c, 'blk', 0, x * cell, y * cell, cell, cell); if (s.flagged.has(y + ',' + x)) { c.fillStyle = 'rgba(255,80,80,0.35)'; c.fillRect(x * cell, y * cell, cell, cell); } } }
+  if (gdrag && gdrag.kind === 'paint') for (const k of gdrag.cells) { const [x, y] = k.split(',').map(Number); c.fillStyle = gdrag.add ? 'rgba(95,211,154,0.45)' : 'rgba(255,90,74,0.45)'; c.fillRect(x * cell, y * cell, cell, cell); }
   const mv = gdrag && gdrag.kind === 'move' && gdrag.moved ? moveDelta() : null;
   state.parts.forEach((p, i) => {
     const d = PD(p);
@@ -5152,7 +5167,7 @@ function renderGrid(s) {
     c.globalAlpha = 0.55; drawSprite(c, selected, placeRot, ghost.x * cell, ghost.y * cell, d.w * cell, d.h * cell); c.globalAlpha = 1;
     c.strokeStyle = ok ? '#5fd39a' : '#ff6b6b'; c.lineWidth = 2; c.strokeRect(ghost.x * cell + 1, ghost.y * cell + 1, d.w * cell - 2, d.h * cell - 2);
   }
-  $('hull-label').textContent = H.n + ' · ' + H.slots + ' slots · in flight ' + H.sym;
+  $('hull-label').textContent = 'Yard ' + H.w + '×' + H.h + ' · hull ' + s.blocks + ' blocks';
 }
 
 // thruster marks: a small arrow for each way it can push (away from each open side); a red cross if boxed in
@@ -5213,7 +5228,7 @@ function renderStatus(s) {
     ['Speed', s.speed, ''],
     ['Turn 90°', (t => t === Infinity ? 'can’t' : fmt(t) + ' s')(turn90(s.fm.caps.turn)), turn90(s.fm.caps.turn) === Infinity && s.thrust ? 'bad' : ''],
     ['Damage', fmt(s.dps) + '/tick', ''],
-    ['Slots', s.used + '/' + s.slots, '']
+    ['Hull', s.blocks + ' blocks', '']
   ];
   $('status').innerHTML = items.map(([l, v, c, btn]) =>
     (btn ? '<button type="button" class="stat ' + c + '" id="status-btn">' : '<div class="stat ' + c + '">') +
@@ -5272,7 +5287,8 @@ function setMsg(html) {
 }
 function partMsg() { quietMsg = true; try { partMsg0(); } finally { quietMsg = false; } }
 function partMsg0() {
-  if (eraseMode) return setMsg('<strong>Remove mode.</strong> Tap a part to take it out.');
+  if (hullMode) return setMsg('<strong>Hull.</strong> Tap or drag to lay blocks; start on an empty block to clear them instead. Parts sit on blocks.');
+  if (eraseMode) return setMsg('<strong>Remove mode.</strong> Tap a part to take it out; tap an empty hull block to remove the block.');
   if (sel.size === 1) { const p = state.parts[[...sel][0]], d = PD(p); return setMsg('<strong>' + d.n + '</strong> ' + d.w + '×' + d.h + '. Drag to move, R or ⟳ to rotate, arrows to nudge.'); }
   if (sel.size) return setMsg('<strong>' + sel.size + ' parts selected.</strong> Drag to move' + (selectMode ? ', tap more parts to add them' : '') + ', R or ⟳ to rotate each, or use the arrows.');
   if (selectMode) return setMsg('<strong>Select mode.</strong> Tap parts to select them, or drag a box. Shift-click adds on PC.');
@@ -5302,7 +5318,7 @@ function render() {
   const s = analyse();
   renderTray(); renderGrid(s); renderStatus(s); renderDetails(s);
   $('hull').value = state.hull;
-  $('mode-place').setAttribute('aria-pressed', !eraseMode && !selectMode);
+  $('mode-place').setAttribute('aria-pressed', !eraseMode && !selectMode && !hullMode); $('mode-hull').setAttribute('aria-pressed', hullMode);
   $('mode-select').setAttribute('aria-pressed', selectMode);
   $('mode-remove').setAttribute('aria-pressed', eraseMode); $('mode-mirror').setAttribute('aria-pressed', mirrorMode);
   $('seltools').hidden = !(sel.size || selectMode);
@@ -5313,10 +5329,11 @@ function render() {
   try { localStorage.setItem('drift-shipyard', encode()); } catch (e) {}
 }
 function setDesign(d) { d = { ...d, parts: d.parts.filter(p => PARTS[Array.isArray(p) ? p[0] : p.t]) };   // drop parts that no longer exist (a deleted gun design)
-  state = { hull: d.hull, parts: d.parts.map(p => Array.isArray(p) ? HELM.fit(HELM.unpack({ t: p[0], x: p[1], y: p[2], g: p[3] || undefined, r: p[4] == null ? undefined : p[4], o: (p[6] & 3) || undefined }, p[5])) : HELM.fit(p)) }; aimThrusters(); ghost = null; sel.clear(); render(); refit(); }
+  const blocks = {}; if (d.blocks && d.blocks.length) d.blocks.forEach(([x, y]) => { blocks[bkey(x, y)] = 1; }); else Object.assign(blocks, blocksUnder(d.parts));
+  state = { hull: d.hull, blocks, parts: d.parts.map(p => Array.isArray(p) ? HELM.fit(HELM.unpack({ t: p[0], x: p[1], y: p[2], g: p[3] || undefined, r: p[4] == null ? undefined : p[4], o: (p[6] & 3) || undefined }, p[5])) : HELM.fit(p)) }; aimThrusters(); ghost = null; sel.clear(); render(); refit(); }
 // ---- thrusters: which way each one pushes (shared physics in FLIGHT) ----
 const yardMass = p => { const d = PD(p); return d.m + d.w * d.h * HULL_MASS_PER_SLOT; };
-function yardOpen(occ) { const H = HULLS[state.hull]; return (x, y) => x < 0 || y < 0 || x >= H.w || y >= H.h || occ[y][x] === -1; }
+function yardOpen(occ) { const H = HULLS[state.hull]; return (x, y) => x < 0 || y < 0 || x >= H.w || y >= H.h || (occ[y][x] === -1 && !isBlock(x, y)); }   // an empty hull block still blocks exhaust
 function yardFlight(occ) { const h = state.parts.find(p => HELM.isHelm(p.t)); return FLIGHT.model(state.parts, yardOpen(occ || occupancy()), yardMass, FLIGHT.extras(HELM.count(h, 'gyro'), 0, false, 3)); }
 function aimThrusters() {   // thrusters with no direction yet (older designs, fresh placements) point away from an open side
   if (!state.parts.some(p => roleOf(p.t) === 'rcs' && p.r == null)) return;
@@ -5325,12 +5342,13 @@ function aimThrusters() {   // thrusters with no direction yet (older designs, f
 }
 
 // Controls
-$('hull').innerHTML = Object.entries(HULLS).map(([k, h]) => '<option value="' + k + '">' + h.n + ' · ' + h.slots + ' slots</option>').join('');
+$('hull').innerHTML = Object.entries(HULLS).map(([k, h]) => '<option value="' + k + '">Yard ' + h.w + '×' + h.h + ' (' + h.n + ')</option>').join('');
 $('preset').innerHTML = '<option value="">Examples…</option>' + Object.entries(PRESETS).map(([k, p]) => '<option value="' + k + '">' + p.n + '</option>').join('');
 $('hull').addEventListener('change', e => {
   const H = HULLS[e.target.value];
   state.hull = e.target.value; sel.clear();
   state.parts = state.parts.filter(p => p.x + PD(p).w <= H.w && p.y + PD(p).h <= H.h);
+  for (const k of Object.keys(state.blocks)) { const [x, y] = k.split(',').map(Number); if (x >= H.w || y >= H.h) delete state.blocks[k]; }
   render(); refit();
 });
 function centred(d) {
@@ -5338,15 +5356,16 @@ function centred(d) {
   let x0 = 1e9, y0 = 1e9, x1 = 0, y1 = 0;
   d.parts.forEach(([t, x, y]) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x + PARTS[t].w); y1 = Math.max(y1, y + PARTS[t].h); });
   const ox = Math.floor((H.w - (x1 - x0)) / 2) - x0, oy = Math.floor((H.h - (y1 - y0)) / 2) - y0;
-  return { hull: d.hull, parts: d.parts.map(([t, x, y, ...rest]) => [t, x + ox, y + oy, ...rest]) };   // keep group and thruster direction
+  return { hull: d.hull, blocks: d.blocks && d.blocks.map(([x, y]) => [x + ox, y + oy]), parts: d.parts.map(([t, x, y, ...rest]) => [t, x + ox, y + oy, ...rest]) };   // keep group and thruster direction
 }
 $('preset').addEventListener('change', e => { if (PRESETS[e.target.value]) setDesign(centred(PRESETS[e.target.value].f())); e.target.value = ''; });
-const clearHull = () => { state.parts = []; sel.clear(); render(); setMsg('Hull cleared.'); };
+const clearHull = () => { state.parts = []; state.blocks = {}; sel.clear(); render(); setMsg('Cleared. Tap Hull and lay some blocks to start a new shape.'); };
 $('clear').addEventListener('click', clearHull);
 $('clear2').addEventListener('click', () => { clearHull(); openDetails(false); });
-$('mode-place').addEventListener('click', () => { eraseMode = false; selectMode = false; render(); partMsg(); });
-$('mode-select').addEventListener('click', () => { eraseMode = false; selectMode = true; render(); partMsg(); });
-$('mode-remove').addEventListener('click', () => { eraseMode = true; selectMode = false; sel.clear(); render(); partMsg(); });
+$('mode-place').addEventListener('click', () => { eraseMode = false; selectMode = false; hullMode = false; render(); partMsg(); });
+$('mode-hull').addEventListener('click', () => { eraseMode = false; selectMode = false; hullMode = true; sel.clear(); render(); partMsg(); });
+$('mode-select').addEventListener('click', () => { eraseMode = false; selectMode = true; hullMode = false; render(); partMsg(); });
+$('mode-remove').addEventListener('click', () => { eraseMode = true; selectMode = false; hullMode = false; sel.clear(); render(); partMsg(); });
 $('mode-mirror').addEventListener('click', () => { mirrorMode = !mirrorMode; try { localStorage.setItem('drift.mirror', mirrorMode ? 'on' : 'off'); } catch (_) {} render(); setMsg(mirrorMode ? '<strong>Mirror on.</strong> Parts go in and come out in pairs, top and bottom, so the ship stays balanced.' : '<strong>Mirror off.</strong> One part per tap.'); });
 $('zoom-in').addEventListener('click', () => { const v = $('viewport').getBoundingClientRect(); zoomAt(zoom * 1.25, v.left + v.width / 2, v.top + v.height / 2); });
 $('zoom-out').addEventListener('click', () => { const v = $('viewport').getBoundingClientRect(); zoomAt(zoom / 1.25, v.left + v.width / 2, v.top + v.height / 2); });
@@ -5354,24 +5373,27 @@ $('zoom-fit').addEventListener('click', refit);
 $('tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b) return; tab = b.dataset.tab; renderTray(); });
 $('groups').addEventListener('click', e => {
   const b = e.target.closest('[data-part]'); if (!b) return;
-  selected = b.dataset.part; placeRot = 0; eraseMode = false; selectMode = false; sel.clear(); render(); partMsg();
+  selected = b.dataset.part; placeRot = 0; eraseMode = false; selectMode = false; hullMode = false; sel.clear(); render(); partMsg();
 });
 const slotAt = e => { const r = $('grid').getBoundingClientRect(); const H = HULLS[state.hull]; const x = Math.floor((e.clientX - r.left) / cellPx), y = Math.floor((e.clientY - r.top) / cellPx); return x >= 0 && y >= 0 && x < H.w && y < H.h ? { x, y } : null; };
 // ---- selection, multi-select and moving ----
 function moveDelta() { return { dx: gdrag.cur.x - gdrag.start.x, dy: gdrag.cur.y - gdrag.start.y }; }
 function boxOf(g) { return { x0: Math.min(g.start.x, g.cur.x), y0: Math.min(g.start.y, g.cur.y), x1: Math.max(g.start.x, g.cur.x), y1: Math.max(g.start.y, g.cur.y) }; }
+const wholeShip = () => sel.size && sel.size === state.parts.length;
 function canMove(dx, dy) {
-  const H = HULLS[state.hull], occ = occupancy();
+  const H = HULLS[state.hull], occ = occupancy(), whole = wholeShip();
+  if (whole) for (const k of Object.keys(state.blocks)) { const [x, y] = k.split(',').map(Number); if (x + dx < 0 || y + dy < 0 || x + dx >= H.w || y + dy >= H.h) return false; }
   for (const i of sel) {
     const p = state.parts[i], d = PD(p);
     if (p.x + dx < 0 || p.y + dy < 0 || p.x + dx + d.w > H.w || p.y + dy + d.h > H.h) return false;
-    for (let yy = 0; yy < d.h; yy++) for (let xx = 0; xx < d.w; xx++) { const o = occ[p.y + dy + yy][p.x + dx + xx]; if (o !== -1 && !sel.has(o)) return false; }
+    for (let yy = 0; yy < d.h; yy++) for (let xx = 0; xx < d.w; xx++) { const o = occ[p.y + dy + yy][p.x + dx + xx]; if (o !== -1 && !sel.has(o)) return false; if (!whole && !isBlock(p.x + dx + xx, p.y + dy + yy)) return false; }
   }
   return true;
 }
 function moveSel(dx, dy) {
   if (!sel.size || (!dx && !dy)) return false;
-  if (!canMove(dx, dy)) { setMsg('<strong>Blocked.</strong> The selection would overlap another part or leave the hull.'); renderGrid(analyse()); return false; }
+  if (!canMove(dx, dy)) { setMsg('<strong>Blocked.</strong> The selection would overlap another part or leave the hull blocks. Lay blocks there first (Hull).'); renderGrid(analyse()); return false; }
+  if (wholeShip()) { const nb = {}; for (const k of Object.keys(state.blocks)) { const [x, y] = k.split(',').map(Number); nb[bkey(x + dx, y + dy)] = 1; } state.blocks = nb; }   // the whole ship moves with its hull
   sel.forEach(i => { state.parts[i].x += dx; state.parts[i].y += dy; });
   render(); partMsg(); return true;
 }
@@ -5413,7 +5435,7 @@ $('pinfo').addEventListener('click', e => {
 function freeFor(i, x, y, o, skip) {
   const H = HULLS[state.hull], d = PD({ t: state.parts[i].t, o }), occ = occupancy();
   if (x < 0 || y < 0 || x + d.w > H.w || y + d.h > H.h) return false;
-  for (let yy = 0; yy < d.h; yy++) for (let xx = 0; xx < d.w; xx++) { const q = occ[y + yy][x + xx]; if (q !== -1 && q !== i && !skip.has(q)) return false; }
+  for (let yy = 0; yy < d.h; yy++) for (let xx = 0; xx < d.w; xx++) { const q = occ[y + yy][x + xx]; if ((q !== -1 && q !== i && !skip.has(q)) || !isBlock(x + xx, y + yy)) return false; }
   return true;
 }
 // turn each selected part a quarter turn clockwise about its own centre (a long part keeps its middle where it was)
@@ -5445,6 +5467,16 @@ function rotateSel() {
   if (turned && (blocked || fixed)) setMsg('Turned ' + turned + '. ' + (blocked ? blocked + ' had no room. ' : '') + (fixed ? fixed + ' have a fixed facing (drives, thrusters).' : ''));
 }
 $('sel-rot').addEventListener('click', rotateSel);
+function paintBlocks(cells, add) {   // mirror mode paints the twin cells too; never clears a block a part sits on
+  const occ = occupancy(), H = HULLS[state.hull], all = new Set(cells);
+  if (mirrorMode) for (const k of cells) { const [x, y] = k.split(',').map(Number); all.add(bkey(x, H.h - 1 - y)); }
+  let n = 0, kept = 0;
+  for (const k of all) { const [x, y] = k.split(',').map(Number); if (x < 0 || y < 0 || x >= H.w || y >= H.h) continue;
+    if (add) { if (!state.blocks[k]) { state.blocks[k] = 1; n++; } }
+    else if (state.blocks[k]) { if (occ[y][x] >= 0) { kept++; continue; } delete state.blocks[k]; n++; } }
+  render();
+  setMsg(add ? '<strong>' + n + ' block' + (n === 1 ? '' : 's') + ' laid.</strong> Hull is ' + Object.keys(state.blocks).length + ' blocks.' : '<strong>' + n + ' block' + (n === 1 ? '' : 's') + ' removed.</strong>' + (kept ? ' ' + kept + ' kept: a part sits on them.' : ''));
+}
 let twinMsg = '';
 function placeTwin(t, x, y, o) {   // mirror mode: the same part across the centre line, if it fits (and, in career, you have one)
   twinMsg = ''; if (!mirrorMode) return;
@@ -5482,6 +5514,10 @@ $('grid').addEventListener('pointerdown', e => {
   const at = slotAt(e); if (!at) return;
   const i = occupancy()[at.y][at.x], add = e.shiftKey || e.ctrlKey || e.metaKey;
   const touch = e.pointerType !== 'mouse';
+  if (hullMode) {   // lay blocks, or (starting on an empty block) clear empty blocks
+    const add = !(isBlock(at.x, at.y) && i < 0);
+    gdrag = { kind: 'paint', add, cells: new Set([bkey(at.x, at.y)]), start: at, cur: at, px: e.clientX, py: e.clientY }; render(); return;
+  }
   if (eraseMode) { gdrag = { kind: 'tap', start: at, cur: at, i, moved: false }; return; }
   if (i >= 0) {
     if (add || (selectMode && touch)) { gdrag = { kind: 'toggle', start: at, cur: at, i, moved: false }; }
@@ -5502,6 +5538,7 @@ $('grid').addEventListener('pointermove', e => {
     v.scrollLeft -= mx - gpinch.mx; v.scrollTop -= my - gpinch.my; gpinch.mx = mx; gpinch.my = my; return;
   }
   if (gpan) { v.scrollLeft -= e.clientX - gpan.x; v.scrollTop -= e.clientY - gpan.y; gpan.x = e.clientX; gpan.y = e.clientY; return; }
+  if (gdrag && gdrag.kind === 'paint') { const at = slotAt(e); if (at && !gdrag.cells.has(bkey(at.x, at.y))) { gdrag.cells.add(bkey(at.x, at.y)); renderGrid(analyse()); } return; }
   if (gdrag && gdrag.kind === 'tap') {
     if (Math.hypot(e.clientX - gdrag.px, e.clientY - gdrag.py) > (e.pointerType === 'mouse' ? 8 : 18)) { gpan = { x: e.clientX, y: e.clientY }; gdrag = null; }   // a finger wobbles: don't turn taps into scrolls
     return;
@@ -5526,6 +5563,7 @@ const gEnd = e => {
 $('grid').addEventListener('pointerup', e => {
   const wasGesture = gpinch || gpan; gEnd(e); if (wasGesture) return;
   const g = gdrag; gdrag = null; if (!g) return;
+  if (g.kind === 'paint') { paintBlocks(g.cells, g.add); return; }
   if (g.kind === 'move') {
     if (g.moved) { const { dx, dy } = { dx: g.cur.x - g.start.x, dy: g.cur.y - g.start.y }; if (!moveSel(dx, dy)) render(); }
     else {
@@ -5550,6 +5588,7 @@ $('grid').addEventListener('pointerup', e => {
     cands.sort((a, b) => a.d - b.d);
     const ok = cands.find(c => fits(selected, c.x, c.y, occ, placeRot)); if (ok) { x = ok.x; y = ok.y; } else { x = cands[0].x; y = cands[0].y; }
   }
+  if (eraseMode && i < 0 && isBlock(x, y)) { paintBlocks(new Set([bkey(x, y)]), false); return; }
   if (eraseMode) { if (i >= 0) {
     const p = state.parts[i], n = PARTS[p.t].n, m = mirrorOf(p.t, p.x, p.y, p.o | 0);
     const j = mirrorMode && m.y !== p.y ? state.parts.findIndex(q => q !== p && q.t === p.t && q.x === m.x && q.y === m.y) : -1;
@@ -5562,7 +5601,8 @@ $('grid').addEventListener('pointerup', e => {
   }
   if (fits(selected, x, y, occ, placeRot)) { state.parts.push(HELM.fit(placeRot ? { t: selected, x, y, o: placeRot } : { t: selected, x, y })); placeTwin(selected, x, y, placeRot); aimThrusters(); render(); partMsg(); if (twinMsg) setMsg(twinMsg); if (selected === 'rcs') { const n = yardFlight().thr.filter(q => q.p === state.parts[state.parts.length - 1] && q.ok).length; setMsg('<strong>Thruster placed: it can push ' + n + ' way' + (n === 1 ? '' : 's') + '.</strong> It pushes away from each open side. A blocked side does nothing.'); } }
   else if (overBudget(selected)) { render(); setMsg('<strong>Out of slots.</strong> This hull allows ' + HULLS[state.hull].slots + ' filled slots; ' + PARTS[selected].n + ' needs ' + PARTS[selected].w * PARTS[selected].h + ' more. Remove something or pick a bigger hull.'); }
-  else { render(); setMsg('<strong>Doesn’t fit there.</strong> ' + PARTS[selected].n + ' needs ' + PARTS[selected].w + '×' + PARTS[selected].h + ' free slots around where you tap.'); }
+  else if (offHull(selected, x, y, placeRot)) { render(); setMsg('<strong>No hull there.</strong> Parts sit on hull blocks. Tap <b>Hull</b> and lay blocks first.'); }
+  else { render(); setMsg('<strong>Doesn’t fit there.</strong> ' + PARTS[selected].n + ' needs ' + PARTS[selected].w + '×' + PARTS[selected].h + ' free hull blocks around where you tap.'); }
 });
 $('grid').addEventListener('pointercancel', e => { gEnd(e); gdrag = null; render(); });
 $('grid').addEventListener('pointerleave', () => { if (ghost) { ghost = null; renderGrid(analyse()); } });

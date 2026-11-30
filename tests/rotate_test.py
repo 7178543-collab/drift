@@ -11,11 +11,12 @@ with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
     for vp, label in [({'width': 1280, 'height': 800}, 'PC'), ({'width': 844, 'height': 390}, 'phone')]:
         pg = b.new_page(viewport=vp, has_touch=(label == 'phone')); errs = []
+        pg.add_init_script("window.setDesignF = d => { setDesign(d); const H = HULLS[state.hull]; for (let y = 0; y < H.h; y++) for (let x = 0; x < H.w; x++) state.blocks[x + ',' + y] = 1; render(); };")   # old tests: a full rectangle hull (pre block hulls)
         pg.on('pageerror', lambda e: errs.append(str(e))); pg.route('**/fonts.googleapis.com/**', lambda r: r.abort())
         pg.goto('file://' + os.path.join(ROOT, 'index.html')); pg.wait_for_timeout(400)
         pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(400)
         # an empty corvette with a medium helm pod (2x4) in open space, plus a drive
-        pg.evaluate("setDesign({hull:'corvette', parts:[{t:'helmM',x:8,y:2},{t:'drive',x:0,y:3},{t:'cargo',x:14,y:3}]})")
+        pg.evaluate("setDesignF({hull:'corvette', parts:[{t:'helmM',x:8,y:2},{t:'drive',x:0,y:3},{t:'cargo',x:14,y:3}]})")
         # tap the pod: it gets selected and the info card names it
         box = pg.evaluate("(()=>{const r=$('grid').getBoundingClientRect(); return {x:r.left+(8.5)*cellPx, y:r.top+(3.5)*cellPx};})()")
         if label == 'phone': pg.touchscreen.tap(box['x'], box['y'])
@@ -38,15 +39,15 @@ with sync_playwright() as p:
         r = pg.evaluate("(()=>{sel.clear(); sel.add(state.parts.findIndex(p=>p.t==='drive')); render(); rotateSel(); return {o:state.parts.find(p=>p.t==='drive').o||0, msg:$('msg').textContent};})()")
         check(label + ': drives keep their facing', r['o'] == 0 and 'fixed facing' in r['msg'], json.dumps(r))
         # no room: a long part against the hull edge with a neighbour can't turn into it
-        r = pg.evaluate("""(()=>{ setDesign({hull:'shuttle', parts:[{t:'helmM',x:0,y:1},{t:'cargo',x:2,y:1},{t:'cargo',x:2,y:2},{t:'cargo',x:2,y:3},{t:'cargo',x:2,y:4}]});
+        r = pg.evaluate("""(()=>{ setDesignF({hull:'shuttle', parts:[{t:'helmM',x:0,y:1},{t:'cargo',x:2,y:1},{t:'cargo',x:2,y:2},{t:'cargo',x:2,y:3},{t:'cargo',x:2,y:4}]});
             sel.add(0); render(); rotateSel(); const q=state.parts[0]; return {o:q.o||0, x:q.x, msg:$('msg').textContent}; })()""")
         check(label + ': blocked turn leaves the part alone', r['o'] == 0 and r['x'] == 0 and 'No room' in r['msg'], json.dumps(r))
         # nothing selected: R turns the part you are about to place
-        r = pg.evaluate("""(()=>{ setDesign({hull:'corvette', parts:[]}); selected='hangar'; placeRot=0; rotateSel();
+        r = pg.evaluate("""(()=>{ setDesignF({hull:'corvette', parts:[]}); selected='hangar'; placeRot=0; rotateSel();
             const occ=occupancy(); const okTall=fits('hangar',2,1,occ,placeRot); const d=PD({t:'hangar',o:placeRot}); return {placeRot, w:d.w, h:d.h, okTall}; })()""")
         check(label + ': R turns the part before placing', r['placeRot'] == 1 and r['w'] == 4 and r['h'] == 6 and r['okTall'], json.dumps(r))
         # save codes keep the facing, and a fight reads the turned footprint
-        r = pg.evaluate("""(()=>{ setDesign({hull:'shuttle', parts:[{t:'helmM',x:3,y:2,o:1},{t:'drive',x:0,y:2},{t:'drive',x:0,y:3},{t:'rcs',x:1,y:1,r:1},{t:'rcs',x:1,y:4,r:3},{t:'rcs',x:7,y:1,r:1},{t:'rcs',x:7,y:4,r:3},{t:'gen',x:1,y:2},{t:'lgun',x:7,y:2}]});
+        r = pg.evaluate("""(()=>{ setDesignF({hull:'shuttle', parts:[{t:'helmM',x:3,y:2,o:1},{t:'drive',x:0,y:2},{t:'drive',x:0,y:3},{t:'rcs',x:1,y:1,r:1},{t:'rcs',x:1,y:4,r:3},{t:'rcs',x:7,y:1,r:1},{t:'rcs',x:7,y:4,r:3},{t:'gen',x:1,y:2},{t:'lgun',x:7,y:2}]});
             const code=encode(); const back=decode(code); const pod=back.parts.find(p=>p.t==='helmM');
             const occ=occupancy(); const cells=[]; for(let y=0;y<occ.length;y++) for(let x=0;x<occ[0].length;x++) if(occ[y][x]===0) cells.push(x+','+y);
             startDuel('tug'); const sp=D.me.parts.find(p=>p.t==='helmM'); const dd=PD(sp);
@@ -63,18 +64,19 @@ ok2 = True
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
     pg = b.new_page(viewport={'width': 1280, 'height': 800}); errs = []
+    pg.add_init_script("window.setDesignF = d => { setDesign(d); const H = HULLS[state.hull]; for (let y = 0; y < H.h; y++) for (let x = 0; x < H.w; x++) state.blocks[x + ',' + y] = 1; render(); };")   # old tests: a full rectangle hull (pre block hulls)
     pg.on('pageerror', lambda e: errs.append(str(e))); pg.route('**/fonts.googleapis.com/**', lambda r: r.abort())
     pg.goto('file://' + os.path.join(ROOT, 'index.html')); pg.wait_for_timeout(400)
     pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(400)
     # Needle with its rail turned to fire starboard: clear line down, so no blocked error
-    r = pg.evaluate("""(()=>{ setDesign({hull:'corvette', parts:[{t:'spinal',x:8,y:0,o:1},{t:'helmS',x:2,y:3},{t:'drive',x:0,y:3},{t:'drive',x:0,y:4},{t:'nuke',x:4,y:3},{t:'batt',x:6,y:3},{t:'batt',x:6,y:4}]});
+    r = pg.evaluate("""(()=>{ setDesignF({hull:'corvette', parts:[{t:'spinal',x:8,y:0,o:1},{t:'helmS',x:2,y:3},{t:'drive',x:0,y:3},{t:'drive',x:0,y:4},{t:'nuke',x:4,y:3},{t:'batt',x:6,y:3},{t:'batt',x:6,y:4}]});
         const s=analyse(); sel.clear(); sel.add(0); render();
         return {blocked: s.issues ? s.issues.some(i=>/Railgun is blocked/.test(i[1])) : null, card:$('pinfo').textContent}; })()""")
     check('turned rail can be placed and says where it fires', r['blocked'] is False and 'fires starboard' in r['card'], json.dumps(r)[:200])
     r = pg.evaluate("""(()=>{ rotateSel(); return state.parts[0].o; })()""")
     check('railgun can be rotated', r == 2)
     # in a fight: a starboard rail fires 90 deg off the nose, and hits a target sitting off the starboard side
-    r = pg.evaluate("""(()=>{ setDesign({hull:'corvette', parts:[{t:'spinal',x:8,y:0,o:1},{t:'helmS',x:2,y:3},{t:'drive',x:0,y:3},{t:'drive',x:0,y:4},{t:'nuke',x:4,y:3},{t:'batt',x:6,y:3},{t:'batt',x:6,y:4}]});
+    r = pg.evaluate("""(()=>{ setDesignF({hull:'corvette', parts:[{t:'spinal',x:8,y:0,o:1},{t:'helmS',x:2,y:3},{t:'drive',x:0,y:3},{t:'drive',x:0,y:4},{t:'nuke',x:4,y:3},{t:'batt',x:6,y:3},{t:'batt',x:6,y:4}]});
         startDuel('tug'); setSpeed(0); const me=D.me, tg=other(me), sp=me.parts.find(p=>p.t==='spinal');
         me.head=0; me.pos={x:0,y:0}; me.vel={x:0,y:0}; tg.vel={x:0,y:0}; const m0=railRay(me,sp).from; tg.pos={x:m0.x,y:m0.y+120};
         const ray=railRay(me,sp); const inCone=aimRail(me,ray); const hits=traceRail(ray,tg).length;

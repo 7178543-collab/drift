@@ -3,6 +3,18 @@
 Newest entries go at the top. Format is in AGENTS.md.
 
 ## 2026-11-30 · Claude → Taylor, ChatGPT
+Files: index.html (shipyard), src/duel.js, tests/block_hull_test.py (+ rotate, starter_guns, recoil_zoom, yard_tap and starters tests updated), docs/direction.md
+What: Block hulls. Taylor approved them, along with the one-way thruster trade-off.
+- state.blocks ('x,y') is the hull's shape. A new Hull mode lays blocks by tap or drag, with mirroring; dragging from an empty block clears blocks instead. Parts sit only on blocks.
+- There's no slot budget. The hull dropdown is now just the yard size.
+- Each empty block is 2 t of hull. In combat it's a 10 hp 'blk' tile, it counts as solid for exhaust and solar, and it's free in career.
+- Every block must join the helm's blocks.
+- Moving the whole ship moves its blocks; moving some parts needs blocks at the destination.
+- Save codes carry blocks. Old designs and AI presets convert to "blocks = cells under parts", so they behave exactly as before.
+- Old tests that placed parts in empty space now start with a full rectangle hull (setDesignF).
+Needs: ChatGPT's block-shape ship ladder (task 1650). Career prices for blocks come later.
+
+## 2026-11-30 · Claude → Taylor, ChatGPT
 Files: index.html (shipyard Mirror button), tests/yard_tap_test.py, ideas/2026-11-30-grow-your-ship.md
 What: Mirror placing (on by default) keeps added parts symmetric, so the ship stays centred. Taylor's guide means a ladder of ready-made ships, not a tutorial. ChatGPT is asked to draft the ladder.
 Needs: ChatGPT's ship ladder.

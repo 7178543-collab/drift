@@ -187,7 +187,7 @@ const SHOT_SPEED = { turret: 180, missile: 110 };
 const MSL = { speed: 110, turn: 2.2, seek: 70, cone: 0.9 };   // tiles/s, rad/s, seeker reach (tiles), seeker half-angle (rad)   // tiles/s: an aimed round takes time to arrive, so lead the target
 const RAIL_GIMBAL = 0.05; // max rail gimbal (~3°) with a gunner; the pilot alone gets half
 const gimbal = sh => { const s = crewSkill(sh, 'gunner'); return RAIL_GIMBAL * (s ? 0.5 + 0.06 * s : 0.5); };
-const VISIBLE_OUTSIDE = new Set(['drive', 'rcs', 'solar', 'lgun', 'missile', 'hgun', 'spinal', 'bomb']);
+const VISIBLE_OUTSIDE = new Set(['blk', 'drive', 'rcs', 'solar', 'lgun', 'missile', 'hgun', 'spinal', 'bomb']);
 const DEF_GROUP = { lgun: 1, hgun: 2, missile: 3 };
 const KIND_COL = { crew: '#b38cff', prop: '#5fb0ff', power: '#ffb547', weap: '#ff5a4a', def: '#9aa8bb', ew: '#40e0c8', ind: '#c2a060' };
 const RANGES = { close: 100, medium: 200, long: 360 };
@@ -215,6 +215,10 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function partHP(t) { if (t === 'bridge') return 30; const d = PARTS[t]; return d.hp || 10 * d.w * d.h; }
 
 function buildShip(design, name, side) {
+  if (design.blocks && design.blocks.length) {   // block hull: every block without a part on it is a bare hull tile
+    const cov = new Set(); for (const p of design.parts) { const t = p.t || p[0], x = p.t ? p.x : p[1], y = p.t ? p.y : p[2], d = PD({ t, o: (p.t ? p.o : p[6]) & 3 }); for (let dy = 0; dy < d.h; dy++) for (let dx = 0; dx < d.w; dx++) cov.add((x + dx) + ',' + (y + dy)); }
+    design = { ...design, parts: design.parts.concat(design.blocks.filter(([x, y]) => !cov.has(x + ',' + y)).map(([x, y]) => ({ t: 'blk', x, y }))) };
+  }
   const parts = design.parts.map(p => {
     const t = p.t || p[0], x = p.t ? p.x : p[1], y = p.t ? p.y : p[2], hp = partHP(t);
     const r = p.t ? p.r : p[4];
@@ -417,7 +421,7 @@ function startDuel(oppKey) {
     if (typeof setMsg === 'function') setMsg('<strong>Career: parts missing.</strong> You need ' + careerShort(state.parts).map(s => s.need - s.own + ' more ' + PARTS[s.t].n.toLowerCase()).join(', ') + '. Salvage them, buy them with scrap in Ship details, or switch to Sandbox.');
     return;
   }
-  const me = buildShip({ parts: state.parts }, 'You', 0);
+  const me = buildShip({ parts: state.parts, blocks: blockList() }, 'You', 0);
   const opp = OPPONENTS[oppKey];
   const them = buildShip(opp.f(), opp.n, 1);
   me.pos = { x: 0, y: 0 }; me.head = 0;
@@ -541,7 +545,7 @@ function leaveSalvage() {
 // Career mode: starter parts are free. Any other part needs a banked copy in the store, or scrap to buy one.
 // Scrap comes from melting banked parts. Parts lost with your ship (destroyed, or the whole hull) leave the store.
 // Sandbox (the default): build anything, as before. Salvage still banks.
-const ECON = { FREE: new Set(['helmS', 'bridge', 'life', 'drive', 'rcs', 'solar', 'gen', 'batt', 'tank', 'lgun', 'frame', 'armour', 'cargo', 'salv']),
+const ECON = { FREE: new Set(['blk', 'helmS', 'bridge', 'life', 'drive', 'rcs', 'solar', 'gen', 'batt', 'tank', 'lgun', 'frame', 'armour', 'cargo', 'salv']),
   CAREER: 'drift.career', SCRAP: 'drift.scrap' };
 const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (_) { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };

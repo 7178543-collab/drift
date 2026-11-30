@@ -8,6 +8,7 @@ def check(name, cond, info=''):
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
     pg = b.new_page(viewport={'width': 1280, 'height': 800}); errs = []
+    pg.add_init_script("window.setDesignF = d => { setDesign(d); const H = HULLS[state.hull]; for (let y = 0; y < H.h; y++) for (let x = 0; x < H.w; x++) state.blocks[x + ',' + y] = 1; render(); };")   # old tests: a full rectangle hull (pre block hulls)
     pg.on('pageerror', lambda e: errs.append(str(e))); pg.route('**/fonts.googleapis.com/**', lambda r: r.abort())
     pg.goto('file://' + os.path.join(ROOT, 'index.html')); pg.wait_for_timeout(500)
     r = pg.evaluate("""()=>{
@@ -21,7 +22,7 @@ with sync_playwright() as p:
         const id='cg_'+d.id;
         let spot=null;
         for (const ship of ['hauler','warship','empty']) {   // the Lance is long: it needs a big hull or an empty grid
-          setDesign(centred(PRESETS[ship].f())); state.parts=state.parts.filter(q=>!['lgun','miner','hgun','missile','spinal'].includes(q.t));
+          setDesignF(centred(PRESETS[ship].f())); state.parts=state.parts.filter(q=>!['lgun','miner','hgun','missile','spinal'].includes(q.t));
           for(let y=-20;y<40&&!spot;y++) for(let x=-20;x<40&&!spot;x++) if(fits(id,x,y,occupancy(),0)) spot=[x,y];
           if (spot) { out.guns[d.id].ship=ship; break; }
         }

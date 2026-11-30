@@ -49,3 +49,4 @@ These decisions came out of design talks between Taylor and Claude. They change 
 
 The current prototype is **refactored, not restarted**. The shipyard grid, flight, crew, rendering and tests all carry over.
 - 2026-11-30 (Taylor): painting cells is tedious on a phone. Gun and module design is done with sliders by default; cell painting is an Advanced option.
+- 2026-11-30 (Taylor): block hulls. A ship is hull blocks in any shape; parts sit on blocks; empty blocks are hull. No slot budget; the yard size only bounds the build area. Mirror placing is on by default. One-way thrusters at 24.75 vs 22 all ways: approved.
