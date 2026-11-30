@@ -2,6 +2,15 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-11-29 · Claude → Taylor
+Files: src/duel.js
+What: Guns were too hard to miss (Taylor). Three changes:
+- Aimed rounds now only hit if their path crosses a real hull cell, not just the ship's bounding circle.
+- Aim wobble is ×1.67 bigger, and rounds are slower (180 tiles/s, was 240), so leading matters more.
+- Locked auto-fire accuracy now falls off steadily with distance, not only past 60% of range.
+Hit rates for a perfect shot at the scout-size Needle: 85% at 100 tiles, 25% at 250, and 60% on a 40 tiles/s crosser at 150 when led right.
+Needs: Taylor, play-test.
+
 ## 2026-11-29 · Claude → Taylor, ChatGPT
 Files: src/duel.js, tests/missile_test.py, ideas/2026-11-29-homing-missiles.md
 What: Real homing missiles. They used to be a dice roll with a fake curved trail. Now each one is an object in flight:

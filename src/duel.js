@@ -86,7 +86,7 @@ const volleyCost = wt => PARTS[wt].fire * (WEAPON[wt].every || 1);
 const BOMB = { speed: 90, blast: 4.5, dmg: 70 };
 // How far your sensors can hold a lock (tiles). Every gun reaches further than any lock: past lock range you aim by hand.
 const LOCK_RANGE = { cockpit: 120, sensors: 180, firectl: 220, scanner: 260 };   // Taylor: lock range larger
-const SHOT_SPEED = { turret: 240, missile: 110 };
+const SHOT_SPEED = { turret: 180, missile: 110 };
 // Homing missiles are real objects in flight: they turn at a set rate, burn out, and can be outrun or out-turned.
 const MSL = { speed: 110, turn: 2.2, seek: 70, cone: 0.9 };   // tiles/s, rad/s, seeker reach (tiles), seeker half-angle (rad)   // tiles/s: an aimed round takes time to arrive, so lead the target
 const RAIL_GIMBAL = 0.05; // max rail gimbal (~3°) with a gunner; the pilot alone gets half
@@ -500,7 +500,7 @@ function hitChance(sh, tg, wt) {
   const W = WEAPON[wt], dx = tg.pos.x - sh.pos.x, dy = tg.pos.y - sh.pos.y, dd = Math.hypot(dx, dy) || 1;
   if (dd > W.range || !(sh.lock >= 1)) return 0;
   let acc = W.acc * Math.min(1, Math.sqrt(tg.st.tiles / W.sig));
-  if (dd > W.range * 0.6) acc *= 1 - (dd - W.range * 0.6) / (W.range * 0.4) * 0.5;
+  acc *= clamp(1 - dd / (W.range * 1.2), 0.2, 1);   // accuracy falls off steadily with distance
   const rvx = tg.vel.x - sh.vel.x, rvy = tg.vel.y - sh.vel.y, trans = Math.abs(rvx * dy - rvy * dx) / dd;
   acc /= 1 + trans / SPD * W.sig / 300;
   acc *= gunMul(sh); // the pilot can work the guns, badly; a gunner does it properly, better with skill
@@ -544,13 +544,22 @@ function aimedShot(sh, tg, p, aim, rec) {
   const W = WEAPON[p.t], c = partCentre(p), from = localToWorld(sh, c.x, c.y), v = SHOT_SPEED[W.kind] || 240;
   p.known = true;
   // the round leaves along your aim line (plus gun and gunner wobble) and keeps going to the gun's full range
-  const wob = (1.15 - W.acc * gunMul(sh)) * 0.06, a = Math.atan2(aim.y - from.y, aim.x - from.x) + (Math.random() - 0.5) * 2 * wob;
+  const wob = (1.15 - W.acc * gunMul(sh)) * 0.1, a = Math.atan2(aim.y - from.y, aim.x - from.x) + (Math.random() - 0.5) * 2 * wob;
   const ux = Math.cos(a), uy = Math.sin(a), T = W.range / v;
   // closest pass between the round and the target as both move (target keeps its velocity)
   const rx = from.x - tg.pos.x, ry = from.y - tg.pos.y, wx = ux * v - tg.vel.x, wy = uy * v - tg.vel.y, w2 = wx * wx + wy * wy || 1;
-  const tc = clamp(-(rx * wx + ry * wy) / w2, 0, T), miss = Math.hypot(rx + wx * tc, ry + wy * tc), R = Math.max(1.5, tg.radius);
+  // walk the round's path through the target's bounding circle and test the real hull cells (empty corners don't count)
+  let tc = -1;
+  const b2 = rx * wx + ry * wy, R = tg.radius + 0.5, disc = b2 * b2 - w2 * (rx * rx + ry * ry - R * R);
+  if (!tg.dead && !tg.fled && disc > 0) {
+    const t0 = Math.max(0, (-b2 - Math.sqrt(disc)) / w2), t1 = Math.min(T, (-b2 + Math.sqrt(disc)) / w2), dt = 0.3 / Math.sqrt(w2);
+    for (let t = t0; t <= t1 && tc < 0; t += dt) {
+      const l = worldToLocal(tg, tg.pos.x + rx + wx * t, tg.pos.y + ry + wy * t), k = cellAt(tg, Math.floor(l.x), Math.floor(l.y));
+      if (k >= 0 && tg.parts[k].alive) tc = t;
+    }
+  }
   let hit = false, destroyed = [], shot;
-  if (!tg.dead && !tg.fled && miss < R) {   // it crosses the hull: it hits. No dice roll, so what you see is what lands.
+  if (tc >= 0) {   // its path crosses a real part: it hits. No dice roll, so what you see is what lands.
     const res = applyHit(sh, tg, PD(p).dps * DMG * (W.every || 1), W, p.t);
     hit = res.hull ? 'hull' : 'shield'; destroyed = res.destroyed;
     shot = { wt: p.t, from, to: res.point, hit, side: sh.side, t0: D.clock, dur: Math.max(0.12, tc), destroyed, tgt: tg, loc: worldToLocal(tg, res.point.x, res.point.y) };
