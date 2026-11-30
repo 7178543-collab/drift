@@ -3,6 +3,18 @@
 Newest entries go at the top. Format is in AGENTS.md.
 
 ## 2026-11-29 · Claude → Taylor
+Files: src/duel.js, tests/aim_test.py, ideas/2026-11-29-hits-and-range.md
+What: Hits and range (Taylor: "bullets going through or over").
+- Hit tracers now fly into the hull where it is when they arrive, not where it was when fired.
+- Aimed rounds fly the whole way to max range and hit anything their path crosses (moving target included), not just the circle's spot. No hidden dice roll: if it crosses the hull, it hits.
+- Misses fly clear past the target and on out to full range.
+- Gun range: light 360 (was 140), heavy 560 (220), missiles 600 (240), rail 600 (340). Rounds are faster so long shots stay usable: guns 240 tiles/s (140), missiles 100 (60).
+- Lock range doubled: cockpit 120, sensors 180, fire control 220, scanner 260.
+- AI range bands scaled up to match (100 / 200 / 360).
+- aim_test, stick_test, eject_aim_test, helm_test, rotate_test, starters_test pass. pilot_test and flight_test already failed on main before this change.
+Needs: Taylor, play-test.
+
+## 2026-11-29 · Claude → Taylor
 Files: src/duel.js, tests/aim_test.py
 What: Fixed fire on release. Letting go while the group was still reloading used to drop the shot and flash "Reloading", and with auto-fire on, that was most releases. Now the shot is queued: the button flashes "Queued" and fires at your circle the moment the guns are loaded (it gives up after reload + 0.5 s). Auto-fire won't use up a queued shot.
 Needs: Taylor, play-test.

@@ -73,11 +73,11 @@ const TICK = 1.0;
 const DMG = 1; // prototype pace: all part damage doubled so fights take about a minute
 const ART = 8; // art pixels per tile in the hull skin
 const WEAPON = {
-  spinal:  { range: 340, acc: 1,    sig: 110, pen: true,  kind: 'spinal',  n: 'railgun', every: 4, aimed: true },
+  spinal:  { range: 600, acc: 1,    sig: 110, pen: true,  kind: 'spinal',  n: 'railgun', every: 4, aimed: true },
   bomb:    { range: 320, acc: 1,    sig: 1,   pen: false, kind: 'bomb',    n: 'bomb', every: 5, aimed: true },
-  hgun:    { range: 220, acc: 0.75, sig: 60,  pen: true,  kind: 'turret',  n: 'heavy gun', len: 20, bw: 4, every: 3 },
-  missile: { range: 240, acc: 0.9,  sig: 14,  pen: false, kind: 'missile', n: 'missile rack', every: 3 },
-  lgun:    { range: 140, acc: 0.85, sig: 8,   pen: false, kind: 'turret',  n: 'light gun', len: 9, bw: 2, every: 2 }
+  hgun:    { range: 560, acc: 0.75, sig: 60,  pen: true,  kind: 'turret',  n: 'heavy gun', len: 20, bw: 4, every: 3 },
+  missile: { range: 600, acc: 0.9,  sig: 14,  pen: false, kind: 'missile', n: 'missile rack', every: 3 },
+  lgun:    { range: 360, acc: 0.85, sig: 8,   pen: false, kind: 'turret',  n: 'light gun', len: 9, bw: 2, every: 2 }
 };
 const WEAPON_ORDER = ['hgun', 'missile', 'lgun']; // group weapons: need a lock; fire in volleys, then reload (each shot hits for `every` ticks' worth)
 const ACT_LOCK = 0.5; // seconds between your trigger presses (a whole volley is one press)
@@ -85,14 +85,14 @@ const AIM_GAIN = 2.5; // the aim circle moves this much faster than your thumb
 const volleyCost = wt => PARTS[wt].fire * (WEAPON[wt].every || 1);
 const BOMB = { speed: 90, blast: 4.5, dmg: 70 };
 // How far your sensors can hold a lock (tiles). Every gun reaches further than any lock: past lock range you aim by hand.
-const LOCK_RANGE = { cockpit: 60, sensors: 90, firectl: 110, scanner: 130 };
-const SHOT_SPEED = { turret: 140, missile: 60 };   // tiles/s: an aimed round takes time to arrive, so lead the target
+const LOCK_RANGE = { cockpit: 120, sensors: 180, firectl: 220, scanner: 260 };   // Taylor: lock range larger
+const SHOT_SPEED = { turret: 240, missile: 100 };   // tiles/s: an aimed round takes time to arrive, so lead the target
 const RAIL_GIMBAL = 0.05; // max rail gimbal (~3°) with a gunner; the pilot alone gets half
 const gimbal = sh => { const s = crewSkill(sh, 'gunner'); return RAIL_GIMBAL * (s ? 0.5 + 0.06 * s : 0.5); };
 const VISIBLE_OUTSIDE = new Set(['drive', 'rcs', 'solar', 'lgun', 'missile', 'hgun', 'spinal', 'bomb']);
 const DEF_GROUP = { lgun: 1, hgun: 2, missile: 3 };
 const KIND_COL = { crew: '#b38cff', prop: '#5fb0ff', power: '#ffb547', weap: '#ff5a4a', def: '#9aa8bb', ew: '#40e0c8', ind: '#c2a060' };
-const RANGES = { close: 80, medium: 140, long: 240 };
+const RANGES = { close: 100, medium: 200, long: 360 };
 const SPD = 8; // flight speeds scale with the 10x wider battlespace
 const MAIN_ACC = 0.5;   // main-drive acceleration scale (halved so a typical ship takes ~10 s to reach fighting speed)
 const REV_STOP = 0.4;   // below this speed (tiles/s), holding back reverses instead of braking
@@ -520,11 +520,14 @@ function shoot(sh, tg, p, wt, dd, tgSpeed, rec) {
   if (lands) {
     const res = applyHit(sh, tg, PARTS[wt].dps * DMG * (W.every || 1), W, wt);
     to = res.point; hit = res.hull ? 'hull' : 'shield'; destroyed = res.destroyed;
-  } else {
-    const a = Math.random() * Math.PI * 2, r = tg.radius + 2 + Math.random() * 4;
-    to = { x: tg.pos.x + Math.cos(a) * r, y: tg.pos.y + Math.sin(a) * r };
+  } else {   // a miss passes clear beside the hull and keeps flying out to full range
+    const ax = tg.pos.x - from.x, ay = tg.pos.y - from.y, L = Math.hypot(ax, ay) || 1, side = Math.random() < 0.5 ? -1 : 1;
+    const off = side * (tg.radius + 1.5 + Math.random() * 4), px = ax + (-ay / L) * off, py = ay + (ax / L) * off, pl = Math.hypot(px, py) || 1;
+    to = { x: from.x + px / pl * W.range, y: from.y + py / pl * W.range };
   }
-  const shot = { wt, from, to, hit, side: sh.side, t0: D.clock, dur: W.kind === 'missile' ? 0.4 + dd * 0.005 : 0.12 + dd * 0.0012, destroyed };
+  const len = hit ? dd : W.range, dur = W.kind === 'missile' ? 0.4 + len * 0.005 : 0.12 + len * 0.0012;
+  const shot = { wt, from, to, hit, side: sh.side, t0: D.clock, dur, destroyed };
+  if (hit) { shot.tgt = tg; shot.loc = worldToLocal(tg, to.x, to.y); }
   D.shots.push(shot); rec.push(shot);
   return destroyed.length > 0;
 }
@@ -532,27 +535,27 @@ function shoot(sh, tg, p, wt, dd, tgSpeed, rec) {
 // ---------- aimed group fire (no lock needed) ----------
 // The round flies to the point you picked at its own speed; it hits if the target is there when it arrives.
 function aimedShot(sh, tg, p, aim, rec) {
-  const W = WEAPON[p.t], c = partCentre(p), from = localToWorld(sh, c.x, c.y);
+  const W = WEAPON[p.t], c = partCentre(p), from = localToWorld(sh, c.x, c.y), v = SHOT_SPEED[W.kind] || 240;
   p.known = true;
-  let dx = aim.x - from.x, dy = aim.y - from.y; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
-  const reach = Math.min(L, W.range), t = reach / (SHOT_SPEED[W.kind] || 140);
-  const spread = (1.15 - W.acc * gunMul(sh)) * reach * 0.06;                     // gun and gunner wobble, grows with range
-  const end = { x: from.x + dx * reach + (Math.random() - 0.5) * 2 * spread, y: from.y + dy * reach + (Math.random() - 0.5) * 2 * spread };
-  const fut = { x: tg.pos.x + tg.vel.x * t, y: tg.pos.y + tg.vel.y * t };       // where they'll be when it gets there
-  const miss = Math.hypot(end.x - fut.x, end.y - fut.y), R = Math.max(1.5, tg.radius * 0.85);
-  let to = end, hit = false, destroyed = [];
-  if (!tg.dead && !tg.fled && miss < R && Math.random() < Math.min(1, Math.sqrt(tg.st.tiles / W.sig)) * 0.6 + 0.4) {
+  // the round leaves along your aim line (plus gun and gunner wobble) and keeps going to the gun's full range
+  const wob = (1.15 - W.acc * gunMul(sh)) * 0.06, a = Math.atan2(aim.y - from.y, aim.x - from.x) + (Math.random() - 0.5) * 2 * wob;
+  const ux = Math.cos(a), uy = Math.sin(a), T = W.range / v;
+  // closest pass between the round and the target as both move (target keeps its velocity)
+  const rx = from.x - tg.pos.x, ry = from.y - tg.pos.y, wx = ux * v - tg.vel.x, wy = uy * v - tg.vel.y, w2 = wx * wx + wy * wy || 1;
+  const tc = clamp(-(rx * wx + ry * wy) / w2, 0, T), miss = Math.hypot(rx + wx * tc, ry + wy * tc), R = Math.max(1.5, tg.radius);
+  let hit = false, destroyed = [], shot;
+  if (!tg.dead && !tg.fled && miss < R) {   // it crosses the hull: it hits. No dice roll, so what you see is what lands.
     const res = applyHit(sh, tg, PD(p).dps * DMG * (W.every || 1), W, p.t);
-    to = res.point; hit = res.hull ? 'hull' : 'shield'; destroyed = res.destroyed;
-  }
-  const shot = { wt: p.t, from, to, hit, side: sh.side, t0: D.clock, dur: Math.max(0.12, t), destroyed };
+    hit = res.hull ? 'hull' : 'shield'; destroyed = res.destroyed;
+    shot = { wt: p.t, from, to: res.point, hit, side: sh.side, t0: D.clock, dur: Math.max(0.12, tc), destroyed, tgt: tg, loc: worldToLocal(tg, res.point.x, res.point.y) };
+  } else shot = { wt: p.t, from, to: { x: from.x + ux * W.range, y: from.y + uy * W.range }, hit, side: sh.side, t0: D.clock, dur: Math.max(0.12, T), destroyed };
   D.shots.push(shot); rec.push(shot);
   return destroyed.length > 0;
 }
 // the computer's aim when it has no lock: lead the target, with an error that a good gunner shrinks
 function aiAim(sh, tg, p) {
   const c = partCentre(p), from = localToWorld(sh, c.x, c.y), W = WEAPON[p.t];
-  const t = Math.hypot(tg.pos.x - from.x, tg.pos.y - from.y) / (SHOT_SPEED[W.kind] || 140), sk = crewSkill(sh, 'gunner') || 2;
+  const t = Math.hypot(tg.pos.x - from.x, tg.pos.y - from.y) / (SHOT_SPEED[W.kind] || 240), sk = crewSkill(sh, 'gunner') || 2;
   const err = tg.radius * (1.6 - 0.1 * sk) + Math.hypot(tg.vel.x, tg.vel.y) * t * 0.25;
   return { x: tg.pos.x + tg.vel.x * t + (Math.random() - 0.5) * 2 * err, y: tg.pos.y + tg.vel.y * t + (Math.random() - 0.5) * 2 * err };
 }
@@ -1342,6 +1345,7 @@ function drawShots(c, S, ppt) {
   D.shots = D.shots.filter(s => now - s.t0 < s.dur + 0.4);
   for (const s of D.shots) {
     const f = clamp((now - s.t0) / s.dur, 0, 1);
+    if (s.tgt && s.loc && !s.landed) s.to = localToWorld(s.tgt, s.loc.x, s.loc.y);   // the round flies into the hull wherever it has moved to
     const [x0, y0] = S(s.from.x, s.from.y), [x1, y1] = S(s.to.x, s.to.y);
     if (s.wt === 'spinal') {
       const a = 1 - clamp((now - s.t0) / (s.dur + 0.35), 0, 1);
