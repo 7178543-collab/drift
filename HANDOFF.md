@@ -3,6 +3,16 @@
 Newest entries go at the top. Format is in AGENTS.md.
 
 ## 2026-11-29 · Claude → Taylor, ChatGPT
+Files: src/laws.js, src/gunyard.js, index.html (built), tests/guns_test.py
+What: Gun builder centred (Taylor: "barrel is off center").
+- Each class's grid shape follows the calibre so the run has a true centre row: odd calibre gets Small 5×3, Medium 13×11, Large 33×15; calibre 2 gets 4×4, 12×12, 32×16. All are within the class area caps.
+- After every edit the design slides so the run sits on the centre line with its muzzle on the right edge. Your first barrel cell snaps there.
+- A dashed centre line and a pivot ⊕ at the turret-ring centre are drawn on the grid.
+- The stock guns are rebuilt symmetric: run centred, breech behind, ring beside the breech, other parts in mirrored pairs nearest the pivot. Stats are unchanged except: light gun 3.85 t (2 ring cells), heavy gun 12 ring cells (needs 11), rail 196 frame.
+- laws_check, laws_parity and guns_test pass.
+Needs: Taylor, look it over. Gun-yard designs aren't used by ships in a fight yet; the duel turrets are still the old fixed sprites.
+
+## 2026-11-29 · Claude → Taylor, ChatGPT
 Files: src/duel.js, src/duel.html, src/duel.css, index.html (built), tests/stick_test.py, tests/helm_test.py, tests/thrusters_test.py
 What: Two-thumb controls (Taylor's call).
 - Left thumb: a movement stick that replaces the helm buttons, with two styles on a toggle:

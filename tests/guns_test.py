@@ -31,11 +31,14 @@ with sync_playwright() as p:
             pg.click(f'#gy-pal [data-t="{tool}"]')
             for x, y in cells:
                 pg.mouse.click(*at(x, y))
-        paint('barrel', [(1, 1), (2, 1), (3, 1)])
-        no_breech_err = pg.evaluate("GUNS_TEST.state().gun.errors.some(e => e.includes('breech'))")
-        paint('breech', [(0, 1)])
-        paint('mag', [(0, 2)])
-        paint('frame', [(1, 2), (2, 2), (3, 2), (0, 0)])
+        # Small grid is 5x3 for calibre 1; the run snaps to the centre line with its muzzle on the right edge
+        paint('barrel', [(1, 0)])
+        snapped = pg.evaluate("JSON.stringify(GUNS_TEST.state().layout.cells)") == '{"4,1":"barrel"}'
+        paint('barrel', [(3, 1), (2, 1)])
+        no_breech_err = pg.evaluate("GUNS_TEST.state().gun.errors.some(e => e.includes('breech'))") and snapped
+        paint('breech', [(1, 1)])
+        paint('mag', [(0, 1)])
+        paint('frame', [(0, 0), (0, 2), (2, 2), (3, 2)])
         paint('ring', [(1, 0)])
         paint('rad', [(2, 0)])
         g = pg.evaluate("(()=>{const g=GUNS_TEST.state().gun; return {err:g.errors, cal:g.spec.cal, len:g.spec.len, dmg:g.dmg, turret:g.turret, mass:g.mass};})()")

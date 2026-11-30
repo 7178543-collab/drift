@@ -193,25 +193,49 @@
     return s;
   }
 
-  // Stock blueprints as layouts: barrel band centred, breech behind, the rest filled in from the back.
-  function blueprint(kind, cal, len, fill, W, H) {
-    const cells = {}, by = Math.floor((H - cal) / 2), bx = W - len;
-    for (let y = by; y < by + cal; y++) for (let x = bx; x < W; x++) cells[x + ',' + y] = kind === 'rail' ? 'rail' : 'barrel';
-    if (kind === 'chem') for (let y = by; y < by + cal; y++) for (let x = bx - cal; x < bx; x++) cells[x + ',' + y] = 'breech';
-    const order = []; for (const [t, n] of fill) for (let i = 0; i < n; i++) order.push(t);
-    // fill outward from the barrel's back, nearest cells first, never in front of the muzzle
-    const free = [];
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (!cells[x + ',' + y]) free.push({ x, y, d: Math.abs(x - bx) + Math.abs(y - (by + (cal - 1) / 2)) });
-    free.sort((a, b) => a.d - b.d || a.y - b.y || a.x - b.x);
-    order.forEach((t, i) => { const f = free[i]; if (f) cells[f.x + ',' + f.y] = t; });
+  // Design grids. Each class comes in an odd-height and an even-height shape, so any calibre has a true centre row:
+  // odd calibres (1, 3) build on the odd grid, calibre 2 on the even one. Every shape stays inside the class area cap.
+  const GRID = {
+    S: { n: 'Small', w: 5, h: 3, even: { w: 4, h: 4 } },
+    M: { n: 'Medium', w: 13, h: 11, even: { w: 12, h: 12 } },
+    L: { n: 'Large', w: 33, h: 15, even: { w: 32, h: 16 } }
+  };
+  const gridFor = (cls, cal) => { const g = GRID[cls]; return cal % 2 ? { n: g.n, w: g.w, h: g.h } : { n: g.n, w: g.even.w, h: g.even.h }; };
+  // the run (barrel or rail band) in a layout: rows it spans and its calibre, or null
+  function bandOf(cells) {
+    const run = cellList(cells).filter(c => c.t === 'barrel' || c.t === 'rail'); if (!run.length) return null;
+    const b = boundsOf(run); return { y0: b.y0, y1: b.y1, x0: b.x0, x1: b.x1, cal: Math.min(3, b.y1 - b.y0 + 1) };
+  }
+  // Stock blueprint, built symmetric: run on the centre line out to the muzzle edge, breech behind it, then each
+  // part type in mirrored pairs (above/below the run), nearest the pivot first. Odd counts use a centre-line cell if free.
+  function blueprint(kind, cal, len, fill, cls) {
+    const { w: W, h: H } = gridFor(cls, cal), cells = {}, by = (H - cal) / 2, bx = W - len;
+    for (let y = by; y < by + cal; y++) for (let x = bx; x < W; x++) cells[key(x, y)] = kind === 'rail' ? 'rail' : 'barrel';
+    if (kind === 'chem') for (let y = by; y < by + cal; y++) for (let x = bx - cal; x < bx; x++) cells[key(x, y)] = 'breech';
+    const px = kind === 'chem' ? bx - cal / 2 : W / 2, cy = (H - 1) / 2;   // pivot: the breech (cannon) or mid-rail
+    const d = (x, y) => Math.hypot(x - px, (y - cy) * 1.15);
+    const pairs = [], singles = [];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (cells[key(x, y)]) continue;
+      const my = H - 1 - y;
+      if (my === y) singles.push({ x, y, d: d(x, y) }); else if (y < my) pairs.push({ x, y, my, d: d(x, y) });
+    }
+    pairs.sort((a, b) => a.d - b.d || b.x - a.x); singles.sort((a, b) => a.d - b.d || b.x - a.x);
+    for (const [t, n0] of fill) {
+      let n = n0;
+      while (n > 0) {
+        if (n % 2 && singles.length) { const c = singles.shift(); cells[key(c.x, c.y)] = t; n--; continue; }
+        const p = pairs.shift(); if (!p) break;
+        cells[key(p.x, p.y)] = t; cells[key(p.x, p.my)] = t; n -= 2;
+      }
+    }
     return { cells };
   }
   const STOCK = {
-    lgun:  { n: 'Stock light gun', cls: 'S', layout: () => blueprint('chem', 1, 3, [['mag', 2], ['ring', 1], ['rad', 1], ['frame', 5]], 4, 4), round: { type: 'slug', slug: 5.1, powder: 0.973 } },
-    hgun:  { n: 'Stock heavy gun', cls: 'M', layout: () => blueprint('chem', 2, 10, [['mag', 40], ['ring', 10], ['rad', 7], ['frame', 55]], 12, 12), round: { type: 'slug', slug: 23.2, powder: 8.17 / 8.8 } },
-    rail:  { n: 'Stock railgun', cls: 'L', layout: () => blueprint('rail', 1, 32, [['cap', 15], ['mag', 8], ['frame', 197]], 32, 16), round: { type: 'slug', slug: 9.73, powder: 1 } }
+    lgun:  { n: 'Stock light gun', cls: 'S', layout: () => blueprint('chem', 1, 3, [['ring', 2], ['mag', 2], ['rad', 1], ['frame', 4]], 'S'), round: { type: 'slug', slug: 5.1, powder: 0.973 } },
+    hgun:  { n: 'Stock heavy gun', cls: 'M', layout: () => blueprint('chem', 2, 10, [['ring', 12], ['mag', 40], ['frame', 56], ['rad', 8]], 'M'), round: { type: 'slug', slug: 23.2, powder: 8.17 / 8.8 } },
+    rail:  { n: 'Stock railgun', cls: 'L', layout: () => blueprint('rail', 1, 32, [['cap', 15], ['mag', 8], ['frame', 196]], 'L'), round: { type: 'slug', slug: 9.73, powder: 1 } }
   };
-  const GRID = { S: { n: 'Small', w: 4, h: 4 }, M: { n: 'Medium', w: 12, h: 12 }, L: { n: 'Large', w: 32, h: 16 } };
 
   // Fewest radiators that keep nonstop fire under rated heat.
   function radsToStayCool(spec) {
@@ -221,5 +245,5 @@
   // Output share at heat level h: 100% up to rated heat, falling to 50% at meltdown.
   const outputAt = h => 1 - Math.max(0, Math.min(0.5, 0.5 * (h - 1)));
 
-  root.LAWS = { L, build, pack, compile, compileLayout, stats, blueprint, STOCK, GRID, TYPES, radsToStayCool, outputAt, chemEff, massOf, exteriorEdges, turretInertia, roundSize, railTick };
+  root.LAWS = { L, build, pack, compile, compileLayout, stats, blueprint, STOCK, GRID, gridFor, bandOf, TYPES, radsToStayCool, outputAt, chemEff, massOf, exteriorEdges, turretInertia, roundSize, railTick };
 })(globalThis);

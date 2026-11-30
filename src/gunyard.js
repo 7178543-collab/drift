@@ -95,7 +95,7 @@
   <div class="gy-side">
     <div data-mode="design">
       <h4>Grid</h4>
-      <div class="gy-seg" id="gy-cls">${Object.entries(LAWS.GRID).map(([k, g]) => `<button class="btn" data-cls="${k}" type="button">${g.n} ${g.w}×${g.h}</button>`).join('')}</div>
+      <div class="gy-seg" id="gy-cls">${Object.entries(LAWS.GRID).map(([k, g]) => `<button class="btn" data-cls="${k}" type="button">${g.n}</button>`).join('')}</div>
       <h4>Components</h4>
       <div class="gy-pal" id="gy-pal">${Object.entries(COMP).map(([k, c]) => `<button class="btn" data-t="${k}" type="button"><i style="background:${c.c}"></i><span>${c.n}</span></button>`).join('')}</div>
       <div class="gy-seg"><button class="btn" id="gy-erase" type="button">Erase</button><button class="btn" id="gy-clear" type="button">Clear grid</button></div>
@@ -132,7 +132,7 @@
     }
     sheet.hidden = false;
     G = G || freshState();
-    recompile(); newTarget(); resetGun(); setMode(G.mode); syncUI();
+    recentre(); recompile(); newTarget(); resetGun(); setMode(G.mode); syncUI();
     G.last = performance.now(); cancelAnimationFrame(G.raf); G.raf = requestAnimationFrame(frame);
   }
   function closeGuns() { if (G) cancelAnimationFrame(G.raf); const s = $g('gy-sheet'); if (s) s.hidden = true; }
@@ -153,7 +153,7 @@
     $g('gy-m-test').onclick = $g('gy-go').onclick = () => setMode('test');
     $g('gy-back').onclick = () => setMode('design');
     $g('gy-stock').onchange = e => { if (!e.target.value) return; loadStock(G, e.target.value); e.target.value = ''; changed(); };
-    $g('gy-cls').onclick = e => { const b = e.target.closest('[data-cls]'); if (!b) return; G.cls = b.dataset.cls; const g = LAWS.GRID[G.cls];
+    $g('gy-cls').onclick = e => { const b = e.target.closest('[data-cls]'); if (!b) return; G.cls = b.dataset.cls; const g = grid();
       for (const k of Object.keys(G.layout.cells)) { const [x, y] = k.split(',').map(Number); if (x >= g.w || y >= g.h) delete G.layout.cells[k]; } changed(); };
     $g('gy-pal').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; G.tool = b.dataset.t; G.erase = false; syncUI(); };
     $g('gy-erase').onclick = () => { G.erase = !G.erase; syncUI(); };
@@ -175,11 +175,23 @@
     cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
     cv.addEventListener('pointerleave', () => { if (G) G.hover = null; });
   }
-  function changed() { recompile(); resetGun(); save(); syncUI(); }
+  // The grid's shape follows the calibre (odd calibre: odd rows; calibre 2: even rows) so the run always has a
+  // true centre line. After each edit the whole design slides so the run sits on that line.
+  const grid = () => { const b = LAWS.bandOf(G.layout.cells); return LAWS.gridFor(G.cls, b ? b.cal : 1); };
+  function recentre() {
+    const g = grid(), b = LAWS.bandOf(G.layout.cells); if (!b) return;
+    const want = (g.h - (b.y1 - b.y0 + 1)) / 2;
+    const dy = Math.round(want - b.y0), dx = g.w - 1 - b.x1;   // run centred, muzzle on the right edge
+    if (!dy && !dx) return;
+    const out = {};
+    for (const [k, t] of Object.entries(G.layout.cells)) { const [x, y] = k.split(',').map(Number), X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < g.w && Y < g.h) out[X + ',' + Y] = t; }
+    G.layout.cells = out;
+  }
+  function changed() { recentre(); recompile(); resetGun(); save(); syncUI(); }
 
   // ---------- grid editing ----------
   function gridGeom() {
-    const cv = $g('gy-cv'), W = cv.clientWidth, H = cv.clientHeight - 50, g = LAWS.GRID[G.cls];
+    const cv = $g('gy-cv'), W = cv.clientWidth, H = cv.clientHeight - 50, g = grid();
     const cell = Math.max(6, Math.floor(Math.min((W - 40) / g.w, (H - 30) / g.h)));
     return { cell, ox: Math.floor((W - cell * g.w) / 2), oy: Math.floor(16 + (H - 16 - cell * g.h) / 2), g };
   }
@@ -344,6 +356,16 @@
       if ((t === 'barrel' || t === 'rail') && cell >= 10) { c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(px + 1, py + cell / 2 - 1, cell - 1, 2); }
       if (t === 'rad' && cell >= 12) { c.fillStyle = 'rgba(0,0,0,0.3)'; for (let i = 3; i < cell - 2; i += 4) c.fillRect(px + i, py + 2, 1, cell - 3); }
     }
+    // centre line through the run, and the pivot ⊕ at the middle of the turret ring
+    { const b = LAWS.bandOf(G.layout.cells), cy = b ? (b.y0 + b.y1 + 1) / 2 : g.h / 2;
+      c.strokeStyle = 'rgba(232,146,58,0.45)'; c.setLineDash([6, 4]); c.lineWidth = 1;
+      c.beginPath(); c.moveTo(ox - 6, oy + cy * cell); c.lineTo(ox + g.w * cell + 6, oy + cy * cell); c.stroke(); c.setLineDash([]);
+      const rings = Object.entries(G.layout.cells).filter(([, t]) => t === 'ring').map(([k]) => k.split(',').map(Number));
+      if (rings.length) {
+        const rx = rings.reduce((a, r) => a + r[0] + 0.5, 0) / rings.length, ry = rings.reduce((a, r) => a + r[1] + 0.5, 0) / rings.length, X = ox + rx * cell, Y = oy + ry * cell, R = Math.max(6, cell * 0.45);
+        c.strokeStyle = '#fff1c8'; c.lineWidth = 2; c.beginPath(); c.arc(X, Y, R, 0, Math.PI * 2); c.moveTo(X - R, Y); c.lineTo(X + R, Y); c.moveTo(X, Y - R); c.lineTo(X, Y + R); c.stroke();
+        c.fillStyle = '#fff1c8'; c.font = '11px monospace'; c.fillText('pivot', X + R + 3, Y - R);
+      } }
     // hover ghost
     if (G.hover && !G.paint) { const px = ox + G.hover.x * cell, py = oy + G.hover.y * cell; c.strokeStyle = G.erase ? '#ff5a4a' : COMP[G.tool].c; c.lineWidth = 2; c.strokeRect(px + 1, py + 1, cell - 2, cell - 2); }
     // nose arrow and labels

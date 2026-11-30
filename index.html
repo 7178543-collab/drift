@@ -953,25 +953,49 @@ const FLIGHT = (() => {
     return s;
   }
 
-  // Stock blueprints as layouts: barrel band centred, breech behind, the rest filled in from the back.
-  function blueprint(kind, cal, len, fill, W, H) {
-    const cells = {}, by = Math.floor((H - cal) / 2), bx = W - len;
-    for (let y = by; y < by + cal; y++) for (let x = bx; x < W; x++) cells[x + ',' + y] = kind === 'rail' ? 'rail' : 'barrel';
-    if (kind === 'chem') for (let y = by; y < by + cal; y++) for (let x = bx - cal; x < bx; x++) cells[x + ',' + y] = 'breech';
-    const order = []; for (const [t, n] of fill) for (let i = 0; i < n; i++) order.push(t);
-    // fill outward from the barrel's back, nearest cells first, never in front of the muzzle
-    const free = [];
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (!cells[x + ',' + y]) free.push({ x, y, d: Math.abs(x - bx) + Math.abs(y - (by + (cal - 1) / 2)) });
-    free.sort((a, b) => a.d - b.d || a.y - b.y || a.x - b.x);
-    order.forEach((t, i) => { const f = free[i]; if (f) cells[f.x + ',' + f.y] = t; });
+  // Design grids. Each class comes in an odd-height and an even-height shape, so any calibre has a true centre row:
+  // odd calibres (1, 3) build on the odd grid, calibre 2 on the even one. Every shape stays inside the class area cap.
+  const GRID = {
+    S: { n: 'Small', w: 5, h: 3, even: { w: 4, h: 4 } },
+    M: { n: 'Medium', w: 13, h: 11, even: { w: 12, h: 12 } },
+    L: { n: 'Large', w: 33, h: 15, even: { w: 32, h: 16 } }
+  };
+  const gridFor = (cls, cal) => { const g = GRID[cls]; return cal % 2 ? { n: g.n, w: g.w, h: g.h } : { n: g.n, w: g.even.w, h: g.even.h }; };
+  // the run (barrel or rail band) in a layout: rows it spans and its calibre, or null
+  function bandOf(cells) {
+    const run = cellList(cells).filter(c => c.t === 'barrel' || c.t === 'rail'); if (!run.length) return null;
+    const b = boundsOf(run); return { y0: b.y0, y1: b.y1, x0: b.x0, x1: b.x1, cal: Math.min(3, b.y1 - b.y0 + 1) };
+  }
+  // Stock blueprint, built symmetric: run on the centre line out to the muzzle edge, breech behind it, then each
+  // part type in mirrored pairs (above/below the run), nearest the pivot first. Odd counts use a centre-line cell if free.
+  function blueprint(kind, cal, len, fill, cls) {
+    const { w: W, h: H } = gridFor(cls, cal), cells = {}, by = (H - cal) / 2, bx = W - len;
+    for (let y = by; y < by + cal; y++) for (let x = bx; x < W; x++) cells[key(x, y)] = kind === 'rail' ? 'rail' : 'barrel';
+    if (kind === 'chem') for (let y = by; y < by + cal; y++) for (let x = bx - cal; x < bx; x++) cells[key(x, y)] = 'breech';
+    const px = kind === 'chem' ? bx - cal / 2 : W / 2, cy = (H - 1) / 2;   // pivot: the breech (cannon) or mid-rail
+    const d = (x, y) => Math.hypot(x - px, (y - cy) * 1.15);
+    const pairs = [], singles = [];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (cells[key(x, y)]) continue;
+      const my = H - 1 - y;
+      if (my === y) singles.push({ x, y, d: d(x, y) }); else if (y < my) pairs.push({ x, y, my, d: d(x, y) });
+    }
+    pairs.sort((a, b) => a.d - b.d || b.x - a.x); singles.sort((a, b) => a.d - b.d || b.x - a.x);
+    for (const [t, n0] of fill) {
+      let n = n0;
+      while (n > 0) {
+        if (n % 2 && singles.length) { const c = singles.shift(); cells[key(c.x, c.y)] = t; n--; continue; }
+        const p = pairs.shift(); if (!p) break;
+        cells[key(p.x, p.y)] = t; cells[key(p.x, p.my)] = t; n -= 2;
+      }
+    }
     return { cells };
   }
   const STOCK = {
-    lgun:  { n: 'Stock light gun', cls: 'S', layout: () => blueprint('chem', 1, 3, [['mag', 2], ['ring', 1], ['rad', 1], ['frame', 5]], 4, 4), round: { type: 'slug', slug: 5.1, powder: 0.973 } },
-    hgun:  { n: 'Stock heavy gun', cls: 'M', layout: () => blueprint('chem', 2, 10, [['mag', 40], ['ring', 10], ['rad', 7], ['frame', 55]], 12, 12), round: { type: 'slug', slug: 23.2, powder: 8.17 / 8.8 } },
-    rail:  { n: 'Stock railgun', cls: 'L', layout: () => blueprint('rail', 1, 32, [['cap', 15], ['mag', 8], ['frame', 197]], 32, 16), round: { type: 'slug', slug: 9.73, powder: 1 } }
+    lgun:  { n: 'Stock light gun', cls: 'S', layout: () => blueprint('chem', 1, 3, [['ring', 2], ['mag', 2], ['rad', 1], ['frame', 4]], 'S'), round: { type: 'slug', slug: 5.1, powder: 0.973 } },
+    hgun:  { n: 'Stock heavy gun', cls: 'M', layout: () => blueprint('chem', 2, 10, [['ring', 12], ['mag', 40], ['frame', 56], ['rad', 8]], 'M'), round: { type: 'slug', slug: 23.2, powder: 8.17 / 8.8 } },
+    rail:  { n: 'Stock railgun', cls: 'L', layout: () => blueprint('rail', 1, 32, [['cap', 15], ['mag', 8], ['frame', 196]], 'L'), round: { type: 'slug', slug: 9.73, powder: 1 } }
   };
-  const GRID = { S: { n: 'Small', w: 4, h: 4 }, M: { n: 'Medium', w: 12, h: 12 }, L: { n: 'Large', w: 32, h: 16 } };
 
   // Fewest radiators that keep nonstop fire under rated heat.
   function radsToStayCool(spec) {
@@ -981,7 +1005,7 @@ const FLIGHT = (() => {
   // Output share at heat level h: 100% up to rated heat, falling to 50% at meltdown.
   const outputAt = h => 1 - Math.max(0, Math.min(0.5, 0.5 * (h - 1)));
 
-  root.LAWS = { L, build, pack, compile, compileLayout, stats, blueprint, STOCK, GRID, TYPES, radsToStayCool, outputAt, chemEff, massOf, exteriorEdges, turretInertia, roundSize, railTick };
+  root.LAWS = { L, build, pack, compile, compileLayout, stats, blueprint, STOCK, GRID, gridFor, bandOf, TYPES, radsToStayCool, outputAt, chemEff, massOf, exteriorEdges, turretInertia, roundSize, railTick };
 })(globalThis);
 // ======================= GUNS: weapon designer + firing range =======================
 // Design mode: paint components on a grid, like the shipyard. Stats come only from the layout
@@ -1080,7 +1104,7 @@ const FLIGHT = (() => {
   <div class="gy-side">
     <div data-mode="design">
       <h4>Grid</h4>
-      <div class="gy-seg" id="gy-cls">${Object.entries(LAWS.GRID).map(([k, g]) => `<button class="btn" data-cls="${k}" type="button">${g.n} ${g.w}×${g.h}</button>`).join('')}</div>
+      <div class="gy-seg" id="gy-cls">${Object.entries(LAWS.GRID).map(([k, g]) => `<button class="btn" data-cls="${k}" type="button">${g.n}</button>`).join('')}</div>
       <h4>Components</h4>
       <div class="gy-pal" id="gy-pal">${Object.entries(COMP).map(([k, c]) => `<button class="btn" data-t="${k}" type="button"><i style="background:${c.c}"></i><span>${c.n}</span></button>`).join('')}</div>
       <div class="gy-seg"><button class="btn" id="gy-erase" type="button">Erase</button><button class="btn" id="gy-clear" type="button">Clear grid</button></div>
@@ -1117,7 +1141,7 @@ const FLIGHT = (() => {
     }
     sheet.hidden = false;
     G = G || freshState();
-    recompile(); newTarget(); resetGun(); setMode(G.mode); syncUI();
+    recentre(); recompile(); newTarget(); resetGun(); setMode(G.mode); syncUI();
     G.last = performance.now(); cancelAnimationFrame(G.raf); G.raf = requestAnimationFrame(frame);
   }
   function closeGuns() { if (G) cancelAnimationFrame(G.raf); const s = $g('gy-sheet'); if (s) s.hidden = true; }
@@ -1138,7 +1162,7 @@ const FLIGHT = (() => {
     $g('gy-m-test').onclick = $g('gy-go').onclick = () => setMode('test');
     $g('gy-back').onclick = () => setMode('design');
     $g('gy-stock').onchange = e => { if (!e.target.value) return; loadStock(G, e.target.value); e.target.value = ''; changed(); };
-    $g('gy-cls').onclick = e => { const b = e.target.closest('[data-cls]'); if (!b) return; G.cls = b.dataset.cls; const g = LAWS.GRID[G.cls];
+    $g('gy-cls').onclick = e => { const b = e.target.closest('[data-cls]'); if (!b) return; G.cls = b.dataset.cls; const g = grid();
       for (const k of Object.keys(G.layout.cells)) { const [x, y] = k.split(',').map(Number); if (x >= g.w || y >= g.h) delete G.layout.cells[k]; } changed(); };
     $g('gy-pal').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; G.tool = b.dataset.t; G.erase = false; syncUI(); };
     $g('gy-erase').onclick = () => { G.erase = !G.erase; syncUI(); };
@@ -1160,11 +1184,23 @@ const FLIGHT = (() => {
     cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
     cv.addEventListener('pointerleave', () => { if (G) G.hover = null; });
   }
-  function changed() { recompile(); resetGun(); save(); syncUI(); }
+  // The grid's shape follows the calibre (odd calibre: odd rows; calibre 2: even rows) so the run always has a
+  // true centre line. After each edit the whole design slides so the run sits on that line.
+  const grid = () => { const b = LAWS.bandOf(G.layout.cells); return LAWS.gridFor(G.cls, b ? b.cal : 1); };
+  function recentre() {
+    const g = grid(), b = LAWS.bandOf(G.layout.cells); if (!b) return;
+    const want = (g.h - (b.y1 - b.y0 + 1)) / 2;
+    const dy = Math.round(want - b.y0), dx = g.w - 1 - b.x1;   // run centred, muzzle on the right edge
+    if (!dy && !dx) return;
+    const out = {};
+    for (const [k, t] of Object.entries(G.layout.cells)) { const [x, y] = k.split(',').map(Number), X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < g.w && Y < g.h) out[X + ',' + Y] = t; }
+    G.layout.cells = out;
+  }
+  function changed() { recentre(); recompile(); resetGun(); save(); syncUI(); }
 
   // ---------- grid editing ----------
   function gridGeom() {
-    const cv = $g('gy-cv'), W = cv.clientWidth, H = cv.clientHeight - 50, g = LAWS.GRID[G.cls];
+    const cv = $g('gy-cv'), W = cv.clientWidth, H = cv.clientHeight - 50, g = grid();
     const cell = Math.max(6, Math.floor(Math.min((W - 40) / g.w, (H - 30) / g.h)));
     return { cell, ox: Math.floor((W - cell * g.w) / 2), oy: Math.floor(16 + (H - 16 - cell * g.h) / 2), g };
   }
@@ -1329,6 +1365,16 @@ const FLIGHT = (() => {
       if ((t === 'barrel' || t === 'rail') && cell >= 10) { c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(px + 1, py + cell / 2 - 1, cell - 1, 2); }
       if (t === 'rad' && cell >= 12) { c.fillStyle = 'rgba(0,0,0,0.3)'; for (let i = 3; i < cell - 2; i += 4) c.fillRect(px + i, py + 2, 1, cell - 3); }
     }
+    // centre line through the run, and the pivot ⊕ at the middle of the turret ring
+    { const b = LAWS.bandOf(G.layout.cells), cy = b ? (b.y0 + b.y1 + 1) / 2 : g.h / 2;
+      c.strokeStyle = 'rgba(232,146,58,0.45)'; c.setLineDash([6, 4]); c.lineWidth = 1;
+      c.beginPath(); c.moveTo(ox - 6, oy + cy * cell); c.lineTo(ox + g.w * cell + 6, oy + cy * cell); c.stroke(); c.setLineDash([]);
+      const rings = Object.entries(G.layout.cells).filter(([, t]) => t === 'ring').map(([k]) => k.split(',').map(Number));
+      if (rings.length) {
+        const rx = rings.reduce((a, r) => a + r[0] + 0.5, 0) / rings.length, ry = rings.reduce((a, r) => a + r[1] + 0.5, 0) / rings.length, X = ox + rx * cell, Y = oy + ry * cell, R = Math.max(6, cell * 0.45);
+        c.strokeStyle = '#fff1c8'; c.lineWidth = 2; c.beginPath(); c.arc(X, Y, R, 0, Math.PI * 2); c.moveTo(X - R, Y); c.lineTo(X + R, Y); c.moveTo(X, Y - R); c.lineTo(X, Y + R); c.stroke();
+        c.fillStyle = '#fff1c8'; c.font = '11px monospace'; c.fillText('pivot', X + R + 3, Y - R);
+      } }
     // hover ghost
     if (G.hover && !G.paint) { const px = ox + G.hover.x * cell, py = oy + G.hover.y * cell; c.strokeStyle = G.erase ? '#ff5a4a' : COMP[G.tool].c; c.lineWidth = 2; c.strokeRect(px + 1, py + 1, cell - 2, cell - 2); }
     // nose arrow and labels
@@ -1395,7 +1441,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1129.1903';
+const DRIFT_BUILD = '1129.1917';
 
 const FEEDBACK = (() => {
   const errors = [];
