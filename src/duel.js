@@ -102,7 +102,7 @@ const REV_FRAC = 0.5;   // reverse thrust, as a share of thruster strength
 const M_PER_TILE = 4;
 const AB_KEY = 'drift.autobrake';
 let autoBrake = 0;    // 0..1, set by the HUD slider
-let speedLimit = 0;   // m/s, 0 = off (Taylor: adjustable speed limiter). Boost ignores it.
+let speedLimit = 0;   // m/s, 0 = max (no limit) (Taylor: adjustable speed limiter). Boost ignores it.
 const LIM_KEY = 'drift.speedlimit';
 // one-thumb stick: 'screen' = point where to go on screen; 'car' = left/right turns, up/down is throttle
 let STICK_MODE = 'screen', ASSIST = true;   // assist (grip): thrusters kill sideways slide so you go where the nose points
@@ -1863,10 +1863,12 @@ function initDuelInput() {
   let abSaved = 0; try { abSaved = +(localStorage.getItem(AB_KEY) || 0) || 0; } catch (_) {}
   setAB(abSaved);
   const lm = dEl('d-lim');
-  const setLim = v => { speedLimit = v; lm.value = v; dEl('d-limv').textContent = v ? v + ' m/s' : 'Off'; try { localStorage.setItem(LIM_KEY, v); } catch (_) {} };
-  lm.addEventListener('input', () => setLim(+lm.value));
+  // Taylor: snap to 10, 25, 50, 100, 150 m/s or Max (no limit)
+  const LIM_STEPS = [10, 25, 50, 100, 150, 0];
+  const setLim = v => { speedLimit = v; lm.value = LIM_STEPS.indexOf(v); dEl('d-limv').textContent = v ? v + ' m/s' : 'Max'; try { localStorage.setItem(LIM_KEY, v); } catch (_) {} };
+  lm.addEventListener('input', () => setLim(LIM_STEPS[+lm.value]));
   let limSaved = 0; try { limSaved = +(localStorage.getItem(LIM_KEY) || 0) || 0; } catch (_) {}
-  setLim(limSaved);
+  setLim(LIM_STEPS.includes(limSaved) ? limSaved : 0);
   document.addEventListener('keydown', e => {
     if (dEl('duel').hidden || !D || !D.input) return;
     if (KEYS[e.code]) { held.add(KEYS[e.code]); applyKeys(); e.preventDefault(); }

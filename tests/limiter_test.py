@@ -20,8 +20,11 @@ with sync_playwright() as p:
     check('off = no cap', r['off']['end'] > 150, json.dumps(r['off']))
     check('boost ignores the limit', r['boost']['end'] > 150, json.dumps(r['boost']))
     check('already over: slows to the limit', r['over']['end'] <= 106, json.dumps(r['over']))
-    pg.evaluate("document.getElementById('d-lim').value=200; document.getElementById('d-lim').dispatchEvent(new Event('input'))")
-    check('slider sets it', pg.evaluate("speedLimit") == 200 and pg.evaluate("document.getElementById('d-limv').textContent") == '200 m/s')
+    got = []
+    for i in range(6):
+        pg.evaluate("document.getElementById('d-lim').value=%d; document.getElementById('d-lim').dispatchEvent(new Event('input'))" % i)
+        got.append([pg.evaluate("speedLimit"), pg.evaluate("document.getElementById('d-limv').textContent")])
+    check('slider snaps to 10 25 50 100 150 Max', [g[0] for g in got] == [10, 25, 50, 100, 150, 0] and got[5][1] == 'Max' and got[0][1] == '10 m/s', json.dumps(got))
     check('no page errors', not errs, str(errs))
     b.close()
 print('PASS' if ok else 'FAIL')

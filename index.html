@@ -580,7 +580,7 @@ textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px sol
         <div class="spd"><b id="d-spd">0</b><small>m/s</small></div>
       </div>
       <label class="abrake">Auto-brake <input type="range" id="d-ab" min="0" max="100" step="5" value="0" aria-label="Auto-brake strength"><span id="d-abv">Off</span></label>
-      <label class="abrake">Speed limit <input type="range" id="d-lim" min="0" max="600" step="20" value="0" aria-label="Speed limit"><span id="d-limv">Off</span></label>
+      <label class="abrake">Speed limit <input type="range" id="d-lim" min="0" max="5" step="1" value="5" aria-label="Speed limit"><span id="d-limv">Max</span></label>
       <div class="stickbox">
         <div class="flyrow">
           <button class="btn small" id="d-stickmode" type="button" aria-label="Stick style">Stick: screen</button>
@@ -1484,7 +1484,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1130.0618';
+const DRIFT_BUILD = '1130.0621';
 
 const FEEDBACK = (() => {
   const errors = [];
@@ -1956,7 +1956,7 @@ const REV_FRAC = 0.5;   // reverse thrust, as a share of thruster strength
 const M_PER_TILE = 4;
 const AB_KEY = 'drift.autobrake';
 let autoBrake = 0;    // 0..1, set by the HUD slider
-let speedLimit = 0;   // m/s, 0 = off (Taylor: adjustable speed limiter). Boost ignores it.
+let speedLimit = 0;   // m/s, 0 = max (no limit) (Taylor: adjustable speed limiter). Boost ignores it.
 const LIM_KEY = 'drift.speedlimit';
 // one-thumb stick: 'screen' = point where to go on screen; 'car' = left/right turns, up/down is throttle
 let STICK_MODE = 'screen', ASSIST = true;   // assist (grip): thrusters kill sideways slide so you go where the nose points
@@ -3717,10 +3717,12 @@ function initDuelInput() {
   let abSaved = 0; try { abSaved = +(localStorage.getItem(AB_KEY) || 0) || 0; } catch (_) {}
   setAB(abSaved);
   const lm = dEl('d-lim');
-  const setLim = v => { speedLimit = v; lm.value = v; dEl('d-limv').textContent = v ? v + ' m/s' : 'Off'; try { localStorage.setItem(LIM_KEY, v); } catch (_) {} };
-  lm.addEventListener('input', () => setLim(+lm.value));
+  // Taylor: snap to 10, 25, 50, 100, 150 m/s or Max (no limit)
+  const LIM_STEPS = [10, 25, 50, 100, 150, 0];
+  const setLim = v => { speedLimit = v; lm.value = LIM_STEPS.indexOf(v); dEl('d-limv').textContent = v ? v + ' m/s' : 'Max'; try { localStorage.setItem(LIM_KEY, v); } catch (_) {} };
+  lm.addEventListener('input', () => setLim(LIM_STEPS[+lm.value]));
   let limSaved = 0; try { limSaved = +(localStorage.getItem(LIM_KEY) || 0) || 0; } catch (_) {}
-  setLim(limSaved);
+  setLim(LIM_STEPS.includes(limSaved) ? limSaved : 0);
   document.addEventListener('keydown', e => {
     if (dEl('duel').hidden || !D || !D.input) return;
     if (KEYS[e.code]) { held.add(KEYS[e.code]); applyKeys(); e.preventDefault(); }
