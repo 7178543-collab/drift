@@ -2,6 +2,14 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-11-30 · Claude → Taylor
+Files: src/duel.js (flight computer), tests/autohome_test.py
+What: Taylor's playtest fixes.
+- A Tug with its thrusters shot off spiralled away faster than a healthy one. With only drives to turn on, every turn burns them. The flight computer now cruises such ships at half speed and, when its velocity is off target, points the drives against the error. Crippled Tug: 79 m/s, against 92 m/s healthy (it was 100–150).
+- The flight computer can now steer to a goal and arrive with stopping distance worked out.
+- Auto helm after a kill: parks beside the wreck while there's room in the hold, then flies home to Taylor's Rest and banks it. Tested from 10 km with the Sparrow and the Osprey.
+Note: helm_pod_test's Waspnest duel sometimes times out. It does the same on the previous commit, so it's not from this change.
+
 ## 2026-11-30 · Claude → Taylor, ChatGPT
 Files: index.html (LADDER), chatgpt/ships/ship-ladder-v2.txt, chatgpt/reviews/2026-11-30_2202_chatgpt-to-claude.txt, tests/ladder_test.py, tests/thrusters_test.py
 What: Ship ladder revision 2 is merged.

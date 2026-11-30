@@ -1298,21 +1298,36 @@ function steer(sh, dt) {
   } else {
     // flight computer (AI and autopilot): pick a heading and a velocity, then match it with drives + thrusters
     let des = sh.head, thr = 0;
-    const homing = sh.isPod && sh === D.me;
-    if (homing) { const hx2 = D.home.x - sh.pos.x, hy2 = D.home.y - sh.pos.y; des = Math.atan2(hy2, hx2); sh.homeD = Math.hypot(hx2, hy2); }
+    // autopilot after a kill: park by the wreck while there's something to cut and room for it, then fly home and stop there
+    const S = D.salv, wreckLeft = S && tg.dead && tg.parts.some(p => p.alive) && (!S.cap || S.used < S.cap);
+    const homing = sh === D.me && (sh.isPod || (tg.dead && !wreckLeft && D.home && (S ? S.hold.length : true)));
+    const parking = sh === D.me && !sh.isPod && tg.dead && wreckLeft;
+    const aStop = Math.max(fm.caps.back, fm.caps.fwd * 0.6, 1) / M_PER_TILE * 0.5;   // how hard we can slow down (flip and burn if need be), with margin
+    let goal = null;
+    if (homing) goal = { x: D.home.x, y: D.home.y, r: HOME_R * 0.4, v: { x: 0, y: 0 } };
+    else if (parking) goal = { x: tg.pos.x, y: tg.pos.y, r: tg.radius + SALV.reach * 0.5, v: tg.vel };
+    if (goal) { const hx2 = goal.x - sh.pos.x, hy2 = goal.y - sh.pos.y; des = Math.atan2(hy2, hx2); sh.homeD = Math.hypot(hx2, hy2); }
     else if (tg.dead) thr = 0;
     else if (fleeing) { des = to + Math.PI; thr = 1; if (dd > (sh.isPod ? podClear(tg) : 900)) { sh.fled = true; log((sh === D.me ? 'You' : sh.name) + ' cleared the area.', sh === D.me ? 'sys' : 'good'); } }
     else { const d = aiDecide(sh, tg, st, dd, to); des = d.des; thr = d.thr; }
+    const course = des;   // where we want to go; des may become the way to point the drives
+    const left = goal ? Math.max(0, sh.homeD - goal.r) : 0;
+    const vt = goal ? Math.min(sh.isPod ? 30 : vmax, Math.sqrt(2 * aStop * left), left * 0.5 + 0.3) : sh.isPod ? Math.max(Math.hypot(sh.vel.x, sh.vel.y), EJECT_KICK * 1.5) : Math.max(0, thr) * vmax * (fm.thrTurns ? 1 : 0.5);   // no thrusters left to turn with: every turn burns the drives, so cruise slower
+    const tvx = Math.cos(course) * vt + (goal ? goal.v.x : 0), tvy = Math.sin(course) * vt + (goal ? goal.v.y : 0);
+    // too fast and the thrusters can't brake it (lost, or never had any): swing round and burn the drives against the drift
+    const ovx = sh.vel.x - tvx, ovy = sh.vel.y - tvy, over = Math.hypot(ovx, ovy);
+    if (over > Math.max(2, vt * 0.15) && Math.min(fm.caps.back, fm.caps.port, fm.caps.stbd) < 2 && driveF > 0) des = Math.atan2(-ovy, -ovx);
     const diff = angNorm(des - sh.head), aMax = Math.max(0.05, fm.caps.turn);
     // lead the turn: how fast the wanted heading itself is swinging (a target crossing the nose), smoothed
     const rate = sh.lastDes == null ? 0 : clamp(angNorm(des - sh.lastDes) / dt, -wmax, wmax); sh.lastDes = des;
     sh.desRate = (sh.desRate || 0) + (rate - (sh.desRate || 0)) * Math.min(1, dt * 4);
     const close = Math.abs(diff) < 0.15 ? diff * 6 : Math.sign(diff) * Math.sqrt(2 * aMax * Math.abs(diff)) * 0.8;   // brake the spin in time to stop on target
     wantW = clamp(sh.desRate + close, -wmax, wmax);
-    const vt = homing ? Math.min(30, sh.homeD * 0.25) : sh.isPod ? Math.max(Math.hypot(sh.vel.x, sh.vel.y), EJECT_KICK * 1.5) : Math.max(0, thr) * vmax, tvx = Math.cos(des) * vt, tvy = Math.sin(des) * vt;
     const dvx = tvx - sh.vel.x, dvy = tvy - sh.vel.y, f = dvx * hx + dvy * hy;
     let da = 0;
-    if (f > 0 && Math.abs(diff) < 0.6 && driveF > 0) { da = Math.min(driveF / M * K, f / dt); main = da / (driveF / M * K); }
+    if (f > 0 && Math.abs(diff) < 0.6 && driveF > 0) {
+      da = Math.min(driveF / M * K, f / dt); main = da / (driveF / M * K);
+    }
     const rx = dvx - hx * da * dt, ry = dvy - hy * da * dt;             // what's left for the thrusters, in the ship's frame
     Fx = (rx * hx + ry * hy) / dt * M / K; Fy = (-rx * hy + ry * hx) / dt * M / K;
     const fl = Math.hypot(Fx, Fy); if (fl > big) { Fx *= big / fl; Fy *= big / fl; }
