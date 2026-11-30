@@ -539,7 +539,7 @@ textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px sol
     <button class="btn grp" id="d-g3" type="button" aria-pressed="false">G3</button>
     <button class="btn" id="d-open-orders" type="button">Orders</button>
     <button class="btn danger" id="d-retreat" type="button" aria-pressed="false">Retreat</button>
-    <span class="keyhint">W forward · A D turn · S brake, then reverse · Q E slide · Shift boost · 1 2 3 tap: fire at your lock; hold and move the mouse: aim, release to pin the aim (tap again to clear) · click the enemy or T to lock (auto guns fire) · Space fires the rail down your nose · click a spot to drop a bomb · right-drag pan · scroll zoom</span>
+    <span class="keyhint">W forward · A D turn · S brake, then reverse · Q E slide · Shift boost · 1 2 3 hold and move the mouse: fire there every reload; tap: auto-fire on or off · click the enemy or T to lock (auto groups fire) · Space fires the rail down your nose · click a spot to drop a bomb · right-drag pan · scroll zoom</span>
   </div>
 
   <div class="flypad" id="d-flypad">
@@ -1441,7 +1441,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1129.1917';
+const DRIFT_BUILD = '1129.1944';
 
 const FEEDBACK = (() => {
   const errors = [];
@@ -2132,7 +2132,7 @@ function startDuel(oppKey) {
   me.orders.range = 'long'; me.orders.helm = 'pilot';
   if (keepOrders) me.orders = Object.assign({}, keepOrders);
   D = { me, them, ships: [me, them], wrecks: [], ejectT: -1, home: { x: -700, y: (Math.random() - 0.5) * 300 }, oppKey, T: 0, clock: 0, acc: 0, speed: 1, shots: [], parts: [], log: [], frames: [],
-    lost: [[], []], pendingShots: [], proj: [], volley: [], mouse: null, input: { turn: 0, thrust: 0, strafe: 0, boost: false }, over: null, replay: null, cam: { x: 250, y: 0, ppt: 2, mode: 'both' }, xray: false, pending: [] };
+    lost: [[], []], pendingShots: [], proj: [], volley: [], mouse: null, input: { turn: 0, thrust: 0, strafe: 0, boost: false }, over: null, replay: null, cam: { x: 250, y: 0, ppt: 2, mode: 'both' }, xray: false, pending: [], auto: { 1: true, 2: true, 3: true } };
   me.locking = false; me.lock = 0; them.lock = 0;
   const roster = loadCrew(), hired = hireForSeats(me, roster), seated = seatCrew(me, roster);
   me.crew = seated.crew; me.crewAll = seated.all; me.crewExtra = seated.extra; them.crew = aiCrew(them); them.crewAll = []; them.crewExtra = {};
@@ -2283,6 +2283,7 @@ function fireAll(sh, tg, shotsRec) {
     const W = WEAPON[wt];
     for (const p of sh.parts) {
       if (!p.alive || p.t !== wt) continue;
+      if (pilot && (!D.auto[p.g] || (D.aim && D.aim.g === p.g))) continue;   // your group: auto switched off, or you're aiming it by hand
       if (dd > W.range) continue;
       if (W.kind === 'turret' && Math.abs(rel) > 2.4) continue;
       if (W.every && (p.cd || 0) > 0) continue;
@@ -2315,7 +2316,7 @@ function updateLock(sh, dt) {
   const tg = other(sh), want = sh === D.me && sh.orders.helm === 'pilot' ? sh.locking : true;
   const ok = want && !tg.dead && !tg.fled && dist(sh, tg) <= (sh.st.lockR || 0), prev = sh.lock || 0;
   sh.lock = ok ? Math.min(1, prev + dt / lockTime(sh, tg)) : Math.max(0, prev - dt * 0.8);
-  if (sh === D.me && prev < 1 && sh.lock >= 1) log('Target locked. Guns and missiles fire on their own.', 'good');
+  if (sh === D.me && prev < 1 && sh.lock >= 1) log('Target locked. Groups set to auto fire on their own.', 'good');
   if (sh === D.me && prev >= 1 && sh.lock < 1) log('Lock lost: they are past your ' + Math.round(sh.st.lockR) + '-tile lock range. Hold a group and drag to aim.', 'sys');
 }
 
@@ -2548,35 +2549,26 @@ function fireAimed(g, aim) {
   if (poor) log('Power ran short: ' + poor + ' gun' + (poor > 1 ? 's' : '') + ' in group ' + g + ' didn’t fire.', 'bad');
   renderOrders();
 }
-// Pinned aim: a group keeps firing at its circle every time it reloads. On the enemy it follows them, leading the shot.
-function stickyAim(g) {
-  const st = D.sticky && D.sticky[g]; if (!st) return null;
-  if (!st.follow) return st.pt;
-  const tg = D.them; if (tg.dead || tg.fled) return null;
-  const t = dist(D.me, tg) / SHOT_SPEED.turret;
-  return { x: tg.pos.x + tg.vel.x * t, y: tg.pos.y + tg.vel.y * t };
+// Held aim: while you hold a group and steer its circle, it fires there every time it reloads. No lead: that's on you.
+function heldAim() {
+  const a = D.aim; if (!a || ![1, 2, 3].includes(a.g)) return null;
+  if (a.moved < 8 && performance.now() - a.t0 < 250) return null;   // could still be a tap
+  return { g: a.g, pt: screenToWorld(a.x, a.y) };
 }
-function stepSticky() {
-  if (!D.sticky || D.over || D.replay) return;
+function stepHeld() {
+  if (D.over || D.replay) return;
   const sh = D.me; if (sh.dead || sh.fled || sh.orders.helm !== 'pilot') return;
-  for (const g of [1, 2, 3]) {
-    const pt = stickyAim(g); if (!pt) continue;
-    const guns = sh.parts.filter(p => p.alive && p.g === g && WEAPON_ORDER.includes(p.t));
-    if (!guns.length) { delete D.sticky[g]; continue; }
-    if (D.clock < sh.actT || !guns.some(p => !(p.cd > 0) && sh.battery >= volleyCost(p.t))) continue;
-    fireAimed(g, pt);
-  }
+  const h = heldAim(); if (!h) return;
+  const guns = sh.parts.filter(p => p.alive && p.g === h.g && WEAPON_ORDER.includes(p.t));
+  if (!guns.length || D.clock < sh.actT || !guns.some(p => !(p.cd > 0) && sh.battery >= volleyCost(p.t))) return;
+  fireAimed(h.g, h.pt);
 }
-function pinAim(g, a) {   // release of a drag: pin the circle (on the enemy = follow them) and fire now
-  const w = screenToWorld(a.x, a.y), tg = D.them, onThem = !tg.dead && Math.hypot(w.x - tg.pos.x, w.y - tg.pos.y) < tg.radius + 8;
-  D.sticky = D.sticky || {};
-  D.sticky[g] = onThem ? { follow: true } : { pt: w };
-  log('G' + g + ' pinned ' + (onThem ? 'on ' + tg.name + '. It fires every reload' : 'to that spot. It fires there every reload') + '. Tap G' + g + ' to clear.', 'sys');
-  fireGroup(g, stickyAim(g));
-}
+// Tap a group: switch its auto-fire on or off. Auto groups fire on their own while you hold a lock.
 function tapGroup(g) {
-  if (D.sticky && D.sticky[g]) { delete D.sticky[g]; log('G' + g + ' aim cleared.', 'sys'); renderOrders(); return; }
-  fireGroup(g);
+  if (D.me.orders.helm !== 'pilot') { setAuto(g); return; }
+  D.auto[g] = !D.auto[g];
+  log('G' + g + ' auto ' + (D.auto[g] ? 'on: it fires on its own while you hold a lock.' : 'off: it only fires while you hold it and aim.'), 'sys');
+  renderOrders();
 }
 function stepVolley() {
   if (!D.volley || !D.volley.length) return;
@@ -2760,8 +2752,8 @@ function steer(sh, dt) {
       const diff = angNorm(I.dir.a - sh.head), aMax = Math.max(0.05, fm.caps.turn);
       wantW = clamp(Math.abs(diff) < 0.15 ? diff * 6 : Math.sign(diff) * Math.sqrt(2 * aMax * Math.abs(diff)) * 0.8, -wmax, wmax);
       const ux = Math.cos(I.dir.a), uy = Math.sin(I.dir.a), along = v > 0.5 ? (sh.vel.x * ux + sh.vel.y * uy) / v : 1;
-      if (along < -0.3 && v > 0.5) { const k = Math.min(big, stopF) / v; Fx = -vl.x * k; Fy = -vl.y * k; braking = true; }   // stick against your motion: brake first
-      else if (Math.cos(diff) > 0.75) { main = I.dir.m; Fx = big * I.dir.m; }
+      if (Math.cos(diff) > 0.75) { main = I.dir.m; Fx = big * I.dir.m; }   // nose on the stick: drives burn (that also brakes a reverse), grip eats the slide
+      else if (along < -0.3 && v > 0.5) { const k = Math.min(big, stopF) / v; Fx = -vl.x * k; Fy = -vl.y * k; braking = true; }   // still swinging round: thrusters brake
     }
     if (I.thrust > 0) { main = I.thrust; Fx = big * I.thrust; }          // forward: drives (thrusters only steer while drives burn)
     if (I.thrust < 0) {                                                  // back: brake to a stop, then reverse
@@ -2796,6 +2788,7 @@ function steer(sh, dt) {
     const fl = Math.hypot(Fx, Fy); if (fl > big) { Fx *= big / fl; Fy *= big / fl; }
   }
   if (!st.thrust) main = 0;
+  sh.thrMain = main;
   // one solver for drives and thrusters: drives are forward-only actuators at their own spot, throttled one by one.
   // Off-centre drives help turn (tank steering) while you're burning; a lost drive is met by easing off the other side.
   const dScale = st.thrust ? driveF / (st.thrust * FLIGHT.DRIVE_MUL) : 0;        // engineer skill and boost on top of the solver's drive force
@@ -2960,13 +2953,6 @@ function draw() {
     c.beginPath(); c.moveTo(ax - 26, ay); c.lineTo(ax - 10, ay); c.moveTo(ax + 10, ay); c.lineTo(ax + 26, ay); c.moveTo(ax, ay - 26); c.lineTo(ax, ay - 10); c.moveTo(ax, ay + 10); c.lineTo(ax, ay + 26); c.stroke();
     c.setLineDash([3, 6]); c.lineWidth = 1; c.beginPath(); c.moveTo(mx, my); c.lineTo(ax, ay); c.stroke(); c.setLineDash([]);
     c.fillStyle = col; c.font = '12px system-ui'; c.fillText('G' + D.aim.g + (inR ? '' : ' out of range'), ax + 22, ay - 20); c.globalAlpha = 1;
-  }
-  if (D.sticky && !D.over && !D.replay) for (const g of [1, 2, 3]) {   // pinned aims
-    const pt = stickyAim(g); if (!pt) continue;
-    const [px, py] = S(pt.x, pt.y);
-    c.strokeStyle = '#ffb547'; c.lineWidth = 1.5; c.setLineDash([3, 3]);
-    c.beginPath(); c.arc(px, py, 12 + g * 3, 0, Math.PI * 2); c.stroke(); c.setLineDash([]);
-    c.fillStyle = '#ffb547'; c.font = '11px system-ui'; c.fillText('G' + g, px + 14 + g * 3, py + 4 + (g - 2) * 12);
   }
   groupFill();
   // rail sight: nose line plus the ~2° gimbal cone; turns bright when the target sits inside it
@@ -3187,7 +3173,7 @@ function loop(ts) {
     const dt = real * D.speed;
     D.clock += dt;
     if (dt > 0) {
-      D.ships.forEach(sh => steer(sh, dt)); D.wrecks.forEach(sh => steer(sh, dt)); separate(); stepProj(dt); stepVolley(); stepSticky();
+      D.ships.forEach(sh => steer(sh, dt)); D.wrecks.forEach(sh => steer(sh, dt)); separate(); stepProj(dt); stepVolley(); stepHeld();
       D.acc += dt;
       while (D.acc >= TICK && !D.over) { D.acc -= TICK; combatTick(); renderHud(); renderOrders(); }
       if (D.over) D.acc = 0;
@@ -3268,9 +3254,9 @@ function renderOrders() {
     const n = D.me.parts.filter(p => p.alive && p.g === g && WEAPON[p.t]).length, b = dEl('d-g' + g);
     b.hidden = !D.me.parts.some(p => p.g === g && WEAPON[p.t]);
     const gs = D.me.parts.filter(p => p.alive && p.g === g && WEAPON_ORDER.includes(p.t)), cd = gs.length ? Math.min(...gs.map(p => p.cd || 0)) : 0;
-    const auto = o.helm !== 'pilot' || D.me.lock >= 1;   // locked on, your groups fire on their own
-    b.textContent = b.dataset.flash || ('G' + g + ' ×' + n + (auto ? ' auto' : cd > 0 ? ' ' + cd : ''));
-    b.classList.toggle('ready', !cd && n > 0); b.classList.toggle('auto', auto); b.setAttribute('aria-pressed', auto);
+    const on = o.helm !== 'pilot' || D.auto[g], auto = on && (o.helm !== 'pilot' || D.me.lock >= 1);   // auto group + lock: it fires on its own
+    b.textContent = b.dataset.flash || ('G' + g + ' ×' + n + (on ? ' auto' : '') + (cd > 0 ? ' ' + cd : ''));
+    b.classList.toggle('ready', !cd && n > 0); b.classList.toggle('auto', auto); b.setAttribute('aria-pressed', on);
   }
   dEl('d-xray').setAttribute('aria-pressed', D.xray);
   dEl('d-follow').textContent = { both: 'Follow: both', me: 'Follow: you', free: 'Follow: off' }[D.cam.mode];
@@ -3374,7 +3360,7 @@ function initDuelInput() {
   dEl('d-xray').addEventListener('click', () => { D.xray = !D.xray; renderOrders(); });
   dEl('d-helm').addEventListener('click', () => { const o = D.me.orders; o.helm = o.helm === 'pilot' ? 'auto' : 'pilot'; renderOrders(); renderHud(); });
   if (matchMedia('(pointer: coarse)').matches) [1, 2, 3].forEach(g => dEl('d-grprow').appendChild(dEl('d-g' + g))); // phone: groups sit by the thumb
-  // Group buttons, Farside style: tap = fire at your lock; hold and drag = a circle you steer onto the spot, release fires there.
+  // Group buttons: tap = auto-fire on/off; hold and drag = a circle you steer, it fires there every reload until you let go.
   [1, 2, 3].forEach(g => {
     const b = dEl('d-g' + g);
     b.addEventListener('pointerdown', e => {
@@ -3395,7 +3381,7 @@ function initDuelInput() {
       D.aim = null;
       if (cancel) return;
       const tap = a.moved < 8 && performance.now() - a.t0 < 250;
-      if (tap) tapGroup(g); else pinAim(g, a);
+      if (tap) tapGroup(g);
     };
     b.addEventListener('pointerup', e => end(e, false));
     b.addEventListener('pointercancel', e => end(e, true));
@@ -3486,7 +3472,7 @@ function initDuelInput() {
     if (!D || !D.input) return;
     if (KEYS[e.code]) { held.delete(KEYS[e.code]); applyKeys(); }
     else if (e.key === 'Shift') D.input.boost = false;
-    else if (D.aim && D.aim.key === e.code) { const a = D.aim; D.aim = null; if (a.moved < 8 && performance.now() - a.t0 < 300) tapGroup(a.g); else pinAim(a.g, a); }
+    else if (D.aim && D.aim.key === e.code) { const a = D.aim; D.aim = null; if (a.moved < 8 && performance.now() - a.t0 < 250) tapGroup(a.g); }
   });
   dEl('d-retreat').addEventListener('click', () => { D.me.retreat = !D.me.retreat; dEl('d-retreat').setAttribute('aria-pressed', D.me.retreat); log(D.me.retreat ? 'Breaking off. Get 3.6 km clear to escape.' : 'Retreat cancelled.', 'sys'); });
   dEl('d-open-orders').addEventListener('click', () => { dEl('d-orders').hidden = !dEl('d-orders').hidden; });

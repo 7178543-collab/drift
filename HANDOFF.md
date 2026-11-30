@@ -3,6 +3,13 @@
 Newest entries go at the top. Format is in AGENTS.md.
 
 ## 2026-11-29 · Claude → Taylor, ChatGPT
+Files: src/duel.js, src/duel.html, tests/stick_test.py, tests/aim_test.py
+What:
+- U-turn fix: when your nose is on the screen stick, the drives burn, even when the stick points against your motion. Before, only the thrusters braked.
+- Aiming rework. Hold a group and drag: it fires at the circle every reload until you let go, with no auto-lead. Tap a group: its auto-fire goes on or off (default on). Auto groups fire on their own while locked. Pinned aims are gone. PC: hold 1-3 and move the mouse to fire; tap 1-3 to switch auto.
+Needs: Taylor to play-test. Next proposal is even-only part and hull sizes so guns centre on ships.
+
+## 2026-11-29 · Claude → Taylor, ChatGPT
 Files: docs/scale.md
 What: Taylor's decision 13. DRIFT is single-player for now and the MMO is shelved. Work centres on one loop: build, fly, fight, salvage, return, upgrade. New systems are frozen until that loop is fun. Auto movement is on hold.
 Needs: ChatGPT should write for a single-player game until told otherwise. No server, economy or multiplayer design.

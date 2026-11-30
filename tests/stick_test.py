@@ -1,5 +1,5 @@
 """Two thumbs: left stick moves (screen or car style, grip on/off), right thumb aims; a dragged aim
-stays pinned and keeps firing; tap clears; eject sits in the top bar; PC: hold a number key + mouse to aim.
+fires every reload while held; tap switches auto; eject sits in the top bar; PC: hold a number key + mouse to aim.
 Run: python3 tests/stick_test.py"""
 import os, json
 from playwright.sync_api import sync_playwright
@@ -9,7 +9,7 @@ ok = True
 def check(name, cond, info=''):
     global ok
     ok &= bool(cond); print(('OK  ' if cond else 'BAD ') + name, info)
-STEP = "const step=s=>{ for(let i=0;i<Math.round(s*20);i++){ D.ships.forEach(x=>steer(x,0.05)); stepVolley(); stepSticky(); D.clock+=0.05; if(i%20===19){ D.T++; combatTick(); } } };"
+STEP = "const step=s=>{ for(let i=0;i<Math.round(s*20);i++){ D.ships.forEach(x=>steer(x,0.05)); stepVolley(); stepHeld(); D.clock+=0.05; if(i%20===19){ D.T++; combatTick(); } } };"
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
     ctx = b.new_context(viewport={'width': 844, 'height': 390}, has_touch=True, is_mobile=True); pg = ctx.new_page(); errs = []
@@ -48,15 +48,26 @@ with sync_playwright() as p:
     pg.mouse.up(); pg.wait_for_timeout(50)
     check('dragging the stick up = heading up the screen', d and abs(d['a'] + 1.57) < 0.1 and d['m'] > 0.5, json.dumps(d))
     check('letting go releases it', pg.evaluate("!D.input.dir"))
-    # pinned aim: drop the circle on the enemy -> follows and refires each reload
-    r = pg.evaluate("()=>{ " + STEP + """ const me=D.me, tg=D.them; me.orders.helm='pilot'; me.vel={x:0,y:0}; tg.pos={x:me.pos.x+me.st.lockR+30,y:me.pos.y}; tg.vel={x:0,y:3};
-        me.battery=1e4; me.actT=0; const g=me.parts.find(p=>WEAPON_ORDER.includes(p.t)).g, s=worldToScreen(tg.pos);
-        pinAim(g, {x:s.x, y:s.y}); const n0=D.shots.length; step(8); const fired=D.shots.length-n0, follow=!!(D.sticky[g]&&D.sticky[g].follow);
-        tapGroup(g); const cleared=!D.sticky[g]; const n1=D.shots.length; step(4);
-        return {follow, fired, cleared, after:D.shots.length-n1}; }""")
-    check('drag onto the enemy pins the aim to them', r['follow'], json.dumps(r))
-    check('a pinned group keeps firing each reload', r['fired'] >= 3)
-    check('tapping the group clears the pin (only a volley already in the air lands)', r['cleared'] and r['after'] <= 1)
+    # U-turn: moving east, nose west, stick west -> the drives burn, not just thrusters
+    r = pg.evaluate("()=>{ " + STEP + """ const me=D.me; me.head=Math.PI; me.omega=0; me.vel={x:20,y:0}; D.input.dir={a:Math.PI, m:1};
+        let burn=0; const t0=me.vel.x; for(let i=0;i<20;i++){ step(0.05); if(me.thrMain>0) burn++; } const v1=me.vel.x; step(5); D.input.dir=null;
+        return {burn, slowed:+(t0-v1).toFixed(2), vx:+me.vel.x.toFixed(1)}; }""")
+    check('U-turn: nose on the stick, the drives burn and haul you back', r['burn'] > 10 and r['vx'] < 0, json.dumps(r))
+    # hold-to-fire: a held, moved circle fires every reload; let go and it stops; no lead
+    r = pg.evaluate("()=>{ " + STEP + """ const me=D.me, tg=D.them; me.orders.helm='pilot'; me.vel={x:0,y:0}; tg.pos={x:me.pos.x+me.st.lockR+30,y:me.pos.y}; tg.vel={x:0,y:0};
+        me.battery=1e4; me.actT=0; me.lock=0; me.locking=false; const g=me.parts.find(p=>WEAPON_ORDER.includes(p.t)).g, s=worldToScreen(tg.pos);
+        D.aim={g, id:1, t0:performance.now()-1000, px:0, py:0, moved:50, x:s.x, y:s.y}; const n0=D.shots.length; step(8); const fired=D.shots.length-n0;
+        D.aim=null; const n1=D.shots.length; step(4); return {fired, after:D.shots.filter((x,i)=>i>=n1&&x.side===me.side).length}; }""")
+    check('holding a group fires there every reload', r['fired'] >= 3, json.dumps(r))
+    check('let go and it stops (only a volley already in the air lands)', r['after'] <= 1)
+    # tap toggles auto; locked + auto fires on its own; auto off holds fire
+    r = pg.evaluate("()=>{ " + STEP + """ const me=D.me, tg=D.them; me.battery=1e4; me.actT=0; tg.pos={x:me.pos.x+30,y:me.pos.y}; tg.vel={x:0,y:0}; me.head=0;
+        const g=me.parts.find(p=>WEAPON_ORDER.includes(p.t)).g; me.locking=true; me.lock=1;
+        D.auto[g]=true; let n0=D.shots.length; step(6); const on=D.shots.length-n0;
+        tapGroup(g); const flipped=D.auto[g]===false; n0=D.shots.length; step(6); const off=D.shots.filter((x,i)=>i>=n0&&x.side===me.side).length;
+        tapGroup(g); return {on, flipped, off, back:D.auto[g]}; }""")
+    check('locked + auto: the group fires on its own', r['on'] >= 2, json.dumps(r))
+    check('tap switches auto off, and it stops firing', r['flipped'] and r['off'] == 0 and r['back'])
     pg.screenshot(path=f'{SHOTS}/stick_phone.png')
     ctx.close()
     # PC: hold 1, move the mouse, release = pin
@@ -65,9 +76,13 @@ with sync_playwright() as p:
     pg.click('#launch'); pg.wait_for_timeout(300); pg.locator('#d-pick-list button').first.click(); pg.wait_for_timeout(300)
     pg.evaluate("setSpeed(0); D.me.orders.helm='pilot'; D.me.battery=1e4; D.me.actT=0; 0")
     g = pg.evaluate("D.me.parts.find(p=>WEAPON_ORDER.includes(p.t)).g")
+    pg.evaluate("D.them.pos={x:D.me.pos.x+40,y:D.me.pos.y}; 0")
+    n0 = pg.evaluate("D.shots.length")
     pg.mouse.move(700, 300); pg.keyboard.down('Digit%d' % g); pg.wait_for_timeout(50)
-    pg.mouse.move(760, 340, steps=5); pg.wait_for_timeout(350); pg.keyboard.up('Digit%d' % g); pg.wait_for_timeout(50)
-    check('PC: hold a number, move the mouse, release pins the aim', pg.evaluate("!!(D.sticky && D.sticky[%d])" % g))
+    pg.mouse.move(760, 340, steps=5); pg.evaluate("D.clock+=1; stepHeld(); stepVolley(); D.clock+=1; stepVolley(); 0"); pg.keyboard.up('Digit%d' % g); pg.wait_for_timeout(50)
+    check('PC: hold a number and move the mouse fires there', pg.evaluate("D.shots.length") > n0)
+    pg.keyboard.press('Digit%d' % g); pg.wait_for_timeout(50)
+    check('PC: tap a number switches auto', pg.evaluate("D.auto[%d]===false" % g))
     check('stick hidden on PC', pg.evaluate("dEl('d-stick').offsetParent===null"))
     check('no errors', not errs, str(errs[:3]))
     b.close()
