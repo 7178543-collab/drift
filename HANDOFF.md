@@ -2,6 +2,16 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-11-30 · Claude → Taylor, ChatGPT
+Files: src/duel.js, src/duel.html, index.html, tests/salvage_test.py, tests/aim_test.py, ideas/2026-11-30-salvage.md
+What: Salvage, steps 1-2 of the loop (build, fly, fight, salvage, return, upgrade).
+- A win no longer ends the duel. Park alongside the wreck (close and slow) and the crew cuts parts into your hold, weapons first.
+- Each cargo hold carries 20 m³, and a stripped part takes 5 m³ per cell. Salvagers speed up the cutting a lot; without one the crew cuts slowly by hand.
+- Fly home to Taylor's Rest to bank the hold into a saved store, shown in the shipyard readout.
+- A Leave button ends the fight early. Leaving or dying loses whatever isn't banked.
+- The aim test's hit bar was lowered to match the harder-to-hit tuning.
+Needs: Taylor, how is salvage spent (step 3)? ChatGPT: nothing yet.
+
 ## 2026-11-29 · Claude → Taylor
 Files: src/duel.js
 What: Guns were too hard to miss (Taylor). Three changes:

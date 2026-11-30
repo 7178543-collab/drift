@@ -331,7 +331,7 @@ function startDuel(oppKey) {
   const roster = loadCrew(), hired = hireForSeats(me, roster), seated = seatCrew(me, roster);
   me.crew = seated.crew; me.crewAll = seated.all; me.crewExtra = seated.extra; them.crew = aiCrew(them); them.crewAll = []; them.crewExtra = {};
   for (const sh of [me, them]) { sh.st = shipStats(sh); sh.battery = sh.st.store; sh.shield = sh.st.shieldMax; }
-  D.crewNews = null;
+  D.crewNews = null; D.salv = null; if (dEl('d-leave')) dEl('d-leave').hidden = true;
   bakeSkin(me); bakeSkin(them);
   if (!STATION.canvas) bakeStation();
   recordFrame([]);
@@ -351,6 +351,45 @@ const other = sh => sh === D.me ? D.them : D.me;
 // ---------- escape pod ----------
 // The helm pod is a ship in a ship: eject it and it flies on its own with whatever mods it carries.
 const EJECT_KICK = 80 / M_PER_TILE, EJECT_BOOST = 200 / M_PER_TILE;   // Taylor: eject with force   // m/s → tiles/s
+// Salvage (Taylor: build, fly, fight, salvage, return, upgrade). After a win the wreck is yours: park alongside and
+// your crew cuts parts loose into the hold. Fly home to Taylor's Rest to bank them. Die or leave first and the hold is lost.
+const SALV = { reach: 12, relV: 6, m3PerCell: 5, handSecPerCell: 6, toolSecPerCell: 1.5, KEY: 'drift.salvage' };
+function salvStore() { try { return JSON.parse(localStorage.getItem(SALV.KEY) || '{}') || {}; } catch (_) { return {}; } }
+function salvBank(list) { const st = salvStore(); list.forEach(t => { st[t] = (st[t] || 0) + 1; }); try { localStorage.setItem(SALV.KEY, JSON.stringify(st)); } catch (_) {} return st; }
+const salvList = list => { const n = {}; list.forEach(t => { n[t] = (n[t] || 0) + 1; }); return Object.entries(n).map(([t, k]) => PARTS[t].n.toLowerCase() + (k > 1 ? ' ×' + k : '')).join(', '); };
+function startSalvage() {
+  const me = D.me, cap = me.parts.filter(p => p.alive && p.t === 'cargo').length * (PARTS.cargo.cargo || 20), tools = me.parts.filter(p => p.alive && p.t === 'salv').length;
+  D.salv = { cap, used: 0, tools, hold: [], cur: null, warned: {} };
+  log(cap ? 'The wreck is yours. Park alongside it (slow, close) to cut parts into your hold, then fly home to Taylor’s Rest to bank them. ' + (tools ? tools + ' salvager' + (tools > 1 ? 's' : '') + ' working.' : 'No salvager: the crew cuts by hand, slowly.')
+          : 'The wreck is yours, but you have no cargo hold to carry anything. Fit cargo holds in the shipyard. Leave when ready.', 'good');
+  dEl('d-leave').hidden = false;
+}
+function salvageTick() {
+  const me = D.me, w = D.them, S = D.salv, home = Math.hypot(me.pos.x - D.home.x, me.pos.y - D.home.y) < HOME_R;
+  if (home && S.hold.length) { salvBank(S.hold); S.banked = S.hold.slice(); endDuel('won', 'Home at Taylor’s Rest. Banked: ' + salvList(S.hold) + '.'); return; }
+  const left = w.parts.filter(p => p.alive);
+  if (!left.length) { if (!S.warned.empty) { S.warned.empty = true; log('Nothing left on the wreck. Fly home to bank your hold.', 'sys'); } return; }
+  const near = dist(me, w) < w.radius + SALV.reach, slow = Math.hypot(me.vel.x - w.vel.x, me.vel.y - w.vel.y) < SALV.relV;
+  if (!near || !slow) { if (S.cur) { log(near ? 'Salvage paused: match the wreck’s speed.' : 'Salvage paused: get alongside the wreck.', 'sys'); S.cur = null; } return; }
+  if (!S.cur) {   // pick the best part that still fits: weapons first, then the heaviest
+    const vol = p => PD(p).w * PD(p).h * SALV.m3PerCell, room = S.cap - S.used;
+    const fits = left.filter(p => vol(p) <= room).sort((a, b) => (!!WEAPON[b.t] - !!WEAPON[a.t]) || (PARTS[b.t].m || 0) - (PARTS[a.t].m || 0));
+    if (!fits.length) { if (!S.warned.full) { S.warned.full = true; log(S.cap ? 'Hold full (' + S.used + ' of ' + S.cap + ' m³). Fly home to bank it.' : 'No cargo hold. Leave when ready.', 'sys'); } return; }
+    const p = fits[0], cells = PD(p).w * PD(p).h;
+    S.cur = { p, prog: 0, need: cells * (S.tools ? SALV.toolSecPerCell / S.tools : SALV.handSecPerCell), vol: vol(p) };
+    log('Cutting loose their ' + PD(p).n.toLowerCase() + ' (' + Math.ceil(S.cur.need) + ' s).', 'me');
+  }
+  S.cur.prog += TICK;
+  if (S.cur.prog >= S.cur.need) {
+    const p = S.cur.p; p.alive = false; p.hp = 0; p.salvaged = true; rebuildGrid(w);
+    S.hold.push(p.t); S.used += S.cur.vol; S.cur = null;
+    log('In the hold: ' + PD(p).n.toLowerCase() + '. Hold ' + S.used + ' of ' + S.cap + ' m³.', 'good');
+  }
+}
+function leaveSalvage() {
+  if (!D || D.over || !D.salv) return;
+  endDuel('won', D.salv.hold.length ? 'You left before reaching Taylor’s Rest. The unbanked hold (' + salvList(D.salv.hold) + ') is lost.' : 'You left the wreck behind.');
+}
 const HOME_R = 25, POD_AIR = 300;   // reach within this many tiles of your home station; the pod's air lasts this many seconds
 const podClear = tg => (D.T - D.ejectT < 8 ? 1e9 : Math.max(200, (tg.st.range || 0) * 1.25));   // clear = 8 s alive and well outside their guns
 const podOf = sh => !sh.isPod && !sh.dead && sh.parts.find(p => p.alive && HELM.isPod(p.t));
@@ -431,8 +470,8 @@ function combatTick() {
       else if (D.T - D.ejectT >= POD_AIR - 30 && !D.airWarn) { D.airWarn = true; log('Pod air: 30 seconds left.', 'bad'); }
     }
     else if (me.dead && them.dead) endDuel('draw', 'Both ships destroyed.');
-    else if (me.dead) endDuel('lost', helmName(me) + ' was destroyed. Everyone in it was lost.');
-    else if (them.dead) endDuel('won', 'Their bridge is gone. ' + them.name + ' is a wreck.');
+    else if (me.dead) endDuel('lost', helmName(me) + ' was destroyed. Everyone in it was lost.' + (D.salv && D.salv.hold.length ? ' The hold went with it.' : ''));
+    else if (them.dead) { if (!D.salv) { log('Their bridge is gone. ' + them.name + ' is a wreck.', 'good'); startSalvage(); } salvageTick(); }
     else if (me.fled) endDuel('fled', 'You broke off and escaped.');
     else if (them.fled) endDuel('won', them.name + ' ran.');
     else if (D.T >= 240) endDuel('draw', 'Time limit reached.');
@@ -1188,7 +1227,7 @@ function settleCrew(kind) {
   saveCrew(roster); D.crewNews = news;
 }
 function endDuel(kind, why) {
-  D.over = { kind, why, T: D.T };
+  D.over = { kind, why, T: D.T }; if (dEl('d-leave')) dEl('d-leave').hidden = true;
   settleCrew(kind);
   log(why, kind === 'won' ? 'good' : kind === 'lost' ? 'bad' : 'sys');
   setTimeout(showResult, 1800);
@@ -1360,7 +1399,7 @@ function drawOverlay(c, S, ppt) {
   const me = D.me, tg = D.them, mono = '600 11px "IBM Plex Mono", monospace';
   if (D.home) {   // your home station: fly the pod here. An arrow on the screen edge points to it when it's off screen.
     const [hx, hy] = S(D.home.x, D.home.y), W = c.canvas.clientWidth || c.canvas.width, H = c.canvas.clientHeight || c.canvas.height, r = Math.max(10, HOME_R * ppt);
-    const podMode = me.isPod && !D.over;
+    const podMode = (me.isPod || !!D.salv) && !D.over;   // the pod, or a hold to bring home: point the way
     c.strokeStyle = podMode ? '#5fd39a' : 'rgba(95,211,154,0.45)'; c.lineWidth = 1.5;
     c.beginPath(); c.arc(hx, hy, r, 0, Math.PI * 2); c.stroke();
     c.strokeRect(hx - 7, hy - 7, 14, 14); c.beginPath(); c.moveTo(hx - 13, hy); c.lineTo(hx + 13, hy); c.moveTo(hx, hy - 13); c.lineTo(hx, hy + 13); c.stroke();
@@ -1371,7 +1410,13 @@ function drawOverlay(c, S, ppt) {
       c.fillStyle = '#5fd39a'; c.beginPath(); c.moveTo(ex + Math.cos(a) * 14, ey + Math.sin(a) * 14); c.lineTo(ex + Math.cos(a + 2.5) * 10, ey + Math.sin(a + 2.5) * 10); c.lineTo(ex + Math.cos(a - 2.5) * 10, ey + Math.sin(a - 2.5) * 10); c.closePath(); c.fill();
       c.fillText('TAYLOR’S REST ' + dist + ' m', ex - Math.cos(a) * 30 - 30, ey - Math.sin(a) * 22);
     }
-    if (podMode) { const left = Math.max(0, Math.ceil(POD_AIR - (D.T - D.ejectT))); c.fillStyle = left <= 30 ? '#ff6b6b' : '#9fb0c4'; c.fillText('POD AIR ' + left + ' s', 12, H - 14); }
+    if (D.salv && !D.over && !tg.parts.every(p => !p.alive)) {   // salvage reach around the wreck
+      const [wx, wy] = S(tg.pos.x, tg.pos.y); c.strokeStyle = 'rgba(255,210,122,0.55)'; c.setLineDash([5, 5]); c.lineWidth = 1.5;
+      c.beginPath(); c.arc(wx, wy, (tg.radius + SALV.reach) * ppt, 0, Math.PI * 2); c.stroke(); c.setLineDash([]);
+      const Sv = D.salv; c.font = mono; c.fillStyle = '#ffd27a';
+      c.fillText('SALVAGE · hold ' + Sv.used + '/' + Sv.cap + ' m³' + (Sv.cur ? ' · cutting ' + PD(Sv.cur.p).n.toLowerCase() + ' ' + Math.min(99, Math.round(Sv.cur.prog / Sv.cur.need * 100)) + '%' : ''), 12, (c.canvas.clientHeight || c.canvas.height) - 30);
+    }
+    if (podMode && me.isPod) { const left = Math.max(0, Math.ceil(POD_AIR - (D.T - D.ejectT))); c.fillStyle = left <= 30 ? '#ff6b6b' : '#9fb0c4'; c.fillText('POD AIR ' + left + ' s', 12, H - 14); }
   }
   // shells in flight; enemy shells show where they will burst so you can get clear
   for (const b of D.proj) {
@@ -1600,6 +1645,7 @@ function showResult() {
     ['They lost', them.lostTiles + ' of ' + them.tiles0 + ' tiles'],
     ['Damage dealt', 'you ' + Math.round(me.dealt) + ' · them ' + Math.round(them.dealt)],
     ['Intel on them', known + ' of ' + them.parts.length + ' parts'],
+    ...(D.salv ? [['Salvage banked', D.salv.banked ? salvList(D.salv.banked) : 'nothing']] : []),
     ...(D.crewNews || [])
   ].map(r => '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>').join('');
   dEl('d-res-killer').textContent = killer;
@@ -1813,6 +1859,7 @@ function initDuelInput() {
   dEl('d-orders').addEventListener('click', e => { const b = e.target.closest('[data-o]'); if (!b) return; const v = b.dataset.v; D.me.orders[b.dataset.o] = b.dataset.o === 'flee' ? Number(v) : v; renderOrders(); });
   dEl('d-speed').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (b) setSpeed(Number(b.dataset.s)); });
   dEl('d-back').addEventListener('click', () => { dEl('duel').hidden = true; });
+  dEl('d-leave').addEventListener('click', leaveSalvage);
   dEl('d-res-yard').addEventListener('click', () => { dEl('duel').hidden = true; });
   dEl('d-res-again').addEventListener('click', () => startDuel(D.oppKey));
   dEl('d-res-replay').addEventListener('click', startReplay);
