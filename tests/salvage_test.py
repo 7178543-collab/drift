@@ -33,7 +33,7 @@ with sync_playwright() as p:
     check('no cargo hold: nothing carried', r['noHoldCap'] == 0 and r['noHoldTaken'] == 0)
     pg.evaluate("localStorage.setItem('drift.salvage', JSON.stringify({lgun:2})); document.getElementById('d-back').click(); setDesign(centred(PRESETS.scout.f()));")
     pg.wait_for_timeout(200)
-    check('shipyard shows the salvage store', 'Light gun ×2' in pg.inner_text('#stats') or 'gun ×2' in pg.inner_text('#stats'), pg.inner_text('#stats')[-120:])
+    check('shipyard shows the salvage store', 'Light gun ×2' in pg.inner_text('#store'), pg.inner_text('#store')[:160])
     check('no page errors', not errs, str(errs[:3]))
     b.close()
 print('PASS' if ok else 'FAIL')

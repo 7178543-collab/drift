@@ -316,6 +316,11 @@ const OPPONENTS = {
 };
 
 function startDuel(oppKey) {
+  if (career() && careerShort(state.parts).length) {   // career: every non-starter part must be in your store
+    dEl('duel').hidden = true;
+    if (typeof setMsg === 'function') setMsg('<strong>Career: parts missing.</strong> You need ' + careerShort(state.parts).map(s => s.need - s.own + ' more ' + PARTS[s.t].n.toLowerCase()).join(', ') + '. Salvage them, buy them with scrap in Ship details, or switch to Sandbox.');
+    return;
+  }
   const me = buildShip({ parts: state.parts }, 'You', 0);
   const opp = OPPONENTS[oppKey];
   const them = buildShip(opp.f(), opp.n, 1);
@@ -331,7 +336,7 @@ function startDuel(oppKey) {
   const roster = loadCrew(), hired = hireForSeats(me, roster), seated = seatCrew(me, roster);
   me.crew = seated.crew; me.crewAll = seated.all; me.crewExtra = seated.extra; them.crew = aiCrew(them); them.crewAll = []; them.crewExtra = {};
   for (const sh of [me, them]) { sh.st = shipStats(sh); sh.battery = sh.st.store; sh.shield = sh.st.shieldMax; }
-  D.crewNews = null; D.salv = null; if (dEl('d-leave')) dEl('d-leave').hidden = true;
+  D.crewNews = null; D.salv = null; D.career = career(); D.design = state.parts.map(p => p.t); D.lostParts = null; if (dEl('d-leave')) dEl('d-leave').hidden = true;
   bakeSkin(me); bakeSkin(them);
   if (!STATION.canvas) bakeStation();
   recordFrame([]);
@@ -389,6 +394,33 @@ function salvageTick() {
 function leaveSalvage() {
   if (!D || D.over || !D.salv) return;
   endDuel('won', D.salv.hold.length ? 'You left before reaching Taylor’s Rest. The unbanked hold (' + salvList(D.salv.hold) + ') is lost.' : 'You left the wreck behind.');
+}
+// ---------- career economy (Taylor: "Both") ----------
+// Career mode: starter parts are free. Any other part needs a banked copy in the store, or scrap to buy one.
+// Scrap comes from melting banked parts. Parts lost with your ship (destroyed, or the whole hull) leave the store.
+// Sandbox (the default): build anything, as before. Salvage still banks.
+const ECON = { FREE: new Set(['helmS', 'bridge', 'life', 'drive', 'rcs', 'solar', 'gen', 'batt', 'tank', 'lgun', 'frame', 'armour', 'cargo', 'salv']),
+  CAREER: 'drift.career', SCRAP: 'drift.scrap' };
+const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (_) { return d; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
+function career(on) { if (on !== undefined) lsSet(ECON.CAREER, !!on); return !!lsGet(ECON.CAREER, false); }
+function scrap(add) { const n = Math.max(0, (+lsGet(ECON.SCRAP, 0) || 0) + (add || 0)); if (add) lsSet(ECON.SCRAP, n); return n; }
+const partPrice = t => Math.max(1, Math.round((PARTS[t].m || 1) * 2)), scrapValue = t => Math.max(1, Math.round(PARTS[t].m || 1));
+const isFree = t => ECON.FREE.has(t);
+function ownedOf(t) { return isFree(t) ? Infinity : salvStore()[t] || 0; }
+function setOwned(t, n) { const st = salvStore(); if (n > 0) st[t] = n; else delete st[t]; lsSet(SALV.KEY, st); }
+function careerShort(parts) {   // non-starter parts the design uses beyond what's in the store
+  const need = {}; parts.forEach(p => { if (!isFree(p.t)) need[p.t] = (need[p.t] || 0) + 1; });
+  return Object.entries(need).filter(([t, n]) => n > ownedOf(t)).map(([t, n]) => ({ t, need: n, own: ownedOf(t) }));
+}
+function buyPart(t) { if (isFree(t)) return true; const c = partPrice(t); if (scrap() < c) return false; scrap(-c); setOwned(t, ownedOf(t) + 1); return true; }
+function scrapPart(t) { const n = salvStore()[t] || 0; if (!n) return false; setOwned(t, n - 1); scrap(scrapValue(t)); return true; }
+function careerLosses(kind) {   // what this fight cost you from the store
+  if (!D.career) return [];
+  const shipGone = kind === 'lost' || D.me.isPod || D.me.dead;
+  const gone = shipGone ? D.design.filter(t => !isFree(t)) : D.me.parts.filter(p => !p.alive && !p.salvaged && !isFree(p.t)).map(p => p.t);
+  gone.forEach(t => setOwned(t, ownedOf(t) - 1));
+  return gone;
 }
 const HOME_R = 25, POD_AIR = 300;   // reach within this many tiles of your home station; the pod's air lasts this many seconds
 const podClear = tg => (D.T - D.ejectT < 8 ? 1e9 : Math.max(200, (tg.st.range || 0) * 1.25));   // clear = 8 s alive and well outside their guns
@@ -1227,7 +1259,7 @@ function settleCrew(kind) {
   saveCrew(roster); D.crewNews = news;
 }
 function endDuel(kind, why) {
-  D.over = { kind, why, T: D.T }; if (dEl('d-leave')) dEl('d-leave').hidden = true;
+  D.over = { kind, why, T: D.T }; D.lostParts = careerLosses(kind); if (dEl('d-leave')) dEl('d-leave').hidden = true;
   settleCrew(kind);
   log(why, kind === 'won' ? 'good' : kind === 'lost' ? 'bad' : 'sys');
   setTimeout(showResult, 1800);
@@ -1646,6 +1678,7 @@ function showResult() {
     ['Damage dealt', 'you ' + Math.round(me.dealt) + ' · them ' + Math.round(them.dealt)],
     ['Intel on them', known + ' of ' + them.parts.length + ' parts'],
     ...(D.salv ? [['Salvage banked', D.salv.banked ? salvList(D.salv.banked) : 'nothing']] : []),
+    ...(D.career ? [['Parts lost from your store', D.lostParts && D.lostParts.length ? salvList(D.lostParts) : 'none']] : []),
     ...(D.crewNews || [])
   ].map(r => '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>').join('');
   dEl('d-res-killer').textContent = killer;
@@ -1858,7 +1891,7 @@ function initDuelInput() {
   dEl('d-close-orders').addEventListener('click', () => { dEl('d-orders').hidden = true; });
   dEl('d-orders').addEventListener('click', e => { const b = e.target.closest('[data-o]'); if (!b) return; const v = b.dataset.v; D.me.orders[b.dataset.o] = b.dataset.o === 'flee' ? Number(v) : v; renderOrders(); });
   dEl('d-speed').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (b) setSpeed(Number(b.dataset.s)); });
-  dEl('d-back').addEventListener('click', () => { dEl('duel').hidden = true; });
+  dEl('d-back').addEventListener('click', () => { dEl('duel').hidden = true; if (typeof renderTray === 'function') { renderTray(); render(); } });   // store counts may have changed
   dEl('d-leave').addEventListener('click', leaveSalvage);
   dEl('d-res-yard').addEventListener('click', () => { dEl('duel').hidden = true; });
   dEl('d-res-again').addEventListener('click', () => startDuel(D.oppKey));

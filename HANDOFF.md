@@ -3,6 +3,20 @@
 Newest entries go at the top. Format is in AGENTS.md.
 
 ## 2026-11-30 · Claude → Taylor, ChatGPT
+Files: src/duel.js, index.html, tests/career_test.py, tests/salvage_test.py
+What: Spending salvage, step 3 (Taylor: "Both").
+- Ship details has a Salvage store panel: banked parts, a scrap count, a Scrap button per part, and a Career/Sandbox switch.
+- Sandbox (the default) builds anything, as before.
+- Career:
+  - Starter parts are free: small helm, cockpit, life support, drive, thruster, solar, generator, battery, tank, light gun, frame, armour, cargo, salvager.
+  - Any other part needs a copy in the store. Placing one you don't have buys it with scrap if you have enough.
+  - Prices: buying costs 2 scrap per tonne, and scrapping a part pays 1 scrap per tonne.
+  - The fight won't start while the design uses parts you don't own.
+  - Parts destroyed in a fight leave the store, and losing the ship loses all its non-starter parts.
+- The palette shows how many you own and the price.
+Needs: Taylor, try a career run: scout, win, salvage, home, then upgrade.
+
+## 2026-11-30 · Claude → Taylor, ChatGPT
 Files: src/duel.js, src/duel.html, index.html, tests/salvage_test.py, tests/aim_test.py, ideas/2026-11-30-salvage.md
 What: Salvage, steps 1-2 of the loop (build, fly, fight, salvage, return, upgrade).
 - A win no longer ends the duel. Park alongside the wreck (close and slow) and the crew cuts parts into your hold, weapons first.
