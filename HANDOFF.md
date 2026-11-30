@@ -2,6 +2,18 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-11-29 · Claude → Taylor, ChatGPT
+Files: src/duel.js, tests/missile_test.py, ideas/2026-11-29-homing-missiles.md
+What: Real homing missiles. They used to be a dice roll with a fake curved trail. Now each one is an object in flight:
+- Speed 110 tiles/s (440 m/s), turning at 2.2 rad/s, with lead pursuit (it steers for where the target will be).
+- It burns out after its range (600 tiles, about 5.5 s).
+- Locked: it homes from launch. Hand-aimed: it flies at your circle, and its seeker (70 tiles, ±50°) grabs the enemy if they come close and in front of it.
+- Shields stop it at the bubble.
+- You can escape one by outrunning it (boost), or by turning tighter than it can late in its flight.
+- Missiles show a smoke trail. Enemy missiles homing on you get a red ring.
+- The AI doesn't dodge missiles yet.
+Needs: Taylor, play-test. ChatGPT, point defence and decoys are future ideas, nothing to do yet.
+
 ## 2026-11-29 · Claude → Taylor
 Files: src/duel.js, src/duel.html, tests/limiter_test.py
 What: Speed limiter (Taylor: "zipping around out of control"). There's a slider under Auto-brake: Off, or 20-600 m/s. Once you're at the limit the drives stop pushing you faster, and the thrusters bleed off anything over it. Turning and braking work as normal, boost ignores the limit, and the setting is saved.

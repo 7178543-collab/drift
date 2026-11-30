@@ -1479,7 +1479,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1129.2039';
+const DRIFT_BUILD = '1129.2045';
 
 const FEEDBACK = (() => {
   const errors = [];
@@ -1935,7 +1935,9 @@ const volleyCost = wt => PARTS[wt].fire * (WEAPON[wt].every || 1);
 const BOMB = { speed: 90, blast: 4.5, dmg: 70 };
 // How far your sensors can hold a lock (tiles). Every gun reaches further than any lock: past lock range you aim by hand.
 const LOCK_RANGE = { cockpit: 120, sensors: 180, firectl: 220, scanner: 260 };   // Taylor: lock range larger
-const SHOT_SPEED = { turret: 240, missile: 100 };   // tiles/s: an aimed round takes time to arrive, so lead the target
+const SHOT_SPEED = { turret: 240, missile: 110 };
+// Homing missiles are real objects in flight: they turn at a set rate, burn out, and can be outrun or out-turned.
+const MSL = { speed: 110, turn: 2.2, seek: 70, cone: 0.9 };   // tiles/s, rad/s, seeker reach (tiles), seeker half-angle (rad)   // tiles/s: an aimed round takes time to arrive, so lead the target
 const RAIL_GIMBAL = 0.05; // max rail gimbal (~3°) with a gunner; the pilot alone gets half
 const gimbal = sh => { const s = crewSkill(sh, 'gunner'); return RAIL_GIMBAL * (s ? 0.5 + 0.06 * s : 0.5); };
 const VISIBLE_OUTSIDE = new Set(['drive', 'rcs', 'solar', 'lgun', 'missile', 'hgun', 'spinal', 'bomb']);
@@ -2173,7 +2175,7 @@ function startDuel(oppKey) {
   me.orders.range = 'long'; me.orders.helm = 'pilot';
   if (keepOrders) me.orders = Object.assign({}, keepOrders);
   D = { me, them, ships: [me, them], wrecks: [], ejectT: -1, home: { x: -700, y: (Math.random() - 0.5) * 300 }, oppKey, T: 0, clock: 0, acc: 0, speed: 1, shots: [], parts: [], log: [], frames: [],
-    lost: [[], []], pendingShots: [], proj: [], volley: [], mouse: null, input: { turn: 0, thrust: 0, strafe: 0, boost: false }, over: null, replay: null, cam: { x: 250, y: 0, ppt: 2, mode: 'both' }, xray: false, pending: [], auto: { 1: true, 2: true, 3: true } };
+    lost: [[], []], pendingShots: [], proj: [], msl: [], volley: [], mouse: null, input: { turn: 0, thrust: 0, strafe: 0, boost: false }, over: null, replay: null, cam: { x: 250, y: 0, ppt: 2, mode: 'both' }, xray: false, pending: [], auto: { 1: true, 2: true, 3: true } };
   me.locking = false; me.lock = 0; them.lock = 0;
   const roster = loadCrew(), hired = hireForSeats(me, roster), seated = seatCrew(me, roster);
   me.crew = seated.crew; me.crewAll = seated.all; me.crewExtra = seated.extra; them.crew = aiCrew(them); them.crewAll = []; them.crewExtra = {};
@@ -2363,6 +2365,7 @@ function updateLock(sh, dt) {
 }
 
 function shoot(sh, tg, p, wt, dd, tgSpeed, rec) {
+  if (WEAPON[wt].kind === 'missile') { launchMissile(sh, tg, p, null); return false; }   // locked: it homes from launch
   const W = WEAPON[wt];
   p.known = true;
   const c = partCentre(p), from = localToWorld(sh, c.x, c.y);
@@ -2386,6 +2389,7 @@ function shoot(sh, tg, p, wt, dd, tgSpeed, rec) {
 // ---------- aimed group fire (no lock needed) ----------
 // The round flies to the point you picked at its own speed; it hits if the target is there when it arrives.
 function aimedShot(sh, tg, p, aim, rec) {
+  if (WEAPON[p.t].kind === 'missile') { launchMissile(sh, tg, p, aim); return false; }
   const W = WEAPON[p.t], c = partCentre(p), from = localToWorld(sh, c.x, c.y), v = SHOT_SPEED[W.kind] || 240;
   p.known = true;
   // the round leaves along your aim line (plus gun and gunner wobble) and keeps going to the gun's full range
@@ -2474,6 +2478,57 @@ function fireBomb(sh, p, aim) {
   let dx = aim.x - from.x, dy = aim.y - from.y; const L = Math.hypot(dx, dy) || 1, fuse = Math.min(L, WEAPON.bomb.range); dx /= L; dy /= L;
   p.cd = WEAPON.bomb.every; p.known = true;
   D.proj.push({ side: sh.side, owner: sh, x: from.x, y: from.y, ux: dx, uy: dy, fuse, flown: 0, from, land: { x: from.x + dx * fuse, y: from.y + dy * fuse }, t0: D.clock });
+}
+// ---------- homing missiles ----------
+// Locked: the missile homes on the target from launch. Hand-aimed: it flies at your circle and its seeker
+// picks up the enemy if they come within its reach and in front of it. It burns out after its range.
+function launchMissile(sh, tg, p, aim) {
+  const W = WEAPON[p.t], c = partCentre(p), from = localToWorld(sh, c.x, c.y);
+  p.known = true;
+  const at = aim || tg.pos, h = Math.atan2(at.y - from.y, at.x - from.x);
+  D.msl.push({ side: sh.side, owner: sh, x: from.x, y: from.y, h, aim: aim ? { ...aim } : null, tgt: aim ? null : tg,
+    fuel: W.range / MSL.speed, dmg: PD(p).dps * DMG * (W.every || 1), W, wt: p.t, trail: [] });
+}
+function stepMissiles(dt) {
+  if (!D.msl) D.msl = [];
+  for (const m of D.msl) {
+    if (m.dead) continue;
+    const foe = D.ships.find(sh => sh.side !== m.side && !sh.dead && !sh.fled);
+    if (m.tgt && (m.tgt.dead || m.tgt.fled)) m.tgt = null;
+    if (!m.tgt && foe) {   // seeker: an enemy close and in front gets locked
+      const dx = foe.pos.x - m.x, dy = foe.pos.y - m.y;
+      if (Math.hypot(dx, dy) < MSL.seek + foe.radius && Math.abs(angNorm(Math.atan2(dy, dx) - m.h)) < MSL.cone) m.tgt = foe;
+    }
+    let want = m.h;
+    if (m.tgt) {   // lead pursuit: steer for where they'll be when it gets there
+      const t = Math.hypot(m.tgt.pos.x - m.x, m.tgt.pos.y - m.y) / MSL.speed;
+      want = Math.atan2(m.tgt.pos.y + m.tgt.vel.y * t - m.y, m.tgt.pos.x + m.tgt.vel.x * t - m.x);
+    } else if (m.aim) {
+      if (Math.hypot(m.aim.x - m.x, m.aim.y - m.y) < 3) m.aim = null; else want = Math.atan2(m.aim.y - m.y, m.aim.x - m.x);
+    }
+    m.h += clamp(angNorm(want - m.h), -MSL.turn * dt, MSL.turn * dt);
+    m.x += Math.cos(m.h) * MSL.speed * dt; m.y += Math.sin(m.h) * MSL.speed * dt; m.fuel -= dt;
+    m.trail.push({ x: m.x, y: m.y }); if (m.trail.length > 14) m.trail.shift();
+    let hitShip = null;
+    for (const sh of D.ships) {
+      if (sh.side === m.side || sh.dead || sh.fled || Math.hypot(sh.pos.x - m.x, sh.pos.y - m.y) > sh.radius + 2) continue;
+      if (sh.shield > 0) { hitShip = sh; break; }   // the shield bubble stops it at the edge
+      const l = worldToLocal(sh, m.x, m.y);
+      for (let j = -1; j <= 1 && !hitShip; j++) for (let i = -1; i <= 1 && !hitShip; i++) { const k = cellAt(sh, Math.floor(l.x) + i, Math.floor(l.y) + j); if (k >= 0 && sh.parts[k].alive) hitShip = sh; }
+      if (hitShip) break;
+    }
+    if (hitShip) {
+      m.dead = true;
+      const res = applyHit(m.owner, hitShip, m.dmg, m.W, m.wt);
+      const shot = { wt: 'missile', from: res.point, to: res.point, hit: res.hull ? 'hull' : 'shield', side: m.side, t0: D.clock, dur: 0.01, destroyed: res.destroyed };
+      D.shots.push(shot); D.pendingShots.push(shot);
+      if (res.destroyed.length) detachLoose(hitShip);
+    } else if (m.fuel <= 0) {
+      m.dead = true; spark({ x: m.x, y: m.y }, '#8a93a3', 3);
+      if (m.owner === D.me) log('Missile burned out.', 'sys');
+    }
+  }
+  D.msl = D.msl.filter(m => !m.dead);
 }
 function stepProj(dt) {
   for (const b of D.proj) {
@@ -3165,6 +3220,13 @@ function drawOverlay(c, S, ppt) {
     c.fillStyle = mine ? '#ffd27a' : '#ff6a5a'; c.beginPath(); c.arc(x, y, Math.max(2.5, ppt * 0.6), 0, Math.PI * 2); c.fill();
     c.strokeStyle = mine ? 'rgba(255,210,122,0.35)' : 'rgba(255,106,90,0.35)'; c.lineWidth = 1; c.beginPath(); c.moveTo(x, y); c.lineTo(x - b.ux * 14, y - b.uy * 14); c.stroke();
   }
+  for (const m of D.msl || []) {   // missiles in flight, with a short smoke trail
+    const mine = m.side === me.side, [x, y] = S(m.x, m.y);
+    c.strokeStyle = 'rgba(200,200,210,0.3)'; c.lineWidth = 1.5; c.beginPath();
+    m.trail.forEach((q, i) => { const [a, b] = S(q.x, q.y); i ? c.lineTo(a, b) : c.moveTo(a, b); }); c.stroke();
+    c.fillStyle = mine ? '#ffd27a' : '#ff6a5a'; c.beginPath(); c.arc(x, y, Math.max(2.5, ppt * 0.5), 0, Math.PI * 2); c.fill();
+    if (!mine && m.tgt === me) { c.strokeStyle = 'rgba(255,90,74,0.8)'; c.lineWidth = 1; c.beginPath(); c.arc(x, y, 7, 0, Math.PI * 2); c.stroke(); }   // homing on you
+  }
   if (D.replay || me.dead) return;
   // lock reticle
   if (!tg.dead && !tg.fled && ((me.lock || 0) > 0 || me.locking)) {
@@ -3261,7 +3323,7 @@ function loop(ts) {
     const dt = real * D.speed;
     D.clock += dt;
     if (dt > 0) {
-      D.ships.forEach(sh => steer(sh, dt)); D.wrecks.forEach(sh => steer(sh, dt)); separate(); stepProj(dt); stepVolley(); stepHeld();
+      D.ships.forEach(sh => steer(sh, dt)); D.wrecks.forEach(sh => steer(sh, dt)); separate(); stepProj(dt); stepMissiles(dt); stepVolley(); stepHeld();
       D.acc += dt;
       while (D.acc >= TICK && !D.over) { D.acc -= TICK; combatTick(); renderHud(); renderOrders(); }
       if (D.over) D.acc = 0;
@@ -3388,7 +3450,7 @@ function showResult() {
 // ---------- replay ----------
 function startReplay() {
   dEl('d-result').hidden = true; dEl('d-controls').hidden = true; dEl('d-replay').hidden = false;
-  D.replay = { rt: 0, playing: true, last: -1 };
+  D.replay = { rt: 0, playing: true, last: -1 }; D.msl = [];
   D.shots = []; D.parts = [];
   D.xray = true; renderOrders();
   const sl = dEl('d-rslider'); sl.max = D.frames.length - 1; sl.value = 0;
