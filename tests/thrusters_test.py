@@ -84,12 +84,8 @@ with sync_playwright() as p:
     ph.goto('file://' + os.path.join(ROOT, 'index.html')); ph.wait_for_timeout(300)
     ph.select_option('#preset', 'waspnest'); ph.wait_for_timeout(100)
     ph.click('#launch'); ph.wait_for_timeout(300); ph.locator('#d-pick-list button').first.click(); ph.wait_for_timeout(1200)
-    vis = ph.evaluate("['d-left','d-right','d-fwd','d-rev','d-sl','d-sr'].map(i=>dEl(i).offsetParent!==null)")
-    check('phone: all six helm buttons for a full ship', all(vis), str(vis))
+    check('phone: movement stick shown, old helm buttons gone', ph.evaluate("dEl('d-stick').offsetParent!==null && !dEl('d-fwd')"))
     ph.screenshot(path=f'{SHOTS}/thrusters_phone.png')
-    ph.evaluate("D.me.parts.forEach(p=>{ if(p.t==='rcs') p.alive=false }); rebuildGrid(D.me); D.me.st=shipStats(D.me); renderHelm()")
-    vis2 = ph.evaluate("['d-left','d-right','d-fwd','d-rev','d-sl','d-sr'].map(i=>dEl(i).offsetParent!==null)")
-    check('phone: every thruster lost: forward and drive steering left, no brake or slide', vis2[2] and not vis2[3] and not vis2[4] and not vis2[5], str(vis2))
     # 5. AI duels still finish
     res = []
     for opp in ['needle', 'waspnest', 'bomber', 'tug']:

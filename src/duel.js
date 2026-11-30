@@ -100,6 +100,9 @@ const REV_FRAC = 0.5;   // reverse thrust, as a share of thruster strength
 const M_PER_TILE = 4;
 const AB_KEY = 'drift.autobrake';
 let autoBrake = 0;    // 0..1, set by the HUD slider
+// one-thumb stick: 'screen' = point where to go on screen; 'car' = left/right turns, up/down is throttle
+let STICK_MODE = 'screen', ASSIST = true;   // assist (grip): thrusters kill sideways slide so you go where the nose points
+try { STICK_MODE = localStorage.getItem('drift.stick') === 'car' ? 'car' : 'screen'; ASSIST = localStorage.getItem('drift.assist') !== 'off'; } catch (_) {}
 const PRIORITY_KINDS = { any: null, weap: ['weap'], prop: ['prop'], power: ['power'] };
 
 const HEXC = {};
@@ -734,6 +737,36 @@ function fireAimed(g, aim) {
   if (poor) log('Power ran short: ' + poor + ' gun' + (poor > 1 ? 's' : '') + ' in group ' + g + ' didn’t fire.', 'bad');
   renderOrders();
 }
+// Pinned aim: a group keeps firing at its circle every time it reloads. On the enemy it follows them, leading the shot.
+function stickyAim(g) {
+  const st = D.sticky && D.sticky[g]; if (!st) return null;
+  if (!st.follow) return st.pt;
+  const tg = D.them; if (tg.dead || tg.fled) return null;
+  const t = dist(D.me, tg) / SHOT_SPEED.turret;
+  return { x: tg.pos.x + tg.vel.x * t, y: tg.pos.y + tg.vel.y * t };
+}
+function stepSticky() {
+  if (!D.sticky || D.over || D.replay) return;
+  const sh = D.me; if (sh.dead || sh.fled || sh.orders.helm !== 'pilot') return;
+  for (const g of [1, 2, 3]) {
+    const pt = stickyAim(g); if (!pt) continue;
+    const guns = sh.parts.filter(p => p.alive && p.g === g && WEAPON_ORDER.includes(p.t));
+    if (!guns.length) { delete D.sticky[g]; continue; }
+    if (D.clock < sh.actT || !guns.some(p => !(p.cd > 0) && sh.battery >= volleyCost(p.t))) continue;
+    fireAimed(g, pt);
+  }
+}
+function pinAim(g, a) {   // release of a drag: pin the circle (on the enemy = follow them) and fire now
+  const w = screenToWorld(a.x, a.y), tg = D.them, onThem = !tg.dead && Math.hypot(w.x - tg.pos.x, w.y - tg.pos.y) < tg.radius + 8;
+  D.sticky = D.sticky || {};
+  D.sticky[g] = onThem ? { follow: true } : { pt: w };
+  log('G' + g + ' pinned ' + (onThem ? 'on ' + tg.name + '. It fires every reload' : 'to that spot. It fires there every reload') + '. Tap G' + g + ' to clear.', 'sys');
+  fireGroup(g, stickyAim(g));
+}
+function tapGroup(g) {
+  if (D.sticky && D.sticky[g]) { delete D.sticky[g]; log('G' + g + ' aim cleared.', 'sys'); renderOrders(); return; }
+  fireGroup(g);
+}
 function stepVolley() {
   if (!D.volley || !D.volley.length) return;
   const due = D.volley.filter(v => v.at <= D.clock); if (!due.length) return;
@@ -910,15 +943,25 @@ function steer(sh, dt) {
   if (pilot && !fleeing) {
     const I = D.input;
     sh.boost = I.boost;
-    wantW = I.turn * wmax;                                               // turn buttons / A D
-    if (I.thrust > 0) { main = 1; Fx = big; }                            // forward: drives, plus any forward-pushing thrusters
+    wantW = I.turn * wmax;                                               // stick (car) / A D
+    let braking = false;
+    if (I.dir && I.dir.m > 0) {                                          // screen stick: face that way and go
+      const diff = angNorm(I.dir.a - sh.head), aMax = Math.max(0.05, fm.caps.turn);
+      wantW = clamp(Math.abs(diff) < 0.15 ? diff * 6 : Math.sign(diff) * Math.sqrt(2 * aMax * Math.abs(diff)) * 0.8, -wmax, wmax);
+      const ux = Math.cos(I.dir.a), uy = Math.sin(I.dir.a), along = v > 0.5 ? (sh.vel.x * ux + sh.vel.y * uy) / v : 1;
+      if (along < -0.3 && v > 0.5) { const k = Math.min(big, stopF) / v; Fx = -vl.x * k; Fy = -vl.y * k; braking = true; }   // stick against your motion: brake first
+      else if (Math.cos(diff) > 0.75) { main = I.dir.m; Fx = big * I.dir.m; }
+    }
+    if (I.thrust > 0) { main = I.thrust; Fx = big * I.thrust; }          // forward: drives (thrusters only steer while drives burn)
     if (I.thrust < 0) {                                                  // back: brake to a stop, then reverse
       if (vl.x > REV_STOP) { const k = Math.min(big, stopF) / (v || 1); Fx = -vl.x * k; Fy = -vl.y * k; }
       else { Fx = -big; Fy = -Math.sign(vl.y) * Math.min(big, Math.abs(vl.y) / dt * M / K); }
-    } else if (!I.thrust && !I.strafe && autoBrake > 0 && v > 0) {      // auto-brake bleeds off speed when you let go
-      const k = Math.min(fm.Fsum * autoBrake, stopF) / v; Fx = -vl.x * k; Fy = -vl.y * k;
+      braking = true;
+    } else if (!I.thrust && !I.strafe && !(I.dir && I.dir.m > 0) && autoBrake > 0 && v > 0) {      // auto-brake bleeds off speed when you let go
+      const k = Math.min(fm.Fsum * autoBrake, stopF) / v; Fx = -vl.x * k; Fy = -vl.y * k; braking = true;
     }
     if (I.strafe) Fy = I.strafe * big;
+    else if (ASSIST && !braking && v > 0.05) Fy = clamp(-vl.y / dt * M / K, -big, big);   // grip: kill the sideways slide
   } else {
     // flight computer (AI and autopilot): pick a heading and a velocity, then match it with drives + thrusters
     let des = sh.head, thr = 0;
@@ -1106,6 +1149,13 @@ function draw() {
     c.beginPath(); c.moveTo(ax - 26, ay); c.lineTo(ax - 10, ay); c.moveTo(ax + 10, ay); c.lineTo(ax + 26, ay); c.moveTo(ax, ay - 26); c.lineTo(ax, ay - 10); c.moveTo(ax, ay + 10); c.lineTo(ax, ay + 26); c.stroke();
     c.setLineDash([3, 6]); c.lineWidth = 1; c.beginPath(); c.moveTo(mx, my); c.lineTo(ax, ay); c.stroke(); c.setLineDash([]);
     c.fillStyle = col; c.font = '12px system-ui'; c.fillText('G' + D.aim.g + (inR ? '' : ' out of range'), ax + 22, ay - 20); c.globalAlpha = 1;
+  }
+  if (D.sticky && !D.over && !D.replay) for (const g of [1, 2, 3]) {   // pinned aims
+    const pt = stickyAim(g); if (!pt) continue;
+    const [px, py] = S(pt.x, pt.y);
+    c.strokeStyle = '#ffb547'; c.lineWidth = 1.5; c.setLineDash([3, 3]);
+    c.beginPath(); c.arc(px, py, 12 + g * 3, 0, Math.PI * 2); c.stroke(); c.setLineDash([]);
+    c.fillStyle = '#ffb547'; c.font = '11px system-ui'; c.fillText('G' + g, px + 14 + g * 3, py + 4 + (g - 2) * 12);
   }
   groupFill();
   // rail sight: nose line plus the ~2° gimbal cone; turns bright when the target sits inside it
@@ -1326,7 +1376,7 @@ function loop(ts) {
     const dt = real * D.speed;
     D.clock += dt;
     if (dt > 0) {
-      D.ships.forEach(sh => steer(sh, dt)); D.wrecks.forEach(sh => steer(sh, dt)); separate(); stepProj(dt); stepVolley();
+      D.ships.forEach(sh => steer(sh, dt)); D.wrecks.forEach(sh => steer(sh, dt)); separate(); stepProj(dt); stepVolley(); stepSticky();
       D.acc += dt;
       while (D.acc >= TICK && !D.over) { D.acc -= TICK; combatTick(); renderHud(); renderOrders(); }
       if (D.over) D.acc = 0;
@@ -1365,13 +1415,7 @@ function updateCamera(dt) {
 
 // ---------- HUD ----------
 function bar(id, frac, label) { const el = dEl(id); el.querySelector('i').style.width = clamp(frac, 0, 1) * 100 + '%'; el.querySelector('b').textContent = label; }
-// helm buttons only for what the ship can do right now (thrusters can be shot off)
-function renderHelm() {
-  const c = D.me.st.fm.caps, show = (id, on) => { const b = dEl(id); b.style.display = on ? '' : 'none'; };
-  show('d-left', c.turnCcw > 0.02); show('d-right', c.turnCw > 0.02);
-  show('d-fwd', D.me.st.thrust > 0 || c.fwd > 0.05); show('d-rev', c.back > 0.05);
-  show('d-sl', c.port > 0.05); show('d-sr', c.stbd > 0.05);
-}
+function renderHelm() {}
 function renderHud() {
   const me = D.me, them = D.them, st = me.st;
   renderHelm();
@@ -1498,7 +1542,7 @@ function initDuelInput() {
   const cv = space(), ptrs = new Map();
   let drag = null, pinch = null;
   cv.addEventListener('contextmenu', e => { e.preventDefault(); });
-  cv.addEventListener('mousemove', e => { if (D) D.mouse = { x: e.clientX, y: e.clientY }; });
+  cv.addEventListener('mousemove', e => { if (!D) return; D.mouse = { x: e.clientX, y: e.clientY }; if (D.aim && D.aim.key) { D.aim.moved += Math.abs(e.clientX - D.aim.x) + Math.abs(e.clientY - D.aim.y); D.aim.x = e.clientX; D.aim.y = e.clientY; } });
   cv.addEventListener('mouseleave', () => { if (D) D.mouse = null; });
   cv.addEventListener('pointerdown', e => { try { cv.setPointerCapture(e.pointerId); } catch (_) {} ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (ptrs.size === 1) drag = { x: e.clientX, y: e.clientY, cx: D.cam.x, cy: D.cam.y, moved: false }; else { drag = null; const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), ppt: D.cam.ppt }; } });
   cv.addEventListener('pointermove', e => {
@@ -1540,11 +1584,11 @@ function initDuelInput() {
       D.aim = null;
       if (cancel) return;
       const tap = a.moved < 8 && performance.now() - a.t0 < 250;
-      if (tap) fireGroup(g); else fireGroup(g, screenToWorld(a.x, a.y));
+      if (tap) tapGroup(g); else pinAim(g, a);
     };
     b.addEventListener('pointerup', e => end(e, false));
     b.addEventListener('pointercancel', e => end(e, true));
-    b.addEventListener('click', e => { if (e.detail === 0) fireGroup(g); });   // keyboard / screen reader activation
+    b.addEventListener('click', e => { if (e.detail === 0) tapGroup(g); });   // keyboard / screen reader activation
     b.addEventListener('contextmenu', e => { e.preventDefault(); });
   });
   dEl('d-fire').addEventListener('pointerdown', e => { e.preventDefault(); pilotFire(); });
@@ -1580,14 +1624,35 @@ function initDuelInput() {
   const KEYS = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyQ: 'sl', KeyE: 'sr' };
   const held = new Set();
   const applyKeys = () => { D.input.turn = (held.has('right') ? 1 : 0) - (held.has('left') ? 1 : 0); D.input.thrust = (held.has('up') ? 1 : 0) - (held.has('down') ? 1 : 0); D.input.strafe = (held.has('sr') ? 1 : 0) - (held.has('sl') ? 1 : 0); };
-  // phone helm buttons: hold to turn / burn / brake; they share the key set so keys and buttons mix
-  [['d-left', 'left'], ['d-right', 'right'], ['d-fwd', 'up'], ['d-rev', 'down'], ['d-sl', 'sl'], ['d-sr', 'sr']].forEach(([id, k]) => {
-    const b = dEl(id);
-    const on = e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (_) {} held.add(k); applyKeys(); b.setAttribute('aria-pressed', 'true'); };
-    const off = () => { held.delete(k); applyKeys(); b.setAttribute('aria-pressed', 'false'); };
-    b.addEventListener('pointerdown', on); ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => b.addEventListener(ev, off));
-    b.addEventListener('contextmenu', e => e.preventDefault());
-  });
+  // left thumb: the movement stick
+  {
+    const stk = dEl('d-stick'), knob = dEl('d-knob'), modeB = dEl('d-stickmode'), asB = dEl('d-assist');
+    const showMode = () => { modeB.textContent = 'Stick: ' + (STICK_MODE === 'car' ? 'car' : 'screen'); stk.classList.toggle('car', STICK_MODE === 'car'); asB.textContent = 'Grip: ' + (ASSIST ? 'on' : 'off'); asB.setAttribute('aria-pressed', ASSIST); };
+    showMode();
+    modeB.addEventListener('click', () => { STICK_MODE = STICK_MODE === 'car' ? 'screen' : 'car'; try { localStorage.setItem('drift.stick', STICK_MODE); } catch (_) {} showMode();
+      log(STICK_MODE === 'car' ? 'Car stick: left and right turn, up is throttle, down brakes then reverses.' : 'Screen stick: push the way you want to go. Push against your motion to brake.', 'sys'); });
+    asB.addEventListener('click', () => { ASSIST = !ASSIST; try { localStorage.setItem('drift.assist', ASSIST ? 'on' : 'off'); } catch (_) {} showMode();
+      log(ASSIST ? 'Grip on: thrusters kill sideways slide.' : 'Grip off: you drift. Q E or the stick slide you sideways.', 'sys'); });
+    let sid = null;
+    const set = e => {
+      const r = stk.getBoundingClientRect(), R = r.width / 2, dx = e.clientX - r.left - R, dy = e.clientY - r.top - R, L = Math.hypot(dx, dy), k = L > R ? R / L : 1;
+      knob.style.transform = 'translate(' + dx * k + 'px,' + dy * k + 'px)';
+      const x = dx * k / R, y = dy * k / R, m = Math.min(1, L / R), dead = 0.18;
+      if (STICK_MODE === 'car') {
+        D.input.dir = null;
+        D.input.turn = Math.abs(x) < dead ? 0 : (x - Math.sign(x) * dead) / (1 - dead);
+        D.input.thrust = Math.abs(y) < dead ? 0 : -(y - Math.sign(y) * dead) / (1 - dead);
+      } else {
+        D.input.turn = 0; D.input.thrust = 0;
+        D.input.dir = m < dead ? null : { a: Math.atan2(dy, dx), m: (m - dead) / (1 - dead) };   // the camera never rotates, so screen = world
+      }
+    };
+    const off = () => { sid = null; knob.style.transform = ''; D.input.dir = null; D.input.turn = 0; D.input.thrust = 0; applyKeys(); };
+    stk.addEventListener('pointerdown', e => { if (!D || !D.input) return; e.preventDefault(); sid = e.pointerId; try { stk.setPointerCapture(e.pointerId); } catch (_) {} set(e); });
+    stk.addEventListener('pointermove', e => { if (e.pointerId === sid) set(e); });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => stk.addEventListener(ev, e => { if (e.pointerId === sid) off(); }));
+    stk.addEventListener('contextmenu', e => e.preventDefault());
+  }
   const ab = dEl('d-ab');
   const setAB = v => { autoBrake = v / 100; ab.value = v; dEl('d-abv').textContent = v ? v + '%' : 'Off'; try { localStorage.setItem(AB_KEY, v); } catch (_) {} };
   ab.addEventListener('input', () => setAB(+ab.value));
@@ -1598,7 +1663,11 @@ function initDuelInput() {
     if (KEYS[e.code]) { held.add(KEYS[e.code]); applyKeys(); e.preventDefault(); }
     else if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) pilotFire(); }
     else if ((e.code === 'KeyT' || e.code === 'Tab') && !e.repeat) { e.preventDefault(); if (D.me.orders.helm === 'pilot') toggleLock(); }
-    else if (['Digit1', 'Digit2', 'Digit3'].includes(e.code) && !e.repeat) { if (e.shiftKey) setAuto(+e.code.slice(5)); else fireGroup(+e.code.slice(5)); }
+    else if (['Digit1', 'Digit2', 'Digit3'].includes(e.code) && !e.repeat) {
+      const g = +e.code.slice(5);
+      if (D.me.orders.helm !== 'pilot' || !D.mouse) tapGroup(g);
+      else D.aim = { g, key: e.code, t0: performance.now(), moved: 0, x: D.mouse.x, y: D.mouse.y, mx: D.mouse.x, my: D.mouse.y };
+    }
     else if (e.code === 'KeyB' && !e.repeat && D.mouse) playerBomb(screenToWorld(D.mouse.x, D.mouse.y));
     else if (e.key === 'Shift') { D.input.boost = true; }
   });
@@ -1606,6 +1675,7 @@ function initDuelInput() {
     if (!D || !D.input) return;
     if (KEYS[e.code]) { held.delete(KEYS[e.code]); applyKeys(); }
     else if (e.key === 'Shift') D.input.boost = false;
+    else if (D.aim && D.aim.key === e.code) { const a = D.aim; D.aim = null; if (a.moved < 8 && performance.now() - a.t0 < 300) tapGroup(a.g); else pinAim(a.g, a); }
   });
   dEl('d-retreat').addEventListener('click', () => { D.me.retreat = !D.me.retreat; dEl('d-retreat').setAttribute('aria-pressed', D.me.retreat); log(D.me.retreat ? 'Breaking off. Get 3.6 km clear to escape.' : 'Retreat cancelled.', 'sys'); });
   dEl('d-open-orders').addEventListener('click', () => { dEl('d-orders').hidden = !dEl('d-orders').hidden; });

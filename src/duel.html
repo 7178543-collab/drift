@@ -5,6 +5,7 @@
     <button class="btn" id="d-back" type="button">Shipyard</button>
     <div class="d-title"><b id="d-title">Duel</b><span id="d-tick">T 0</span></div>
     <span class="spacer"></span>
+    <button class="btn eject" id="d-eject" type="button" hidden title="Eject the helm pod (X). Hold and drag to aim the launch.">Eject</button>
     <button class="btn" id="d-full" type="button" aria-label="Full screen">⛶</button>
     <div class="seg" id="d-speed" role="group" aria-label="Sim speed">
       <button type="button" data-s="0" aria-label="Pause"><svg width="12" height="14" viewBox="0 0 12 14" aria-hidden="true"><rect x="1" y="1" width="3" height="12" fill="currentColor"></rect><rect x="8" y="1" width="3" height="12" fill="currentColor"></rect></svg></button><button type="button" data-s="1">1×</button><button type="button" data-s="2">2×</button><button type="button" data-s="4">4×</button>
@@ -44,7 +45,7 @@
     <button class="btn grp" id="d-g3" type="button" aria-pressed="false">G3</button>
     <button class="btn" id="d-open-orders" type="button">Orders</button>
     <button class="btn danger" id="d-retreat" type="button" aria-pressed="false">Retreat</button>
-    <span class="keyhint">W forward · A D turn · S brake, then reverse · Q E slide · Shift boost · 1 2 3 fire a group volley · Shift+1 2 3 sets a group to auto (hold the button on a phone) · click the enemy or T to lock (auto guns fire) · Space fires the rail down your nose · click a spot to drop a bomb · right-drag pan · scroll zoom</span>
+    <span class="keyhint">W forward · A D turn · S brake, then reverse · Q E slide · Shift boost · 1 2 3 tap: fire at your lock; hold and move the mouse: aim, release to pin the aim (tap again to clear) · click the enemy or T to lock (auto guns fire) · Space fires the rail down your nose · click a spot to drop a bomb · right-drag pan · scroll zoom</span>
   </div>
 
   <div class="flypad" id="d-flypad">
@@ -54,13 +55,12 @@
         <div class="spd"><b id="d-spd">0</b><small>m/s</small></div>
       </div>
       <label class="abrake">Auto-brake <input type="range" id="d-ab" min="0" max="100" step="5" value="0" aria-label="Auto-brake strength"><span id="d-abv">Off</span></label>
-      <div class="flyrow helm slide">
-        <button class="btn helmbtn small" id="d-sl" type="button" aria-label="Slide to port">&#8676;</button>
-        <button class="btn helmbtn small" id="d-sr" type="button" aria-label="Slide to starboard">&#8677;</button>
-      </div>
-      <div class="flyrow helm">
-        <button class="btn helmbtn" id="d-left" type="button" aria-label="Turn left">&#9664;</button>
-        <button class="btn helmbtn" id="d-right" type="button" aria-label="Turn right">&#9654;</button>
+      <div class="stickbox">
+        <div class="flyrow">
+          <button class="btn small" id="d-stickmode" type="button" aria-label="Stick style">Stick: screen</button>
+          <button class="btn small" id="d-assist" type="button" aria-pressed="true" aria-label="Flight assist">Grip: on</button>
+        </div>
+        <div class="stick" id="d-stick" aria-label="Movement stick"><i id="d-knob"></i></div>
       </div>
     </div>
     <div class="flybtns">
@@ -70,11 +70,6 @@
           <div class="flyrow grprow" id="d-grprow"></div>
           <button class="btn lockbtn" id="d-lockbtn" type="button" aria-pressed="false">Lock</button>
           <button class="btn boost" id="d-boost" type="button" aria-pressed="false">Boost</button>
-          <button class="btn eject" id="d-eject" type="button" hidden title="Eject the helm pod (X)">Eject</button>
-        </div>
-        <div class="flycol helm">
-          <button class="btn helmbtn" id="d-fwd" type="button" aria-label="Forward">&#9650;</button>
-          <button class="btn helmbtn" id="d-rev" type="button" aria-label="Back: brake, then reverse">&#9660;</button>
         </div>
       </div>
       <button class="btn fire" id="d-fire" type="button" hidden>Rail</button>

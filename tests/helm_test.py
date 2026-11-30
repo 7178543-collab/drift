@@ -24,18 +24,19 @@ with sync_playwright() as p:
         pg.goto('file://' + os.path.join(ROOT, 'index.html')); pg.wait_for_timeout(400)
         pg.click('#launch'); pg.wait_for_timeout(300); pg.locator('#d-pick-list button').first.click(); pg.wait_for_timeout(300)
         r = {}
-        r['buttons'] = all(pg.locator('#' + i).is_visible() for i in ['d-left', 'd-right', 'd-fwd', 'd-rev']) == touch
+        r['buttons'] = pg.locator('#d-stick').is_visible() == touch
         r['gauge'] = pg.locator('#d-gauge').is_visible() and pg.locator('#d-ab').is_visible()
         h0 = pg.evaluate('D.me.head')
         if touch:
-            bb = pg.locator('#d-right').bounding_box(); pg.mouse.move(bb['x'] + 20, bb['y'] + 20); pg.mouse.down(); pg.wait_for_timeout(600); pg.mouse.up()
-            bb = pg.locator('#d-fwd').bounding_box(); pg.mouse.move(bb['x'] + 20, bb['y'] + 20); pg.mouse.down(); pg.wait_for_timeout(1500); pg.mouse.up()
+            pg.evaluate("STICK_MODE='screen'")   # screen stick: push down-right; the ship turns that way and burns
+            bb = pg.locator('#d-stick').bounding_box(); cx, cy = bb['x'] + bb['width'] / 2, bb['y'] + bb['height'] / 2
+            pg.mouse.move(cx, cy); pg.mouse.down(); pg.mouse.move(cx + bb['width'] * 0.3, cy + bb['height'] * 0.4, steps=4); pg.wait_for_timeout(2500); pg.mouse.up()
         else:
             pg.keyboard.down('KeyD'); pg.wait_for_timeout(600); pg.keyboard.up('KeyD')
             pg.keyboard.down('KeyW'); pg.wait_for_timeout(1500); pg.keyboard.up('KeyW')
         pg.wait_for_timeout(200)
         r['turned'] = pg.evaluate('D.me.head') - h0 > 0.2
-        r['released'] = pg.evaluate('D.input.turn === 0 && D.input.thrust === 0')
+        r['released'] = pg.evaluate('D.input.turn === 0 && D.input.thrust === 0 && !D.input.dir')
         r['spd_shown'] = int(pg.text_content('#d-spd')) > 5
         pg.locator('#d-ab').fill('40'); r['slider'] = pg.evaluate('autoBrake') == 0.4 and pg.text_content('#d-abv') == '40%'
         pg.screenshot(path=f'{SHOTS}/helm_{name}.png')

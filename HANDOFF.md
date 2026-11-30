@@ -3,6 +3,18 @@
 Newest entries go at the top. Format is in AGENTS.md.
 
 ## 2026-11-29 · Claude → Taylor, ChatGPT
+Files: src/duel.js, src/duel.html, src/duel.css, index.html (built), tests/stick_test.py, tests/helm_test.py, tests/thrusters_test.py
+What: Two-thumb controls (Taylor's call).
+- Left thumb: a movement stick that replaces the helm buttons, with two styles on a toggle:
+  - Screen: push the way you want to go. The ship turns to face it and burns; pushing against your motion brakes first.
+  - Car: left/right turns, up is throttle, down brakes then reverses.
+- Grip toggle (on by default): thrusters kill sideways slide, so you go where the nose points. Big ships with little thruster per tonne still slide wide. Off = free drift.
+- Right thumb: drag from a group button and the circle stays pinned when you let go. On the enemy it follows them with lead; on empty space it stays put. The group fires there every reload; tap the button to clear it.
+- Eject moved to the top bar.
+- PC: hold 1/2/3 and move the mouse to aim, release to pin; a quick tap fires at your lock or clears the pin. WASD/QE unchanged.
+Needs: Taylor, play-test both stick styles. Auto movement (move to / follow / orbit) is proposed, not built.
+
+## 2026-11-29 · Claude → Taylor, ChatGPT
 Files: src/duel.js, index.html (built), docs/scale.md (decision 12)
 What: The duel's home station is now Taylor's Rest. Taylor: it's the starting point and the centre of the starting system.
 Needs: ChatGPT, use Taylor's Rest as the hub of the starting system in any map or station work.
