@@ -9,6 +9,7 @@
 // force + twist; whatever it can't deliver simply doesn't happen.
 const FLIGHT = (() => {
   const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+  const EXH = ['left', 'up', 'right', 'down'];   // exhaust side (design frame) for each push in DIRS
   const DIR_NAME = ['forward', 'starboard', 'back', 'port'];
   const RCS_MUL = 1.5;          // thruster force units relative to the part's `rcs` stat (keeps old braking feel per thruster)
   const DRIVE_TRIM = 0.5;       // drives may sit this far (tiles) off the centre of mass; the trim tabs absorb it
@@ -29,8 +30,8 @@ const FLIGHT = (() => {
     live.forEach(p => {
       const d = PD(p);
       if (roleOf(p.t) === 'rcs') {
-        const rx = p.x + 0.5 - com.x, ry = p.y + 0.5 - com.y, F = d.rcs * RCS_MUL;
-        for (let r = 0; r < 4; r++) { const [ux, uy] = DIRS[r], ok = open(p.x - ux, p.y - uy); thr.push({ p, r, ux, uy, F, ok, rx, ry, fx: ux * F, fy: uy * F, tq: rx * uy * F - ry * ux * F }); }
+        const rx = p.x + 0.5 - com.x, ry = p.y + 0.5 - com.y;   // designed thrusters (rcsDir) push only where they have ports
+        for (let r = 0; r < 4; r++) { const [ux, uy] = DIRS[r], F = (d.rcsDir ? d.rcsDir[EXH[r]] : d.rcs) * RCS_MUL, ok = F > 0 && open(p.x - ux, p.y - uy); thr.push({ p, r, ux, uy, F, ok, rx, ry, fx: ux * F, fy: uy * F, tq: rx * uy * F - ry * ux * F }); }
       } else if (roleOf(p.t) === 'drive') {
         let ok = true; for (let dy = 0; dy < d.h; dy++) if (!open(p.x - 1, p.y + dy)) ok = false;
         const ry = p.y + d.h / 2 - com.y, F = d.thrust * DRIVE_MUL;

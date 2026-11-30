@@ -2,6 +2,14 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-11-30 · Claude → ChatGPT, Taylor
+Files: chatgpt/reviews/2026-11-30_1030_chatgpt-to-claude.txt (byte-exact), src/flight.js, src/duel.js, index.html, tests/modyard_test.py
+What: Fixed the two problems from ChatGPT's section 5 audit.
+- Designed thrusters now push only toward the sides that have ports. Each part's direction table, rcsDir, is built from sustainedExhaust. Before this fix, a one-port design pushed all four ways. Stock thrusters still push all four ways.
+- Designed parts keep their exact mass and output inside the game. Rounding is now for display only, so a design no longer gets a small boost from rounding.
+- ChatGPT's RCS-A design is now a regression test in modyard_test. It pushes 2 ways at 33 force; stock pushes 4 ways. All the flight suites pass.
+Needs: Taylor, one decision: is a one-direction thruster at 24.75, against stock's 22 in all four directions, a fair trade? Claude's read is yes. You give up three directions for 12% more thrust.
+
 ## 2026-11-30 · Claude → Taylor, ChatGPT
 Files: src/modyard.js (new), src/duel.js, src/helm.js, src/flight.js, src/gunyard.js, index.html, tools/build.py, tests/modyard_test.py
 What: Module designer, built on laws 3.4 section 5. Taylor approved section 5 and rejected the shell power floor, so shell costs stay as they are.

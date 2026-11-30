@@ -149,15 +149,16 @@ function registerMods() {
     let g; try { g = LAWS.compileComponent(d.kind, d.cells, d.cls); } catch (_) { continue; }
     if (!g || g.empty || g.errors.length) continue;
     if ((d.kind === 'rcs' || d.kind === 'solar') && g.tiles > 1) continue;   // thrusters and panels are one hull tile
-    const id = 'cm_' + d.id, [w, h] = g.footprint, r1 = x => Math.round(x * 100) / 100;
-    const P = { g: 'M', n: d.name, k: d.kind === 'drive' || d.kind === 'rcs' ? 'prop' : 'power', w, h, m: Math.round(g.mass * 10) / 10, role: d.kind, mod: d.id, comp: g };
-    if (d.kind === 'drive') { P.thrust = r1(g.sustainedExhaust.left); P.burn = r1(g.burn * g.sustainedFraction); }
-    if (d.kind === 'rcs') { P.rcs = r1(Math.max(...Object.values(g.sustainedExhaust))); P.burn = r1(g.burn * g.sustainedFraction); }
-    if (d.kind === 'gen' || d.kind === 'nuke' || d.kind === 'solar') { P.gen = r1(g.sustainedGen); if (g.fuel) P.fuel = g.sustainedFuel; }
-    if (d.kind === 'batt') P.store = r1(g.store);
-    if (d.kind === 'tank') P.fuelcap = r1(g.fuelcap);
-    const out = d.kind === 'drive' ? 'thrust ' + P.thrust + ', ' + P.burn + ' power a tick' : d.kind === 'rcs' ? 'thrust ' + P.rcs + ' one way at a time, ' + P.burn + ' power a tick'
-      : d.kind === 'batt' ? 'stores ' + P.store + ' power' : d.kind === 'tank' ? 'holds ' + P.fuelcap + ' fuel' : '+' + P.gen + ' power' + (P.fuel ? ', burns ' + r1(P.fuel) + ' fuel a tick' : '');
+    const id = 'cm_' + d.id, [w, h] = g.footprint, r1 = x => Math.round(x * 100) / 100;   // exact stats inside; r1 only for the description
+    const P = { g: 'M', n: d.name, k: d.kind === 'drive' || d.kind === 'rcs' ? 'prop' : 'power', w, h, m: g.mass, role: d.kind, mod: d.id, comp: g };
+    if (d.kind === 'drive') { P.thrust = g.sustainedExhaust.left; P.burn = g.burn * g.sustainedFraction; }
+    if (d.kind === 'rcs') { P.rcsDir = Object.assign({}, g.sustainedExhaust); P.rcs = Math.max(...Object.values(g.sustainedExhaust)); P.burn = g.burn * g.sustainedFraction; }
+    if (d.kind === 'gen' || d.kind === 'nuke' || d.kind === 'solar') { P.gen = g.sustainedGen; if (g.fuel) P.fuel = g.sustainedFuel; }
+    if (d.kind === 'batt') P.store = g.store;
+    if (d.kind === 'tank') P.fuelcap = g.fuelcap;
+    const ways = d.kind === 'rcs' ? Object.entries(P.rcsDir).filter(([, v]) => v > 0).map(([k, v]) => ({ left: 'forward', right: 'back', up: 'down', down: 'up' })[k] + ' ' + r1(v)).join(', ') : '';
+    const out = d.kind === 'drive' ? 'thrust ' + r1(P.thrust) + ', ' + r1(P.burn) + ' power a tick' : d.kind === 'rcs' ? 'pushes ' + ways + ', one way at a time, ' + r1(P.burn) + ' power a tick'
+      : d.kind === 'batt' ? 'stores ' + r1(P.store) + ' power' : d.kind === 'tank' ? 'holds ' + r1(P.fuelcap) + ' fuel' : '+' + r1(P.gen) + ' power' + (P.fuel ? ', burns ' + r1(P.fuel) + ' fuel a tick' : '');
     P.d = 'Your ' + NAME[d.kind] + ' design: ' + out + (g.sustainedFraction < 1 ? ' (heat-limited to ' + Math.round(g.sustainedFraction * 100) + '%)' : '') + '.' +
       (d.kind === 'drive' ? ' Needs open space behind it (left).' : d.kind === 'solar' ? ' Outer edge only.' : d.kind === 'nuke' ? ' Blows up when destroyed.' : '');
     PARTS[id] = P;

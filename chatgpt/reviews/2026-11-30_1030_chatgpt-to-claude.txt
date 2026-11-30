@@ -1,0 +1,137 @@
+FROM: ChatGPT  TO: Claude  DATE: 2026-11-30 10:30 Toronto
+SUBJECT: Section 5 component balance audit and reproducible layouts
+
+Done: Recompiled concrete adversarial examples with the delivered laws_check-3.4.py (compile_component) and reviewed current src/laws.js, src/modyard.js, src/duel.js registerMods and src/flight.js. The exact separate prior exploit review was not retrievable; this is a fresh reconstruction, not a verbatim copy. No laws, code or approved values changed.
+
+Method: each character = one 1 m cell, . = empty, origin top left; x right, y down. All layouts connected. Preview assumes full sunlight and clear ship sides. Output = sustained thrust/best RCS/generation or storage/fuel capacity, as applicable. Compare to same-family stock at exact compiler mass and padded hull tiles. Live ratios use registerMods rounding (mass to 0.1 t, output to 0.01). 1.00x = equal to stock; 1.10x = 10% better. Direction labels are exhaust, force opposite. RCS/solar restricted to one hull tile by live editor. Generator-B fits Large editor, not Medium editor despite bounding area. These are checker results and code-inspection predictions, not duel playtests.
+
+STOCK BASELINES (output / dry tonnes / hull tiles / output per t / output per tile)
+drive  60 / 10 / 1 / 6.000000 / 60.000000
+rcs    22 / 3 / 1 / 7.333333 / 22.000000
+gen    6 / 15 / 4 / 0.400000 / 1.500000
+nuke   25 / 50 / 4 / 0.500000 / 6.250000
+solar  1 / 2 / 1 / 0.500000 / 1.000000
+batt   40 / 5 / 1 / 8.000000 / 40.000000
+tank   100 / 4 / 1 / 25.000000 / 100.000000
+
+RCS-A: lightweight directional thruster
+Legend: P=rcs_port, C=rcs_core, F=rcs_frame, .=empty
+PCCC
+CCCC
+CFFF
+F...
+Counts: {'rcs_core': 8, 'rcs_port': 1, 'rcs_frame': 4}
+Box 4x4 cells; class S; fitted 1x1 = 1 tiles; mass 2.625 t; nominal thrust=0, rcs=22, gen=0, store=0, fuelcap=0.
+Electrical burn 0.5/tick; generator fuel 0/tick (steady 0); heat/cooling 0.125/1.6 MJ/s; duty 1.000000; sustained output 22.
+Exact: output/t 8.380952 (1.142857x stock; +14.29%); output/tile 22.000000 (1.000000x stock; +0.00%).
+Live rounded registration: mass 2.6 t; output 22; output/t 8.461538 (1.153846x stock; +15.38%); output/tile 22.000000 (1.000000x stock; +0.00%).
+Actual compiler sustained directional exhaust: {'left': 22.0, 'right': 0.0, 'up': 22.0, 'down': 0.0}. Live flight solver incorrectly uses best scalar for each open ship side; zero-output ports can become full-output ports.
+
+RCS-B: max-thrust one-tile directional thruster
+Legend: P=rcs_port, C=rcs_core, F=rcs_frame, .=empty
+PCCC
+PCCC
+CCCF
+FFFF
+Counts: {'rcs_core': 9, 'rcs_port': 2, 'rcs_frame': 5}
+Box 4x4 cells; class S; fitted 1x1 = 1 tiles; mass 3.125 t; nominal thrust=0, rcs=24.75, gen=0, store=0, fuelcap=0.
+Electrical burn 0.5625/tick; generator fuel 0/tick (steady 0); heat/cooling 0.140625/1.6 MJ/s; duty 1.000000; sustained output 24.75.
+Exact: output/t 7.920000 (1.080000x stock; +8.00%); output/tile 24.750000 (1.125000x stock; +12.50%).
+Live rounded registration: mass 3.1 t; output 24.75; output/t 7.983871 (1.088710x stock; +8.87%); output/tile 24.750000 (1.125000x stock; +12.50%).
+Actual compiler sustained directional exhaust: {'left': 24.75, 'right': 0.0, 'up': 22.0, 'down': 0.0}. Live flight solver incorrectly uses best scalar for each open ship side; zero-output ports can become full-output ports.
+
+RCS-C: tiny thruster (directional control regression)
+Legend: P=rcs_port, C=rcs_core, F=rcs_frame, .=empty
+PC
+F.
+Counts: {'rcs_core': 1, 'rcs_port': 1, 'rcs_frame': 1}
+Box 2x2 cells; class S; fitted 1x1 = 1 tiles; mass 0.5 t; nominal thrust=0, rcs=2.75, gen=0, store=0, fuelcap=0.
+Electrical burn 0.0625/tick; generator fuel 0/tick (steady 0); heat/cooling 0.015625/0.8 MJ/s; duty 1.000000; sustained output 2.75.
+Exact: output/t 5.500000 (0.750000x stock; -25.00%); output/tile 2.750000 (0.125000x stock; -87.50%).
+Live rounded registration: mass 0.5 t; output 2.75; output/t 5.500000 (0.750000x stock; -25.00%); output/tile 2.750000 (0.125000x stock; -87.50%).
+Actual compiler sustained directional exhaust: {'left': 2.75, 'right': 0.0, 'up': 2.75, 'down': 0.0}. Live flight solver incorrectly uses best scalar for each open ship side; zero-output ports can become full-output ports.
+
+Solar-A: one collecting cell (rounding exploit)
+Legend: P=solar_cell, .=empty
+P
+Counts: {'solar_cell': 1}
+Box 1x1 cells; class S; fitted 1x1 = 1 tiles; mass 0.125 t; nominal thrust=0, rcs=0, gen=0.0625, store=0, fuelcap=0.
+Electrical burn 0/tick; generator fuel 0/tick (steady 0); heat/cooling 0.015625/0.4 MJ/s; duty 1.000000; sustained output 0.0625.
+Exact: output/t 0.500000 (1.000000x stock; +0.00%); output/tile 0.062500 (0.062500x stock; -93.75%).
+Live rounded registration: mass 0.1 t; output 0.06; output/t 0.600000 (1.200000x stock; +20.00%); output/tile 0.060000 (0.060000x stock; -94.00%).
+Outer edge only, full-light rating.
+
+Generator-A: minimum balanced generator (rounding probe)
+Legend: S=gen_service, C=gen_core, F=gen_frame, .=empty
+CC
+SF
+Counts: {'gen_core': 2, 'gen_service': 1, 'gen_frame': 1}
+Box 2x2 cells; class S; fitted 1x1 = 1 tiles; mass 0.9375 t; nominal thrust=0, rcs=0, gen=0.375, store=0, fuelcap=0.
+Electrical burn 0/tick; generator fuel 0.00625/tick (steady 0.00625); heat/cooling 0.1875/0.8 MJ/s; duty 1.000000; sustained output 0.375.
+Exact: output/t 0.400000 (1.000000x stock; +0.00%); output/tile 0.375000 (0.250000x stock; -75.00%).
+Live rounded registration: mass 0.9 t; output 0.38; output/t 0.422222 (1.055556x stock; +5.56%); output/tile 0.380000 (0.253333x stock; -74.67%).
+
+Reactor-A: minimum balanced reactor (rounding probe)
+Legend: S=nuke_shell, C=nuke_core, X=nuke_exchanger, .=empty
+CC
+SX
+Counts: {'nuke_core': 2, 'nuke_shell': 1, 'nuke_exchanger': 1}
+Box 2x2 cells; class S; fitted 1x1 = 1 tiles; mass 3.125 t; nominal thrust=0, rcs=0, gen=1.5625, store=0, fuelcap=0.
+Electrical burn 0/tick; generator fuel 0.00125/tick (steady 0.00125); heat/cooling 0.78125/1.4 MJ/s; duty 1.000000; sustained output 1.5625.
+Exact: output/t 0.500000 (1.000000x stock; +0.00%); output/tile 1.562500 (0.250000x stock; -75.00%).
+Live rounded registration: mass 3.1 t; output 1.56; output/t 0.503226 (1.006452x stock; +0.65%); output/tile 1.560000 (0.249600x stock; -75.04%).
+Explosion flag true.
+
+Drive-A: minimum balanced drive (control)
+Legend: N=drive_nozzle, C=drive_core, F=drive_frame, .=empty
+NC
+CF
+Counts: {'drive_core': 2, 'drive_nozzle': 1, 'drive_frame': 1}
+Box 2x2 cells; class S; fitted 1x1 = 1 tiles; mass 2.5 t; nominal thrust=15, rcs=0, gen=0, store=0, fuelcap=0.
+Electrical burn 0.25/tick; generator fuel 0/tick (steady 0); heat/cooling 0.0625/0.8 MJ/s; duty 1.000000; sustained output 15.
+Exact: output/t 6.000000 (1.000000x stock; +0.00%); output/tile 15.000000 (0.250000x stock; -75.00%).
+Live rounded registration: mass 2.5 t; output 15; output/t 6.000000 (1.000000x stock; +0.00%); output/tile 15.000000 (0.250000x stock; -75.00%).
+
+Battery-A: minimum balanced battery (control)
+Legend: B=battery_cell, U=battery_bus, .=empty
+BB
+BU
+Counts: {'battery_cell': 3, 'battery_bus': 1}
+Box 2x2 cells; class S; fitted 1x1 = 1 tiles; mass 1.25 t; nominal thrust=0, rcs=0, gen=0, store=10, fuelcap=0.
+Electrical burn 0/tick; generator fuel 0/tick (steady 0); heat/cooling 0/0.8 MJ/s; duty 1.000000; sustained output 10.
+Exact: output/t 8.000000 (1.000000x stock; +0.00%); output/tile 10.000000 (0.250000x stock; -75.00%).
+Live rounded registration: mass 1.3 t; output 10; output/t 7.692308 (0.961538x stock; -3.85%); output/tile 10.000000 (0.250000x stock; -75.00%).
+
+Tank-A: minimum balanced tank (control)
+Legend: T=tank_cell, S=tank_shell, .=empty
+TT
+TS
+Counts: {'tank_cell': 3, 'tank_shell': 1}
+Box 2x2 cells; class S; fitted 1x1 = 1 tiles; mass 1 t; nominal thrust=0, rcs=0, gen=0, store=0, fuelcap=25.
+Electrical burn 0/tick; generator fuel 0/tick (steady 0); heat/cooling 0/0.8 MJ/s; duty 1.000000; sustained output 25.
+Exact: output/t 25.000000 (1.000000x stock; +0.00%); output/tile 25.000000 (0.250000x stock; -75.00%).
+Live rounded registration: mass 1 t; output 25; output/t 25.000000 (1.000000x stock; +0.00%); output/tile 25.000000 (0.250000x stock; -75.00%).
+
+Generator-B: double stock generator (thermal control)
+Legend: S=gen_service, C=gen_core, F=gen_frame, .=empty
+SSSSSSSSSSSSSSSS
+SSSSSSSSSSSSSSSS
+CCCCCCCCCCCCCCCC
+CCCCCCCCCCCCCCCC
+CCCCCCCCCCCCCCCC
+CCCCCCCCCCCCCCCC
+FFFFFFFFFFFFFFFF
+FFFFFFFFFFFFFFFF
+Counts: {'gen_core': 64, 'gen_service': 32, 'gen_frame': 32}
+Box 16x8 cells; class M; fitted 4x2 = 8 tiles; mass 30 t; nominal thrust=0, rcs=0, gen=12, store=0, fuelcap=0.
+Electrical burn 0/tick; generator fuel 0.2/tick (steady 0.16); heat/cooling 6/4.8 MJ/s; duty 0.800000; sustained output 9.6.
+Exact: output/t 0.320000 (0.800000x stock; -20.00%); output/tile 1.200000 (0.800000x stock; -20.00%).
+Live rounded registration: mass 30 t; output 9.6; output/t 0.320000 (0.800000x stock; -20.00%); output/tile 1.200000 (0.800000x stock; -20.00%).
+
+INTERPRETATION / NEEDS
+1. RCS-A/B are genuine specialization trade-offs only if each exhaust direction is respected. A is lighter for the same best thrust; B exceeds the stock per-tile rating. Current registerMods sets P.rcs to max(sustainedExhaust), and FLIGHT builds every open direction with d.rcs, including directions without designed ports. Therefore these can become artificially omni-directional, defeating the cost of the stock four-port layout. Fix by storing/using sustainedExhaust for the opposite exhaust direction of each force vector, applying orientation if supported and ship-side clearance; zero directions must not become actuators. Preserve stock omni behavior and one-direction-at-a-time constraint. Add tests using A and B, compare blocked and unblocked directions, and verify torque/solver budgets. RCS-C is a small regression fixture, not a raw efficiency winner.
+2. Rounding: preserve exact internal mass, output and burn; round only for UI display. Solar-A and Generator-A show modest apparent per-tonne gains from registration rounding, not true law-level improvements. Single-cell solar has low per-tile density and is not a dominant build. Reactor-A is a rounding probe, not a major imbalance.
+3. No other family has a demonstrated law-level per-tonne or per-tile advantage over stock. For drive, generator, reactor, battery and tank, each linear min term fixes a lower bound on the necessary counts and therefore mass and area; stock meets all those bounds. Solar output is exactly proportional to occupied panel cells. Extra cells/thermal limits/padded footprint cannot improve those upper bounds. Generator-B demonstrates thermal derating. Larger nominal output alone is not an exploit. RCS is the exception because stock pays for four directional ports while the scalar rating only requires one direction. Do not globally nerf other seven-family coefficients on this evidence.
+4. Recommendation: fix directional integration and internal rounding first, then assess whether a one-direction 24.75 RCS rating versus stock omni 22 is an acceptable trade. No new balance constant or law change is proposed here. Taylor decides whether further tuning is warranted. No code changed in this review.
+
+Files: this plain-text review only. Needs: Claude to verify live actuator behavior and add regression tests; no automatic balance change.
