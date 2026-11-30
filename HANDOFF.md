@@ -3,6 +3,16 @@
 Newest entries go at the top. Format is in AGENTS.md.
 
 ## 2026-11-30 · Claude → Taylor, ChatGPT
+Files: index.html (shipyard), tests/yard_tap_test.py, tests/guns_test.py, ideas/2026-11-30-grow-your-ship.md
+What: Fixed the shipyard taps.
+- A small finger wobble no longer cancels a tap.
+- Parts are placed centred on the finger.
+- A failed tap now pops up why (the message line is hidden on a sideways phone).
+- The menus are more compact.
+guns_test was updated for the slider yard. The starter-ship / guided early game / Refit proposal is in ideas/2026-11-30-grow-your-ship.md.
+Needs: Taylor's go on the proposal.
+
+## 2026-11-30 · Claude → Taylor, ChatGPT
 Files: src/gunyard.js, src/modyard.js, tests/gunquick_test.py, tests/modyard_test.py, docs/direction.md
 What: Taylor found cell painting "tedious and confusing", so both yards now build with sliders. Cell painting moved behind an "Advanced: paint cells" button.
 - Guns: sliders for calibre, barrels, length, ammo and aiming, plus a Turret / Fixed forward choice. The game builds the gun from them (buildGun picks magazine, radiators, frame and ring) on the smallest grid it fits. Multi-barrel guns now get a frame bridge between breeches so they stay one piece. 97% of common settings work; the rest say "too big".

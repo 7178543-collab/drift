@@ -20,9 +20,11 @@ with sync_playwright() as p:
         btn = pg.locator('#guns-btn'); bb = btn.bounding_box()
         vis = btn.is_visible() and bb['x'] + bb['width'] <= vp['width']
         btn.click(); pg.wait_for_timeout(400)
+        pg.select_option('#gy-stock', 'lgun'); pg.wait_for_timeout(100)   # yards open on a slider gun now; check the stock light gun
         full = pg.locator('#gy-sheet').bounding_box() == {'x': 0, 'y': 0, 'width': vp['width'], 'height': vp['height']}
         stock_ok = pg.evaluate("GUNS_TEST.state().gun.errors.length === 0 && Math.round(GUNS_TEST.state().gun.dmg) === 8")
         # paint a calibre-1 cannon by hand on the Small grid: clear, then click cells
+        if pg.get_attribute('#gq-adv', 'aria-pressed') != 'true': pg.click('#gq-adv')   # painting lives under Advanced
         pg.click('#gy-clear')
         geo = pg.evaluate("""()=>{ const cv=document.getElementById('gy-cv'), r=cv.getBoundingClientRect(), W=cv.clientWidth, H=cv.clientHeight-50, g=LAWS.GRID.S;
             const cell=Math.max(6,Math.floor(Math.min((W-40)/g.w,(H-30)/g.h))); return {l:r.left+Math.floor((W-cell*g.w)/2), t:r.top+Math.floor(16+(H-16-cell*g.h)/2), cell}; }""")

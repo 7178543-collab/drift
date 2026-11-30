@@ -208,7 +208,14 @@ textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px sol
   .tools { padding: 4px 8px; } .tools .msg { display: none; }
   .tools .seg button { min-height: 34px; }
   .viewport { padding: 6px; }
+  .tabs { flex-wrap: nowrap; overflow-x: auto; padding: 4px 4px 0; } .tab { padding: 6px 8px 7px; font-size: 12px; white-space: nowrap; }
+  .chip { min-height: 38px; gap: 8px; } .chip .t { font-size: 12px; } .chip .t small { font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body #ytoast { display: block; }
 }
+#ytoast { display: none; position: fixed; left: 50%; bottom: 64px; transform: translate(-50%, 8px); z-index: 60; max-width: min(560px, 80vw); padding: 8px 14px; border-radius: 10px;
+  background: rgba(12,16,22,0.96); border: 1px solid #e8923a; color: #e6ebf2; font-size: 13px; line-height: 1.35; opacity: 0; pointer-events: none; transition: opacity 0.15s, transform 0.15s; }
+#ytoast.on { opacity: 1; transform: translate(-50%, 0); }
+.btn:active, .chip:active, .tab:active, .seg button:active { filter: brightness(1.35); transform: translateY(1px); }
 /* ---------- hangar view (renderer: chatgpt/hangar.js) ---------- */
 .hangar-sheet { position: fixed; inset: 0; z-index: 85; background: #05070a; display: flex; flex-direction: column; }
 .hangar-sheet[hidden] { display: none; }
@@ -1997,7 +2004,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1130.1508';
+const DRIFT_BUILD = '1130.1607';
 
 const FEEDBACK = (() => {
   const errors = [];
@@ -5252,8 +5259,15 @@ $('podpanel').addEventListener('change', e => {
   if (t.dataset.mod != null) p.mods[+t.dataset.mod] = t.value || null;
   render();
 });
-function setMsg(html) { $('msg').innerHTML = html; }
-function partMsg() {
+let quietMsg = false, toastT = 0;
+function setMsg(html) {
+  $('msg').innerHTML = html;
+  if (quietMsg) return;   // hints from partMsg stay in the message line; results of a tap also pop up (the line is hidden on a sideways phone)
+  let t = $('ytoast'); if (!t) { t = document.createElement('div'); t.id = 'ytoast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+  t.innerHTML = html; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 3200);
+}
+function partMsg() { quietMsg = true; try { partMsg0(); } finally { quietMsg = false; } }
+function partMsg0() {
   if (eraseMode) return setMsg('<strong>Remove mode.</strong> Tap a part to take it out.');
   if (sel.size === 1) { const p = state.parts[[...sel][0]], d = PD(p); return setMsg('<strong>' + d.n + '</strong> ' + d.w + '×' + d.h + '. Drag to move, R or ⟳ to rotate, arrows to nudge.'); }
   if (sel.size) return setMsg('<strong>' + sel.size + ' parts selected.</strong> Drag to move' + (selectMode ? ', tap more parts to add them' : '') + ', R or ⟳ to rotate each, or use the arrows.');
@@ -5476,11 +5490,11 @@ $('grid').addEventListener('pointermove', e => {
   }
   if (gpan) { v.scrollLeft -= e.clientX - gpan.x; v.scrollTop -= e.clientY - gpan.y; gpan.x = e.clientX; gpan.y = e.clientY; return; }
   if (gdrag && gdrag.kind === 'tap') {
-    if (Math.hypot(e.clientX - gdrag.px, e.clientY - gdrag.py) > 8) { gpan = { x: e.clientX, y: e.clientY }; gdrag = null; }
+    if (Math.hypot(e.clientX - gdrag.px, e.clientY - gdrag.py) > (e.pointerType === 'mouse' ? 8 : 18)) { gpan = { x: e.clientX, y: e.clientY }; gdrag = null; }   // a finger wobbles: don't turn taps into scrolls
     return;
   }
   if (gdrag && gdrag.kind === 'toggle') {
-    if (Math.hypot(e.clientX - gdrag.px, e.clientY - gdrag.py) > 8) { sel.add(gdrag.i); gdrag.kind = 'move'; }
+    if (Math.hypot(e.clientX - gdrag.px, e.clientY - gdrag.py) > (e.pointerType === 'mouse' ? 8 : 18)) { sel.add(gdrag.i); gdrag.kind = 'move'; }
     else return;
   }
   if (gdrag) {
@@ -5515,7 +5529,14 @@ $('grid').addEventListener('pointerup', e => {
     render(); partMsg(); return;
   }
   // plain tap: place or remove
-  const { x, y } = g.start, occ = occupancy(), i = occ[y][x];
+  const occ = occupancy(), i = occ[g.start.y][g.start.x];
+  let { x, y } = g.start;
+  if (!eraseMode && i < 0) {   // the part goes centred on your finger; if that's blocked, the nearest spot that still covers the tapped slot
+    const pd = PD({ t: selected, o: placeRot }), cands = [];
+    for (let dy = 0; dy < pd.h; dy++) for (let dx = 0; dx < pd.w; dx++) cands.push({ x: g.start.x - dx, y: g.start.y - dy, d: Math.hypot(dx - (pd.w - 1) / 2, dy - (pd.h - 1) / 2) });
+    cands.sort((a, b) => a.d - b.d);
+    const ok = cands.find(c => fits(selected, c.x, c.y, occ, placeRot)); if (ok) { x = ok.x; y = ok.y; } else { x = cands[0].x; y = cands[0].y; }
+  }
   if (eraseMode) { if (i >= 0) { const n = PARTS[state.parts[i].t].n; state.parts.splice(i, 1); sel.clear(); render(); setMsg('Removed ' + n + '.'); } return; }
   sel.clear();
   if (fits(selected, x, y, occ, placeRot) && career() && state.parts.filter(q => q.t === selected).length >= ownedOf(selected)) {   // career: need a copy in the store, or scrap to buy one
@@ -5525,7 +5546,7 @@ $('grid').addEventListener('pointerup', e => {
   }
   if (fits(selected, x, y, occ, placeRot)) { state.parts.push(HELM.fit(placeRot ? { t: selected, x, y, o: placeRot } : { t: selected, x, y })); aimThrusters(); render(); partMsg(); if (selected === 'rcs') { const n = yardFlight().thr.filter(q => q.p === state.parts[state.parts.length - 1] && q.ok).length; setMsg('<strong>Thruster placed: it can push ' + n + ' way' + (n === 1 ? '' : 's') + '.</strong> It pushes away from each open side. A blocked side does nothing.'); } }
   else if (overBudget(selected)) { render(); setMsg('<strong>Out of slots.</strong> This hull allows ' + HULLS[state.hull].slots + ' filled slots; ' + PARTS[selected].n + ' needs ' + PARTS[selected].w * PARTS[selected].h + ' more. Remove something or pick a bigger hull.'); }
-  else { render(); setMsg('<strong>Doesn’t fit there.</strong> ' + PARTS[selected].n + ' needs ' + PARTS[selected].w + '×' + PARTS[selected].h + ' free slots from the tapped slot down and to the right.'); }
+  else { render(); setMsg('<strong>Doesn’t fit there.</strong> ' + PARTS[selected].n + ' needs ' + PARTS[selected].w + '×' + PARTS[selected].h + ' free slots around where you tap.'); }
 });
 $('grid').addEventListener('pointercancel', e => { gEnd(e); gdrag = null; render(); });
 $('grid').addEventListener('pointerleave', () => { if (ghost) { ghost = null; renderGrid(analyse()); } });
