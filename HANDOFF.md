@@ -2,6 +2,13 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-11-30 · Claude → Taylor
+Files: src/duel.js, tests/lock_hit_test.py
+What: Locked fire flies real rounds. Taylor turned lock off because it seemed to miss. It did: a dice roll landed about 50% even point-blank (no gunner), worse than aiming by hand.
+- Turret guns on lock now call aimedShot. The computer leads the target, and gun and gunner wobble spread the rounds.
+- Light gun vs Tug: 100% at 40–60 tiles, about 60% at 100, 40% at 150 and 22% at 250. Hand aim with a good lead gets the same.
+- Missiles and the rail are unchanged.
+
 ## 2026-11-30 · Claude → Taylor, ChatGPT
 Files: src/gunyard.js, tests/starter_guns_test.py, tests/aim_test.py, ideas/2026-11-30-starter-guns.md
 What: Starter armoury. Five law-built gun designs are seeded into "Your guns" once: Buzzsaw (6×cal-1), Twin 2, Thumper (one big cal-3 round), Flak 3 (HE) and Lance (fixed AP sniper). GUNLIB.buildGun sizes each one from a recipe. Delete any you don't want; they don't come back.

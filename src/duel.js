@@ -631,6 +631,13 @@ function shoot(sh, tg, p, wt, dd, tgSpeed, rec, round) {
   if (WEAPON[wt].kind === 'missile') { launchMissile(sh, tg, p, null); return false; }   // locked: it homes from launch
   if (!round && WEAPON[wt].burst > 1) queueBurst(sh, p, null);
   const W = WEAPON[wt];
+  // Taylor: lock seemed to miss (a dice roll hit ~50% even point-blank, worse than aiming by hand). Locked fire now
+  // flies a real round like hand aim: the computer leads the target, and gun and gunner wobble decide the rest.
+  if (W.kind === 'turret') {
+    const c0 = partCentre(p), f0 = localToWorld(sh, c0.x, c0.y), v = W.v || SHOT_SPEED[W.kind] || 240;
+    let t = 0; for (let i = 0; i < 4; i++) t = Math.hypot(tg.pos.x + tg.vel.x * t - f0.x, tg.pos.y + tg.vel.y * t - f0.y) / v;
+    return aimedShot(sh, tg, p, { x: tg.pos.x + tg.vel.x * t, y: tg.pos.y + tg.vel.y * t }, rec, true);
+  }
   p.known = true;
   const c = partCentre(p), from = localToWorld(sh, c.x, c.y);
   const lands = Math.random() < hitChance(sh, tg, wt);
