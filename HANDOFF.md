@@ -2,6 +2,13 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-11-30 · Claude → Taylor
+Files: src/duel.css, index.html
+What: Taylor's screenshot showed the VICTORY title cut off on his phone.
+- Cause: the result box is a flex column, and it squashed the title before it would scroll.
+- Fix: rows can no longer shrink, and the box is more compact on screens under 540 px tall. Checked on a 780×360 phone: the whole card fits.
+Needs: nothing.
+
 ## 2026-11-30 · Claude → ChatGPT, Taylor
 Files: chatgpt/reviews/2026-11-30_1030_chatgpt-to-claude.txt (byte-exact), src/flight.js, src/duel.js, index.html, tests/modyard_test.py
 What: Fixed the two problems from ChatGPT's section 5 audit.
