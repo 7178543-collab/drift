@@ -30,10 +30,63 @@
   const oneTile = k => k === 'rcs' || k === 'solar';
   let M = null;
 
+  // ---------- quick build: one slider per family; the cells are laid out for you, radiators added until it runs cool ----------
+  // Unit = the smallest balanced block of each family's law (laws 3.4 s5); the stock part is 4 units (solar: 16 cells).
+  const QUICK = {
+    drive: { n: 'Thrust', min: 1, max: 20, def: 4, out: k => 15 * k },
+    gen: { n: 'Power', min: 1, max: 24, def: 4, out: k => 1.5 * k, unit: [['gen_core', 8], ['gen_service', 4], ['gen_frame', 4]] },
+    nuke: { n: 'Power', min: 1, max: 24, def: 4, out: k => 6.25 * k, unit: [['nuke_core', 8], ['nuke_shell', 4], ['nuke_exchanger', 4]] },
+    solar: { n: 'Cells', min: 1, max: 16, def: 16, out: k => k / 16, unit: [['solar_cell', 1]] },
+    batt: { n: 'Stores', min: 1, max: 40, def: 4, out: k => 10 * k, unit: [['battery_cell', 3], ['battery_bus', 1]] },
+    tank: { n: 'Holds', min: 1, max: 40, def: 4, out: k => 25 * k, unit: [['tank_cell', 3], ['tank_shell', 1]] },
+    rcs: { n: 'Push', dirs: true }
+  };
+  const PUSH = { left: 'Forward', right: 'Back', up: 'Down', down: 'Up' };   // exhaust side -> which way it pushes (nose right, as drawn)
+  function coolUp(kind, cells, place) {   // add radiators (via place(i)) until the module runs at 100%
+    for (let r = 0; r < 200; r++) { const g = LAWS.compileComponent(kind, cells, 'L'); if (g.sustainedFraction >= 1 || g.errors.length) return; const k = place(r); if (!k) return; cells[k] = 'rad'; }
+  }
+  function quickCells(kind, k, dirs) {
+    const cells = {};
+    if (kind === 'drive') {   // k rows of nozzle | core | core | frame: every nozzle has a clear line out the back
+      for (let y = 0; y < k; y++) ['drive_nozzle', 'drive_core', 'drive_core', 'drive_frame'].forEach((t, x) => { cells[x + ',' + y] = t; });
+      coolUp(kind, cells, i => (4 + Math.floor(i / k)) + ',' + (i % k));
+      return cells;
+    }
+    if (kind === 'rcs') return bestRcs(dirs);
+    const list = []; for (const [t, n] of QUICK[kind].unit) for (let i = 0; i < n * k; i++) list.push(t);
+    let best = null;   // try every width: fewest hull tiles, then lightest
+    for (let W = 1; W <= (kind === 'solar' ? 4 : 22); W++) {
+      const c = {}; list.forEach((t, i) => { c[(i % W) + ',' + Math.floor(i / W)] = t; });
+      if (kind !== 'solar') { let i = list.length; coolUp(kind, c, () => { const p = i++; return (p % W) + ',' + Math.floor(p / W); }); }
+      const g = LAWS.compileComponent(kind, c, 'L'); if (g.errors.length || g.w > 22 || g.h > 22) continue;
+      const score = g.tiles * 1000 + g.mass + Math.abs(g.w - g.h) * 0.01;
+      if (!best || score < best.score) best = { score, c };
+    }
+    return best ? best.c : cells;
+  }
+  // thruster: one 4×4 tile. Ports on the chosen sides (middle of the edge), the rest cores and frame: keep the best mix.
+  const EDGE = { left: [[0, 1], [0, 2]], right: [[3, 1], [3, 2]], up: [[1, 0], [2, 0]], down: [[1, 3], [2, 3]] };
+  function bestRcs(dirs) {
+    const D = Object.keys(EDGE).filter(d => dirs[d]); if (!D.length) return {};
+    let best = null;
+    for (let per = 1; per <= 2; per++) {
+      const ports = {}; for (const d of D) EDGE[d].slice(0, per).forEach(([x, y]) => { ports[x + ',' + y] = 1; });
+      const rest = []; for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) if (!ports[x + ',' + y]) rest.push(x + ',' + y);
+      rest.sort((a, b) => { const c = s => { const [x, y] = s.split(',').map(Number); return Math.abs(x - 1.5) + Math.abs(y - 1.5); }; return c(b) - c(a); });   // frame on the rim
+      for (let f = 1; f < rest.length; f++) {
+        const cells = {}; for (const k of Object.keys(ports)) cells[k] = 'rcs_port'; rest.forEach((k, i) => { cells[k] = i < f ? 'rcs_frame' : 'rcs_core'; });
+        const g = LAWS.compileComponent('rcs', cells, 'S'); if (g.errors.length) continue;
+        const v = Math.min(...D.map(d => g.sustainedExhaust[d]));
+        if (!best || v > best.v + 1e-9) best = { v, cells };
+      }
+    }
+    return best ? best.cells : {};
+  }
+
   function fresh() {
-    const st = { kind: 'drive', cls: 'S', cells: {}, tool: 'drive_core', erase: false, comp: null, libId: null, paint: null, hover: null, msg: '', msgT: 0 };
-    try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && FAM[s.kind] && GRIDS[s.cls]) Object.assign(st, { kind: s.kind, cls: s.cls, cells: s.cells || {} }); else loadStock(st, 'drive'); }
-    catch (_) { loadStock(st, 'drive'); }
+    const st = { kind: 'drive', cls: 'S', cells: {}, q: {}, dirs: { left: true, right: true, up: true, down: true }, adv: false, custom: false, tool: 'drive_core', erase: false, comp: null, libId: null, paint: null, hover: null, msg: '', msgT: 0 };
+    try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && FAM[s.kind] && GRIDS[s.cls]) Object.assign(st, { kind: s.kind, cls: s.cls, cells: s.cells || {}, q: s.q || {}, dirs: s.dirs || st.dirs, custom: s.q ? !!s.custom : true }); else st.fresh = true; }
+    catch (_) { st.fresh = true; }
     st.tool = LAWS.COMP_TYPES[st.kind][0];
     return st;
   }
@@ -47,8 +100,14 @@
   }
   function recompile() { M.comp = LAWS.compileComponent(M.kind, M.cells, M.cls);
     M.comp.errors = M.comp.errors.map(e => e.replace(/\b[a-z]+_[a-z]+\b/g, t => COMP[t] ? COMP[t].n.toLowerCase() : t)); if (oneTile(M.kind) && !M.comp.empty && M.comp.tiles > 1) M.comp.errors.push(FAM[M.kind].n + ' must fit one hull tile (4 × 4 cells)'); }
-  function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ kind: M.kind, cls: M.cls, cells: M.cells })); } catch (_) {} }
+  function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ kind: M.kind, cls: M.cls, cells: M.cells, q: M.q, dirs: M.dirs, custom: M.custom })); } catch (_) {} }
   function changed() { centre(M); recompile(); save(); sync(); }
+  function quickBuild() {
+    const Q = QUICK[M.kind], k = Q.dirs ? 0 : (M.q[M.kind] != null ? M.q[M.kind] : Q.def);
+    M.cells = quickCells(M.kind, k, M.dirs); M.custom = false;
+    const b = bbox(M.cells); M.cls = b.w <= 4 && b.h <= 4 ? 'S' : b.w <= 12 && b.h <= 12 ? 'M' : 'L';
+    changed();
+  }
   function flash(t) { M.msg = t; M.msgT = performance.now(); draw(); }
 
   function openMods() {
@@ -69,12 +128,19 @@
   <button class="btn" id="my-close" type="button">Shipyard</button></div>
 <div class="gy-main">
   <div class="gy-side">
+    <h4>Build</h4>
+    <div class="gy-row" id="mq-row"><label for="mq-k" id="mq-l">Size</label><input id="mq-k" type="range" min="1" max="20" step="1"><output id="mq-o"></output></div>
+    <div class="gy-seg" id="mq-dirs">${Object.entries(PUSH).map(([d, n]) => `<button class="btn" data-d="${d}" type="button">${n}</button>`).join('')}</div>
+    <p class="gy-hint" id="mq-note"></p>
+    <button class="btn" id="mq-adv" type="button" aria-pressed="false">Advanced: paint cells</button>
+    <div id="my-advbox" hidden>
     <h4>Grid</h4>
     <div class="gy-seg" id="my-cls">${Object.entries(GRIDS).map(([k, g]) => `<button class="btn" data-cls="${k}" type="button">${g.n}</button>`).join('')}</div>
     <h4>Cells</h4>
     <div class="gy-pal" id="my-pal"></div>
     <div class="gy-seg"><button class="btn" id="my-erase" type="button">Erase</button><button class="btn" id="my-clear" type="button">Clear grid</button></div>
     <p class="gy-desc" id="my-desc"></p>
+    </div>
     <div id="my-check"></div>
     <h4>What the laws give</h4>
     <div class="gy-stats" id="my-stats"></div>
@@ -88,6 +154,7 @@
     }
     sheet.hidden = false;
     M = M || fresh();
+    if (M.fresh) { M.fresh = false; quickBuild(); }
     recompile(); sync();
     requestAnimationFrame(draw);
   }
@@ -95,10 +162,13 @@
 
   function wire() {
     $m('my-close').onclick = closeMods;
+    $m('mq-k').addEventListener('input', e => { M.q[M.kind] = Number(e.target.value); quickBuild(); });
+    $m('mq-dirs').onclick = e => { const b = e.target.closest('[data-d]'); if (!b) return; M.dirs[b.dataset.d] = !M.dirs[b.dataset.d]; if (!Object.values(M.dirs).some(Boolean)) M.dirs[b.dataset.d] = true; quickBuild(); };
+    $m('mq-adv').onclick = () => { M.adv = !M.adv; sync(); };
     document.addEventListener('keydown', e => { const s = $m('my-sheet'); if (s && !s.hidden && e.key === 'Escape') closeMods(); });
-    $m('my-kind').onchange = e => { const k = e.target.value; if (!FAM[k] || k === M.kind) return; loadStock(M, k); M.libId = null; $m('my-name').value = ''; changed(); };
-    $m('my-stock').onclick = () => { loadStock(M, M.kind); M.libId = null; changed(); flash('Stock ' + FAM[M.kind].n.toLowerCase() + ' loaded'); };
-    $m('my-lib').onchange = e => { const d = lib().find(x => x.id === e.target.value); if (!d) return; Object.assign(M, { kind: d.kind, cls: d.cls, cells: JSON.parse(JSON.stringify(d.cells)), libId: d.id, tool: LAWS.COMP_TYPES[d.kind][0] }); $m('my-name').value = d.name; changed(); flash('Loaded ' + d.name); };
+    $m('my-kind').onchange = e => { const k = e.target.value; if (!FAM[k] || k === M.kind) return; M.kind = k; M.tool = LAWS.COMP_TYPES[k][0]; M.libId = null; $m('my-name').value = ''; quickBuild(); };
+    $m('my-stock').onclick = () => { loadStock(M, M.kind); M.libId = null; M.custom = true; changed(); flash('Stock ' + FAM[M.kind].n.toLowerCase() + ' loaded'); };
+    $m('my-lib').onchange = e => { const d = lib().find(x => x.id === e.target.value); if (!d) return; Object.assign(M, { kind: d.kind, cls: d.cls, cells: JSON.parse(JSON.stringify(d.cells)), libId: d.id, custom: true, tool: LAWS.COMP_TYPES[d.kind][0] }); $m('my-name').value = d.name; changed(); flash('Loaded ' + d.name); };
     $m('my-save').onclick = () => {
       if (M.comp.errors.length) { flash('Fix it first: ' + M.comp.errors[0]); return; }
       const name = ($m('my-name').value || '').trim() || FAM[M.kind].n + ' ' + (lib().length + 1), list = lib();
@@ -115,7 +185,7 @@
     $m('my-erase').onclick = () => { M.erase = !M.erase; sync(); };
     $m('my-clear').onclick = () => { M.cells = {}; changed(); };
     const cv = $m('my-cv');
-    cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); M.paint = { id: e.pointerId }; paintAt(e); });
+    cv.addEventListener('pointerdown', e => { if (!M.adv) return; M.custom = true; cv.setPointerCapture(e.pointerId); M.paint = { id: e.pointerId }; paintAt(e); });
     cv.addEventListener('pointermove', e => { if (M.paint && M.paint.id === e.pointerId) paintAt(e); else { M.hover = cellAt(e); draw(); } });
     const end = e => { if (M.paint && M.paint.id === e.pointerId) { M.paint = null; changed(); } };
     cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
@@ -143,6 +213,12 @@
     $m('my-kind').value = M.kind;
     $m('my-lib').innerHTML = '<option value="">Your modules…</option>' + lib().map(d => `<option value="${d.id}">${d.name} (${FAM[d.kind] ? FAM[d.kind].n.toLowerCase() : d.kind})</option>`).join('');
     $m('my-del').disabled = !M.libId;
+    { const Q = QUICK[M.kind], k = M.q[M.kind] != null ? M.q[M.kind] : Q.def;
+      $m('mq-row').hidden = !!Q.dirs; $m('mq-dirs').hidden = !Q.dirs;
+      if (!Q.dirs) { const r = $m('mq-k'); r.min = Q.min; r.max = Q.max; r.value = k; $m('mq-l').textContent = Q.n; const v = Q.out(k); $m('mq-o').textContent = (v < 10 ? fmt(v, 2) : fmt(v, 0)); }
+      s.querySelectorAll('#mq-dirs [data-d]').forEach(b => b.setAttribute('aria-pressed', String(!!M.dirs[b.dataset.d])));
+      $m('mq-note').textContent = M.custom ? 'Showing a hand-built layout. Move the slider to rebuild it.' : Q.dirs ? 'Pick which ways it pushes. Fewer ways = more push each way.' : 'Radiators are added until it runs at full power. Stock is ' + fmt(Q.out(Q.def), 0) + '.';
+      $m('mq-adv').setAttribute('aria-pressed', String(M.adv)); $m('my-advbox').hidden = !M.adv; }
     s.querySelectorAll('#my-cls [data-cls]').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.cls === M.cls)); b.disabled = oneTile(M.kind) && b.dataset.cls !== 'S'; });
     const types = LAWS.COMP_TYPES[M.kind].concat(['rad', 'frame']);
     if (!types.includes(M.tool)) M.tool = types[0];
@@ -200,6 +276,6 @@
     c.fillStyle = '#7d8896'; c.font = '11px monospace'; c.fillText('◀ REAR', ox, oy - 6); const t = 'NOSE ▶'; c.fillText(t, ox + g.w * cell - c.measureText(t).width, oy - 6);
     if (M.msg && performance.now() - M.msgT < 3000) { c.fillStyle = '#ffcf8a'; c.font = 'bold 13px monospace'; c.fillText(M.msg, ox, oy + g.h * cell + 18); setTimeout(draw, 3050); }
   }
-  root.MODLIB = { list: lib, save: libSave, COMP, FAM };
+  root.MODLIB = { list: lib, save: libSave, COMP, FAM, quickCells, QUICK };
   root.openMods = openMods;
 })(globalThis);

@@ -36,6 +36,7 @@
     for (let i = 0; i < N; i++) {   // barrels one row apart, each with its breech
       const by = y0 + i * (b + 1);
       for (let y = by; y < by + b; y++) { for (let x = bx; x < W; x++) base[key(x, y)] = 'barrel'; for (let x = bx - b; x < bx; x++) base[key(x, y)] = 'breech'; }
+      if (i) for (let x = bx - b; x < bx; x++) base[key(x, by - 1)] = 'frame';   // tie each breech to the one above: one piece
     }
     const px = bx - b / 2, cy = (H - 1) / 2, free = [];
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (!base[key(x, y)]) free.push({ x, y, d: Math.hypot(x - px, (y - cy) * 1.15) });
@@ -81,6 +82,7 @@
 .gy-desc { color: #9aa8bb; font-size: 12px; margin: 5px 0 0; min-height: 2.4em; }
 .gy-seg { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
 .gy-seg button { flex: 1; min-width: 0; padding: 5px 4px; }
+#gy-advbox[hidden], .gy-sheet .gy-side [hidden] { display: none !important; }
 .gy-row { display: grid; grid-template-columns: 70px 1fr 62px; align-items: center; gap: 6px; margin: 3px 0; }
 .gy-row input[type=range] { width: 100%; accent-color: #e8923a; }
 .gy-row output { text-align: right; font-variant-numeric: tabular-nums; }
@@ -105,15 +107,15 @@
 
   // ---------- state ----------
   function freshState() {
-    const st = { cls: 'S', layout: { cells: {} }, round: { type: 'slug', slug: 5.1, powder: 1 }, tool: 'barrel', erase: false, mode: 'design',
+    const st = { cls: 'S', layout: { cells: {} }, round: { type: 'slug', slug: 5.1, powder: 1 }, tool: 'barrel', erase: false, mode: 'design', q: { cal: 1, n: 1, len: 8, mags: 10, fc: 1, ring: true }, adv: false, custom: false,
       gun: null, heat: 0, cd: 0, dead: false, shots: 0, hits: 0, dealt: 0, t0: 0, clock: 0, proj: [], fx: [], target: null,
       dist: 120, speed: 'slow', auto: false, push: false, raf: 0, last: 0, log: '', logT: 0, respawnAt: 0, paint: null };
-    try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && s.layout && LAWS.GRID[s.cls]) Object.assign(st, { cls: s.cls, layout: s.layout, round: s.round }); else loadStock(st, 'lgun'); }
-    catch (_) { loadStock(st, 'lgun'); }
+    try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && s.layout && LAWS.GRID[s.cls]) Object.assign(st, { cls: s.cls, layout: s.layout, round: s.round, custom: s.q ? !!s.custom : true }, s.q ? { q: s.q } : {}); else st.fresh = true; }
+    catch (_) { st.fresh = true; }
     return st;
   }
   function loadStock(st, k) { const S = LAWS.STOCK[k]; st.cls = S.cls; st.layout = S.layout(); st.round = Object.assign({}, S.round); }
-  function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ cls: G.cls, layout: G.layout, round: G.round })); } catch (_) {} }
+  function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ cls: G.cls, layout: G.layout, round: G.round, q: G.q, custom: G.custom })); } catch (_) {} }
   function recompile() { G.gun = LAWS.compileLayout(G.layout, G.round); }
   const calOf = () => (G.gun && G.gun.spec ? G.gun.spec.cal : 1);
   const slugMax = () => LAWS.L.SLUG_PER_B3 * calOf() ** 3;
@@ -141,6 +143,17 @@
 <div class="gy-main">
   <div class="gy-side">
     <div data-mode="design">
+      <h4>Build</h4>
+      <div class="gy-row"><label for="gq-cal">Calibre</label><input id="gq-cal" type="range" min="1" max="3" step="1"><output id="gq-cal-o"></output></div>
+      <div class="gy-row"><label for="gq-n">Barrels</label><input id="gq-n" type="range" min="1" max="6" step="1"><output id="gq-n-o"></output></div>
+      <div class="gy-row"><label for="gq-len">Length</label><input id="gq-len" type="range" min="2" max="28" step="1"><output id="gq-len-o"></output></div>
+      <div class="gy-row"><label for="gq-mags">Ammo</label><input id="gq-mags" type="range" min="1" max="30" step="1"><output id="gq-mags-o"></output></div>
+      <div class="gy-row"><label for="gq-fc">Aiming</label><input id="gq-fc" type="range" min="0" max="6" step="1"><output id="gq-fc-o"></output></div>
+      <div class="gy-seg" id="gq-mount"><button class="btn" data-ring="1" type="button">Turret</button><button class="btn" data-ring="0" type="button">Fixed forward</button></div>
+      <p class="gy-hint" id="gq-note"></p>
+      <button class="btn" id="gq-adv" type="button" aria-pressed="false">Advanced: paint cells</button>
+    </div>
+    <div data-mode="design" id="gy-advbox" hidden>
       <h4>Grid</h4>
       <div class="gy-seg" id="gy-cls">${Object.entries(LAWS.GRID).map(([k, g]) => `<button class="btn" data-cls="${k}" type="button">${g.n}</button>`).join('')}</div>
       <h4>Components</h4>
@@ -179,6 +192,7 @@
     }
     sheet.hidden = false;
     G = G || freshState();
+    if (G.fresh) { G.fresh = false; G.round = { type: 'slug', slug: 5, powder: 1 }; quickBuild(); }
     recentre(); recompile(); newTarget(); resetGun(); setMode(G.mode); syncUI();
     G.last = performance.now(); cancelAnimationFrame(G.raf); G.raf = requestAnimationFrame(frame);
   }
@@ -201,8 +215,8 @@
     $g('gy-m-design').onclick = () => setMode('design');
     $g('gy-m-test').onclick = $g('gy-go').onclick = () => setMode('test');
     $g('gy-back').onclick = () => setMode('design');
-    $g('gy-stock').onchange = e => { if (!e.target.value) return; loadStock(G, e.target.value); G.libId = null; e.target.value = ''; changed(); };
-    $g('gy-lib').onchange = e => { const d = lib().find(x => x.id === e.target.value); if (!d) return; G.cls = d.cls; G.layout = JSON.parse(JSON.stringify(d.layout)); G.round = Object.assign({}, d.round); G.libId = d.id; $g('gy-name').value = d.name; changed(); flash('Loaded ' + d.name); };
+    $g('gy-stock').onchange = e => { if (!e.target.value) return; loadStock(G, e.target.value); G.libId = null; G.custom = true; e.target.value = ''; changed(); };
+    $g('gy-lib').onchange = e => { const d = lib().find(x => x.id === e.target.value); if (!d) return; G.cls = d.cls; G.layout = JSON.parse(JSON.stringify(d.layout)); G.round = Object.assign({}, d.round); G.libId = d.id; G.custom = true; $g('gy-name').value = d.name; changed(); flash('Loaded ' + d.name); };
     $g('gy-save').onclick = () => {
       if (G.gun.errors.length) { flash('Fix it first: ' + G.gun.errors[0]); syncUI(); return; }
       const name = ($g('gy-name').value || '').trim() || 'Gun ' + (lib().length + 1), list = lib();
@@ -217,9 +231,12 @@
     $g('gy-pal').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; G.tool = b.dataset.t; G.erase = false; syncUI(); };
     $g('gy-erase').onclick = () => { G.erase = !G.erase; syncUI(); };
     $g('gy-clear').onclick = () => { G.layout.cells = {}; changed(); };
-    $g('gy-round').onclick = e => { const b = e.target.closest('[data-round]'); if (!b) return; G.round.type = b.dataset.round; changed(); };
-    $g('gy-slug').addEventListener('input', e => { G.round.slug = +slugFromPos(Number(e.target.value)).toPrecision(3); changed(); });
-    $g('gy-powder').addEventListener('input', e => { G.round.powder = Number(e.target.value) / 100; changed(); });
+    $g('gy-round').onclick = e => { const b = e.target.closest('[data-round]'); if (!b) return; G.round.type = b.dataset.round; roundChanged(); };
+    for (const k of ['cal', 'n', 'len', 'mags', 'fc']) $g('gq-' + k).addEventListener('input', e => { G.q[k] = Number(e.target.value); const m = qMax(); G.q.n = Math.min(G.q.n, m.n); G.q.len = Math.min(G.q.len, m.len); quickBuild(); });
+    $g('gq-mount').onclick = e => { const b = e.target.closest('[data-ring]'); if (!b) return; G.q.ring = b.dataset.ring === '1'; quickBuild(); };
+    $g('gq-adv').onclick = () => { G.adv = !G.adv; syncUI(); };
+    $g('gy-slug').addEventListener('input', e => { G.round.slug = +slugFromPos(Number(e.target.value)).toPrecision(3); roundChanged(); });
+    $g('gy-powder').addEventListener('input', e => { G.round.powder = Number(e.target.value) / 100; roundChanged(); });
     $g('gy-dist').addEventListener('input', e => { G.dist = Number(e.target.value); G.target.x = G.dist; syncUI(); });
     $g('gy-speed').onclick = e => { const b = e.target.closest('[data-speed]'); if (!b) return; G.speed = b.dataset.speed; syncUI(); };
     $g('gy-fire').onclick = () => fire(true);
@@ -228,7 +245,7 @@
     $g('gy-reset').onclick = () => { newTarget(); G.dealt = 0; G.hits = 0; G.shots = 0; G.t0 = G.clock; };
     $g('gy-rebuild').onclick = resetGun;
     const cv = $g('gy-cv');
-    cv.addEventListener('pointerdown', e => { if (G.mode !== 'design') return; cv.setPointerCapture(e.pointerId); G.paint = { id: e.pointerId, last: null }; paintAt(e); });
+    cv.addEventListener('pointerdown', e => { if (G.mode !== 'design' || !G.adv) return; cv.setPointerCapture(e.pointerId); G.paint = { id: e.pointerId, last: null }; paintAt(e); });
     cv.addEventListener('pointermove', e => { if (G.paint && G.paint.id === e.pointerId) paintAt(e); else if (G.mode === 'design') hoverAt(e); });
     const end = e => { if (G.paint && G.paint.id === e.pointerId) { G.paint = null; changed(); } };
     cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
@@ -247,6 +264,21 @@
     G.layout.cells = out;
   }
   function changed() { recentre(); recompile(); resetGun(); save(); syncUI(); }
+  // ---------- quick build: sliders -> buildGun picks the cells (smallest grid that works) ----------
+  function quickBuild() {
+    const q = G.q; let best = null;
+    for (const cls of ['S', 'M', 'L']) {
+      const { w, h } = LAWS.gridFor(cls, q.cal);
+      if (q.len + q.cal > w || q.n * q.cal + q.n - 1 > h) continue;
+      const b = buildGun({ cls, cal: q.cal, n: q.n, len: q.len, mags: q.mags, fc: q.fc, ring: q.ring ? undefined : false, round: G.round });
+      const s = LAWS.compileLayout(b.layout, G.round); best = { cls, b, s };
+      if (!s.errors || !s.errors.length) break;
+    }
+    if (!best) { $g('gq-note').textContent = 'Too long or too many barrels even for a Large grid.'; return; }
+    G.qBig = !!(best.s.errors && best.s.errors.length); G.cls = best.cls; G.layout = best.b.layout; G.custom = false; recompile(); resetGun(); save(); syncUI();   // built centred already: no recentre (it centres on one barrel)
+  }
+  const qMax = () => { const { w, h } = LAWS.gridFor('L', G.q.cal); return { n: Math.max(1, Math.floor((h + 1) / (G.q.cal + 1))), len: w - G.q.cal - 2 }; };
+  function roundChanged() { if (G.adv || G.custom) changed(); else quickBuild(); }
 
   // ---------- grid editing ----------
   function gridGeom() {
@@ -259,7 +291,7 @@
     const x = Math.floor((e.clientX - r.left - ox) / cell), y = Math.floor((e.clientY - r.top - oy) / cell);
     return x >= 0 && y >= 0 && x < g.w && y < g.h ? { x, y } : null;
   }
-  function paintAt(e) {
+  function paintAt(e) { G.custom = true;
     const c = cellAt(e); if (!c) return; const k = c.x + ',' + c.y;
     if (G.paint.last === k) return; G.paint.last = k;
     if (G.erase) delete G.layout.cells[k]; else G.layout.cells[k] = G.tool;
@@ -273,6 +305,13 @@
     const s = $g('gy-sheet');
     const L0 = lib(); $g('gy-lib').innerHTML = '<option value="">Your guns (' + L0.length + ')…</option>' + L0.map(d => '<option value="' + d.id + '"' + (d.id === G.libId ? ' selected' : '') + '>' + d.name.replace(/</g, '&lt;') + '</option>').join('');
     $g('gy-del').disabled = !G.libId;
+    { const q = G.q, m = qMax(); $g('gq-n').max = m.n; $g('gq-len').max = m.len;
+      for (const k of ['cal', 'n', 'len', 'mags', 'fc']) $g('gq-' + k).value = q[k];
+      $g('gq-cal-o').textContent = q.cal + ' m'; $g('gq-n-o').textContent = '×' + q.n; $g('gq-len-o').textContent = q.len + ' m';
+      $g('gq-mags-o').textContent = q.mags + ' shots'; $g('gq-fc-o').textContent = q.fc ? '+' + q.fc : 'none';
+      s.querySelectorAll('#gq-mount [data-ring]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.ring === '1') === q.ring)));
+      $g('gq-note').textContent = G.qBig && !G.custom ? '⚠ Too big for even the Large grid: fewer or shorter barrels, or less ammo.' : G.custom ? 'Showing a hand-built layout. Move any slider to rebuild it from the sliders.' : 'Slide to shape the gun; radiators, magazine, frame and turret ring are added for you. Grid: ' + LAWS.GRID[G.cls].n + '.';
+      $g('gq-adv').setAttribute('aria-pressed', String(G.adv)); $g('gy-advbox').hidden = !G.adv; }
     $g('gy-m-design').setAttribute('aria-pressed', G.mode === 'design'); $g('gy-m-test').setAttribute('aria-pressed', G.mode === 'test');
     s.querySelectorAll('#gy-cls [data-cls]').forEach(b => b.setAttribute('aria-pressed', b.dataset.cls === G.cls));
     s.querySelectorAll('#gy-pal [data-t]').forEach(b => b.setAttribute('aria-pressed', !G.erase && b.dataset.t === G.tool));
@@ -491,5 +530,5 @@
 
   root.openGuns = openGuns;
   root.closeGuns = closeGuns;
-  root.GUNS_TEST = { state: () => G, fire, step, setMode, changed, COMP };
+  root.GUNS_TEST = { state: () => G, fire, step, setMode, changed, COMP, quickBuild, qMax };
 })(globalThis);

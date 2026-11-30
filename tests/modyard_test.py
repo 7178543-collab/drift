@@ -43,7 +43,7 @@ with sync_playwright() as p:
     check('Modules screen opens', pg.is_visible('#my-sheet'))
     pg.select_option('#my-kind', 'nuke'); pg.wait_for_timeout(100)
     check('stock reactor loads and works', 'Works' in pg.inner_text('#my-check') and '+25' in pg.inner_text('#my-stats'), pg.inner_text('#my-stats'))
-    pg.click('#my-clear'); pg.click('[data-t=nuke_core]')
+    pg.click('#mq-adv'); pg.click('#my-clear'); pg.click('[data-t=nuke_core]')
     box = pg.locator('#my-cv').bounding_box(); pg.mouse.click(box['x'] + box['width'] / 2, box['y'] + box['height'] / 2); pg.wait_for_timeout(100)
     check('one core alone does not work', '✗' in pg.inner_text('#my-check'), pg.inner_text('#my-check'))
     pg.select_option('#my-kind', 'drive'); pg.wait_for_timeout(50); pg.select_option('#my-kind', 'batt'); pg.wait_for_timeout(50)
@@ -53,6 +53,22 @@ with sync_playwright() as p:
     pg.select_option('#my-kind', 'rcs'); pg.wait_for_timeout(50)
     check('thrusters are Small grid only', pg.is_disabled('#my-cls [data-cls=M]'))
     pg.click('#my-close'); check('closes back to the shipyard', not pg.is_visible('#my-sheet'))
+    # sliders: each family builds a working part that gives exactly the slider value; thrusters by direction
+    q = pg.evaluate("""()=>{const bad=[],Q=MODLIB.QUICK;
+      for(const kind of ['drive','gen','nuke','solar','batt','tank']) for(let k=Q[kind].min;k<=Q[kind].max;k++){
+        const g=LAWS.compileComponent(kind,MODLIB.quickCells(kind,k),'L'), o=Q[kind].out(k);
+        const got=kind==='drive'?g.sustainedExhaust.left:kind==='batt'?g.store:kind==='tank'?g.fuelcap:g.sustainedGen;
+        if(g.errors.length||Math.abs(got-o)>1e-6||(kind==='solar'&&g.tiles>1)) bad.push(kind+k);}
+      const same=['drive','gen','nuke','batt','tank'].every(k=>{const a=LAWS.compileComponent(k,MODLIB.quickCells(k,Q[k].def),'L'),b=LAWS.compileComponent(k,LAWS.stockComponent(k),'L');return a.mass===b.mass&&a.tiles===b.tiles});
+      const one=LAWS.compileComponent('rcs',MODLIB.quickCells('rcs',0,{left:true}),'S').sustainedExhaust, all=LAWS.compileComponent('rcs',MODLIB.quickCells('rcs',0,{left:true,right:true,up:true,down:true}),'S').sustainedExhaust;
+      return {bad, same, one, all}}""")
+    check('every slider setting builds a working module', not q['bad'], str(q['bad'][:5]))
+    check('slider at stock = stock mass and size', q['same'])
+    check('thruster directions: one way 24.75, all ways 22 each', q['one']['left'] == 24.75 and q['one']['right'] == 0 and all(v == 22 for v in q['all'].values()), json.dumps([q['one'], q['all']]))
+    pg.click('#mods-btn'); pg.select_option('#my-kind', 'batt'); pg.wait_for_timeout(50)
+    pg.locator('#mq-k').fill('10'); pg.wait_for_timeout(100)
+    check('battery slider to 10 = stores 100', 'Stores100' in pg.inner_text('#my-stats').replace(' ', '').replace('\t', '').replace('\n', ''), pg.inner_text('#my-stats'))
+    pg.click('#my-close')
     check('no page errors', not errs, str(errs[:3]))
     b.close()
 print('PASS' if ok else 'FAIL')

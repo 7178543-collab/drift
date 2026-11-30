@@ -48,3 +48,4 @@ These decisions came out of design talks between Taylor and Claude. They change 
 6. A full architecture rebuild (server plus client) happens when multiplayer starts, not before.
 
 The current prototype is **refactored, not restarted**. The shipyard grid, flight, crew, rendering and tests all carry over.
+- 2026-11-30 (Taylor): painting cells is tedious on a phone. Gun and module design is done with sliders by default; cell painting is an Advanced option.

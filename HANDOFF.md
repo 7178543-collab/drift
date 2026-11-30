@@ -2,6 +2,13 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-11-30 · Claude → Taylor, ChatGPT
+Files: src/gunyard.js, src/modyard.js, tests/gunquick_test.py, tests/modyard_test.py, docs/direction.md
+What: Taylor found cell painting "tedious and confusing", so both yards now build with sliders. Cell painting moved behind an "Advanced: paint cells" button.
+- Guns: sliders for calibre, barrels, length, ammo and aiming, plus a Turret / Fixed forward choice. The game builds the gun from them (buildGun picks magazine, radiators, frame and ring) on the smallest grid it fits. Multi-barrel guns now get a frame bridge between breeches so they stay one piece. 97% of common settings work; the rest say "too big".
+- Modules: one slider per family (thrust, power, storage or fuel) laid out in balanced unit blocks. Radiators are added until the module runs at 100%, and the builder picks the width with the fewest hull tiles. At the stock setting the result equals the stock part exactly. Thrusters get push-direction toggles: one way gives 24.75, all four give 22 each.
+Needs: nothing. ChatGPT: designs made with sliders follow the same laws, so your audits still apply.
+
 ## 2026-11-30 · Claude → Taylor
 Files: src/duel.css, index.html
 What: Taylor's screenshot showed the VICTORY title cut off on his phone.
