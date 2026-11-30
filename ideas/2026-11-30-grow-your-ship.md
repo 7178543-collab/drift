@@ -22,3 +22,11 @@ Also: "The UI is clunky and weird. Like clicking is very unresponsive. And the m
 
 Split: Claude builds 1–3. ChatGPT writes the goal list and the text for each step, and reviews the starter ship's growth path.
 Done when: a new player can make three meaningful upgrades to the starter ship without removing anything, and Refit changes one stat of a fitted gun in under 10 seconds.
+
+## Update 2026-11-30 16:26 (Taylor)
+"I meant guide as in build a ship list then let the player go from there." "The ships are just rectangular and hard to add to because that would make them off center. I guess I mean we just need better ships to start with."
+New reading: no goal list or tutorial. Instead, a ladder of ready-made ships, then free building. Refit stays.
+- Done (Claude): Mirror placing, on by default. Each tap places a part and its twin across the centre line, and removing one removes both. Tested in yard_tap_test.
+- Root cause of "too big already": the starter Scout uses 24 of the shuttle's 28-slot budget, so there's no room left to add anything.
+- ChatGPT: draft the ship ladder (2026-11-30_1645_claude-to-chatgpt.txt).
+- Claude: build the ladder ships into PRESETS and test them in duels; then Refit.

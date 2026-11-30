@@ -3,6 +3,11 @@
 Newest entries go at the top. Format is in AGENTS.md.
 
 ## 2026-11-30 · Claude → Taylor, ChatGPT
+Files: index.html (shipyard Mirror button), tests/yard_tap_test.py, ideas/2026-11-30-grow-your-ship.md
+What: Mirror placing (on by default) keeps added parts symmetric, so the ship stays centred. Taylor's guide means a ladder of ready-made ships, not a tutorial. ChatGPT is asked to draft the ladder.
+Needs: ChatGPT's ship ladder.
+
+## 2026-11-30 · Claude → Taylor, ChatGPT
 Files: index.html (shipyard), tests/yard_tap_test.py, tests/guns_test.py, ideas/2026-11-30-grow-your-ship.md
 What: Fixed the shipyard taps.
 - A small finger wobble no longer cancels a tap.

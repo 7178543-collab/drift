@@ -13,7 +13,7 @@ with sync_playwright() as p:
     tap = """([sx,sy,wob])=>{ const g=document.getElementById('grid'), r=g.getBoundingClientRect(), x=r.left+(sx+0.5)*cellPx, y=r.top+(sy+0.5)*cellPx;
       const ev=(t,dx)=>g.dispatchEvent(new PointerEvent(t,{bubbles:true,pointerId:7,pointerType:'touch',isPrimary:true,clientX:x+dx,clientY:y+dx/2,button:0}));
       ev('pointerdown',0); ev('pointermove',wob); ev('pointerup',wob); return state.parts.length; }"""
-    pg.evaluate("()=>{ setDesign({hull:Object.keys(HULLS).find(k=>HULLS[k].w>=20)||state.hull, parts:[]}); selected='cargo'; render(); }")
+    pg.evaluate("()=>{ setDesign({hull:Object.keys(HULLS).find(k=>HULLS[k].w>=20)||state.hull, parts:[]}); selected='cargo'; mirrorMode=false; render(); }")
     d = pg.evaluate("()=>[PARTS.cargo.w,PARTS.cargo.h,HULLS[state.hull].w,HULLS[state.hull].h]")
     n = pg.evaluate(tap, [6, 6, 12])
     check('a tap with a 12 px finger wobble still places the part', n == 1, json.dumps(d))
@@ -27,6 +27,15 @@ with sync_playwright() as p:
     pg.evaluate("()=>{document.getElementById('ytoast').classList.remove('on'); partMsg();}")
     check('plain hints stay quiet', not pg.evaluate("()=>document.getElementById('ytoast').classList.contains('on')"))
     check('a big drag still scrolls instead of placing', pg.evaluate(tap, [12, 3, 40]) == pg.evaluate("()=>state.parts.length"))
+    # mirror placing: pairs across the centre line, removed in pairs
+    m = pg.evaluate("""()=>{ state.parts=[]; mirrorMode=true; selected='cargo'; eraseMode=false; selectMode=false; render(); return 0; }""")
+    n = pg.evaluate(tap, [4, 1, 0]); H = pg.evaluate("HULLS[state.hull].h")
+    ys = sorted(pg.evaluate("state.parts.map(q=>q.y)"))
+    check('mirror on: one tap places a pair, mirrored top/bottom', n == 2 and ys == [1, H - 2], json.dumps(ys))
+    pg.evaluate("()=>{ eraseMode=true; render(); }"); n = pg.evaluate(tap, [4, H - 2, 0])
+    check('mirror on: removing one removes its twin', n == 0)
+    pg.evaluate("()=>{ eraseMode=false; mirrorMode=false; render(); }"); n = pg.evaluate(tap, [4, 1, 0])
+    check('mirror off: one part per tap', n == 1)
     check('no page errors', not errs, str(errs[:3]))
     b.close()
 print('PASS' if ok else 'FAIL')

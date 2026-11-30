@@ -495,6 +495,7 @@ textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px sol
           <button type="button" id="mode-select" aria-pressed="false">Select</button>
           <button type="button" id="mode-remove" class="danger" aria-pressed="false">Remove</button>
         </div>
+        <div class="seg" role="group" aria-label="Mirror"><button type="button" id="mode-mirror" aria-pressed="true" title="Place and remove parts in pairs, mirrored across the centre line, so the ship stays balanced">Mirror</button></div>
         <div class="seg" role="group" aria-label="Zoom">
           <button type="button" id="zoom-out" aria-label="Zoom out">&minus;</button>
           <button type="button" id="zoom-fit">Fit</button>
@@ -2004,7 +2005,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1130.1607';
+const DRIFT_BUILD = '1130.1626';
 
 const FEEDBACK = (() => {
   const errors = [];
@@ -4725,6 +4726,9 @@ function closeHangar() { if (hangarApi) { hangarApi.stop(); hangarApi = null; } 
 let selected = 'lgun';
 let placeRot = 0;   // facing for the next part you place (R or the Rotate button with nothing selected)
 let eraseMode = false;
+let mirrorMode = (() => { try { return localStorage.getItem('drift.mirror') !== 'off'; } catch (_) { return true; } })();
+// the twin of a part across the hull's centre line (top <-> bottom); a part turned down faces up in the mirror
+const mirrorOf = (t, x, y, o) => { const d = PD({ t, o }), H = HULLS[state.hull]; return { x, y: H.h - y - d.h, o: (o & 1) ? (4 - o) & 3 : o }; };
 let selectMode = false;
 let sel = new Set();
 let gdrag = null; // {kind:'move'|'box', start, cur, i, moved}
@@ -5300,7 +5304,7 @@ function render() {
   $('hull').value = state.hull;
   $('mode-place').setAttribute('aria-pressed', !eraseMode && !selectMode);
   $('mode-select').setAttribute('aria-pressed', selectMode);
-  $('mode-remove').setAttribute('aria-pressed', eraseMode);
+  $('mode-remove').setAttribute('aria-pressed', eraseMode); $('mode-mirror').setAttribute('aria-pressed', mirrorMode);
   $('seltools').hidden = !(sel.size || selectMode);
   ['sel-none', 'sel-del', 'sel-rot'].forEach(id => $(id).disabled = !sel.size);
   renderPartInfo();
@@ -5343,6 +5347,7 @@ $('clear2').addEventListener('click', () => { clearHull(); openDetails(false); }
 $('mode-place').addEventListener('click', () => { eraseMode = false; selectMode = false; render(); partMsg(); });
 $('mode-select').addEventListener('click', () => { eraseMode = false; selectMode = true; render(); partMsg(); });
 $('mode-remove').addEventListener('click', () => { eraseMode = true; selectMode = false; sel.clear(); render(); partMsg(); });
+$('mode-mirror').addEventListener('click', () => { mirrorMode = !mirrorMode; try { localStorage.setItem('drift.mirror', mirrorMode ? 'on' : 'off'); } catch (_) {} render(); setMsg(mirrorMode ? '<strong>Mirror on.</strong> Parts go in and come out in pairs, top and bottom, so the ship stays balanced.' : '<strong>Mirror off.</strong> One part per tap.'); });
 $('zoom-in').addEventListener('click', () => { const v = $('viewport').getBoundingClientRect(); zoomAt(zoom * 1.25, v.left + v.width / 2, v.top + v.height / 2); });
 $('zoom-out').addEventListener('click', () => { const v = $('viewport').getBoundingClientRect(); zoomAt(zoom / 1.25, v.left + v.width / 2, v.top + v.height / 2); });
 $('zoom-fit').addEventListener('click', refit);
@@ -5440,6 +5445,14 @@ function rotateSel() {
   if (turned && (blocked || fixed)) setMsg('Turned ' + turned + '. ' + (blocked ? blocked + ' had no room. ' : '') + (fixed ? fixed + ' have a fixed facing (drives, thrusters).' : ''));
 }
 $('sel-rot').addEventListener('click', rotateSel);
+let twinMsg = '';
+function placeTwin(t, x, y, o) {   // mirror mode: the same part across the centre line, if it fits (and, in career, you have one)
+  twinMsg = ''; if (!mirrorMode) return;
+  const m = mirrorOf(t, x, y, o | 0); if (m.y === y) return;
+  if (!fits(t, m.x, m.y, occupancy(), m.o)) { twinMsg = '<strong>Placed one.</strong> Its mirror spot is blocked, so the ship is now off balance.'; return; }
+  if (career() && state.parts.filter(q => q.t === t).length >= ownedOf(t) && !buyPart(t)) { twinMsg = '<strong>Placed one.</strong> No second ' + PARTS[t].n.toLowerCase() + ' in your store for the mirror side.'; return; }
+  state.parts.push(HELM.fit(m.o ? { t, x: m.x, y: m.y, o: m.o } : { t, x: m.x, y: m.y }));
+}
 function deleteSel() {
   if (!sel.size) return; const n = sel.size;
   state.parts = state.parts.filter((_, i) => !sel.has(i)); sel.clear(); render(); setMsg('Deleted ' + n + ' part' + (n > 1 ? 's' : '') + '.');
@@ -5537,14 +5550,17 @@ $('grid').addEventListener('pointerup', e => {
     cands.sort((a, b) => a.d - b.d);
     const ok = cands.find(c => fits(selected, c.x, c.y, occ, placeRot)); if (ok) { x = ok.x; y = ok.y; } else { x = cands[0].x; y = cands[0].y; }
   }
-  if (eraseMode) { if (i >= 0) { const n = PARTS[state.parts[i].t].n; state.parts.splice(i, 1); sel.clear(); render(); setMsg('Removed ' + n + '.'); } return; }
+  if (eraseMode) { if (i >= 0) {
+    const p = state.parts[i], n = PARTS[p.t].n, m = mirrorOf(p.t, p.x, p.y, p.o | 0);
+    const j = mirrorMode && m.y !== p.y ? state.parts.findIndex(q => q !== p && q.t === p.t && q.x === m.x && q.y === m.y) : -1;
+    state.parts = state.parts.filter((q, k) => k !== i && k !== j); sel.clear(); render(); setMsg('Removed ' + n + (j >= 0 ? ' and its mirror twin.' : '.')); } return; }
   sel.clear();
   if (fits(selected, x, y, occ, placeRot) && career() && state.parts.filter(q => q.t === selected).length >= ownedOf(selected)) {   // career: need a copy in the store, or scrap to buy one
     const n = PARTS[selected].n, c = partPrice(selected);
     if (!buyPart(selected)) { render(); setMsg('<strong>Career: no ' + n.toLowerCase() + ' in your store.</strong> You own ' + ownedOf(selected) + ', all fitted. Salvage one, or buy one for ' + c + ' scrap (you have ' + scrap() + ').'); return; }
     setMsg('<strong>Bought ' + n.toLowerCase() + ' for ' + c + ' scrap.</strong> ' + scrap() + ' scrap left.');
   }
-  if (fits(selected, x, y, occ, placeRot)) { state.parts.push(HELM.fit(placeRot ? { t: selected, x, y, o: placeRot } : { t: selected, x, y })); aimThrusters(); render(); partMsg(); if (selected === 'rcs') { const n = yardFlight().thr.filter(q => q.p === state.parts[state.parts.length - 1] && q.ok).length; setMsg('<strong>Thruster placed: it can push ' + n + ' way' + (n === 1 ? '' : 's') + '.</strong> It pushes away from each open side. A blocked side does nothing.'); } }
+  if (fits(selected, x, y, occ, placeRot)) { state.parts.push(HELM.fit(placeRot ? { t: selected, x, y, o: placeRot } : { t: selected, x, y })); placeTwin(selected, x, y, placeRot); aimThrusters(); render(); partMsg(); if (twinMsg) setMsg(twinMsg); if (selected === 'rcs') { const n = yardFlight().thr.filter(q => q.p === state.parts[state.parts.length - 1] && q.ok).length; setMsg('<strong>Thruster placed: it can push ' + n + ' way' + (n === 1 ? '' : 's') + '.</strong> It pushes away from each open side. A blocked side does nothing.'); } }
   else if (overBudget(selected)) { render(); setMsg('<strong>Out of slots.</strong> This hull allows ' + HULLS[state.hull].slots + ' filled slots; ' + PARTS[selected].n + ' needs ' + PARTS[selected].w * PARTS[selected].h + ' more. Remove something or pick a bigger hull.'); }
   else { render(); setMsg('<strong>Doesn’t fit there.</strong> ' + PARTS[selected].n + ' needs ' + PARTS[selected].w + '×' + PARTS[selected].h + ' free slots around where you tap.'); }
 });
