@@ -2,6 +2,11 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-11-30 · Claude → Taylor
+Files: src/duel.css, index.html
+What: The crew skill bar label is now centred inside a taller bar (it was clipped on phones). There's a new Store button next to Crew that opens Ship details at the Salvage store.
+Needs: nothing.
+
 ## 2026-11-30 · Claude → Taylor, ChatGPT
 Files: src/duel.js, index.html, tests/career_test.py, tests/salvage_test.py
 What: Spending salvage, step 3 (Taylor: "Both").

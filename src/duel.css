@@ -156,8 +156,9 @@
 .crew-card { border: 1px solid #1f2630; border-radius: 4px; padding: 8px; display: flex; flex-direction: column; gap: 5px; background: #0a0e14; }
 .crew-card.on { border-color: #e8923a; }
 .crew-top { display: flex; justify-content: space-between; gap: 6px; } .crew-top .role { font: 600 11px var(--mono); color: #8a93a3; text-transform: uppercase; }
-.crew-skill { position: relative; height: 14px; background: #151b24; border-radius: 2px; overflow: hidden; }
-.crew-skill i { position: absolute; inset: 0 auto 0 0; background: #3a8fd0; } .crew-skill span { position: relative; font: 600 10px var(--mono); padding-left: 6px; line-height: 14px; }
+.crew-skill { position: relative; height: 20px; background: #151b24; border-radius: 2px; overflow: hidden; }
+.crew-skill i { position: absolute; inset: 0 auto 0 0; background: #3a8fd0; }
+.crew-skill span { position: absolute; inset: 0; display: flex; align-items: center; padding-left: 6px; font: 600 11px/1 var(--mono); color: #e6e9ee; text-shadow: 0 1px 2px #000; }   /* centred in the bar on any screen */
 .crew-meta { font-size: 11px; color: #8a93a3; }
 .crew-traits { display: flex; flex-wrap: wrap; gap: 4px; } .crew-traits span { font: 600 10px var(--mono); border: 1px solid #3a4452; border-radius: 3px; padding: 1px 5px; color: #ffcf8a; }
 .btn.small { min-height: 28px; font-size: 12px; align-self: flex-start; }
