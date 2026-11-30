@@ -32,8 +32,8 @@ with sync_playwright() as p:
       out.cw={burst:WEAPON.cg_can.burst, dps:PARTS.cg_can.dps};
       out.chip=!!document.querySelector('[data-part=cg_gat]');
       // fit both to a frigate and fight
-      setDesign(centred(PRESETS.hauler.f())); state.parts=state.parts.filter(q=>!['lgun','miner'].includes(q.t));
-      const occ=occupancy(); const spot=(t)=>{ for(let y=0;y<state.parts.length&&y<40;y++) for(let x=0;x<40;x++) if(fits(t,x,y,occupancy(),0)) return [x,y]; return null; };
+      setDesign(centred(PRESETS.warship.f())); state.parts=state.parts.filter(q=>!['lgun','miner','hgun','missile','spinal','bomb'].includes(q.t));   // room for two 4x4 guns
+      const occ=occupancy(); const spot=(t)=>{ for(let y=-20;y<40;y++) for(let x=-20;x<40;x++) if(fits(t,x,y,occupancy(),0)) return [x,y]; return null; };
       const s1=spot('cg_gat'); if(s1) state.parts.push({t:'cg_gat',x:s1[0],y:s1[1],g:1}); const s2=spot('cg_can'); if(s2) state.parts.push({t:'cg_can',x:s2[0],y:s2[1],g:2});
       out.fitted=[!!s1,!!s2];
       setSpeed && 0; startDuel('tug'); setSpeed(0); const me=D.me, tg=D.them; tg.shield=0; tg.pos={x:me.pos.x+120,y:me.pos.y}; tg.vel={x:0,y:0}; me.battery=1e5;
@@ -52,7 +52,7 @@ with sync_playwright() as p:
     check('part stats come from the laws', r['gp']['w'] >= 3 and r['gp']['m'] > 30 and r['gw']['burst'] == 6 and r['gw']['v'] > 100, json.dumps([r['gp'], r['gw']]))
     check('single-barrel cannon fires one round', r['cw']['burst'] == 1, json.dumps(r['cw']))
     check('your guns show in the shipyard palette', r['chip'])
-    check('both fit on a hauler', all(r['fitted']), json.dumps(r['fitted']))
+    check('both fit on a warship', all(r['fitted']), json.dumps(r['fitted']))
     check('Gatling fires 6 rounds a volley, cannon 1', r['gatRounds'] == 6 and r['canRounds'] == 1, json.dumps([r['gatRounds'], r['canRounds']]))
     check('a deleted design drops out of a saved ship', not r['afterDelete'] and r['canKept'])
     check('no page errors', not errs, str(errs[:3]))

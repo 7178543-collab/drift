@@ -370,11 +370,6 @@ textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px sol
   .flypad { bottom: 8px; padding: 0 10px; }
   .flyrow.helm, .flycol.helm { display: flex; }
   .flyleft, .flycol { gap: 6px; }
-  /* short phones: the speed gauge sits beside the two sliders instead of on top, so the stack clears the YOU card */
-  .flyleft { display: grid; grid-template-columns: auto auto; column-gap: 6px; row-gap: 6px; align-items: center; }
-  .flyleft .gauge { grid-column: 2; grid-row: 1 / span 2; }
-  .flyleft .abrake { grid-column: 1; }
-  .flyleft .stickbox { grid-column: 1 / span 2; }
   .duel .btn.helmbtn { min-width: 62px; min-height: 56px; }
   .flybtns { gap: 6px; }
   .duel .btn.fire { min-width: 176px; min-height: 58px; }
@@ -448,6 +443,13 @@ textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px sol
 .d-holdp .empty { color: #8893a3; }
 /* very short phones: a smaller stick so the left stack clears the YOU card */
 @media (orientation: landscape) and (max-height: 380px) { .stick { width: 92px; height: 92px; } .stick i { width: 38px; height: 38px; margin: -19px 0 0 -19px; } }
+/* short touch phones (the stick is showing): the speed gauge sits beside the two sliders instead of on top, so the stack clears the YOU card */
+@media (orientation: landscape) and (max-height: 540px) and (pointer: coarse) {
+  .flyleft { display: grid; grid-template-columns: auto auto; column-gap: 6px; row-gap: 6px; align-items: center; }
+  .flyleft .gauge { grid-column: 2; grid-row: 1 / span 2; }
+  .flyleft .abrake { grid-column: 1; }
+  .flyleft .stickbox { grid-column: 1 / span 2; }
+}
 </style>
 </head>
 <body>
@@ -1585,7 +1587,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1130.0828';
+const DRIFT_BUILD = '1130.0835';
 
 const FEEDBACK = (() => {
   const errors = [];
@@ -2079,7 +2081,8 @@ function registerGuns() {
   for (const d of list) {
     let g; try { g = LAWS.compileLayout(d.layout, d.round); } catch (_) { continue; }
     if (!g || g.empty || g.errors.length) continue;
-    const id = 'cg_' + d.id, w = Math.max(1, Math.ceil(g.w / 4)), h = Math.max(1, Math.ceil(g.h / 4)), N = g.barrels || 1;
+    const ev = n => (n > 1 && n % 2 ? n + 1 : n), fw = Math.max(1, Math.ceil(g.w / 4)), fh = Math.max(1, Math.ceil(g.h / 4));   // parts bigger than 1×1 are even, like every hull and stock part
+    const id = 'cg_' + d.id, w = fw * fh > 1 ? ev(fw) : 1, h = fw * fh > 1 ? ev(fh) : 1, N = g.barrels || 1;
     const dps = g.volley / g.every;
     PARTS[id] = { g: 'X', n: d.name, k: 'weap', w, h, m: Math.round(g.mass * 10) / 10, fire: Math.max(1, Math.round(g.power / g.every)), dps, arc: 1, custom: d.id, gun: g,
       d: 'Your design. ' + (N > 1 ? N + ' barrels, ' + Math.round(g.dmg * 10) / 10 + ' a round' : Math.round(g.dmg) + ' a shot') + ' every ' + g.every + ' s (' + (Math.round(dps * 10) / 10) + '/s), range ' + Math.round(g.range) + ' tiles, ' + Math.round(g.v) + ' m/s' + (g.pen ? ', penetrates' : '') + (g.turret ? '' : '. Fixed: aim by turning') + '.' };
@@ -2387,7 +2390,7 @@ const salvList = list => { const n = {}; list.forEach(t => { n[t] = (n[t] || 0) 
 function startSalvage() {
   const me = D.me, cap = me.parts.filter(p => p.alive && p.t === 'cargo').length * (PARTS.cargo.cargo || 20), tools = me.parts.filter(p => p.alive && p.t === 'salv').length;
   D.salv = { cap, used: 0, tools, hold: [], cur: null, warned: {} };
-  log(cap ? 'The wreck is yours. Park alongside it (slow, close) to cut parts into your hold, then fly home to Taylor’s Rest to bank them. ' + (tools ? tools + ' salvager' + (tools > 1 ? 's' : '') + ' working.' : 'No salvager: the crew cuts by hand, slowly.')
+  log(cap ? 'The wreck is yours. Park alongside it (slow, close) to cut parts into your hold, then fly home to Taylor’s Rest to bank them. ' + (tools ? tools + ' salvager' + (tools > 1 ? 's' : '') + ' working.' : 'No salvager: the crew cuts by hand, slowly.') + ' Tap a part on the wreck to cut it next.'
           : 'The wreck is yours, but you have no cargo hold to carry anything. Fit cargo holds in the shipyard. Leave when ready.', 'good');
   dEl('d-leave').hidden = false; renderHold();
 }
@@ -2398,9 +2401,10 @@ function salvageTick() {
   if (!left.length) { if (!S.warned.empty) { S.warned.empty = true; log('Nothing left on the wreck. Fly home to bank your hold.', 'sys'); } return; }
   const near = dist(me, w) < w.radius + SALV.reach, slow = Math.hypot(me.vel.x - w.vel.x, me.vel.y - w.vel.y) < SALV.relV;
   if (!near || !slow) { if (S.cur) { log(near ? 'Salvage paused: match the wreck’s speed.' : 'Salvage paused: get alongside the wreck.', 'sys'); S.cur = null; } return; }
-  if (!S.cur) {   // pick the best part that still fits: weapons first, then the heaviest
+  if (!S.cur) {   // the part you tapped, if it fits; else the best part that still fits: weapons first, then the heaviest
     const vol = p => PD(p).w * PD(p).h * SALV.m3PerCell, room = S.cap - S.used;
     const fits = left.filter(p => vol(p) <= room).sort((a, b) => (!!WEAPON[b.t] - !!WEAPON[a.t]) || (PARTS[b.t].m || 0) - (PARTS[a.t].m || 0));
+    if (S.pick && S.pick.alive && vol(S.pick) <= room) { fits.unshift(S.pick); S.pick = null; }
     if (!fits.length) { if (!S.warned.full) { S.warned.full = true; log(S.cap ? 'Hold full (' + S.used + ' of ' + S.cap + ' m³). Fly home to bank it.' : 'No cargo hold. Leave when ready.', 'sys'); } return; }
     const p = fits[0], cells = PD(p).w * PD(p).h;
     S.cur = { p, prog: 0, need: cells * (S.tools ? SALV.toolSecPerCell / S.tools : SALV.handSecPerCell), vol: vol(p) };
@@ -2429,6 +2433,24 @@ function dropHold(t) {
   S.hold.splice(i, 1); S.used -= holdVol(t); S.warned.full = false;
   log('Dropped ' + PARTS[t].n.toLowerCase() + ' overboard. Hold ' + S.used + ' of ' + S.cap + ' m³.', 'sys');
   renderHold();
+}
+// Taylor: choose what to cut. Tap a part on the wreck: it is cut next (the current cut stops). Tap it again to unpick.
+function salvPickAt(x, y) {
+  const S = D.salv, w = D.them; if (!S || !w.dead) return false;
+  const p0 = screenToWorld(x, y), l = worldToLocal(w, p0.x, p0.y);
+  let k = cellAt(w, Math.floor(l.x), Math.floor(l.y));
+  if (k < 0 || !w.parts[k].alive) {   // a fat finger: nearest live cell within 2 tiles
+    let best = 9;
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const j = cellAt(w, Math.floor(l.x) + dx, Math.floor(l.y) + dy), d = Math.hypot(dx, dy); if (j >= 0 && w.parts[j].alive && d < best) { best = d; k = j; } }
+    if (best > 2.5) return false;
+  }
+  const p = w.parts[k], vol = PD(p).w * PD(p).h * SALV.m3PerCell;
+  if (S.pick === p) { S.pick = null; log('Unpicked. The crew chooses what to cut.', 'sys'); return true; }
+  if (S.cur && S.cur.p === p) return true;
+  if (vol > S.cap - S.used) { log('Their ' + PD(p).n.toLowerCase() + ' won’t fit: ' + vol + ' m³, ' + (S.cap - S.used) + ' free. Drop something from the hold.', 'sys'); return true; }
+  S.pick = p; if (S.cur) S.cur = null;
+  log('Cut next: their ' + PD(p).n.toLowerCase() + '.', 'me');
+  return true;
 }
 function leaveSalvage() {
   if (!D || D.over || !D.salv) return;
@@ -3495,7 +3517,15 @@ function drawOverlay(c, S, ppt) {
       const [wx, wy] = S(tg.pos.x, tg.pos.y); c.strokeStyle = 'rgba(255,210,122,0.55)'; c.setLineDash([5, 5]); c.lineWidth = 1.5;
       c.beginPath(); c.arc(wx, wy, (tg.radius + SALV.reach) * ppt, 0, Math.PI * 2); c.stroke(); c.setLineDash([]);
       const Sv = D.salv; c.font = mono; c.fillStyle = '#ffd27a';
-      c.fillText('SALVAGE · hold ' + Sv.used + '/' + Sv.cap + ' m³' + (Sv.cur ? ' · cutting ' + PD(Sv.cur.p).n.toLowerCase() + ' ' + Math.min(99, Math.round(Sv.cur.prog / Sv.cur.need * 100)) + '%' : ''), 12, (c.canvas.clientHeight || c.canvas.height) - 30);
+      for (const [p, dash] of [[Sv.cur && Sv.cur.p, false], [Sv.pick, true]]) {   // the part being cut (solid) and your pick (dashed)
+        if (!p || !p.alive) continue;
+        const d = PD(p), m = localToWorld(tg, p.x + d.w / 2, p.y + d.h / 2), [px, py] = S(m.x, m.y);
+        c.strokeStyle = dash ? '#7fe8ff' : '#ffd27a'; c.lineWidth = 2; if (dash) c.setLineDash([4, 3]);
+        c.beginPath(); c.arc(px, py, Math.max(8, Math.hypot(d.w, d.h) * 0.6 * ppt), 0, Math.PI * 2); c.stroke(); c.setLineDash([]);
+      }
+      c.fillStyle = '#ffd27a'; c.textAlign = 'center';
+      c.fillText('SALVAGE · hold ' + Sv.used + '/' + Sv.cap + ' m³' + (Sv.cur ? ' · cutting ' + PD(Sv.cur.p).n.toLowerCase() + ' ' + Math.min(99, Math.round(Sv.cur.prog / Sv.cur.need * 100)) + '%' : ''), (c.canvas.clientWidth || c.canvas.width) / 2, (c.canvas.clientHeight || c.canvas.height) - 62);   // centred above the bottom bar, clear of the flight stack
+      c.textAlign = 'left';
     }
     if (podMode && me.isPod) { const left = Math.max(0, Math.ceil(POD_AIR - (D.T - D.ejectT))); c.fillStyle = left <= 30 ? '#ff6b6b' : '#9fb0c4'; c.fillText('POD AIR ' + left + ' s', 12, H - 14); }
   }
@@ -3537,6 +3567,7 @@ function drawOverlay(c, S, ppt) {
 function screenToWorld(x, y) { const r = space().getBoundingClientRect(); return { x: D.cam.x + (x - r.left - r.width / 2) / D.cam.ppt, y: D.cam.y + (y - r.top - r.height / 2) / D.cam.ppt }; }
 function worldToScreen(p) { const r = space().getBoundingClientRect(); return { x: (p.x - D.cam.x) * D.cam.ppt + r.width / 2 + r.left, y: (p.y - D.cam.y) * D.cam.ppt + r.height / 2 + r.top }; }
 function handleTap(x, y) {
+  if (D && !D.over && !D.replay && D.salv && salvPickAt(x, y)) return;
   if (!D || D.over || D.replay || D.me.dead || D.me.orders.helm !== 'pilot') return;
   const tg = D.them, s = worldToScreen(tg.pos), near = !tg.dead && Math.hypot(x - s.x, y - s.y) < Math.max(40, tg.radius * D.cam.ppt + 10);
   if (near && !D.me.locking) { toggleLock(true); return; }

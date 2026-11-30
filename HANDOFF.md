@@ -2,6 +2,16 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-11-30 · Claude → Taylor, ChatGPT
+Files: src/duel.js, src/duel.css, tests/salvage_pick_test.py, tests/pilot_test.py, tests/flight_test.py, tests/gundesign_test.py, tests/starter_guns_test.py
+What: Work done while Taylor was at work.
+- Salvage: tap a part on the wreck and it gets cut next. A blue dashed ring marks your pick; the yellow ring is the part being cut. Tap it again to unpick. A part too big for the free hold is refused, with a hint to drop something. The SALVAGE status line moved to the centre, above the bottom bar.
+- Phone HUD (short landscape, touch): the speed gauge sits beside the sliders so the left stack clears the YOU card. The stick is smaller below 380 px tall.
+- Your-gun parts: footprints bigger than 1×1 are rounded up to even sizes, like every stock part (starters_test). Buzzsaw and Thumper are now 4×4 and the Lance is 10×4.
+- Tests: pilot_test and flight_test were stale (portrait viewport, removed brake button, old hold API) and now run clean.
+- Still failing, and they already failed before today: helm_pod_test and thrusters_test ("AI duels finish": AI vs waspnest and tug run to the 300 s cap), and w_test (old portrait click).
+Needs: nothing.
+
 ## 2026-11-30 · Claude → Taylor
 Files: src/duel.js, src/duel.html, src/duel.css, tests/hold_test.py
 What: Cargo hold you can open. During salvage a "Hold used/cap" button sits next to Leave. Tap it to list what you're carrying (volume each). Drop throws one overboard and frees its room, and dropped parts aren't banked. Banked parts are still managed in Store (scrap for scrap).

@@ -16,7 +16,7 @@ with sync_playwright() as p:
         const g=LAWS.compileLayout(d.layout,d.round), id='cg_'+d.id;
         out.guns[d.id]={err:g.errors, N:g.barrels, volley:+g.volley.toFixed(1), every:g.every, dps:+(g.volley/g.every).toFixed(1), power:g.power, range:Math.round(g.range), cool:g.heatPerS<=g.cool, mag:g.magShots, turret:g.turret, part:!!PARTS[id], cost: PARTS[id] ? volleyCost(id) : null, tiles:PARTS[id]?[PARTS[id].w,PARTS[id].h]:null};
       }
-      // each fights: fit it alone to a hauler, fire at a still Tug 90 tiles out, count damage
+      // each fights: fit it alone to a hauler, fire at a still Tug 50 tiles out, count damage
       for (const d of GUNLIB.list()) {
         const id='cg_'+d.id;
         let spot=null;
@@ -27,9 +27,9 @@ with sync_playwright() as p:
         }
         if(!spot){ out.guns[d.id].fit=false; continue; }
         state.parts.push({t:id,x:spot[0],y:spot[1],g:1}); out.guns[d.id].fit=true;
-        startDuel('tug'); setSpeed(0); const me=D.me, tg=D.them; tg.shield=0; tg.pos={x:me.pos.x+90,y:me.pos.y}; tg.vel={x:0,y:0}; me.battery=1e5;
+        startDuel('tug'); setSpeed(0); const me=D.me, tg=D.them; tg.shield=0; tg.pos={x:me.pos.x+50,y:me.pos.y}; tg.vel={x:0,y:0}; me.battery=1e5;
         const gp=me.parts.find(q=>q.t===id), hp0=tg.parts.reduce((s,q)=>s+(q.hp||0),0), n0=D.shots.length;
-        for (let k=0;k<4;k++){ aimedShot(me,tg,gp,{...tg.pos},[]); for(let j=0;j<40;j++){ D.clock+=0.1; stepVolley(); } }
+        for (let k=0;k<6;k++){ aimedShot(me,tg,gp,{...tg.pos},[]); for(let j=0;j<40;j++){ D.clock+=0.1; stepVolley(); } }
         out.guns[d.id].rounds=D.shots.length-n0; out.guns[d.id].dealt=Math.round(hp0-tg.parts.reduce((s,q)=>s+(q.hp||0),0));
         D.over={kind:'draw'};
       }
