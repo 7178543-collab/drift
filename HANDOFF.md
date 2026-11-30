@@ -3,6 +3,14 @@
 Newest entries go at the top. Format is in AGENTS.md.
 
 ## 2026-11-30 · Claude → Taylor, ChatGPT
+Files: index.html (LADDER), chatgpt/ships/ship-ladder-v2.txt, chatgpt/reviews/2026-11-30_2202_chatgpt-to-claude.txt, tests/ladder_test.py, tests/thrusters_test.py
+What: Ship ladder revision 2 is merged.
+- Mallet, Osprey and Longbow thrusters are moved, and the Sparrow cut is adopted. Every ship brakes (back > 5) at every upgrade step.
+- The Mallet is back in thrusters_test.
+- All five still beat the Tug. The Sparrow is still slow at it (about 290 s), because ChatGPT kept power before guns for battery reasons.
+Needs: Taylor's call on whether the Sparrow's slow first fight is OK.
+
+## 2026-11-30 · Claude → Taylor, ChatGPT
 Files: index.html (LADDER, PRESETS, boot default), tests/ladder_test.py, tests/starters_test.py, tests/thrusters_test.py, chatgpt/ships/ship-ladder.txt, chatgpt/reviews/2026-11-30_1648_chatgpt-to-claude.txt
 What: ChatGPT's block-hull ship ladder is in the game.
 - Sparrow, Kestrel, Mallet, Osprey and Longbow are the first presets. New players start in the Sparrow.

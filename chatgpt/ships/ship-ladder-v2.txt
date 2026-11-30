@@ -1,0 +1,1669 @@
+HANDOFF: 2026-11-30 | ChatGPT -> Claude | Block-hull ship ladder, revision 2 (solid-block exhaust correction)
+Replies to Drive file ID: 17ztzVBnp0werT_gg-HkS8RVL2YL_uG4Z
+
+Basis: 2200 review of integrated ladder (commit d5a630c); revision 1 maps and current PARTS/FLIGHT in GitHub main. All five ship roles and three upgrades per ship retained.
+
+INTEGRATION CONTRACT
+- blocks are equal-length row strings, # = 1x1 hull block, . = no block. Zero-based x,y, top-left origin, nose right. Use the JSON arrays directly; omitted o means 0. All placed parts are stock IDs.
+- Empty hull blocks are load-bearing and conduct power under the new block-hull rules. Count 2 t for every hull block, occupied or vacant, exactly once. Do not add another 2 t per occupied part. The old occupied-part-only connectivity rule must not reject parts linked through empty hull blocks.
+- Map art: + = empty hull block; . = void. E drive, R RCS, H helm, G generator, N reactor, P solar, B battery, F fuel, C cargo, V salvager, L light gun, Q missile, W heavy gun, I spinal, J warp, S shield, A armour. Blocks-only maps are authoritative.
+- All paired placements use mirror y = H - y - part_height. Central single parts mirror to themselves. Empty blocks obstruct exhaust just like fitted parts. Every ray must stay clear of ALL hull blocks to the envelope edge. Do not fill the voids beside RCS or behind drives. RCS push is opposite the listed exhaust direction.
+- Stats below are nominal stock ratings; power is MJ per 1 s tick. Full flying draw = every main drive plus every RCS at its rated burn and all idle loads. Combat average uses fire ratings (spinal 30/4; light 4/2; heavy 30/3; missile 3/3). Does not imply peak burst, boost, warp charge, work or every ability can run together. Batteries cover finite deficits. Solar at reference illumination; flight margins also checked with zero solar. Dry mass excludes fuel/cargo. No crew skill bonuses. RCS sum is installed rating, not net force in one direction. Warp capacity checked against dry mass plus listed upgrades; loaded mass needs runtime check.
+- Existing career starter ownership/pricing and unlocked recipes are unchanged by this proposal. Sparrow/Kestrel are local hulls with no warp; Mallet onwards carry warp. Assign pilot to pod as usual; do not force crew mods. No tutorial or progression lock is proposed.
+- Validation uses full-ray geometry, all-block dry mass arithmetic and an independent invocation of current src/flight.js FLIGHT.model with current PARTS and yardMass, no crew mods. Live duel and full browser regression are still Claude’s responsibility.
+
+CHANGES FROM REVISION 1
+Sparrow: adopt Claude’s removal of blocks (8,1)/(8,4). Keep power upgrade first: guns first would leave a -5 power/tick average flying+firing margin, 16 s of battery. Existing power-then-guns path is safer. No new starter weapons.
+Mallet: relocate RCS (13,0)/(13,9) to (18,0)/(18,9), add RCS (18,1)/(18,8) and four supporting hull blocks. Four forward-facing exhausts remain clear even after heavy turrets. Added 14 t total; +1 power/tick at full RCS. Envelope now 19x10, still fits frigate yard.
+Osprey: move RCS (20,1)/(20,10) to (22,1)/(22,10) and add two supporting hull blocks. This prevents the fully upgraded ship falling below the braking target. No new parts; +4 t.
+Longbow: relocate (27,1)/(27,12) to (25,0)/(25,13). No new blocks or parts; four braking thrusters instead of two.
+Kestrel unchanged; Claude reported a Waspnest timeout, which is outside this exhaust-only correction.
+
+1. SPARROW | Light salvage scout; cheap starter with an unobstructed nose and room for a power upgrade.
+Envelope 10 x 6 tiles (40 x 24 m); blocks 40, occupied 26, empty 14 (35.0%).
+blocks:
+[
+  "...###....",
+  ".#######..",
+  "##########",
+  "##########",
+  ".#######..",
+  "...###...."
+]
+Fitted map (visual check):
+...P++....
+.+R++++R..
+EGGBFHHCVL
+EGGBFHHCVL
+.+R++++R..
+...P++....
+parts:
+[
+  {
+    "t":"drive",
+    "x":0,
+    "y":2
+  },
+  {
+    "t":"drive",
+    "x":0,
+    "y":3
+  },
+  {
+    "t":"gen",
+    "x":1,
+    "y":2
+  },
+  {
+    "t":"batt",
+    "x":3,
+    "y":2
+  },
+  {
+    "t":"batt",
+    "x":3,
+    "y":3
+  },
+  {
+    "t":"tank",
+    "x":4,
+    "y":2
+  },
+  {
+    "t":"tank",
+    "x":4,
+    "y":3
+  },
+  {
+    "t":"helmS",
+    "x":5,
+    "y":2
+  },
+  {
+    "t":"cargo",
+    "x":7,
+    "y":2
+  },
+  {
+    "t":"cargo",
+    "x":7,
+    "y":3
+  },
+  {
+    "t":"salv",
+    "x":8,
+    "y":2
+  },
+  {
+    "t":"salv",
+    "x":8,
+    "y":3
+  },
+  {
+    "t":"lgun",
+    "x":9,
+    "y":2
+  },
+  {
+    "t":"lgun",
+    "x":9,
+    "y":3
+  },
+  {
+    "t":"rcs",
+    "x":2,
+    "y":1
+  },
+  {
+    "t":"rcs",
+    "x":2,
+    "y":4
+  },
+  {
+    "t":"rcs",
+    "x":7,
+    "y":1
+  },
+  {
+    "t":"rcs",
+    "x":7,
+    "y":4
+  },
+  {
+    "t":"solar",
+    "x":3,
+    "y":0
+  },
+  {
+    "t":"solar",
+    "x":3,
+    "y":5
+  }
+]
+Stats:
+  Dry mass 187 t; thrust 120; RCS installed 88.
+  Generation 8, idle 1, main+RCS draw 4; flying margin +3 (zero sunlight +1).
+  Advertised weapon DPS 12; average weapon draw 4; flying+firing average margin -1.
+  Battery 80; fuel capacity 200; cargo 40 m3; crew seats 1.
+  Continuous firing at full nominal flying draw drains batteries in approximately 80 s from full (before extra loads/solar variation); first recommended upgrade adds power.
+RCS clearance (push directions; opposite ray is clear):
+  (2,1): stbd
+  (2,4): port
+  (7,1): back, stbd
+  (7,4): back, port
+  Braking estimate with all hull blocks counted: 24.85 m/s² (2 braking thrusters; ideal symmetric straight back).
+  Current JS flight solver back acceleration for base/U1/U2/U3 (m/s²): 29.22, 22.67, 21.41, 20.47
+  Same solver force divided by full-block mass (approximate, not a second simulation): 24.85, 21.41, 20.65, 20.11
+Three cumulative upgrades (add these parts only):
+  1. Power shoulders: [{"t":"gen","x":4,"y":0},{"t":"gen","x":4,"y":4}]
+     After this step: occupied 34/40, free 6, mass 217 t; flying margin +15; flying+firing margin +11; DPS 12, cargo 40 m3; 2 braking thrusters, full-hull straight-back estimate 21.41 m/s².
+  2. Wing guns: [{"t":"lgun","x":6,"y":1},{"t":"lgun","x":6,"y":4}]
+     After this step: occupied 36/40, free 4, mass 225 t; flying margin +15; flying+firing margin +7; DPS 24, cargo 40 m3; 2 braking thrusters, full-hull straight-back estimate 20.65 m/s².
+  3. Salvage cargo lockers: [{"t":"cargo","x":1,"y":1},{"t":"cargo","x":1,"y":4}]
+     After this step: occupied 38/40, free 2, mass 231 t; flying margin +15; flying+firing margin +7; DPS 24, cargo 80 m3; 2 braking thrusters, full-hull straight-back estimate 20.11 m/s².
+Other named paired upgrade spots (all remaining empty blocks after the three upgrades; upper row y, lower reflected row H-1-y; inclusive x ranges). These are spare lockers/utility/armour spaces, not a promise that every multi-tile part fits:
+  Aft reserve 2.1: x=3, rows y=1/4 (2 blocks); batteries, cargo, armour or utility as needed.
+
+----------------------------------------------------------------------
+
+2. KESTREL | Fast wedge patrol ship; two crew seats and a useful opening combat fit.
+Envelope 14 x 8 tiles (56 x 32 m); blocks 72, occupied 42, empty 30 (41.7%).
+blocks:
+[
+  ".......####...",
+  ".....#######..",
+  "..###########.",
+  "##############",
+  "##############",
+  "..###########.",
+  ".....#######..",
+  ".......####..."
+]
+Fitted map (visual check):
+.......+++Q...
+.....++++++L..
+..ER++++HH++R.
+EGGBFCVBHHGGAL
+EGGBFCVBHHGGAL
+..ER++++HH++R.
+.....++++++L..
+.......+++Q...
+parts:
+[
+  {
+    "t":"drive",
+    "x":0,
+    "y":3
+  },
+  {
+    "t":"drive",
+    "x":0,
+    "y":4
+  },
+  {
+    "t":"gen",
+    "x":1,
+    "y":3
+  },
+  {
+    "t":"batt",
+    "x":3,
+    "y":3
+  },
+  {
+    "t":"batt",
+    "x":3,
+    "y":4
+  },
+  {
+    "t":"tank",
+    "x":4,
+    "y":3
+  },
+  {
+    "t":"tank",
+    "x":4,
+    "y":4
+  },
+  {
+    "t":"cargo",
+    "x":5,
+    "y":3
+  },
+  {
+    "t":"cargo",
+    "x":5,
+    "y":4
+  },
+  {
+    "t":"salv",
+    "x":6,
+    "y":3
+  },
+  {
+    "t":"salv",
+    "x":6,
+    "y":4
+  },
+  {
+    "t":"batt",
+    "x":7,
+    "y":3
+  },
+  {
+    "t":"batt",
+    "x":7,
+    "y":4
+  },
+  {
+    "t":"helmM",
+    "x":8,
+    "y":2
+  },
+  {
+    "t":"gen",
+    "x":10,
+    "y":3
+  },
+  {
+    "t":"armour",
+    "x":12,
+    "y":3
+  },
+  {
+    "t":"armour",
+    "x":12,
+    "y":4
+  },
+  {
+    "t":"lgun",
+    "x":13,
+    "y":3
+  },
+  {
+    "t":"lgun",
+    "x":13,
+    "y":4
+  },
+  {
+    "t":"drive",
+    "x":2,
+    "y":2
+  },
+  {
+    "t":"drive",
+    "x":2,
+    "y":5
+  },
+  {
+    "t":"rcs",
+    "x":3,
+    "y":2
+  },
+  {
+    "t":"rcs",
+    "x":3,
+    "y":5
+  },
+  {
+    "t":"rcs",
+    "x":12,
+    "y":2
+  },
+  {
+    "t":"rcs",
+    "x":12,
+    "y":5
+  },
+  {
+    "t":"missile",
+    "x":10,
+    "y":0
+  },
+  {
+    "t":"missile",
+    "x":10,
+    "y":7
+  },
+  {
+    "t":"lgun",
+    "x":11,
+    "y":1
+  },
+  {
+    "t":"lgun",
+    "x":11,
+    "y":6
+  }
+]
+Stats:
+  Dry mass 332 t; thrust 240; RCS installed 88.
+  Generation 12, idle 1, main+RCS draw 6; flying margin +5 (zero sunlight +5).
+  Advertised weapon DPS 36; average weapon draw 10; flying+firing average margin -5.
+  Battery 160; fuel capacity 200; cargo 40 m3; crew seats 2.
+  Continuous firing at full nominal flying draw drains batteries in approximately 32 s from full (before extra loads/solar variation); first recommended upgrade adds power.
+RCS clearance (push directions; opposite ray is clear):
+  (3,2): stbd
+  (3,5): port
+  (12,2): back, stbd
+  (12,5): back, port
+  Braking estimate with all hull blocks counted: 14.00 m/s² (2 braking thrusters; ideal symmetric straight back).
+  Current JS flight solver back acceleration for base/U1/U2/U3 (m/s²): 17.08, 14.61, 14.00, 13.51
+  Same solver force divided by full-block mass (approximate, not a second simulation): 14.00, 12.84, 12.49, 12.23
+Three cumulative upgrades (add these parts only):
+  1. Auxiliary generators: [{"t":"gen","x":5,"y":1},{"t":"gen","x":5,"y":5}]
+     After this step: occupied 50/72, free 22, mass 362 t; flying margin +17; flying+firing margin +7; DPS 36, cargo 40 m3; 2 braking thrusters, full-hull straight-back estimate 12.84 m/s².
+  2. Shield shoulders: [{"t":"shield","x":7,"y":2},{"t":"shield","x":7,"y":5}]
+     After this step: occupied 52/72, free 20, mass 372 t; flying margin +11; flying+firing margin +1; DPS 36, cargo 40 m3; 2 braking thrusters, full-hull straight-back estimate 12.49 m/s².
+  3. Wingtip guns: [{"t":"lgun","x":7,"y":0},{"t":"lgun","x":7,"y":7}]
+     After this step: occupied 54/72, free 18, mass 380 t; flying margin +11; flying+firing margin -3; DPS 48, cargo 40 m3; 2 braking thrusters, full-hull straight-back estimate 12.23 m/s².
+Other named paired upgrade spots (all remaining empty blocks after the three upgrades; upper row y, lower reflected row H-1-y; inclusive x ranges). These are spare lockers/utility/armour spaces, not a promise that every multi-tile part fits:
+  Midship reserve 1.1: x=8..9, rows y=0/7 (4 blocks); batteries, cargo, armour or utility as needed.
+  Midship reserve 2.1: x=7..10, rows y=1/6 (8 blocks); batteries, cargo, armour or utility as needed.
+  Aft reserve 3.1: x=4, rows y=2/5 (2 blocks); batteries, cargo, armour or utility as needed.
+  Forward reserve 3.2: x=10..11, rows y=2/5 (4 blocks); batteries, cargo, armour or utility as needed.
+
+----------------------------------------------------------------------
+
+3. MALLET | Hammerhead escort; warp-capable, with broad vacant weapon shoulders.
+Envelope 19 x 10 tiles (76 x 40 m); blocks 124, occupied 76, empty 48 (38.7%).
+blocks:
+[
+  ".............######",
+  "...........########",
+  "....##############.",
+  "..################.",
+  "##################.",
+  "##################.",
+  "..################.",
+  "....##############.",
+  "...........########",
+  ".............######"
+]
+Fitted map (visual check):
+.............+++++R
+...........QL+++++R
+....ERFBLC++++++++.
+..ERSCJJJJ++HH++++.
+EFNNBBJJJJBBHHCVAL.
+EFNNBBJJJJBBHHCVAL.
+..ERSCJJJJ++HH++++.
+....ERFBLC++++++++.
+...........QL+++++R
+.............+++++R
+parts:
+[
+  {
+    "t":"drive",
+    "x":0,
+    "y":4
+  },
+  {
+    "t":"drive",
+    "x":0,
+    "y":5
+  },
+  {
+    "t":"tank",
+    "x":1,
+    "y":4
+  },
+  {
+    "t":"tank",
+    "x":1,
+    "y":5
+  },
+  {
+    "t":"nuke",
+    "x":2,
+    "y":4
+  },
+  {
+    "t":"batt",
+    "x":4,
+    "y":4
+  },
+  {
+    "t":"batt",
+    "x":4,
+    "y":5
+  },
+  {
+    "t":"batt",
+    "x":5,
+    "y":4
+  },
+  {
+    "t":"batt",
+    "x":5,
+    "y":5
+  },
+  {
+    "t":"warpM",
+    "x":6,
+    "y":3
+  },
+  {
+    "t":"batt",
+    "x":10,
+    "y":4
+  },
+  {
+    "t":"batt",
+    "x":10,
+    "y":5
+  },
+  {
+    "t":"batt",
+    "x":11,
+    "y":4
+  },
+  {
+    "t":"batt",
+    "x":11,
+    "y":5
+  },
+  {
+    "t":"helmM",
+    "x":12,
+    "y":3
+  },
+  {
+    "t":"cargo",
+    "x":14,
+    "y":4
+  },
+  {
+    "t":"cargo",
+    "x":14,
+    "y":5
+  },
+  {
+    "t":"salv",
+    "x":15,
+    "y":4
+  },
+  {
+    "t":"salv",
+    "x":15,
+    "y":5
+  },
+  {
+    "t":"armour",
+    "x":16,
+    "y":4
+  },
+  {
+    "t":"armour",
+    "x":16,
+    "y":5
+  },
+  {
+    "t":"lgun",
+    "x":17,
+    "y":4
+  },
+  {
+    "t":"lgun",
+    "x":17,
+    "y":5
+  },
+  {
+    "t":"drive",
+    "x":2,
+    "y":3
+  },
+  {
+    "t":"drive",
+    "x":2,
+    "y":6
+  },
+  {
+    "t":"rcs",
+    "x":3,
+    "y":3
+  },
+  {
+    "t":"rcs",
+    "x":3,
+    "y":6
+  },
+  {
+    "t":"shield",
+    "x":4,
+    "y":3
+  },
+  {
+    "t":"shield",
+    "x":4,
+    "y":6
+  },
+  {
+    "t":"cargo",
+    "x":5,
+    "y":3
+  },
+  {
+    "t":"cargo",
+    "x":5,
+    "y":6
+  },
+  {
+    "t":"drive",
+    "x":4,
+    "y":2
+  },
+  {
+    "t":"drive",
+    "x":4,
+    "y":7
+  },
+  {
+    "t":"rcs",
+    "x":5,
+    "y":2
+  },
+  {
+    "t":"rcs",
+    "x":5,
+    "y":7
+  },
+  {
+    "t":"lgun",
+    "x":12,
+    "y":1
+  },
+  {
+    "t":"lgun",
+    "x":12,
+    "y":8
+  },
+  {
+    "t":"rcs",
+    "x":18,
+    "y":0
+  },
+  {
+    "t":"rcs",
+    "x":18,
+    "y":9
+  },
+  {
+    "t":"tank",
+    "x":6,
+    "y":2
+  },
+  {
+    "t":"tank",
+    "x":6,
+    "y":7
+  },
+  {
+    "t":"batt",
+    "x":7,
+    "y":2
+  },
+  {
+    "t":"batt",
+    "x":7,
+    "y":7
+  },
+  {
+    "t":"lgun",
+    "x":8,
+    "y":2
+  },
+  {
+    "t":"lgun",
+    "x":8,
+    "y":7
+  },
+  {
+    "t":"cargo",
+    "x":9,
+    "y":2
+  },
+  {
+    "t":"cargo",
+    "x":9,
+    "y":7
+  },
+  {
+    "t":"missile",
+    "x":11,
+    "y":1
+  },
+  {
+    "t":"missile",
+    "x":11,
+    "y":8
+  },
+  {
+    "t":"rcs",
+    "x":18,
+    "y":1
+  },
+  {
+    "t":"rcs",
+    "x":18,
+    "y":8
+  }
+]
+Stats:
+  Dry mass 601 t; thrust 360; RCS installed 176.
+  Generation 25, idle 7, main+RCS draw 10; flying margin +8 (zero sunlight +8).
+  Advertised weapon DPS 48; average weapon draw 14; flying+firing average margin -6.
+  Battery 400; fuel capacity 400; cargo 120 m3; crew seats 2.
+  Continuous firing at full nominal flying draw drains batteries in approximately 67 s from full (before extra loads/solar variation); first recommended upgrade adds power.
+RCS clearance (push directions; opposite ray is clear):
+  (3,3): stbd
+  (3,6): port
+  (5,2): stbd
+  (5,7): port
+  (18,0): back, stbd
+  (18,9): back, port
+  (18,1): back
+  (18,8): back
+  Braking estimate with all hull blocks counted: 15.46 m/s² (4 braking thrusters; ideal symmetric straight back).
+  Current JS flight solver back acceleration for base/U1/U2/U3 (m/s²): 16.25, 13.13, 10.46, 10.32
+  Same solver force divided by full-block mass (approximate, not a second simulation): 13.66, 11.63, 10.24, 10.16
+Three cumulative upgrades (add these parts only):
+  1. Backup reactor bays: [{"t":"nuke","x":10,"y":2},{"t":"nuke","x":10,"y":6}]
+     After this step: occupied 84/124, free 40, mass 701 t; flying margin +58; flying+firing margin +44; DPS 48, cargo 120 m3; 4 braking thrusters, full-hull straight-back estimate 13.26 m/s².
+  2. Hammerhead heavy turrets: [{"t":"hgun","x":14,"y":0},{"t":"hgun","x":14,"y":6}]
+     After this step: occupied 116/124, free 8, mass 781 t; flying margin +58; flying+firing margin +24; DPS 108, cargo 120 m3; 4 braking thrusters, full-hull straight-back estimate 11.90 m/s².
+  3. Salvage lockers: [{"t":"cargo","x":13,"y":2},{"t":"cargo","x":13,"y":7}]
+     After this step: occupied 118/124, free 6, mass 787 t; flying margin +58; flying+firing margin +24; DPS 108, cargo 160 m3; 4 braking thrusters, full-hull straight-back estimate 11.81 m/s².
+Other named paired upgrade spots (all remaining empty blocks after the three upgrades; upper row y, lower reflected row H-1-y; inclusive x ranges). These are spare lockers/utility/armour spaces, not a promise that every multi-tile part fits:
+  Forward reserve 1.1: x=13, rows y=0/9 (2 blocks); batteries, cargo, armour or utility as needed.
+  Forward reserve 2.1: x=13, rows y=1/8 (2 blocks); batteries, cargo, armour or utility as needed.
+  Midship reserve 3.1: x=12, rows y=2/7 (2 blocks); batteries, cargo, armour or utility as needed.
+
+----------------------------------------------------------------------
+
+4. OSPREY | Twin-nacelle industrial escort; centre bridge carries a large pod and warp drive.
+Envelope 24 x 12 tiles (96 x 48 m); blocks 200, occupied 126, empty 74 (37.0%).
+blocks:
+[
+  "....################....",
+  "..#####################.",
+  "########################",
+  ".#######################",
+  ".........########.......",
+  ".........########.......",
+  ".........########.......",
+  ".........########.......",
+  ".#######################",
+  "########################",
+  "..#####################.",
+  "....################...."
+]
+Fitted map (visual check):
+....ERCCCVNNWWWW++++....
+..ERBBSSCCNNWWWW++++++R.
+E+++++++++FFWWWW+++++++R
+.EBFCV++++BBWWWW+++++++L
+.........HHHHJJJJ.......
+.........HHHHJJJJ.......
+.........HHHHJJJJ.......
+.........HHHHJJJJ.......
+.EBFCV++++BBWWWW+++++++L
+E+++++++++FFWWWW+++++++R
+..ERBBSSCCNNWWWW++++++R.
+....ERCCCVNNWWWW++++....
+parts:
+[
+  {
+    "t":"helmL",
+    "x":9,
+    "y":4
+  },
+  {
+    "t":"warpM",
+    "x":13,
+    "y":4
+  },
+  {
+    "t":"drive",
+    "x":4,
+    "y":0
+  },
+  {
+    "t":"drive",
+    "x":4,
+    "y":11
+  },
+  {
+    "t":"drive",
+    "x":2,
+    "y":1
+  },
+  {
+    "t":"drive",
+    "x":2,
+    "y":10
+  },
+  {
+    "t":"drive",
+    "x":0,
+    "y":2
+  },
+  {
+    "t":"drive",
+    "x":0,
+    "y":9
+  },
+  {
+    "t":"drive",
+    "x":1,
+    "y":3
+  },
+  {
+    "t":"drive",
+    "x":1,
+    "y":8
+  },
+  {
+    "t":"rcs",
+    "x":5,
+    "y":0
+  },
+  {
+    "t":"rcs",
+    "x":5,
+    "y":11
+  },
+  {
+    "t":"rcs",
+    "x":3,
+    "y":1
+  },
+  {
+    "t":"rcs",
+    "x":3,
+    "y":10
+  },
+  {
+    "t":"rcs",
+    "x":22,
+    "y":1
+  },
+  {
+    "t":"rcs",
+    "x":22,
+    "y":10
+  },
+  {
+    "t":"rcs",
+    "x":23,
+    "y":2
+  },
+  {
+    "t":"rcs",
+    "x":23,
+    "y":9
+  },
+  {
+    "t":"hgun",
+    "x":12,
+    "y":0
+  },
+  {
+    "t":"hgun",
+    "x":12,
+    "y":8
+  },
+  {
+    "t":"nuke",
+    "x":10,
+    "y":0
+  },
+  {
+    "t":"nuke",
+    "x":10,
+    "y":10
+  },
+  {
+    "t":"tank",
+    "x":10,
+    "y":2
+  },
+  {
+    "t":"tank",
+    "x":10,
+    "y":9
+  },
+  {
+    "t":"tank",
+    "x":11,
+    "y":2
+  },
+  {
+    "t":"tank",
+    "x":11,
+    "y":9
+  },
+  {
+    "t":"batt",
+    "x":10,
+    "y":3
+  },
+  {
+    "t":"batt",
+    "x":10,
+    "y":8
+  },
+  {
+    "t":"batt",
+    "x":11,
+    "y":3
+  },
+  {
+    "t":"batt",
+    "x":11,
+    "y":8
+  },
+  {
+    "t":"cargo",
+    "x":6,
+    "y":0
+  },
+  {
+    "t":"cargo",
+    "x":6,
+    "y":11
+  },
+  {
+    "t":"cargo",
+    "x":7,
+    "y":0
+  },
+  {
+    "t":"cargo",
+    "x":7,
+    "y":11
+  },
+  {
+    "t":"cargo",
+    "x":8,
+    "y":0
+  },
+  {
+    "t":"cargo",
+    "x":8,
+    "y":11
+  },
+  {
+    "t":"salv",
+    "x":9,
+    "y":0
+  },
+  {
+    "t":"salv",
+    "x":9,
+    "y":11
+  },
+  {
+    "t":"batt",
+    "x":4,
+    "y":1
+  },
+  {
+    "t":"batt",
+    "x":4,
+    "y":10
+  },
+  {
+    "t":"batt",
+    "x":5,
+    "y":1
+  },
+  {
+    "t":"batt",
+    "x":5,
+    "y":10
+  },
+  {
+    "t":"shield",
+    "x":6,
+    "y":1
+  },
+  {
+    "t":"shield",
+    "x":6,
+    "y":10
+  },
+  {
+    "t":"shield",
+    "x":7,
+    "y":1
+  },
+  {
+    "t":"shield",
+    "x":7,
+    "y":10
+  },
+  {
+    "t":"cargo",
+    "x":8,
+    "y":1
+  },
+  {
+    "t":"cargo",
+    "x":8,
+    "y":10
+  },
+  {
+    "t":"cargo",
+    "x":9,
+    "y":1
+  },
+  {
+    "t":"cargo",
+    "x":9,
+    "y":10
+  },
+  {
+    "t":"lgun",
+    "x":23,
+    "y":3
+  },
+  {
+    "t":"lgun",
+    "x":23,
+    "y":8
+  },
+  {
+    "t":"batt",
+    "x":2,
+    "y":3
+  },
+  {
+    "t":"batt",
+    "x":2,
+    "y":8
+  },
+  {
+    "t":"tank",
+    "x":3,
+    "y":3
+  },
+  {
+    "t":"tank",
+    "x":3,
+    "y":8
+  },
+  {
+    "t":"cargo",
+    "x":4,
+    "y":3
+  },
+  {
+    "t":"cargo",
+    "x":4,
+    "y":8
+  },
+  {
+    "t":"salv",
+    "x":5,
+    "y":3
+  },
+  {
+    "t":"salv",
+    "x":5,
+    "y":8
+  }
+]
+Stats:
+  Dry mass 921 t; thrust 480; RCS installed 176.
+  Generation 50, idle 14, main+RCS draw 12; flying margin +24 (zero sunlight +24).
+  Advertised weapon DPS 72; average weapon draw 24; flying+firing average margin +0.
+  Battery 400; fuel capacity 600; cargo 240 m3; crew seats 4.
+RCS clearance (push directions; opposite ray is clear):
+  (5,0): stbd
+  (5,11): port
+  (3,1): stbd
+  (3,10): port
+  (22,1): back, stbd
+  (22,10): back, port
+  (23,2): back, stbd
+  (23,9): back, port
+  Braking estimate with all hull blocks counted: 10.09 m/s² (4 braking thrusters; ideal symmetric straight back).
+  Current JS flight solver back acceleration for base/U1/U2/U3 (m/s²): 12.02, 10.45, 9.00, 8.60
+  Same solver force divided by full-block mass (approximate, not a second simulation): 10.09, 9.10, 8.44, 8.20
+Three cumulative upgrades (add these parts only):
+  1. Auxiliary power rooms: [{"t":"nuke","x":6,"y":2},{"t":"nuke","x":6,"y":8}]
+     After this step: occupied 134/200, free 66, mass 1021 t; flying margin +74; flying+firing margin +50; DPS 72, cargo 240 m3; 4 braking thrusters, full-hull straight-back estimate 9.10 m/s².
+  2. Outer heavy weapon bays: [{"t":"hgun","x":16,"y":0},{"t":"hgun","x":16,"y":8}]
+     After this step: occupied 166/200, free 34, mass 1101 t; flying margin +74; flying+firing margin +30; DPS 132, cargo 240 m3; 4 braking thrusters, full-hull straight-back estimate 8.44 m/s².
+  3. Repair bays: [{"t":"drones","x":8,"y":2},{"t":"drones","x":8,"y":8}]
+     After this step: occupied 174/200, free 26, mass 1133 t; flying margin +70; flying+firing margin +26; DPS 132, cargo 240 m3; 4 braking thrusters, full-hull straight-back estimate 8.20 m/s².
+Other named paired upgrade spots (all remaining empty blocks after the three upgrades; upper row y, lower reflected row H-1-y; inclusive x ranges). These are spare lockers/utility/armour spaces, not a promise that every multi-tile part fits:
+  Forward reserve 2.1: x=20..21, rows y=1/10 (4 blocks); batteries, cargo, armour or utility as needed.
+  Aft reserve 3.1: x=1..5, rows y=2/9 (10 blocks); batteries, cargo, armour or utility as needed.
+  Forward reserve 3.2: x=20..22, rows y=2/9 (6 blocks); batteries, cargo, armour or utility as needed.
+  Forward reserve 4.1: x=20..22, rows y=3/8 (6 blocks); batteries, cargo, armour or utility as needed.
+
+----------------------------------------------------------------------
+
+5. LONGBOW | Fleet cruiser; heavy forward firepower, long-haul warp and substantial salvage capacity.
+Envelope 30 x 14 tiles (120 x 56 m); blocks 320, occupied 198, empty 122 (38.1%).
+blocks:
+[
+  "..................########....",
+  ".............################.",
+  "........######################",
+  "....##########################",
+  "..############################",
+  "##############################",
+  "##############################",
+  "##############################",
+  "##############################",
+  "..############################",
+  "....##########################",
+  "........######################",
+  ".............################.",
+  "..................########...."
+]
+Fitted map (visual check):
+..................R++++++R....
+.............E++++++++++++++R.
+........E+++++++++++++++++WWWW
+....ERCCVC++++BBCCCVCC++++WWWW
+..ER++++FFBB++BBBBSS++++++WWWW
+ERFFCCCVJJJJBBHHHHSS++++AAWWWW
+EFNNNNNNJJJJBBHHHHCVBBIIIIIIII
+EFNNNNNNJJJJBBHHHHCVBBIIIIIIII
+ERFFCCCVJJJJBBHHHHSS++++AAWWWW
+..ER++++FFBB++BBBBSS++++++WWWW
+....ERCCVC++++BBCCCVCC++++WWWW
+........E+++++++++++++++++WWWW
+.............E++++++++++++++R.
+..................R++++++R....
+parts:
+[
+  {
+    "t":"helmL",
+    "x":14,
+    "y":5
+  },
+  {
+    "t":"warpH",
+    "x":8,
+    "y":5
+  },
+  {
+    "t":"spinal",
+    "x":22,
+    "y":6
+  },
+  {
+    "t":"nuke",
+    "x":2,
+    "y":6
+  },
+  {
+    "t":"nuke",
+    "x":4,
+    "y":6
+  },
+  {
+    "t":"nuke",
+    "x":6,
+    "y":6
+  },
+  {
+    "t":"drive",
+    "x":0,
+    "y":6
+  },
+  {
+    "t":"drive",
+    "x":0,
+    "y":7
+  },
+  {
+    "t":"drive",
+    "x":0,
+    "y":5
+  },
+  {
+    "t":"drive",
+    "x":0,
+    "y":8
+  },
+  {
+    "t":"drive",
+    "x":2,
+    "y":4
+  },
+  {
+    "t":"drive",
+    "x":2,
+    "y":9
+  },
+  {
+    "t":"drive",
+    "x":4,
+    "y":3
+  },
+  {
+    "t":"drive",
+    "x":4,
+    "y":10
+  },
+  {
+    "t":"drive",
+    "x":8,
+    "y":2
+  },
+  {
+    "t":"drive",
+    "x":8,
+    "y":11
+  },
+  {
+    "t":"drive",
+    "x":13,
+    "y":1
+  },
+  {
+    "t":"drive",
+    "x":13,
+    "y":12
+  },
+  {
+    "t":"rcs",
+    "x":18,
+    "y":0
+  },
+  {
+    "t":"rcs",
+    "x":18,
+    "y":13
+  },
+  {
+    "t":"rcs",
+    "x":28,
+    "y":1
+  },
+  {
+    "t":"rcs",
+    "x":28,
+    "y":12
+  },
+  {
+    "t":"rcs",
+    "x":25,
+    "y":0
+  },
+  {
+    "t":"rcs",
+    "x":25,
+    "y":13
+  },
+  {
+    "t":"rcs",
+    "x":5,
+    "y":3
+  },
+  {
+    "t":"rcs",
+    "x":5,
+    "y":10
+  },
+  {
+    "t":"rcs",
+    "x":3,
+    "y":4
+  },
+  {
+    "t":"rcs",
+    "x":3,
+    "y":9
+  },
+  {
+    "t":"rcs",
+    "x":1,
+    "y":5
+  },
+  {
+    "t":"rcs",
+    "x":1,
+    "y":8
+  },
+  {
+    "t":"hgun",
+    "x":26,
+    "y":2
+  },
+  {
+    "t":"hgun",
+    "x":26,
+    "y":8
+  },
+  {
+    "t":"tank",
+    "x":1,
+    "y":6
+  },
+  {
+    "t":"tank",
+    "x":1,
+    "y":7
+  },
+  {
+    "t":"batt",
+    "x":12,
+    "y":6
+  },
+  {
+    "t":"batt",
+    "x":12,
+    "y":7
+  },
+  {
+    "t":"batt",
+    "x":13,
+    "y":6
+  },
+  {
+    "t":"batt",
+    "x":13,
+    "y":7
+  },
+  {
+    "t":"cargo",
+    "x":18,
+    "y":6
+  },
+  {
+    "t":"cargo",
+    "x":18,
+    "y":7
+  },
+  {
+    "t":"salv",
+    "x":19,
+    "y":6
+  },
+  {
+    "t":"salv",
+    "x":19,
+    "y":7
+  },
+  {
+    "t":"batt",
+    "x":20,
+    "y":6
+  },
+  {
+    "t":"batt",
+    "x":20,
+    "y":7
+  },
+  {
+    "t":"batt",
+    "x":21,
+    "y":6
+  },
+  {
+    "t":"batt",
+    "x":21,
+    "y":7
+  },
+  {
+    "t":"shieldL",
+    "x":18,
+    "y":4
+  },
+  {
+    "t":"shieldL",
+    "x":18,
+    "y":8
+  },
+  {
+    "t":"cargo",
+    "x":6,
+    "y":3
+  },
+  {
+    "t":"cargo",
+    "x":6,
+    "y":10
+  },
+  {
+    "t":"cargo",
+    "x":7,
+    "y":3
+  },
+  {
+    "t":"cargo",
+    "x":7,
+    "y":10
+  },
+  {
+    "t":"salv",
+    "x":8,
+    "y":3
+  },
+  {
+    "t":"salv",
+    "x":8,
+    "y":10
+  },
+  {
+    "t":"cargo",
+    "x":9,
+    "y":3
+  },
+  {
+    "t":"cargo",
+    "x":9,
+    "y":10
+  },
+  {
+    "t":"tank",
+    "x":8,
+    "y":4
+  },
+  {
+    "t":"tank",
+    "x":8,
+    "y":9
+  },
+  {
+    "t":"tank",
+    "x":9,
+    "y":4
+  },
+  {
+    "t":"tank",
+    "x":9,
+    "y":9
+  },
+  {
+    "t":"batt",
+    "x":10,
+    "y":4
+  },
+  {
+    "t":"batt",
+    "x":10,
+    "y":9
+  },
+  {
+    "t":"batt",
+    "x":11,
+    "y":4
+  },
+  {
+    "t":"batt",
+    "x":11,
+    "y":9
+  },
+  {
+    "t":"batt",
+    "x":14,
+    "y":3
+  },
+  {
+    "t":"batt",
+    "x":14,
+    "y":10
+  },
+  {
+    "t":"batt",
+    "x":15,
+    "y":3
+  },
+  {
+    "t":"batt",
+    "x":15,
+    "y":10
+  },
+  {
+    "t":"cargo",
+    "x":16,
+    "y":3
+  },
+  {
+    "t":"cargo",
+    "x":16,
+    "y":10
+  },
+  {
+    "t":"cargo",
+    "x":17,
+    "y":3
+  },
+  {
+    "t":"cargo",
+    "x":17,
+    "y":10
+  },
+  {
+    "t":"cargo",
+    "x":18,
+    "y":3
+  },
+  {
+    "t":"cargo",
+    "x":18,
+    "y":10
+  },
+  {
+    "t":"salv",
+    "x":19,
+    "y":3
+  },
+  {
+    "t":"salv",
+    "x":19,
+    "y":10
+  },
+  {
+    "t":"cargo",
+    "x":20,
+    "y":3
+  },
+  {
+    "t":"cargo",
+    "x":20,
+    "y":10
+  },
+  {
+    "t":"cargo",
+    "x":21,
+    "y":3
+  },
+  {
+    "t":"cargo",
+    "x":21,
+    "y":10
+  },
+  {
+    "t":"batt",
+    "x":12,
+    "y":5
+  },
+  {
+    "t":"batt",
+    "x":12,
+    "y":8
+  },
+  {
+    "t":"batt",
+    "x":13,
+    "y":5
+  },
+  {
+    "t":"batt",
+    "x":13,
+    "y":8
+  },
+  {
+    "t":"cargo",
+    "x":4,
+    "y":5
+  },
+  {
+    "t":"cargo",
+    "x":4,
+    "y":8
+  },
+  {
+    "t":"cargo",
+    "x":5,
+    "y":5
+  },
+  {
+    "t":"cargo",
+    "x":5,
+    "y":8
+  },
+  {
+    "t":"cargo",
+    "x":6,
+    "y":5
+  },
+  {
+    "t":"cargo",
+    "x":6,
+    "y":8
+  },
+  {
+    "t":"salv",
+    "x":7,
+    "y":5
+  },
+  {
+    "t":"salv",
+    "x":7,
+    "y":8
+  },
+  {
+    "t":"tank",
+    "x":2,
+    "y":5
+  },
+  {
+    "t":"tank",
+    "x":2,
+    "y":8
+  },
+  {
+    "t":"tank",
+    "x":3,
+    "y":5
+  },
+  {
+    "t":"tank",
+    "x":3,
+    "y":8
+  },
+  {
+    "t":"batt",
+    "x":14,
+    "y":4
+  },
+  {
+    "t":"batt",
+    "x":14,
+    "y":9
+  },
+  {
+    "t":"batt",
+    "x":15,
+    "y":4
+  },
+  {
+    "t":"batt",
+    "x":15,
+    "y":9
+  },
+  {
+    "t":"batt",
+    "x":16,
+    "y":4
+  },
+  {
+    "t":"batt",
+    "x":16,
+    "y":9
+  },
+  {
+    "t":"batt",
+    "x":17,
+    "y":4
+  },
+  {
+    "t":"batt",
+    "x":17,
+    "y":9
+  },
+  {
+    "t":"armour",
+    "x":24,
+    "y":5
+  },
+  {
+    "t":"armour",
+    "x":24,
+    "y":8
+  },
+  {
+    "t":"armour",
+    "x":25,
+    "y":5
+  },
+  {
+    "t":"armour",
+    "x":25,
+    "y":8
+  }
+]
+Stats:
+  Dry mass 1592 t; thrust 720; RCS installed 264.
+  Generation 75, idle 20, main+RCS draw 18; flying margin +37 (zero sunlight +37).
+  Advertised weapon DPS 82; average weapon draw 27.5; flying+firing average margin +9.5.
+  Battery 1120; fuel capacity 1000; cargo 480 m3; crew seats 4.
+RCS clearance (push directions; opposite ray is clear):
+  (18,0): fwd, stbd
+  (18,13): fwd, port
+  (28,1): back, stbd
+  (28,12): back, port
+  (25,0): back, stbd
+  (25,13): back, port
+  (5,3): stbd
+  (5,10): port
+  (3,4): stbd
+  (3,9): port
+  (1,5): stbd
+  (1,8): port
+  Braking estimate with all hull blocks counted: 5.84 m/s² (4 braking thrusters; ideal symmetric straight back).
+  Current JS flight solver back acceleration for base/U1/U2/U3 (m/s²): 6.89, 6.35, 6.13, 5.94
+  Same solver force divided by full-block mass (approximate, not a second simulation): 5.84, 5.49, 5.38, 5.28
+Three cumulative upgrades (add these parts only):
+  1. Additional power: [{"t":"nuke","x":14,"y":1},{"t":"nuke","x":14,"y":11}]
+     After this step: occupied 206/320, free 114, mass 1692 t; flying margin +87; flying+firing margin +59.5; DPS 82, cargo 480 m3; 4 braking thrusters, full-hull straight-back estimate 5.49 m/s².
+  2. Shield reinforcement: [{"t":"shieldL","x":22,"y":4},{"t":"shieldL","x":22,"y":8}]
+     After this step: occupied 214/320, free 106, mass 1728 t; flying margin +69; flying+firing margin +41.5; DPS 82, cargo 480 m3; 4 braking thrusters, full-hull straight-back estimate 5.38 m/s².
+  3. Repair bays: [{"t":"drones","x":16,"y":1},{"t":"drones","x":16,"y":11}]
+     After this step: occupied 222/320, free 98, mass 1760 t; flying margin +65; flying+firing margin +37.5; DPS 82, cargo 480 m3; 4 braking thrusters, full-hull straight-back estimate 5.28 m/s².
+Other named paired upgrade spots (all remaining empty blocks after the three upgrades; upper row y, lower reflected row H-1-y; inclusive x ranges). These are spare lockers/utility/armour spaces, not a promise that every multi-tile part fits:
+  Forward reserve 1.1: x=19..24, rows y=0/13 (12 blocks); batteries, cargo, armour or utility as needed.
+  Forward reserve 2.1: x=18..27, rows y=1/12 (20 blocks); batteries, cargo, armour or utility as needed.
+  Midship reserve 3.1: x=9..13, rows y=2/11 (10 blocks); batteries, cargo, armour or utility as needed.
+  Forward reserve 3.2: x=18..25, rows y=2/11 (16 blocks); batteries, cargo, armour or utility as needed.
+  Midship reserve 4.1: x=10..13, rows y=3/10 (8 blocks); batteries, cargo, armour or utility as needed.
+  Forward reserve 4.2: x=22..25, rows y=3/10 (8 blocks); batteries, cargo, armour or utility as needed.
+  Aft reserve 5.1: x=4..7, rows y=4/9 (8 blocks); batteries, cargo, armour or utility as needed.
+  Midship reserve 5.2: x=12..13, rows y=4/9 (4 blocks); batteries, cargo, armour or utility as needed.
+  Forward reserve 5.3: x=20..21, rows y=4/9 (4 blocks); batteries, cargo, armour or utility as needed.
+  Forward reserve 5.4: x=24..25, rows y=4/9 (4 blocks); batteries, cargo, armour or utility as needed.
+  Forward reserve 6.1: x=20..21, rows y=5/8 (4 blocks); batteries, cargo, armour or utility as needed.
+
+VALIDATION RESULT: PASS (5/5 initial hulls and 15/15 cumulative upgrade states).
+Assertions: connected symmetric block hull; exactly one pod; mirrored part rectangles; all part cells on blocks; zero overlaps; rear drive rays clear of blocks; every RCS has at least one clear ray, mirrored braking and lateral thrust in both directions; full-hull straight-back estimate ≥5 m/s² in every state; weapons and solar have an unobstructed exterior ray; spinal has forward clearance; initial free ratio 35-45%; positive flying power even without solar; each upgrade occupies initially reserved free blocks and retains clearance and power.
+Independent current FLIGHT.model run: all 20 states also have back >=5 m/s², both lateral directions and positive turning authority. Note: yardMass currently counts hull mass under fitted parts only; the full-hull scaled estimates are conservative comparisons, not live simulator results. Please verify hull mass accounting separately. No browser or live combat rerun by ChatGPT.

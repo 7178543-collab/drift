@@ -19,7 +19,6 @@ with sync_playwright() as p:
     st = pg.evaluate("""()=>Object.entries(PRESETS).filter(([k])=>k!=='empty').map(([k,pr])=>{ setDesign(pr.f()); const s=analyse(), c=s.fm.caps;
         return {k, errors:s.errors, off:+s.fm.off.toFixed(2), turnCw:+c.turnCw.toFixed(2), turnCcw:+c.turnCcw.toFixed(2), back:+c.back.toFixed(1), port:+c.port.toFixed(1), stbd:+c.stbd.toFixed(1), blocked:state.parts.filter(p=>p.t==='rcs'&&!s.fm.thr.some(q=>q.p===p&&q.ok)).length}})""")
     for s in st:
-        if s['k'] == 'mallet': continue   # ladder ship: no forward vent once its heavy guns are fitted; sent back to ChatGPT (see HANDOFF)
         big = s['k'] in ('warship', 'longbow')   # the capital ship is meant to be slow: train, not scooter
         tmin, amin = (0.03, 1.5) if big else (0.4, 5)
         check('stock ' + s['k'] + ' flies', s['errors'] == 0 and s['turnCw'] > tmin and s['turnCcw'] > tmin and s['back'] > amin and s['port'] > amin and s['stbd'] > amin and not s['blocked'], json.dumps(s))

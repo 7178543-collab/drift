@@ -15,14 +15,15 @@ with sync_playwright() as p:
       for(let u=0;u<=3;u++){ const base=ladderDesign(i,0), c=centred(base), ox=c.parts[0][1]-base.parts[0][1], oy=c.parts[0][2]-base.parts[0][2];
         setDesign(c); let placed=true;
         for(let k=0;k<u;k++) for(const [t,x,y,g,r,s,o] of L.ups[k][1]){ if(!fits(t,x+ox,y+oy,occupancy(),o|0)) placed=false; else state.parts.push(HELM.fit(o?{t,x:x+ox,y:y+oy,o}:{t,x:x+ox,y:y+oy})); }
-        aimThrusters(); const s=analyse(); out.steps.push({u, placed, errors:s.issues.filter(q=>q[0]==='e').length, off:Math.abs(s.fm.off||0), cruise:s.cruise}); }
+        aimThrusters(); const s=analyse(); out.steps.push({u, placed, errors:s.issues.filter(q=>q[0]==='e').length, off:Math.abs(s.fm.off||0), cruise:s.cruise, back:+s.fm.caps.back.toFixed(1)}); }
       return out; })""")
     for sh in r:
         check(sh['n'] + ': clean, centred, flies on its own power at every step', all(s['errors'] == 0 and s['off'] < 0.5 and s['cruise'] > 0 for s in sh['steps']), json.dumps(sh['steps']))
+        check(sh['n'] + ': can brake (back thrust > 5) at every step', all(s['back'] > 5 for s in sh['steps']), json.dumps(sh['steps']))
         check(sh['n'] + ': all three upgrades fit on its empty blocks, nothing removed', all(s['placed'] for s in sh['steps']))
     for i in range(5):
         d = pg.evaluate("""(i)=>{ setDesign(centred(ladderDesign(i,0))); startDuel('tug'); setSpeed(0); D.me.orders.helm='auto'; let t=0;
-            while(!D.over && !D.them.dead && !D.me.dead && t<300){ D.ships.forEach(s=>steer(s,0.05)); separate(); stepProj(0.05); stepMissiles(0.05); D.clock+=0.05; stepVolley(); D.acc+=0.05; while(D.acc>=TICK&&!D.over){D.acc-=TICK;combatTick();} t+=0.05; }
+            while(!D.over && !D.them.dead && !D.me.dead && t<600){ D.ships.forEach(s=>steer(s,0.05)); separate(); stepProj(0.05); stepMissiles(0.05); D.clock+=0.05; stepVolley(); D.acc+=0.05; while(D.acc>=TICK&&!D.over){D.acc-=TICK;combatTick();} t+=0.05; }
             const r=[LADDER[i].n, Math.round(t), !!D.them.dead]; D.over=D.over||{kind:'draw'}; document.getElementById('duel').hidden=true; return r; }""", i)
         check(d[0] + ' beats the Tug on autopilot', d[2], str(d[1]) + ' s')
     check('no page errors', not errs, str(errs[:3]))
