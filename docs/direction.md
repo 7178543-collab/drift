@@ -18,6 +18,7 @@ These decisions came out of design talks between Taylor and Claude. They change 
 - Big parts are more efficient for their volume but run hot, turn slowly and are easy to hit. Small parts cool well and dodge well but hit weakly.
 - Balancing happens once, on about 15 core components. Everything built from them inherits it.
 - Laws to write down before anything is built: damage, heat, cooling, power, mass, and **recoil**. Recoil pushes your own ship, which ties weapons into the thrusters.
+  - **Decided (Taylor, 2026-11-30):** no recoil in play ("I don't think most space games have recoil"). The law still gives each round's momentum for reference; the duel has it switched off (RECOIL_ON).
 
 ## 3. AI modules: followers and drones
 - To control anything remotely you need a **transmitter on the controlling ship and a receiver on the drone**. Jammers can cut the link, and the relay can be targeted.

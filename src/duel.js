@@ -101,7 +101,9 @@ function kickOf(wt) {
   } catch (_) { k = 0; }
   return (KICK[wt] = k || 0);
 }
+const RECOIL_ON = false;   // Taylor 2026-11-30: "I don't think most space games have recoil" — off; kickOf stays for the laws readout
 function recoil(sh, wt, ux, uy) {
+  if (!RECOIL_ON) return 0;
   const k = kickOf(wt), M = (sh.st && sh.st.mass) || 0; if (!k || !M) return 0;
   const dv = k / (M * 1000) / M_PER_TILE;   // m/s → tiles/s
   sh.vel.x -= ux * dv; sh.vel.y -= uy * dv; return dv;

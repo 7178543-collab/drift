@@ -1,17 +1,17 @@
-# DRIFT component laws · draft 3.3
+# DRIFT component laws · draft 3.4
 
-**Draft 3.3 · 2026-11-30.** Reference implementation and probes in
+**Draft 3.4 · 2026-11-30.** Reference implementation and probes in
 `tests/laws_check.py`. Numbers here tune the fictional DRIFT simulation.
 Weapons assemble from components and their stats compile from the laws.
 Ammo comes from cargo. Rounds carry calibre size. Grids cap by area and
-weapons impart zero recoil. Draft 3.2 and 3.3 changes are marked below. Single-barrel laws are unchanged.
+weapons impart recoil by projectile momentum. Draft 3.2–3.4 changes are marked below. Single-barrel ballistic and electrical laws remain unchanged pending the separate shell balance decision. Section 5 is a stock-calibrated proposal for propulsion and power components.
 
 ## 0. Units and footprint
 
 | Quantity | Unit |
 | --- | --- |
 | Hull tile | 4 m |
-| Weapon design cell | 1 m on a side, 4×4 cells to a hull tile |
+| Component design cell | 1 m on a side, 4×4 cells to a hull tile |
 | Duel tick | 1 s |
 | Mass | Tonnes for components, kg for rounds |
 | Energy | MJ, with one game power unit supplying one MJ per tick |
@@ -134,7 +134,20 @@ The gun's efficiency and round type determine the delivered damage.
     immediately. At or above twice rated capacity the shot resolves and
     the gun melts on that tick, releasing 10% of its stored heat into
     adjacent cells. Auto groups stop at rated heat unless in Push mode.
-12. **Recoil.** None.
+12. **Recoil (3.4).** A projectile gives the firing ship an impulse opposite
+    its shot direction: `J = slug kg × muzzle m/s` N·s. For ship mass
+    `M` in tonnes, `Δv = -J/(1000 M) × unit_shot_direction` m/s, or
+    divide again by 4 for the duel's tiles/s. Apply once per actually fired
+    round (not per hit); a volley of N identical rounds has scalar total
+    impulse `N J`, with actual vector sum if shot directions differ.
+    The current duel uses nominal compiled muzzle speed and slug mass,
+    not damage, casing, propellant, or target armour; no separate gas impulse
+    or rotational recoil is modelled. Stock light-gun bursts divide one
+    compiled round's impulse over the ten simulated rounds. Rail uses the
+    same momentum law. Missiles/bombs without a compiled slug do not get
+    a new recoil model here. Do not double-count recoil on volley and round.
+    Checker fields: `impulse_round`, `impulse_volley` (N·s), `dv_100t`
+    (m/s per volley, same shot direction).
 13. **Missiles and bombs (3.2).** Missile damage is 6 per warhead cell,
     range 240 m per motor cell, tracking signature `14 / seekers`,
     launch power `round cells + 1` and reload
@@ -231,8 +244,198 @@ Both placed comparison layouts were independently compiled with GitHub
 `src/laws.js` (`LAWS.compileLayout`), with no errors and matching displayed
 stats. These are nominal values, not a full duel playtest.
 
+### Recoil probes (3.4)
+
+| Design | Impulse per round (N·s) | Impulse per volley (N·s) | Δv on 100 t (m/s/volley) |
+| --- | ---: | ---: | ---: |
+| Stock light cannon (law) | 2857.033 | 2857.033 | 0.028570 |
+| Stock heavy cannon (law) | 20434.165 | 20434.165 | 0.204342 |
+| Stock rail | 13234.047 | 13234.047 | 0.132340 |
+| Six-barrel Medium comparison | 4757.799 | 28546.797 | 0.285468 |
+| Single-calibre-3 Medium comparison | 128460.586 | 128460.586 | 1.284606 |
+
+### Shell balance candidate (3.4, not active)
+
+Task A review recommends the minimal powder-linked electrical cost floor
+`max(round(2+1.2×slug kg), round(2+3.4×actual charge kg))` per chemical
+round, using floor(x+0.5) for round. Multiply by N for volley. It retains
+stock heavy law draw of 30 and preserves ballistics. See the separate
+shell balance review for unchanged starter recipe comparisons. The checker
+includes a candidate-only helper and tests; the active compiler still uses
+law 9 above. The coefficient 3.4 and the earlier multi-barrel cadence
+change are not approved or applied. No new heat term for the electrical
+budget floor is assumed.
+
+## 5. Propulsion and power components (3.4 draft for approval)
+
+These are proposed **game** calibration laws, not engineering specifications.
+Like weapons, each module is built from placed 1 m cells; there is no typed
+mass, thrust, generation or capacity override. `compile_component` in the
+Python checker is the reference for the JS port. The seven stock `PARTS`
+entries in `index.html` are the calibration targets, not new balance targets.
+
+### 5.1. Units, layout and placement
+
+- Section 0 applies. All modules use a connected orthogonal layout, Small
+  ≤16, Medium ≤144, Large ≤512 bounding-box cells, with no separate aspect
+  ratio cap (ship fit is a separate check). Empty cells contribute no mass.
+  The class is the smallest cap containing the bounding box; a selected
+  larger editor class is allowed. No mixing functional cells of different
+  module families. Every listed functional cell type for a family is required;
+  shared `frame` and `rad` are optional in any family.
+- For shipyard integration use the existing custom-part convention in
+  `registerGuns`: first ceil each bounding dimension /4; then round each
+  dimension greater than one up to an even integer. The bounding rectangle
+  occupies that entire hull footprint, including its padding; padding adds
+  no dry mass. This does not retroactively change the raw tile-area results
+  reported by the weapon checker in §4. Stock 4×4 and 8×8 cell designs fit
+  1×1 and 2×2 hull tiles respectively.
+- Propulsion `thrust` and `rcs` are the existing **game force ratings**, not
+  newtons; the existing flight solver, scales, crew and boost remain the
+  authority for flight. `burn` is **electrical MJ per active tick** (the duel
+  subtracts it from the power pool); it is not tank fuel. No new propellant
+  consumption is assumed for drives or thrusters. `gen` is MJ/tick, `store`
+  is MJ, `fuel` is the existing abstract fuel units/tick, `fuelcap` is abstract
+  fuel units. No fuel-to-kg or fuel-to-MJ conversion is defined in the sources.
+  Mass here is fitted module dry mass; do not silently add a fuel mass law.
+- An exhaust face counts for a port in direction d only if a straight ray
+  from the adjacent cell exits the design bounding rectangle without crossing
+  occupied cells. Bent cooling channels are not exhaust channels. Count
+  each eligible port face once in its direction. Nozzle exhaust is toward
+  -x for a drive, force toward +x. RCS exhaust can point any of the four
+  cardinal ways; the selected force is opposite the exhaust. On ship
+  placement mask blocked sides against the full hull footprint and map
+  directions through the part orientation if rotation is supported. A drive
+  needs its rear clear, RCS at least one clear supported side. Solar requires
+  an outer edge (at least one clear hull side). Other modules can be internal.
+  The isolated compiler defaults to clear sides; `open_sides` supplies the
+  ship placement mask. Never multiply an omni RCS rating by number of open
+  sides: it supplies full thrust one way at a time.
+
+### 5.2. Cell catalogue
+
+Symbols below are local to their own component family. Counts are denoted
+`C`, `F`, etc. Mass is the sum of all occupied cell masses in tonnes.
+
+| Family | Cell types (symbol: t/cell) | Function |
+| --- | --- | --- |
+| Main drive | C drive_core: 0.75; N drive_nozzle: 0.50; F drive_frame: 0.50 | Actuator, rear exhaust, load-bearing frame |
+| Manoeuvring thruster | C rcs_core: 0.25; P rcs_port: 0.125; F rcs_frame: 0.125 | Actuator, directional exhaust, frame |
+| Fuel generator | C gen_core: 0.25; S gen_service: 0.25; F gen_frame: 0.1875 | Converter, fuel delivery/control, frame |
+| Nuclear reactor | C nuke_core: 1.00; S nuke_shell: 0.75; X nuke_exchanger: 0.375 | Core, containment, heat exchanger |
+| Solar panel | P solar_cell: 0.125 | Collecting surface |
+| Battery | B battery_cell: 0.375; U battery_bus: 0.125 | Storage, bus |
+| Fuel tank | T tank_cell: 0.25; S tank_shell: 0.25 | Storage, pressure shell |
+| Shared | rad: 0.15; frame: 0.25 | Optional radiator, structural spacer; no direct output |
+
+### 5.3. Nominal output laws
+
+Every term below is a placed-cell count or open-face count. The `min`
+terms are bottlenecks: unbalanced extra cores or support cells still add
+mass and footprint but do not improve rated output past the limiting term.
+Nominal values are before thermal or ship-placement limits.
+
+| Family | Output and consumption at full load | Waste heat (MJ/s) |
+| --- | --- | --- |
+| Drive | `thrust=min(7.5 C, 15 N_left, 15 F)`; `burn=thrust/60` | `0.25 burn` |
+| RCS | `R_d=min(2.75 C, 22 P_d, 5.5 F)` for each direction d; `rcs=max(R_d)`; `burn=0.5 rcs/22` | `0.25 burn` |
+| Fuel generator | `gen=6 min(C/32,S/16,F/16)`; `fuel=0.1(gen/6)` | `0.5 gen` |
+| Nuclear | `gen=25 min(C/32,S/16,X/16)`; `fuel=0.02(gen/25)` | `0.5 gen` |
+| Solar | `gen=P/16`; no fuel | `0.25 gen` |
+| Battery | `store=40 min(B/12,U/4)`; no generation/fuel | 0 |
+| Fuel tank | `fuelcap=100 min(T/12,S/4)`; no generation/fuel | 0 |
+
+Here N_left and P_d count clear straight exhaust faces, not all port cells.
+Reject a propulsion layout with zero usable nominal exhaust. The RCS scalar
+is the best direction; retain the full directional array for the solver.
+For partial thrust/directional output, scale draw and heat in proportion
+to actual output relative to the nominal best rating. No drive/RCS fuel
+is charged in this draft. The generator and reactor use their existing
+abstract fuel resource at the shown nominal rates, without double-charging
+power. Fuel accounting is a separate integration task: the current duel
+checks for tanks when adding generator output, but does not consume a
+running fuel inventory at the documented per-tick rates yet. A future
+resource loop must debit once per tick and suppress generation when starved.
+Solar light factor `s` is supplied by the world in [0,1], default 1 for
+calibration, so available output is `gen × s` on an outer edge and zero
+otherwise. No new distance law; the world model owns s. Battery and tank
+are capacity modules only: no new charge/discharge limits, storage leakage,
+fuel mass conversion or passive heat are introduced. Enforce capacity and
+available inventory when those systems are wired. A destroyed nuclear
+module retains the stock explosion flag; blast magnitude and radius are not
+newly specified here and need an explicit separate rule if missing in code.
+
+### 5.4. Cooling and sustained rating
+
+Use law 11's exterior-air flood fill on the design layout. Let `e` be
+exposed occupied cell faces. Rated cooling is
+`0.10 e + 0.50 rad + 0.60 X` MJ/s (X is nuclear heat exchanger count,
+zero for all other families). Exchangers include an integrated heat rejection
+allowance like radiator cells, even when within the design rectangle. This
+uses the same isolated-module cooling abstraction as the gun designer; hull
+padding or adjacent modules do not introduce an additional cooling bonus.
+
+For full available output heat H and cooling Q, steady duty fraction
+`f=min(1,Q/H)` when H>0, otherwise f=1. Return rated output and steady
+output separately (`sustained_gen`, `sustained_exhaust`); an undercooled
+module is legal but cannot supply its full rating indefinitely. In the
+isolated preview use the nominal full-load H; solar scales H with light
+and exposure. Mask blocked propulsion directions, and scale fuel, power
+consumption and heat proportionally to actual delivered fraction, not
+rated output when idle. For an available propulsion direction with less
+output than the best direction, its own heat is `H × R_d/rcs`; use that
+heat when integrating actual duty. The reference checker reports a
+conservative common sustained fraction based on the best nominal direction;
+this is a lower bound for weaker available directions. No new transient
+thermal storage, meltdown or overdrive law for these components yet; the
+ship integration should use the conservative sustained rating initially.
+Weapons retain their separate law 11 thermal state. Heat coefficients are
+fictional calibration values pending approval, not derivations from real
+thrust or fuel chemistry. All stock layouts can sustain full rated output
+in the isolated model.
+
+### 5.5. Stock layouts and calibration checks
+
+Read rows left-to-right and top-to-bottom; each character is one cell.
+Repeated rows are compact notation, not a different cell size. These
+recipes are data in `STOCK_COMPONENT_ROWS`, not special cases in the compiler.
+
+| Family | Exact layout rows | Footprint | Mass (t) | Rating | Heat / cooling (MJ/s) |
+| --- | --- | --- | ---: | --- | ---: |
+| Drive | `NCCF` ×4 | 1×1 | 10 | thrust 60, burn 1 | 0.25 / 1.6 |
+| RCS | `FPCF`, `CCCP`, `PCCC`, `FCPF` | 1×1 | 3 | rcs 22 each available direction, burn 0.5 | 0.125 / 1.6 |
+| Fuel generator | `SSSSSSSS` ×2, `CCCCCCCC` ×4, `FFFFFFFF` ×2 | 2×2 | 15 | gen 6, fuel 0.1/tick | 3 / 3.2 |
+| Nuclear | `SSSSSSSS` ×2, `CCCCCCCC` ×4, `XXXXXXXX` ×2 | 2×2 | 50 | gen 25, fuel 0.02/tick, explosion flag | 12.5 / 12.8 |
+| Solar | `PPPP` ×4 | 1×1 | 2 | gen 1 at full light and edge | 0.25 / 1.6 |
+| Battery | `BBBB` ×3, `UUUU` | 1×1 | 5 | store 40 | 0 / 1.6 |
+| Fuel tank | `TTTT` ×3, `SSSS` | 1×1 | 4 | fuelcap 100 | 0 / 1.6 |
+
+All seven match stock `index.html PARTS` exactly for the listed fields.
+The checker also tests blocked drive/RCS faces, no internal solar, partial
+light, invalid class and cell types, disconnected and oversized layouts,
+and increased mass/cooling with radiators. Doubling the stock generator
+side by side produces 12 rated MJ/tick and 30 t, but only 4.8 MJ/s of
+perimeter cooling against 6 MJ/s heat; 9.6 MJ/tick sustained. Radiators
+can recover the lost duty at the cost of cells/mass. No free scale-up.
+The port must preserve decimal values internally and not round small fuel
+rates to zero. JS parity and live integration tests are still required.
+
+### 5.6. Scope and pending approval
+
+The section 5 laws are a complete draft proposal calibrated to stock values.
+Taylor must approve the new cell mixes, bottleneck coefficients, abstract
+heat coefficients and duty derating before they become live balance rules.
+No existing drive ratings, flight scales, fuel/tank economy, battery rates,
+blast geometry, or starter gun recipes are changed by this document alone.
+Custom propulsion/power designer, shipyard registration, directional
+solver integration, fuel bookkeeping and live heat/power tests belong to
+Claude. Warp remains outside this batch.
+
 ## FOR TAYLOR
 
 - Flak role, fuse and targets.
 - Gatling balance and live multi-barrel feed throughput (compile-time law is now defined).
 - HE filler, packaging and blast rules beyond the existing paper example.
+
+- Approve or revise the proposed shell electrical floor (3.4 MJ/kg of actual charge).
+- Approve section 5 component cell mixes, coefficients, cooling/derating and exposure rules. No new tank fuel mass, storage rate or explosion magnitude is assumed.

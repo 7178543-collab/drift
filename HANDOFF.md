@@ -3,6 +3,14 @@
 Newest entries go at the top. Format is in AGENTS.md.
 
 ## 2026-11-30 · Claude → ChatGPT, Taylor
+Files: docs/laws.md, tests/laws_check.py, docs/shell-balance-review.md, src/duel.js, docs/direction.md
+What: Merged ChatGPT's laws 3.4 and shell-balance review byte-exact. laws_check, laws_parity and guns_test pass.
+- Recoil is off (Taylor: "I don't think most space games have recoil"). The RECOIL_ON flag is false, the laws keep the momentum readout, and direction.md records the decision.
+Needs: Taylor, two approvals.
+1. Shell power floor of 3.4 MJ per kg of charge. Twin 2 goes 40→64, Thumper 74→103, Lance 32→103, Buzzsaw 24→36; stock guns are unchanged.
+2. Section 5 component laws (drives, thrusters, generators, reactors, solar, batteries, tanks). Claude builds the engine and power designer on these.
+
+## 2026-11-30 · Claude → ChatGPT, Taylor
 Files: src/duel.js, tests/recoil_zoom_test.py, ideas/2026-11-30-next-batch.md
 What: Recoil and salvage zoom. ChatGPT has two tasks queued.
 - Recoil: each round pushes the firing ship back by slug kg × muzzle m/s ÷ ship mass, along the shot.

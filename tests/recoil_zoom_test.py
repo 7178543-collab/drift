@@ -1,4 +1,4 @@
-# Recoil: each round pushes the firing ship back by slug kg x muzzle m/s / ship mass. Salvage: zoom in on the wreck.
+# Recoil: switched off (Taylor). kickOf still gives each gun's round momentum. Salvage: zoom in on the wreck.
 import os, json
 from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -16,8 +16,8 @@ with sync_playwright() as p:
       let spot=null; for(let y=-20;y<40&&!spot;y++) for(let x=-20;x<40&&!spot;x++) if(fits('cg_st_thumper',x,y,occupancy(),0)) spot=[x,y];
       state.parts.push({t:'cg_st_thumper',x:spot[0],y:spot[1],g:1});
       startDuel('tug'); setSpeed(0); const me=D.me, tg=D.them; tg.pos={x:me.pos.x+80,y:me.pos.y}; tg.vel={x:0,y:0}; me.vel={x:0,y:0}; me.battery=1e5;
-      const gp=me.parts.find(q=>q.t==='cg_st_thumper'); aimedShot(me,tg,gp,{...tg.pos},[]);
-      out.mass=me.st.mass; out.vx=me.vel.x*M_PER_TILE; out.want=-kickOf('cg_st_thumper')/(me.st.mass*1000);
+      const gp=me.parts.find(q=>q.t==='cg_st_thumper'); aimedShot(me,tg,gp,{...tg.pos},[]); out.offVx=me.vel.x; me.vel={x:0,y:0};
+      out.off=out.offVx===0;
       D.over={kind:'draw'};
       // salvage zoom
       setDesign(centred(PRESETS.hauler.f())); startDuel('waspnest'); setSpeed(0); const w=D.them; w.dead=true; w.vel={x:0,y:0}; D.me.vel={x:0,y:0}; D.me.pos={x:w.pos.x+600,y:w.pos.y};
@@ -28,7 +28,7 @@ with sync_playwright() as p:
     k = r['kick']
     check('every stock gun and designed gun has a kick', all(v > 0 for v in k.values()), json.dumps(k))
     check('a big round kicks harder than a light-gun round', k['thump'] > 10 * k['lgun'])
-    check('firing pushes the ship back by impulse / mass', r['vx'] < 0 and abs(r['vx'] - r['want']) < 0.02, json.dumps([r['vx'], r['want'], r['mass']]))
+    check('recoil is off (Taylor: most space games have none)', r['off'])
     check('salvage zooms in when you first get alongside', r['farPpt'] == 0.5 and r['nearPpt'] > 2 and r['wreckPx'] > 60, json.dumps([r['farPpt'], r['nearPpt'], r['wreckPx']]))
     check('the zoom never zooms you out', r['noZoomOut'] == 40)
     check('no page errors', not errs, str(errs[:3]))

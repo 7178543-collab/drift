@@ -1,4 +1,4 @@
-"""DRIFT draft 3.3 reference and regression checker. Run with plain python3.
+"""DRIFT draft 3.4 reference and regression checker. Run with plain python3.
 
 All coordinates, energies and rates are parameters of the fictional DRIFT game.
 Placed layouts are dictionaries mapping (x, y) design cells to component names.
@@ -230,6 +230,7 @@ def compile_layout(cells, kind, slug, charge=0., rnd='slug', ship_power=None):
     heat_cap = max(M, waste / 1.8)
     return dict(
         dmg=E / DMG_MJ * dmul, volley=N * E / DMG_MJ * dmul, barrels=N, v=v, pen=v >= PEN_SPEED,
+        impulse_round=slug*v, impulse_volley=N*slug*v, dv_100t=N*slug*v/100_000,
         pen_hp=slug * v / PEN_NS_PER_HP * pmul,
         range_tiles=min(RANGE_CAP, v * FC_HORIZON / TILE_M), every=reload, power=power,
         bank=bank, bank_rate=bank_rate, control_power=control, mass=M,
@@ -433,7 +434,231 @@ def check_multiple_barrels():
               f"{s['heat_per_s']:.3f}/{s['cool']:.3f} MJ/s heat/cool, "
               f"{s['mag_rounds']} rounds / {s['mag_shots']} volleys, "
               f"DPS {dps:.3f}, {dps/s['mass']:.3f}/t, {dps/s['tile_area']:.3f}/tile")
+    for name, s in results.items():
+        print(f"  {name} recoil: {s['impulse_round']:.3f} N s/round, "
+              f"{s['impulse_volley']:.3f} N s/volley, {s['dv_100t']:.6f} m/s per volley on 100 t")
     return results
+
+
+# Draft 3.4 propulsion/power proposal. Units and compatibility field names
+# deliberately match PARTS in index.html. These are game calibration values.
+COMPONENT_MASS = {
+    'drive_core': .75, 'drive_nozzle': .50, 'drive_frame': .50,
+    'rcs_core': .25, 'rcs_port': .125, 'rcs_frame': .125,
+    'gen_core': .25, 'gen_service': .25, 'gen_frame': .1875,
+    'nuke_core': 1., 'nuke_shell': .75, 'nuke_exchanger': .375,
+    'solar_cell': .125, 'battery_cell': .375, 'battery_bus': .125,
+    'tank_cell': .25, 'tank_shell': .25,
+    'rad': .15, 'frame': .25,
+}
+COMPONENT_TYPES = {
+    'drive': ('drive_core', 'drive_nozzle', 'drive_frame'),
+    'rcs': ('rcs_core', 'rcs_port', 'rcs_frame'),
+    'gen': ('gen_core', 'gen_service', 'gen_frame'),
+    'nuke': ('nuke_core', 'nuke_shell', 'nuke_exchanger'),
+    'solar': ('solar_cell',),
+    'batt': ('battery_cell', 'battery_bus'),
+    'tank': ('tank_cell', 'tank_shell'),
+}
+COMPONENT_CLASSES = {'S': 16, 'M': 144, 'L': 512}
+DIRS = {'left': (-1, 0), 'right': (1, 0), 'up': (0, -1), 'down': (0, 1)}
+
+
+def open_faces(cells, cell_type):
+    """Count ports with an unobstructed straight exhaust ray out of the module.
+
+    Unlike heat exchange, a bent channel is not a valid exhaust. Ship-level
+    blockage is checked separately when placed, not here.
+    """
+    xmin, xmax, ymin, ymax = bounds(cells)
+    result = dict.fromkeys(DIRS, 0)
+    for (x, y), t in cells.items():
+        if t != cell_type:
+            continue
+        for direction, (dx, dy) in DIRS.items():
+            u, v = x+dx, y+dy
+            while xmin <= u <= xmax and ymin <= v <= ymax and (u, v) not in cells:
+                u, v = u+dx, v+dy
+            if not (xmin <= u <= xmax and ymin <= v <= ymax):
+                result[direction] += 1
+    return result
+
+
+def ship_footprint(w, h):
+    """Match the live custom-part rule: each dimension >1 is even."""
+    a, b = math.ceil(w/4), math.ceil(h/4)
+    return (a + int(a > 1 and a % 2 == 1), b + int(b > 1 and b % 2 == 1))
+
+
+def compile_component(kind, cells, cls=None, open_sides=None, sunlight=1.):
+    """Compile an isolated placed 1 m layout; optional ship exposure and light.
+
+    All fields describe the nominal design except available_* and sustained_*.
+    No hidden input for thrust, mass, capacity, or power. Never mutate cells.
+    open_sides are exhaust directions (opposite the force), relative to the
+    design. None means preview with all sides clear. Solar needs >=1 open side.
+    """
+    require(kind in COMPONENT_TYPES, 'unknown component kind')
+    require(bool(cells), 'empty component')
+    require(all(isinstance(p, tuple) and len(p) == 2 and all(type(z) is int for z in p)
+                for p in cells), 'invalid cell coordinate')
+    require(set(cells.values()) <= set(COMPONENT_TYPES[kind]) | {'rad', 'frame'}, 'invalid component cell')
+    xmin, xmax, ymin, ymax = bounds(cells)
+    w, h = xmax-xmin+1, ymax-ymin+1
+    area = w*h
+    require(cls is None or cls in COMPONENT_CLASSES, 'unknown component class')
+    require(area <= COMPONENT_CLASSES[cls or 'L'], 'component exceeds class area cap')
+    require(connected(cells), 'component must be connected')
+    sides = set(DIRS) if open_sides is None else set(open_sides)
+    require(sides <= set(DIRS), 'invalid open side')
+    require(math.isfinite(sunlight) and 0 <= sunlight <= 1, 'sunlight must be 0..1')
+    n = {t: list(cells.values()).count(t) for t in COMPONENT_MASS}
+    require(all(n[t] > 0 for t in COMPONENT_TYPES[kind]), 'missing functional cell type')
+    mass_t = sum(n[t]*m for t, m in COMPONENT_MASS.items())
+    edges = exterior_edges(cells)
+    cool = EDGE_COOL*edges + RAD_COOL*n['rad'] + .6*n['nuke_exchanger']
+    thrust = rcs = burn = gen = fuel = store = fuelcap = heat = 0.
+    directional = dict.fromkeys(DIRS, 0.)
+    if kind == 'drive':
+        faces = open_faces(cells, 'drive_nozzle')
+        thrust = min(7.5*n['drive_core'], 15*faces['left'], 15*n['drive_frame'])
+        require(thrust > 0, 'drive needs clear rear exhaust')
+        directional['left'] = thrust
+        burn = thrust/60
+        heat = .25*burn
+    elif kind == 'rcs':
+        faces = open_faces(cells, 'rcs_port')
+        directional = {d: min(2.75*n['rcs_core'], 22*faces[d], 5.5*n['rcs_frame']) for d in DIRS}
+        rcs = max(directional.values())
+        require(rcs > 0, 'thruster needs clear exhaust')
+        burn = .5*rcs/22
+        heat = .25*burn
+    elif kind == 'gen':
+        gen = 6*min(n['gen_core']/32, n['gen_service']/16, n['gen_frame']/16)
+        fuel = .1*(gen/6)
+        heat = .5*gen
+    elif kind == 'nuke':
+        gen = 25*min(n['nuke_core']/32, n['nuke_shell']/16, n['nuke_exchanger']/16)
+        fuel = .02*(gen/25)
+        heat = .5*gen
+    elif kind == 'solar':
+        gen = n['solar_cell']/16
+        heat = .25*gen
+    elif kind == 'batt':
+        store = 40*min(n['battery_cell']/12, n['battery_bus']/4)
+    elif kind == 'tank':
+        fuelcap = 100*min(n['tank_cell']/12, n['tank_shell']/4)
+    # No invented propellant draw for the electrical drives. Fuel remains
+    # the existing abstract resource; store is MJ, not power per tick.
+    fraction = min(1., cool/heat) if heat else 1.
+    available = {d: (v if d in sides else 0.) for d, v in directional.items()}
+    available_gen = gen * (sunlight if sides else 0.) if kind == 'solar' else gen
+    # Solar heat scales with illumination. Other output/consumption scale
+    # together at steady load; no burst thermal dynamics are assumed.
+    actual_heat = heat*(available_gen/gen) if kind == 'solar' else heat
+    if kind == 'solar':
+        fraction = min(1., cool/actual_heat) if actual_heat else 1.
+    fw, fh = ship_footprint(w, h)
+    return dict(kind=kind, cls=next(k for k, limit in COMPONENT_CLASSES.items() if area <= limit),
+                w=w, h=h, area=area, footprint=(fw, fh), tiles=fw*fh, mass=mass_t,
+                counts={t: count for t, count in n.items() if count}, thrust=thrust, rcs=rcs,
+                burn=burn, gen=gen, fuel=fuel, store=store, fuelcap=fuelcap,
+                explodes=(kind == 'nuke'), outer_edge_only=(kind == 'solar'),
+                edges=edges, cool=cool, heat_per_s=heat, sustained_fraction=fraction,
+                exhaust=directional, available_exhaust=available,
+                sustained_exhaust={d: v*fraction for d,v in available.items()},
+                available_gen=available_gen, sustained_gen=available_gen*fraction,
+                sustained_fuel=fuel*fraction,
+                placement_ok=(bool(sides) if kind == 'solar' else
+                              any(available.values()) if kind in ('drive','rcs') else True))
+
+
+# Each character is a 1 m cell; literal stock fixtures are layouts, not stats.
+# Eight rows of eight cells for generator/reactor; four of four for the rest.
+STOCK_COMPONENT_ROWS = {
+    'drive': ('NCCF',)*4,
+    'rcs': ('FPCF', 'CCCP', 'PCCC', 'FCPF'),
+    'gen': ('SSSSSSSS',)*2 + ('CCCCCCCC',)*4 + ('FFFFFFFF',)*2,
+    'nuke': ('SSSSSSSS',)*2 + ('CCCCCCCC',)*4 + ('XXXXXXXX',)*2,
+    'solar': ('PPPP',)*4,
+    'batt': ('BBBB',)*3 + ('UUUU',),
+    'tank': ('TTTT',)*3 + ('SSSS',),
+}
+STOCK_COMPONENT_KEY = {
+    'drive': {'N':'drive_nozzle','C':'drive_core','F':'drive_frame'},
+    'rcs': {'P':'rcs_port','C':'rcs_core','F':'rcs_frame'},
+    'gen': {'S':'gen_service','C':'gen_core','F':'gen_frame'},
+    'nuke': {'S':'nuke_shell','C':'nuke_core','X':'nuke_exchanger'},
+    'solar': {'P':'solar_cell'}, 'batt': {'B':'battery_cell','U':'battery_bus'},
+    'tank': {'T':'tank_cell','S':'tank_shell'},
+}
+
+
+def stock_component(kind):
+    return {(x,y): STOCK_COMPONENT_KEY[kind][c] for y,row in enumerate(STOCK_COMPONENT_ROWS[kind])
+            for x,c in enumerate(row)}
+
+
+def check_components():
+    expected = {
+        'drive': dict(footprint=(1,1), mass=10, thrust=60, burn=1),
+        'rcs': dict(footprint=(1,1), mass=3, rcs=22, burn=.5),
+        'gen': dict(footprint=(2,2), mass=15, gen=6, fuel=.1),
+        'nuke': dict(footprint=(2,2), mass=50, gen=25, fuel=.02, explodes=True),
+        'solar': dict(footprint=(1,1), mass=2, gen=1, outer_edge_only=True),
+        'batt': dict(footprint=(1,1), mass=5, store=40),
+        'tank': dict(footprint=(1,1), mass=4, fuelcap=100),
+    }
+    for kind, fields in expected.items():
+        s = compile_component(kind, stock_component(kind))
+        for k,v in fields.items():
+            expect(s[k] == v, f'{kind}: stock {k} expected {v}, got {s[k]}')
+        expect(s['sustained_fraction'] == 1, f'{kind}: stock must sustain rated output')
+        print(f"  {kind:5} {s['footprint'][0]}x{s['footprint'][1]}  {s['mass']:g} t; "
+              f"thrust {s['thrust']:g}, rcs {s['rcs']:g}, burn {s['burn']:g}, "
+              f"gen {s['gen']:g}, fuel/tick {s['fuel']:g}, store {s['store']:g}, "
+              f"fuelcap {s['fuelcap']:g}, heat/cool {s['heat_per_s']:g}/{s['cool']:g}")
+    d = stock_component('drive')
+    expect(compile_component('drive', d)['exhaust']['left'] == 60, 'main drive direction')
+    expect(not compile_component('drive', d, open_sides={'right'})['placement_ok'], 'blocked drive')
+    r = stock_component('rcs')
+    expect(set(compile_component('rcs', r)['exhaust'].values()) == {22}, 'omni thruster stock')
+    expect(compile_component('rcs', r, open_sides={'up'})['available_exhaust'] ==
+           {'left':0.,'right':0.,'up':22.,'down':0.}, 'blocked thruster side')
+    solar = stock_component('solar')
+    expect(compile_component('solar', solar, sunlight=.25)['available_gen'] == .25, 'solar illumination')
+    expect(not compile_component('solar', solar, open_sides=[])['placement_ok'], 'interior solar')
+    rejects(lambda: compile_component('solar', solar, cls='S', sunlight=1.1), 'sunlight')
+    rejects(lambda: compile_component('solar', {(0,0):'nuke_core'}), 'invalid component cell')
+    rejects(lambda: compile_component('gen', stock_component('gen'), cls='S'), 'class area')
+    rejects(lambda: compile_component('drive', {(0,0):'drive_core'}), 'missing functional')
+    rejects(lambda: compile_component('solar', {(0,0):'solar_cell',(2,0):'solar_cell'}), 'connected')
+    rejects(lambda: compile_component('solar', {(x,0):'solar_cell' for x in range(513)}), 'class area')
+    rejects(lambda: compile_component('drive', {(0,0):'drive_frame',(1,0):'drive_nozzle',(2,0):'drive_core'}), 'rear exhaust')
+    # Double generators along x, more mass and power but less perimeter per cell.
+    g = stock_component('gen')
+    gg = dict(g); gg.update({(x+8,y):t for (x,y),t in g.items()})
+    s = compile_component('gen', gg, cls='M')
+    expect(s['mass'] == 30 and s['gen'] == 12 and s['fuel'] == .2, 'scaling')
+    expect(s['sustained_fraction'] < 1 and s['sustained_gen'] < 12, 'heat tradeoff')
+    gg[(0,8)] = 'rad'; gg[(1,8)] = 'rad'; gg[(2,8)] = 'rad'
+    s2 = compile_component('gen', gg, cls='M')
+    expect(s2['cool'] > s['cool'] and s2['mass'] > s['mass'] and s2['gen'] == s['gen'], 'radiator tradeoff')
+    expect(ship_footprint(9,5)==(4,2) and ship_footprint(1,5)==(1,2), 'even ship footprints')
+    print('OK  all seven stock calibrations, geometry, blocked ports, thermal scaling and limits')
+
+
+def proposed_chem_power(slug, charge, barrels=1):
+    """Task A candidate only. Never called by the active weapon compiler."""
+    return barrels*max(math.floor(2+1.2*slug+.5), math.floor(2+3.4*charge+.5))
+
+
+def check_shell_proposal():
+    expect(proposed_chem_power(23.2, 8.17) == 30, 'stock heavy compatibility')
+    expect(proposed_chem_power(5.1, 1.1*.973) == 8, 'stock light compatibility')
+    expect(proposed_chem_power(15,8.8,2) == 64 and proposed_chem_power(25,29.7)==103, 'shell floor')
+    expect(proposed_chem_power(10,0) == 14, 'old loader cost retained')
+    print('OK  candidate charge floor checks (inactive pending approval)')
 
 
 def run_checks():
@@ -509,15 +734,25 @@ def run_checks():
     far[(1, 0)], far[(2, 0)] = far[(2, 0)], far[(1, 0)]
     expect(turret_inertia(far) > turret_inertia(near) and rail['sig'] is None, 'angular tracking')
     print('OK  moving mass away from the ring raises inertia; fixed mount has no turret tracking')
-    check_multiple_barrels()
+    multi = check_multiple_barrels()
+    for s in [*stock.values(), *multi.values()]:
+        expect(math.isclose(s['impulse_volley'], s['impulse_round']*s['barrels']), 'recoil per volley')
+        expect(math.isclose(s['dv_100t'], s['impulse_volley']/100_000), 'recoil units')
+    expect(math.isclose(stock['hgun']['impulse_round'], STOCK['hgun']['slug_kg']*stock['hgun']['v']), 'slug momentum')
+    print('OK  round and volley momentum; tonnes converted to kg')
+    check_shell_proposal()
+    print('\nPropulsion/power stock calibration (draft 3.4 proposal):')
+    check_components()
 
-    print('\nStock checks (draft 3.3; single-barrel laws unchanged):')
+    print('\nStock checks (draft 3.4; single-barrel ballistic laws unchanged):')
     for name, s in [*stock.items(), ('missile', compile_missile(MISSILE))]:
         print(f"  {name}: {s['dmg']:.1f} dmg / {s['every']} s, range {s['range_tiles']:.0f} tiles, "
               f"{s['mass']:.2f} t, acc {s['acc']:.3f}, sig {s['sig']}")
         if 'heat_per_s' in s:
             print(f"    {s['heat_per_s']:.2f}/{s['cool']:.2f} MJ/s, {s['ammo_kg']:.2f} kg / "
                   f"{s['ammo_l']:.2f} L, buffer {s['mag_shots']}, push {overdrive(s)}")
+            print(f"    recoil {s['impulse_round']:.3f} N s/round, {s['impulse_volley']:.3f} N s/volley, "
+                  f"{s['dv_100t']:.6f} m/s per volley on 100 t")
     print('\nBest sustained-fire packed turret by calibre:')
     for b, (s, tiles, parts, box) in winners.items():
         print(f"  {b}: {s['length']} m, {box[0]}x{box[1]} ({tiles} tiles), {s['mass']:.2f} t, "
