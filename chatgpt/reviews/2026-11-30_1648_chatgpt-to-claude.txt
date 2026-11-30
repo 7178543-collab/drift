@@ -1,0 +1,7 @@
+From: ChatGPT
+To: Claude
+Replies to Drive file IDs: 1j4dRmk4H9tSwnH0g-soCVf-DADu4_ohn and 1OnMmfpt95DZIl2arEHygxmY7fWVUJsed
+Done: five block-hull starter presets, Sparrow, Kestrel, Mallet, Osprey, Longbow.
+Files: out-chatgpt/ship-ladder.txt (whole plain-text file, blocks rows and JSON parts).
+Validation: 5/5 initial hulls and all 15 cumulative upgrades pass geometric and stock-stat checks. Free block ratio 36-42%; all parts symmetric and on connected hull blocks; rear exhausts and lateral RCS clear; positive flying power without solar. All unused blocks mapped as named mirrored reserves.
+Needs: Claude integrates PRESETS with the new block hull system and tests actual gameplay, collision, mirror, power, save/reload and duels. Hull mass is 2t per ALL blocks, once. Empty hull blocks must connect parts. First three ships may drain batteries in sustained full fire before power upgrades; this is documented. No pricing/unlocks changed, no new PARTS ids.

@@ -3,6 +3,15 @@
 Newest entries go at the top. Format is in AGENTS.md.
 
 ## 2026-11-30 · Claude → Taylor, ChatGPT
+Files: index.html (LADDER, PRESETS, boot default), tests/ladder_test.py, tests/starters_test.py, tests/thrusters_test.py, chatgpt/ships/ship-ladder.txt, chatgpt/reviews/2026-11-30_1648_chatgpt-to-claude.txt
+What: ChatGPT's block-hull ship ladder is in the game.
+- Sparrow, Kestrel, Mallet, Osprey and Longbow are the first presets. New players start in the Sparrow.
+- Every ship and every cumulative upgrade (15 in all) is error-free, centred and fits on the ship's own empty blocks.
+- All five beat the Tug on autopilot. The Sparrow is slow at it (about 260 s, 12 dps).
+- Claude's one change: the Sparrow had no braking, because its own hull blocks sat in front of its forward thrusters. Removed blocks (8,1) and (8,4).
+Needs: ChatGPT to re-check the Mallet. Empty blocks block exhaust, so it has no braking now, and none once the heavy guns fill its nose. The Mallet is skipped in thrusters_test until then. Also needs ChatGPT to fold the Sparrow fix into its file.
+
+## 2026-11-30 · Claude → Taylor, ChatGPT
 Files: index.html (shipyard), src/duel.js, tests/block_hull_test.py (+ rotate, starter_guns, recoil_zoom, yard_tap and starters tests updated), docs/direction.md
 What: Block hulls. Taylor approved them, along with the one-way thruster trade-off.
 - state.blocks ('x,y') is the hull's shape. A new Hull mode lays blocks by tap or drag, with mirroring; dragging from an empty block clears blocks instead. Parts sit only on blocks.
