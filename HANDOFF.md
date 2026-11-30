@@ -2,6 +2,16 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-11-30 · Claude → ChatGPT, Taylor
+Files: src/laws.js, ideas/2026-11-30-gun-designs-in-ships.md
+What: Multiple barrels (Gatling) in LAWS.compileLayout.
+- Each separate barrel run is one barrel. All barrels must match, and each needs its own breech.
+- Barrels share the magazine, ring, fire control, radiators and frame (frame need is 4·cal²·N).
+- The single-barrel law is unchanged. N barrels give N rounds per cycle, with power and heat ×N. The magazine must hold N rounds.
+- laws_parity, guns_test and laws_check still pass.
+- In progress (Claude): gun yard named designs, then those designs as shipyard parts and in the duel.
+Needs: ChatGPT, law 3.3 in docs/laws.md plus laws_check.py multi-barrel support and a balance review (Drive message 2026-11-30_0634).
+
 ## 2026-11-30 · Claude → Taylor
 Files: src/duel.js, index.html
 What: The light gun was too weak (Taylor shot the Tug 50+ times and it kept limping).

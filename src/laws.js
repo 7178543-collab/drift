@@ -160,36 +160,55 @@
     const seen = new Set([cells[0].x + ',' + cells[0].y]), stack = [cells[0]];
     while (stack.length) { const c = stack.pop(); for (const [dx, dy] of N4) { const k = (c.x + dx) + ',' + (c.y + dy); if (layout.cells[k] && !seen.has(k)) { seen.add(k); stack.push({ x: c.x + dx, y: c.y + dy }); } } }
     if (seen.size < cells.length) errors.push('Not all one piece: ' + (cells.length - seen.size) + ' cells are loose');
-    // the barrel (or rail) band: a solid rectangle, calibre = rows, length = columns
+    // the barrels (or rail): each separate straight run is one barrel, a solid rectangle, calibre = rows, length = columns.
+    // Several identical barrels on one mount (a Gatling) fire one round each per cycle and share the magazine,
+    // ring, fire control, radiators and frame. Runs must be kept apart by at least one other cell, or they count as one.
     const kind = parts.rail && !parts.barrel ? 'rail' : 'chem', runT = kind === 'rail' ? 'rail' : 'barrel';
     if (parts.rail && parts.barrel) errors.push('Pick one: barrel (cannon) or rails (railgun), not both');
-    const run = cells.filter(c => c.t === runT);
-    let cal = 1, len = 0, bx0 = 0, bx1 = -1, by0 = 0;
-    if (!run.length) errors.push('No barrel or rails: place a straight run of barrel (cannon) or rail (railgun) cells');
-    else {
-      bx0 = Math.min(...run.map(c => c.x)); bx1 = Math.max(...run.map(c => c.x));
-      by0 = Math.min(...run.map(c => c.y)); const by1 = Math.max(...run.map(c => c.y));
-      cal = by1 - by0 + 1; len = bx1 - bx0 + 1;
-      if (run.length !== cal * len) errors.push('The ' + (kind === 'rail' ? 'rails' : 'barrel') + ' must be one solid straight block (calibre = its height)');
-      if (cal > 3) errors.push('Calibre ' + cal + ' is too wide: 3 rows at most');
-      for (const c of cells) if (c.x > bx1 && c.y >= by0 && c.y <= by1) { errors.push('Something sits in front of the muzzle'); break; }
+    const runCells = cells.filter(c => c.t === runT), runs = [], taken = new Set();
+    for (const c0 of runCells) {
+      const k0 = c0.x + ',' + c0.y; if (taken.has(k0)) continue;
+      const comp = [], st = [c0]; taken.add(k0);
+      while (st.length) { const c = st.pop(); comp.push(c); for (const [dx, dy] of N4) { const k = (c.x + dx) + ',' + (c.y + dy); if (at(c.x + dx, c.y + dy) === runT && !taken.has(k)) { taken.add(k); st.push({ x: c.x + dx, y: c.y + dy }); } } }
+      runs.push(comp);
     }
+    let cal = 1, len = 0;
+    if (!runs.length) errors.push('No barrel or rails: place a straight run of barrel (cannon) or rail (railgun) cells');
+    if (kind === 'rail' && runs.length > 1) errors.push('One rail per railgun: ' + runs.length + ' separate rail runs');
+    runs.forEach((run, i) => {
+      const bx0 = Math.min(...run.map(c => c.x)), bx1 = Math.max(...run.map(c => c.x)), by0 = Math.min(...run.map(c => c.y)), by1 = Math.max(...run.map(c => c.y));
+      const rc = by1 - by0 + 1, rl = bx1 - bx0 + 1, name = runs.length > 1 ? 'Barrel ' + (i + 1) : 'The ' + (kind === 'rail' ? 'rails' : 'barrel');
+      if (!i) { cal = rc; len = rl; }
+      else if (rc !== cal || rl !== len) errors.push('All barrels must match: barrel ' + (i + 1) + ' is calibre ' + rc + ', ' + rl + ' m; barrel 1 is calibre ' + cal + ', ' + len + ' m');
+      if (run.length !== rc * rl) errors.push(name + (kind === 'rail' ? ' must be' : ' must be') + ' one solid straight block (calibre = its height)');
+      if (rc > 3) errors.push(name + ': calibre ' + rc + ' is too wide, 3 rows at most');
+      for (const c of cells) if (c.x > bx1 && c.y >= by0 && c.y <= by1) { errors.push('Something sits in front of ' + (runs.length > 1 ? 'barrel ' + (i + 1) + '’s muzzle' : 'the muzzle')); break; }
+      if (kind === 'chem') {
+        let ok = true; const b = Math.min(rc, 3);
+        for (let y = by0; y < by0 + b; y++) for (let x = bx0 - b; x < bx0; x++) if (at(x, y) !== 'breech') ok = false;
+        if (!ok) errors.push((runs.length > 1 ? 'Barrel ' + (i + 1) + ' needs' : 'Needs') + ' a ' + b + '×' + b + ' breech right behind it');
+      }
+    });
+    const N = Math.max(1, runs.length);
     cal = Math.min(cal, 3);
-    if (kind === 'chem' && run.length) {
-      let ok = true;
-      for (let y = by0; y < by0 + cal; y++) for (let x = bx0 - cal; x < bx0; x++) if (at(x, y) !== 'breech') ok = false;
-      if (!ok) errors.push('Needs a ' + cal + '×' + cal + ' breech right behind the barrel');
-      else if (parts.breech > cal * cal) errors.push('Only one breech: ' + (parts.breech - cal * cal) + ' extra breech cells');
-    }
+    if (kind === 'chem' && runs.length && parts.breech > N * cal * cal) errors.push('One breech per barrel: ' + (parts.breech - N * cal * cal) + ' extra breech cells');
     if (kind === 'rail') { if (parts.breech) errors.push('Railguns have no breech'); if (!parts.cap) errors.push('Railguns need capacitors'); }
-    const needFrame = L.MOUNT_FRAME_PER_B2 * cal * cal;
-    if (parts.frame < needFrame) errors.push('Mount too weak: needs ' + needFrame + ' frame cells for calibre ' + cal + ' (has ' + parts.frame + ')');
+    const needFrame = L.MOUNT_FRAME_PER_B2 * cal * cal * N;
+    if (parts.frame < needFrame) errors.push('Mount too weak: needs ' + needFrame + ' frame cells for ' + (N > 1 ? N + ' barrels of ' : '') + 'calibre ' + cal + ' (has ' + parts.frame + ')');
     const turret = parts.ring > 0, M = massOf(parts), needRing = Math.ceil(M / L.RING_T_PER_CELL);
     if (turret && parts.ring < needRing) errors.push('Turret ring too small for ' + M.toFixed(1) + ' t: needs ' + needRing + ' ring cells (has ' + parts.ring + ')');
     const slug = Math.min(round.slug, L.SLUG_PER_B3 * cal ** 3);
     const spec = { kind, cal, len: Math.max(1, len), slug, charge: kind === 'rail' ? 0 : round.powder * L.CHARGE_PER_B3 * cal ** 3, caps: parts.cap, round: kind === 'rail' && round.type === 'he' ? 'slug' : round.type };
     const s = stats(spec, parts, w, h, layout.cells, turret, errors, shipPower);
     s.box = { x0, y0, x1: x0 + w - 1, y1: y0 + h - 1 };
+    // N barrels: each fires one round per cycle, so power and waste heat scale by N; damage per round stays the law's.
+    s.barrels = N; s.volley = s.dmg * N;
+    if (N > 1) {
+      s.power *= N; s.waste *= N; s.heatPerS *= N; s.heatCap = Math.max(s.mass, s.waste / 1.8);
+      const rounds = Math.floor(((parts.mag || 0) * L.MAG_M3_PER_CELL + 1e-12) / (s.ammoL / 1000));
+      s.magShots = Math.floor(rounds / N);
+      if (rounds >= 1 && s.magShots < 1) s.errors.push('Magazine can’t hold a round for every barrel: it holds ' + rounds + ', needs ' + N);
+    }
     return s;
   }
 
@@ -204,7 +223,7 @@
   // the run (barrel or rail band) in a layout: rows it spans and its calibre, or null
   function bandOf(cells) {
     const run = cellList(cells).filter(c => c.t === 'barrel' || c.t === 'rail'); if (!run.length) return null;
-    const b = boundsOf(run); return { y0: b.y0, y1: b.y1, x0: b.x0, x1: b.x1, cal: Math.min(3, b.y1 - b.y0 + 1) };
+    const b = boundsOf(run); return { y0: b.y0, y1: b.y1, x0: b.x0, x1: b.x1, cal: b.y1 - b.y0 + 1 };   // cal here is the band's height: it picks the odd or even grid so the band centres
   }
   // Stock blueprint, built symmetric: run on the centre line out to the muzzle edge, breech behind it, then each
   // part type in mirrored pairs (above/below the run), nearest the pivot first. Odd counts use a centre-line cell if free.
