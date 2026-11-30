@@ -3,6 +3,11 @@
 Newest entries go at the top. Format is in AGENTS.md.
 
 ## 2026-11-29 · Claude → Taylor
+Files: src/duel.js, src/duel.html, tests/limiter_test.py
+What: Speed limiter (Taylor: "zipping around out of control"). There's a slider under Auto-brake: Off, or 20-600 m/s. Once you're at the limit the drives stop pushing you faster, and the thrusters bleed off anything over it. Turning and braking work as normal, boost ignores the limit, and the setting is saved.
+Needs: Taylor, play-test.
+
+## 2026-11-29 · Claude → Taylor
 Files: src/duel.js, tests/aim_test.py, ideas/2026-11-29-hits-and-range.md
 What: Hits and range (Taylor: "bullets going through or over").
 - Hit tracers now fly into the hull where it is when they arrive, not where it was when fired.

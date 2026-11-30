@@ -100,6 +100,8 @@ const REV_FRAC = 0.5;   // reverse thrust, as a share of thruster strength
 const M_PER_TILE = 4;
 const AB_KEY = 'drift.autobrake';
 let autoBrake = 0;    // 0..1, set by the HUD slider
+let speedLimit = 0;   // m/s, 0 = off (Taylor: adjustable speed limiter). Boost ignores it.
+const LIM_KEY = 'drift.speedlimit';
 // one-thumb stick: 'screen' = point where to go on screen; 'car' = left/right turns, up/down is throttle
 let STICK_MODE = 'screen', ASSIST = true;   // assist (grip): thrusters kill sideways slide so you go where the nose points
 try { STICK_MODE = localStorage.getItem('drift.stick') === 'car' ? 'car' : 'screen'; ASSIST = localStorage.getItem('drift.assist') !== 'off'; } catch (_) {}
@@ -996,6 +998,11 @@ function steer(sh, dt) {
     }
     if (I.strafe) Fy = I.strafe * big;
     else if (ASSIST && !braking && v > 0.05) Fy = clamp(-vl.y / dt * M / K, -big, big);   // grip: kill the sideways slide
+    const lim = speedLimit / M_PER_TILE;
+    if (lim > 0 && !sh.boost && v >= lim * 0.98) {   // speed limiter: drives won't push you faster; thrusters bleed off any excess
+      if (vl.x > 0) { main = 0; if (Fx > 0) Fx = 0; }
+      if (v > lim) { const k = Math.min(big, (v - lim) / dt * M / K) / v; Fx -= vl.x * k; Fy -= vl.y * k; }
+    }
   } else {
     // flight computer (AI and autopilot): pick a heading and a velocity, then match it with drives + thrusters
     let des = sh.head, thr = 0;
@@ -1705,6 +1712,11 @@ function initDuelInput() {
   ab.addEventListener('input', () => setAB(+ab.value));
   let abSaved = 0; try { abSaved = +(localStorage.getItem(AB_KEY) || 0) || 0; } catch (_) {}
   setAB(abSaved);
+  const lm = dEl('d-lim');
+  const setLim = v => { speedLimit = v; lm.value = v; dEl('d-limv').textContent = v ? v + ' m/s' : 'Off'; try { localStorage.setItem(LIM_KEY, v); } catch (_) {} };
+  lm.addEventListener('input', () => setLim(+lm.value));
+  let limSaved = 0; try { limSaved = +(localStorage.getItem(LIM_KEY) || 0) || 0; } catch (_) {}
+  setLim(limSaved);
   document.addEventListener('keydown', e => {
     if (dEl('duel').hidden || !D || !D.input) return;
     if (KEYS[e.code]) { held.add(KEYS[e.code]); applyKeys(); e.preventDefault(); }
