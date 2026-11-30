@@ -264,5 +264,88 @@
   // Output share at heat level h: 100% up to rated heat, falling to 50% at meltdown.
   const outputAt = h => 1 - Math.max(0, Math.min(0.5, 0.5 * (h - 1)));
 
-  root.LAWS = { L, build, pack, compile, compileLayout, stats, blueprint, STOCK, GRID, gridFor, bandOf, TYPES, radsToStayCool, outputAt, chemEff, massOf, exteriorEdges, turretInertia, roundSize, railTick };
+  // ---------- 3.4 section 5: propulsion and power components (port of tests/laws_check.py compile_component) ----------
+  // cells: { 'x,y': type } at 1 m. Returns stats plus errors[] (the Python raises; the designer lists them instead).
+  const COMP_MASS = { drive_core: .75, drive_nozzle: .50, drive_frame: .50, rcs_core: .25, rcs_port: .125, rcs_frame: .125,
+    gen_core: .25, gen_service: .25, gen_frame: .1875, nuke_core: 1, nuke_shell: .75, nuke_exchanger: .375,
+    solar_cell: .125, battery_cell: .375, battery_bus: .125, tank_cell: .25, tank_shell: .25, rad: .15, frame: .25 };
+  const COMP_TYPES = { drive: ['drive_core', 'drive_nozzle', 'drive_frame'], rcs: ['rcs_core', 'rcs_port', 'rcs_frame'],
+    gen: ['gen_core', 'gen_service', 'gen_frame'], nuke: ['nuke_core', 'nuke_shell', 'nuke_exchanger'], solar: ['solar_cell'],
+    batt: ['battery_cell', 'battery_bus'], tank: ['tank_cell', 'tank_shell'] };
+  const COMP_CLASSES = { S: 16, M: 144, L: 512 };
+  const CDIRS = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
+  function openFaces(cells, type) {
+    const list = cellList(cells), b = boundsOf(list), out = { left: 0, right: 0, up: 0, down: 0 };
+    for (const c of list) {
+      if (c.t !== type) continue;
+      for (const [d, [dx, dy]] of Object.entries(CDIRS)) {
+        let u = c.x + dx, v = c.y + dy;
+        while (u >= b.x0 && u <= b.x1 && v >= b.y0 && v <= b.y1 && !cells[key(u, v)]) { u += dx; v += dy; }
+        if (!(u >= b.x0 && u <= b.x1 && v >= b.y0 && v <= b.y1)) out[d]++;
+      }
+    }
+    return out;
+  }
+  const shipFootprint = (w, h) => { const a = Math.ceil(w / 4), b = Math.ceil(h / 4); return [a + (a > 1 && a % 2 ? 1 : 0), b + (b > 1 && b % 2 ? 1 : 0)]; };
+  function isConnected(cells) {
+    const ks = Object.keys(cells); if (!ks.length) return false;
+    const seen = new Set([ks[0]]), q = [ks[0]];
+    while (q.length) { const [x, y] = q.pop().split(',').map(Number); for (const [dx, dy] of N4) { const k = key(x + dx, y + dy); if (cells[k] && !seen.has(k)) { seen.add(k); q.push(k); } } }
+    return seen.size === ks.length;
+  }
+  function compileComponent(kind, cells, cls, openSides, sunlight) {
+    const errors = [], list = cellList(cells || {});
+    if (!COMP_TYPES[kind]) return { kind, errors: ['Unknown component kind'], empty: true };
+    if (!list.length) return { kind, errors: ['Empty: place some cells'], empty: true };
+    const allowed = new Set(COMP_TYPES[kind].concat(['rad', 'frame']));
+    if (list.some(c => !allowed.has(c.t))) errors.push('Cells from another family: only ' + COMP_TYPES[kind].join(', ') + ', rad and frame');
+    const b = boundsOf(list), w = b.x1 - b.x0 + 1, h = b.y1 - b.y0 + 1, area = w * h;
+    if (area > COMP_CLASSES[cls || 'L']) errors.push('Too big: ' + area + ' cells is over the ' + (cls || 'L') + ' limit (' + COMP_CLASSES[cls || 'L'] + ')');
+    if (!isConnected(cells)) errors.push('All cells must touch: the module is in pieces');
+    const sides = openSides == null ? new Set(Object.keys(CDIRS)) : new Set(openSides), sun = sunlight == null ? 1 : sunlight;
+    const n = {}; for (const t of Object.keys(COMP_MASS)) n[t] = 0; for (const c of list) if (n[c.t] != null) n[c.t]++;
+    const missing = COMP_TYPES[kind].filter(t => !n[t]); if (missing.length) errors.push('Missing: ' + missing.join(', '));
+    const mass = Object.keys(COMP_MASS).reduce((a, t) => a + n[t] * COMP_MASS[t], 0);
+    const edges = exteriorEdges(cells), cool = L.EDGE_COOL * edges + L.RAD_COOL * n.rad + 0.6 * n.nuke_exchanger;
+    let thrust = 0, rcs = 0, burn = 0, gen = 0, fuel = 0, store = 0, fuelcap = 0, heat = 0;
+    let dir = { left: 0, right: 0, up: 0, down: 0 };
+    if (kind === 'drive') {
+      const f = openFaces(cells, 'drive_nozzle');
+      thrust = Math.min(7.5 * n.drive_core, 15 * f.left, 15 * n.drive_frame);
+      if (!(thrust > 0) && !missing.length) errors.push('Drive needs nozzles with a clear rear exhaust (left)');
+      dir.left = thrust; burn = thrust / 60; heat = 0.25 * burn;
+    } else if (kind === 'rcs') {
+      const f = openFaces(cells, 'rcs_port');
+      for (const d of Object.keys(CDIRS)) dir[d] = Math.min(2.75 * n.rcs_core, 22 * f[d], 5.5 * n.rcs_frame);
+      rcs = Math.max(...Object.values(dir));
+      if (!(rcs > 0) && !missing.length) errors.push('Thruster needs ports with a clear exhaust');
+      burn = 0.5 * rcs / 22; heat = 0.25 * burn;
+    } else if (kind === 'gen') { gen = 6 * Math.min(n.gen_core / 32, n.gen_service / 16, n.gen_frame / 16); fuel = 0.1 * (gen / 6); heat = 0.5 * gen; }
+    else if (kind === 'nuke') { gen = 25 * Math.min(n.nuke_core / 32, n.nuke_shell / 16, n.nuke_exchanger / 16); fuel = 0.02 * (gen / 25); heat = 0.5 * gen; }
+    else if (kind === 'solar') { gen = n.solar_cell / 16; heat = 0.25 * gen; }
+    else if (kind === 'batt') store = 40 * Math.min(n.battery_cell / 12, n.battery_bus / 4);
+    else if (kind === 'tank') fuelcap = 100 * Math.min(n.tank_cell / 12, n.tank_shell / 4);
+    let fraction = heat ? Math.min(1, cool / heat) : 1;
+    const avail = {}; for (const d of Object.keys(dir)) avail[d] = sides.has(d) ? dir[d] : 0;
+    const availGen = kind === 'solar' ? gen * (sides.size ? sun : 0) : gen;
+    const actualHeat = kind === 'solar' ? (gen ? heat * (availGen / gen) : 0) : heat;
+    if (kind === 'solar') fraction = actualHeat ? Math.min(1, cool / actualHeat) : 1;
+    const [fw, fh] = shipFootprint(w, h), sus = {}; for (const d of Object.keys(avail)) sus[d] = avail[d] * fraction;
+    const clsName = Object.keys(COMP_CLASSES).find(k => area <= COMP_CLASSES[k]) || null;
+    return { kind, cls: clsName, w, h, area, footprint: [fw, fh], tiles: fw * fh, mass, counts: n, thrust, rcs, burn, gen, fuel, store, fuelcap,
+      explodes: kind === 'nuke', outerEdgeOnly: kind === 'solar', edges, cool, heatPerS: heat, sustainedFraction: fraction,
+      exhaust: dir, availableExhaust: avail, sustainedExhaust: sus, availableGen: availGen, sustainedGen: availGen * fraction, sustainedFuel: fuel * fraction,
+      placementOk: kind === 'solar' ? sides.size > 0 : (kind === 'drive' || kind === 'rcs') ? Object.values(avail).some(v => v > 0) : true,
+      box: { x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1 }, cells, errors };
+  }
+  const STOCK_COMPONENT_ROWS = { drive: Array(4).fill('NCCF'), rcs: ['FPCF', 'CCCP', 'PCCC', 'FCPF'],
+    gen: [...Array(2).fill('SSSSSSSS'), ...Array(4).fill('CCCCCCCC'), ...Array(2).fill('FFFFFFFF')],
+    nuke: [...Array(2).fill('SSSSSSSS'), ...Array(4).fill('CCCCCCCC'), ...Array(2).fill('XXXXXXXX')],
+    solar: Array(4).fill('PPPP'), batt: [...Array(3).fill('BBBB'), 'UUUU'], tank: [...Array(3).fill('TTTT'), 'SSSS'] };
+  const STOCK_COMPONENT_KEY = { drive: { N: 'drive_nozzle', C: 'drive_core', F: 'drive_frame' }, rcs: { P: 'rcs_port', C: 'rcs_core', F: 'rcs_frame' },
+    gen: { S: 'gen_service', C: 'gen_core', F: 'gen_frame' }, nuke: { S: 'nuke_shell', C: 'nuke_core', X: 'nuke_exchanger' },
+    solar: { P: 'solar_cell' }, batt: { B: 'battery_cell', U: 'battery_bus' }, tank: { T: 'tank_cell', S: 'tank_shell' } };
+  function stockComponent(kind) { const cells = {}; STOCK_COMPONENT_ROWS[kind].forEach((row, y) => [...row].forEach((ch, x) => { cells[key(x, y)] = STOCK_COMPONENT_KEY[kind][ch]; })); return cells; }
+
+  root.LAWS = { COMP_MASS, COMP_TYPES, COMP_CLASSES, compileComponent, stockComponent, STOCK_COMPONENT_ROWS, openFaces, L, build, pack, compile, compileLayout, stats, blueprint, STOCK, GRID, gridFor, bandOf, TYPES, radsToStayCool, outputAt, chemEff, massOf, exteriorEdges, turretInertia, roundSize, railTick };
 })(globalThis);
