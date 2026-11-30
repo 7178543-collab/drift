@@ -87,6 +87,42 @@ function queueBurst(sh, p, aim) {
   const W = WEAPON[p.t], n = W.burst || 1, gap = (W.every || 1) * 0.6 / n;
   for (let k = 1; k < n; k++) D.volley.push({ at: D.clock + k * gap, sh, p, aim: aim ? { x: aim.x, y: aim.y } : null, round: true });
 }
+// ---------- your gun designs as ship parts ----------
+// Every valid design saved in the gun yard (GUNLIB) becomes part 'cg_<id>': its size, mass, power, damage, rate,
+// range, muzzle speed, accuracy and barrel count all come from the laws (LAWS.compileLayout). Nothing is typed in.
+function registerGuns() {
+  if (typeof PARTS === 'undefined' || typeof LAWS === 'undefined') return;
+  for (const id of Object.keys(PARTS)) if (PARTS[id].custom) { delete PARTS[id]; delete WEAPON[id]; if (typeof SPRITES !== 'undefined') delete SPRITES[id]; if (typeof WEAP_PARTS !== 'undefined') WEAP_PARTS.delete(id); }
+  for (let i = WEAPON_ORDER.length - 1; i >= 0; i--) if (!WEAPON[WEAPON_ORDER[i]]) WEAPON_ORDER.splice(i, 1);
+  const list = typeof GUNLIB !== 'undefined' ? GUNLIB.list() : [];
+  for (const d of list) {
+    let g; try { g = LAWS.compileLayout(d.layout, d.round); } catch (_) { continue; }
+    if (!g || g.empty || g.errors.length) continue;
+    const id = 'cg_' + d.id, w = Math.max(1, Math.ceil(g.w / 4)), h = Math.max(1, Math.ceil(g.h / 4)), N = g.barrels || 1;
+    const dps = g.volley / g.every;
+    PARTS[id] = { g: 'X', n: d.name, k: 'weap', w, h, m: Math.round(g.mass * 10) / 10, fire: Math.max(1, Math.round(g.power / g.every)), dps, arc: 1, custom: d.id, gun: g,
+      d: 'Your design. ' + (N > 1 ? N + ' barrels, ' + Math.round(g.dmg * 10) / 10 + ' a round' : Math.round(g.dmg) + ' a shot') + ' every ' + g.every + ' s (' + (Math.round(dps * 10) / 10) + '/s), range ' + Math.round(g.range) + ' tiles, ' + Math.round(g.v) + ' m/s' + (g.pen ? ', penetrates' : '') + (g.turret ? '' : '. Fixed: aim by turning') + '.' };
+    WEAPON[id] = { range: Math.round(g.range), acc: g.acc, sig: g.sig || 30, pen: !!g.pen, kind: 'turret', n: d.name.toLowerCase(), every: g.every, burst: N,
+      v: g.v / M_PER_TILE, arc: g.turret ? 2.4 : 0.35, len: Math.min(30, 4 + g.spec.len * 1.2), bw: 1 + g.spec.cal };
+    WEAPON_ORDER.push(id);
+    if (typeof WEAP_PARTS !== 'undefined') WEAP_PARTS.add(id);
+    if (typeof DEF_GRP !== 'undefined') DEF_GRP[id] = w * h >= 4 ? 2 : 1;
+    if (typeof SPRITES !== 'undefined') SPRITES[id] = gunSprite(id);
+  }
+  if (typeof renderTray === 'function' && typeof SPRITES !== 'undefined' && SPRITES.lgun) {   // after boot only
+    if (state && state.parts.some(q => !PARTS[q.t])) state.parts = state.parts.filter(q => PARTS[q.t]);   // a deleted design comes off the ship
+    renderTray(); render();
+  }
+}
+// a saved gun's sprite: its own cells, drawn in the gun yard's colours on a dark plate
+function gunSprite(id) {
+  const d = PARTS[id], g = d.gun, cv = document.createElement('canvas'), W = d.w * PX, H = d.h * PX;
+  cv.width = W; cv.height = H; const c = cv.getContext('2d');
+  c.fillStyle = '#0b0f15'; c.fillRect(0, 0, W, H); c.strokeStyle = '#3a4352'; c.strokeRect(0.5, 0.5, W - 1, H - 1);
+  const COL = (typeof GUNS_TEST !== 'undefined' && GUNS_TEST.COMP) || {}, k = Math.min(W / g.w, H / g.h), ox = (W - g.w * k) / 2, oy = (H - g.h * k) / 2;
+  for (const [key, t] of Object.entries(g.cells || {})) { const [x, y] = key.split(',').map(Number); c.fillStyle = (COL[t] && COL[t].c) || '#888'; c.fillRect(ox + (x - g.box.x0) * k, oy + (y - g.box.y0) * k, Math.max(1, k - 0.5), Math.max(1, k - 0.5)); }
+  return cv;
+}
 const volleyCost = wt => PARTS[wt].fire * (WEAPON[wt].every || 1);
 const BOMB = { speed: 90, blast: 4.5, dmg: 70 };
 // How far your sensors can hold a lock (tiles). Every gun reaches further than any lock: past lock range you aim by hand.
@@ -556,7 +592,7 @@ function fireAll(sh, tg, shotsRec) {
       if (!p.alive || p.t !== wt) continue;
       if (pilot && (!D.auto[p.g] || (D.aim && D.aim.g === p.g) || (D.queued && D.queued[p.g]))) continue;   // a queued hand shot isn't stolen by auto-fire   // your group: auto switched off, or you're aiming it by hand
       if (dd > W.range) continue;
-      if (W.kind === 'turret' && Math.abs(rel) > 2.4) continue;
+      if (W.kind === 'turret' && Math.abs(rel) > (W.arc || 2.4)) continue;
       if (W.every && (p.cd || 0) > 0) continue;
       const cost = volleyCost(wt);
       if (pool < cost) { starved++; continue; }
@@ -619,7 +655,7 @@ function shoot(sh, tg, p, wt, dd, tgSpeed, rec, round) {
 function aimedShot(sh, tg, p, aim, rec, round) {
   if (WEAPON[p.t].kind === 'missile') { launchMissile(sh, tg, p, aim); return false; }
   if (!round && WEAPON[p.t].burst > 1) queueBurst(sh, p, aim);
-  const W = WEAPON[p.t], c = partCentre(p), from = localToWorld(sh, c.x, c.y), v = SHOT_SPEED[W.kind] || 240;
+  const W = WEAPON[p.t], c = partCentre(p), from = localToWorld(sh, c.x, c.y), v = W.v || SHOT_SPEED[W.kind] || 240;
   p.known = true;
   // the round leaves along your aim line (plus gun and gunner wobble) and keeps going to the gun's full range
   const wob = (1.15 - W.acc * gunMul(sh)) * 0.1, a = Math.atan2(aim.y - from.y, aim.x - from.x) + (Math.random() - 0.5) * 2 * wob;
@@ -648,7 +684,7 @@ function aimedShot(sh, tg, p, aim, rec, round) {
 // the computer's aim when it has no lock: lead the target, with an error that a good gunner shrinks
 function aiAim(sh, tg, p) {
   const c = partCentre(p), from = localToWorld(sh, c.x, c.y), W = WEAPON[p.t];
-  const t = Math.hypot(tg.pos.x - from.x, tg.pos.y - from.y) / (SHOT_SPEED[W.kind] || 240), sk = crewSkill(sh, 'gunner') || 2;
+  const t = Math.hypot(tg.pos.x - from.x, tg.pos.y - from.y) / (W.v || SHOT_SPEED[W.kind] || 240), sk = crewSkill(sh, 'gunner') || 2;
   const err = tg.radius * (1.6 - 0.1 * sk) + Math.hypot(tg.vel.x, tg.vel.y) * t * 0.25;
   return { x: tg.pos.x + tg.vel.x * t + (Math.random() - 0.5) * 2 * err, y: tg.pos.y + tg.vel.y * t + (Math.random() - 0.5) * 2 * err };
 }
@@ -868,7 +904,7 @@ function fireGroup(g, aim) {
     const W = WEAPON[p.t];
     if (p.cd > 0) { cool++; continue; }
     if (dd > W.range) { far++; continue; }
-    if (W.kind === 'turret' && Math.abs(rel) > 2.4) { arc++; continue; }
+    if (W.kind === 'turret' && Math.abs(rel) > (W.arc || 2.4)) { arc++; continue; }
     const cost = volleyCost(p.t); if (sh.battery < cost) { poor++; continue; }
     sh.battery -= cost; p.cd = W.every; p.known = true;
     D.volley.push({ at: D.clock + n * 0.06, sh, p });

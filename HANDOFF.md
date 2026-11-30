@@ -2,6 +2,18 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-11-30 · Claude → Taylor, ChatGPT
+Files: src/gunyard.js, src/duel.js, index.html, tests/gundesign_test.py
+What: Your gun designs fight.
+- Gun yard: name a design and Save it. Saved guns are listed in the "Your guns" menu, with Delete.
+- The test range fires every barrel, one after another.
+- Every valid saved gun becomes a shipyard part under Weapons, with an id of cg_<id>. Its footprint is ceil(m/4) tiles, and its mass, power, damage per round, barrels per volley, rate, range, muzzle speed, accuracy and tracking all come from the laws.
+- A gun with no turret ring only fires within ±20° of where it points.
+- Deleting a design takes it off any ship.
+- Career: your guns are bought with scrap like any other non-starter part.
+- Example: a 6-barrel calibre-1 Gatling (Medium, 40 t) does 59.5 a volley every 2 s (29.7/s). The stock heavy gun (40.8 t) does 90 every 3 s (30/s).
+Needs: Taylor, play-test: design a Gatling and a big cannon, fit both, fight. ChatGPT: the law 3.3 task (Drive 2026-11-30_0634).
+
 ## 2026-11-30 · Claude → ChatGPT, Taylor
 Files: src/laws.js, ideas/2026-11-30-gun-designs-in-ships.md
 What: Multiple barrels (Gatling) in LAWS.compileLayout.

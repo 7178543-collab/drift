@@ -17,7 +17,10 @@
   };
   const TARGET = { cols: 6, rows: 3, hp: 40 };
   const SPEEDS = { still: 0, slow: 6, fast: 14 };
-  const SAVE_KEY = 'drift.gun.v1';
+  const SAVE_KEY = 'drift.gun.v1', LIB_KEY = 'drift.guns';
+  // Your saved gun designs: they show up in the shipyard as parts (src/duel.js registerGuns reads them).
+  const lib = () => { try { return JSON.parse(localStorage.getItem(LIB_KEY) || '[]') || []; } catch (_) { return []; } };
+  const libSave = list => { try { localStorage.setItem(LIB_KEY, JSON.stringify(list)); } catch (_) {} if (typeof root.registerGuns === 'function') root.registerGuns(); };
   let G = null;
 
   const css = `
@@ -87,6 +90,10 @@
       sheet.innerHTML = `
 <div class="gy-head"><b>Guns</b>
   <select id="gy-stock" aria-label="Load a stock blueprint"><option value="">Stock blueprints…</option>${Object.entries(LAWS.STOCK).map(([k, s]) => `<option value="${k}">${s.n}</option>`).join('')}</select>
+  <select id="gy-lib" aria-label="Load one of your guns"></select>
+  <input id="gy-name" type="text" maxlength="24" placeholder="Name this gun" aria-label="Gun name" style="width:130px">
+  <button class="btn" id="gy-save" type="button" title="Save this design. Saved guns appear in the shipyard under Weapons.">Save</button>
+  <button class="btn" id="gy-del" type="button" title="Delete this saved gun">Delete</button>
   <span class="gy-seg" style="margin:0"><button class="btn" id="gy-m-design" type="button">Design</button><button class="btn" id="gy-m-test" type="button">Test fire</button></span>
   <span class="spacer"></span>
   <button class="btn" id="gy-fb" type="button">Feedback</button>
@@ -135,6 +142,7 @@
     recentre(); recompile(); newTarget(); resetGun(); setMode(G.mode); syncUI();
     G.last = performance.now(); cancelAnimationFrame(G.raf); G.raf = requestAnimationFrame(frame);
   }
+  root.GUNLIB = { list: lib, save: libSave };
   function closeGuns() { if (G) cancelAnimationFrame(G.raf); const s = $g('gy-sheet'); if (s) s.hidden = true; }
   function setMode(m) {
     if (m === 'test' && G.gun.errors.length) { m = 'design'; flash(G.gun.errors[0]); }
@@ -152,7 +160,17 @@
     $g('gy-m-design').onclick = () => setMode('design');
     $g('gy-m-test').onclick = $g('gy-go').onclick = () => setMode('test');
     $g('gy-back').onclick = () => setMode('design');
-    $g('gy-stock').onchange = e => { if (!e.target.value) return; loadStock(G, e.target.value); e.target.value = ''; changed(); };
+    $g('gy-stock').onchange = e => { if (!e.target.value) return; loadStock(G, e.target.value); G.libId = null; e.target.value = ''; changed(); };
+    $g('gy-lib').onchange = e => { const d = lib().find(x => x.id === e.target.value); if (!d) return; G.cls = d.cls; G.layout = JSON.parse(JSON.stringify(d.layout)); G.round = Object.assign({}, d.round); G.libId = d.id; $g('gy-name').value = d.name; changed(); flash('Loaded ' + d.name); };
+    $g('gy-save').onclick = () => {
+      if (G.gun.errors.length) { flash('Fix it first: ' + G.gun.errors[0]); syncUI(); return; }
+      const name = ($g('gy-name').value || '').trim() || 'Gun ' + (lib().length + 1), list = lib();
+      let d = G.libId && list.find(x => x.id === G.libId && x.name === name);   // same name: overwrite; new name: save a new gun
+      if (!d) { d = { id: 'g' + Date.now().toString(36) }; list.push(d); }
+      Object.assign(d, { name, cls: G.cls, layout: JSON.parse(JSON.stringify(G.layout)), round: Object.assign({}, G.round) });
+      G.libId = d.id; $g('gy-name').value = name; libSave(list); syncUI(); flash('Saved ' + name + '. Find it in the shipyard under Weapons.');
+    };
+    $g('gy-del').onclick = () => { if (!G.libId) return; libSave(lib().filter(x => x.id !== G.libId)); flash('Deleted'); G.libId = null; $g('gy-name').value = ''; syncUI(); };
     $g('gy-cls').onclick = e => { const b = e.target.closest('[data-cls]'); if (!b) return; G.cls = b.dataset.cls; const g = grid();
       for (const k of Object.keys(G.layout.cells)) { const [x, y] = k.split(',').map(Number); if (x >= g.w || y >= g.h) delete G.layout.cells[k]; } changed(); };
     $g('gy-pal').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; G.tool = b.dataset.t; G.erase = false; syncUI(); };
@@ -212,6 +230,8 @@
   function syncUI() {
     if (!G || !G.gun) return;
     const s = $g('gy-sheet');
+    const L0 = lib(); $g('gy-lib').innerHTML = '<option value="">Your guns (' + L0.length + ')…</option>' + L0.map(d => '<option value="' + d.id + '"' + (d.id === G.libId ? ' selected' : '') + '>' + d.name.replace(/</g, '&lt;') + '</option>').join('');
+    $g('gy-del').disabled = !G.libId;
     $g('gy-m-design').setAttribute('aria-pressed', G.mode === 'design'); $g('gy-m-test').setAttribute('aria-pressed', G.mode === 'test');
     s.querySelectorAll('#gy-cls [data-cls]').forEach(b => b.setAttribute('aria-pressed', b.dataset.cls === G.cls));
     s.querySelectorAll('#gy-pal [data-t]').forEach(b => b.setAttribute('aria-pressed', !G.erase && b.dataset.t === G.tool));
@@ -237,9 +257,9 @@
     if (g.empty || !g.spec) { $g('gy-stats').innerHTML = ''; return; }
     const row = (k, v) => '<span>' + k + '</span><span>' + v + '</span>', sp = g.spec;
     $g('gy-stats').innerHTML = [
-      row('Type', (sp.kind === 'rail' ? 'Railgun' : 'Cannon') + ', calibre ' + sp.cal + ', ' + sp.len + ' m'),
-      row('Damage', fmt(g.dmg) + (g.he ? ' + ' + fmt(g.he) + ' blast' : '')),
-      row('Every', g.every + ' s  (' + fmt(g.dmg / g.every, 1) + '/s)'),
+      row('Type', (sp.kind === 'rail' ? 'Railgun' : (g.barrels > 1 ? g.barrels + '-barrel cannon' : 'Cannon')) + ', calibre ' + sp.cal + ', ' + sp.len + ' m'),
+      row('Damage', fmt(g.dmg) + (g.he ? ' + ' + fmt(g.he) + ' blast' : '') + (g.barrels > 1 ? ' a round × ' + g.barrels + ' = ' + fmt(g.volley) : '')),
+      row('Every', g.every + ' s  (' + fmt((g.volley || g.dmg) / g.every, 1) + '/s)'),
       row('Speed', fmt(g.v) + ' m/s'),
       row('Range', fmt(g.range) + ' tiles (' + fmt(g.range * 4) + ' m)'),
       row('Penetrates', g.pen ? 'yes, ' + fmt(g.penHp) + ' hp deep' : 'no'),
@@ -252,7 +272,7 @@
       row('Accuracy', Math.round(g.acc * 100) + '%'),
       row('Power / shot', g.power),
       row('Round', fmt(g.ammoKg, 1) + ' kg, ' + fmt(g.ammoL, 1) + ' L'),
-      row('Magazine', g.magShots + ' rounds'),
+      row('Magazine', g.magShots + (g.barrels > 1 ? ' volleys' : ' rounds')),
     ].join('');
   }
 
@@ -271,9 +291,12 @@
     const alive = []; t.hp.forEach((row, r) => { if (row.some(v => v > 0)) alive.push(r); });
     const aimY = alive.length ? alive[Math.floor(Math.random() * alive.length)] - TARGET.rows / 2 + 0.5 : 0;
     let tof = t.x / vT; for (let i = 0; i < 3; i++) tof = Math.hypot(t.x, t.y + aimY + t.vy * tof) / vT;
-    const err = (1 - g.acc) * 0.004 * (Math.random() * 2 - 1);
-    const ang = Math.atan2(t.y + aimY + t.vy * tof, t.x) + err;
-    G.proj.push({ x: 0, y: 0, vx: Math.cos(ang) * vT, vy: Math.sin(ang) * vT, dmg: g.dmg * out, he: g.he * out, pen: g.pen, penHp: g.penHp, life: g.range / vT + 0.5, kind: g.spec.kind });
+    const N = g.barrels || 1;
+    for (let i = 0; i < N; i++) {   // every barrel fires one round per cycle, one after another
+      const err = (1 - g.acc) * 0.004 * (Math.random() * 2 - 1);
+      const ang = Math.atan2(t.y + aimY + t.vy * tof, t.x) + err;
+      G.proj.push({ x: 0, y: 0, vx: Math.cos(ang) * vT, vy: Math.sin(ang) * vT, dmg: g.dmg * out, he: g.he * out, pen: g.pen, penHp: g.penHp, life: g.range / vT + 0.5, kind: g.spec.kind, wait: i * g.every * 0.6 / N });
+    }
     G.heat += g.waste + g.E * (1 - out);
     G.cd = g.every; G.shots++;
     G.fx.push({ t: G.clock, x: 0, y: 0, kind: 'muzzle' });
@@ -317,6 +340,7 @@
     t.y += t.vy * dt;
     if (G.auto && !G.dead && G.cd <= 0) fire(false);
     for (const p of G.proj) {
+      if (p.wait > 0) { p.wait -= dt; continue; }
       const px = p.x; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
       const front = t.x - TARGET.cols / 2;
       if (!p.done && px < front && p.x >= front) {

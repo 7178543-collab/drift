@@ -1088,7 +1088,10 @@ const FLIGHT = (() => {
   };
   const TARGET = { cols: 6, rows: 3, hp: 40 };
   const SPEEDS = { still: 0, slow: 6, fast: 14 };
-  const SAVE_KEY = 'drift.gun.v1';
+  const SAVE_KEY = 'drift.gun.v1', LIB_KEY = 'drift.guns';
+  // Your saved gun designs: they show up in the shipyard as parts (src/duel.js registerGuns reads them).
+  const lib = () => { try { return JSON.parse(localStorage.getItem(LIB_KEY) || '[]') || []; } catch (_) { return []; } };
+  const libSave = list => { try { localStorage.setItem(LIB_KEY, JSON.stringify(list)); } catch (_) {} if (typeof root.registerGuns === 'function') root.registerGuns(); };
   let G = null;
 
   const css = `
@@ -1158,6 +1161,10 @@ const FLIGHT = (() => {
       sheet.innerHTML = `
 <div class="gy-head"><b>Guns</b>
   <select id="gy-stock" aria-label="Load a stock blueprint"><option value="">Stock blueprints…</option>${Object.entries(LAWS.STOCK).map(([k, s]) => `<option value="${k}">${s.n}</option>`).join('')}</select>
+  <select id="gy-lib" aria-label="Load one of your guns"></select>
+  <input id="gy-name" type="text" maxlength="24" placeholder="Name this gun" aria-label="Gun name" style="width:130px">
+  <button class="btn" id="gy-save" type="button" title="Save this design. Saved guns appear in the shipyard under Weapons.">Save</button>
+  <button class="btn" id="gy-del" type="button" title="Delete this saved gun">Delete</button>
   <span class="gy-seg" style="margin:0"><button class="btn" id="gy-m-design" type="button">Design</button><button class="btn" id="gy-m-test" type="button">Test fire</button></span>
   <span class="spacer"></span>
   <button class="btn" id="gy-fb" type="button">Feedback</button>
@@ -1206,6 +1213,7 @@ const FLIGHT = (() => {
     recentre(); recompile(); newTarget(); resetGun(); setMode(G.mode); syncUI();
     G.last = performance.now(); cancelAnimationFrame(G.raf); G.raf = requestAnimationFrame(frame);
   }
+  root.GUNLIB = { list: lib, save: libSave };
   function closeGuns() { if (G) cancelAnimationFrame(G.raf); const s = $g('gy-sheet'); if (s) s.hidden = true; }
   function setMode(m) {
     if (m === 'test' && G.gun.errors.length) { m = 'design'; flash(G.gun.errors[0]); }
@@ -1223,7 +1231,17 @@ const FLIGHT = (() => {
     $g('gy-m-design').onclick = () => setMode('design');
     $g('gy-m-test').onclick = $g('gy-go').onclick = () => setMode('test');
     $g('gy-back').onclick = () => setMode('design');
-    $g('gy-stock').onchange = e => { if (!e.target.value) return; loadStock(G, e.target.value); e.target.value = ''; changed(); };
+    $g('gy-stock').onchange = e => { if (!e.target.value) return; loadStock(G, e.target.value); G.libId = null; e.target.value = ''; changed(); };
+    $g('gy-lib').onchange = e => { const d = lib().find(x => x.id === e.target.value); if (!d) return; G.cls = d.cls; G.layout = JSON.parse(JSON.stringify(d.layout)); G.round = Object.assign({}, d.round); G.libId = d.id; $g('gy-name').value = d.name; changed(); flash('Loaded ' + d.name); };
+    $g('gy-save').onclick = () => {
+      if (G.gun.errors.length) { flash('Fix it first: ' + G.gun.errors[0]); syncUI(); return; }
+      const name = ($g('gy-name').value || '').trim() || 'Gun ' + (lib().length + 1), list = lib();
+      let d = G.libId && list.find(x => x.id === G.libId && x.name === name);   // same name: overwrite; new name: save a new gun
+      if (!d) { d = { id: 'g' + Date.now().toString(36) }; list.push(d); }
+      Object.assign(d, { name, cls: G.cls, layout: JSON.parse(JSON.stringify(G.layout)), round: Object.assign({}, G.round) });
+      G.libId = d.id; $g('gy-name').value = name; libSave(list); syncUI(); flash('Saved ' + name + '. Find it in the shipyard under Weapons.');
+    };
+    $g('gy-del').onclick = () => { if (!G.libId) return; libSave(lib().filter(x => x.id !== G.libId)); flash('Deleted'); G.libId = null; $g('gy-name').value = ''; syncUI(); };
     $g('gy-cls').onclick = e => { const b = e.target.closest('[data-cls]'); if (!b) return; G.cls = b.dataset.cls; const g = grid();
       for (const k of Object.keys(G.layout.cells)) { const [x, y] = k.split(',').map(Number); if (x >= g.w || y >= g.h) delete G.layout.cells[k]; } changed(); };
     $g('gy-pal').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; G.tool = b.dataset.t; G.erase = false; syncUI(); };
@@ -1283,6 +1301,8 @@ const FLIGHT = (() => {
   function syncUI() {
     if (!G || !G.gun) return;
     const s = $g('gy-sheet');
+    const L0 = lib(); $g('gy-lib').innerHTML = '<option value="">Your guns (' + L0.length + ')…</option>' + L0.map(d => '<option value="' + d.id + '"' + (d.id === G.libId ? ' selected' : '') + '>' + d.name.replace(/</g, '&lt;') + '</option>').join('');
+    $g('gy-del').disabled = !G.libId;
     $g('gy-m-design').setAttribute('aria-pressed', G.mode === 'design'); $g('gy-m-test').setAttribute('aria-pressed', G.mode === 'test');
     s.querySelectorAll('#gy-cls [data-cls]').forEach(b => b.setAttribute('aria-pressed', b.dataset.cls === G.cls));
     s.querySelectorAll('#gy-pal [data-t]').forEach(b => b.setAttribute('aria-pressed', !G.erase && b.dataset.t === G.tool));
@@ -1308,9 +1328,9 @@ const FLIGHT = (() => {
     if (g.empty || !g.spec) { $g('gy-stats').innerHTML = ''; return; }
     const row = (k, v) => '<span>' + k + '</span><span>' + v + '</span>', sp = g.spec;
     $g('gy-stats').innerHTML = [
-      row('Type', (sp.kind === 'rail' ? 'Railgun' : 'Cannon') + ', calibre ' + sp.cal + ', ' + sp.len + ' m'),
-      row('Damage', fmt(g.dmg) + (g.he ? ' + ' + fmt(g.he) + ' blast' : '')),
-      row('Every', g.every + ' s  (' + fmt(g.dmg / g.every, 1) + '/s)'),
+      row('Type', (sp.kind === 'rail' ? 'Railgun' : (g.barrels > 1 ? g.barrels + '-barrel cannon' : 'Cannon')) + ', calibre ' + sp.cal + ', ' + sp.len + ' m'),
+      row('Damage', fmt(g.dmg) + (g.he ? ' + ' + fmt(g.he) + ' blast' : '') + (g.barrels > 1 ? ' a round × ' + g.barrels + ' = ' + fmt(g.volley) : '')),
+      row('Every', g.every + ' s  (' + fmt((g.volley || g.dmg) / g.every, 1) + '/s)'),
       row('Speed', fmt(g.v) + ' m/s'),
       row('Range', fmt(g.range) + ' tiles (' + fmt(g.range * 4) + ' m)'),
       row('Penetrates', g.pen ? 'yes, ' + fmt(g.penHp) + ' hp deep' : 'no'),
@@ -1323,7 +1343,7 @@ const FLIGHT = (() => {
       row('Accuracy', Math.round(g.acc * 100) + '%'),
       row('Power / shot', g.power),
       row('Round', fmt(g.ammoKg, 1) + ' kg, ' + fmt(g.ammoL, 1) + ' L'),
-      row('Magazine', g.magShots + ' rounds'),
+      row('Magazine', g.magShots + (g.barrels > 1 ? ' volleys' : ' rounds')),
     ].join('');
   }
 
@@ -1342,9 +1362,12 @@ const FLIGHT = (() => {
     const alive = []; t.hp.forEach((row, r) => { if (row.some(v => v > 0)) alive.push(r); });
     const aimY = alive.length ? alive[Math.floor(Math.random() * alive.length)] - TARGET.rows / 2 + 0.5 : 0;
     let tof = t.x / vT; for (let i = 0; i < 3; i++) tof = Math.hypot(t.x, t.y + aimY + t.vy * tof) / vT;
-    const err = (1 - g.acc) * 0.004 * (Math.random() * 2 - 1);
-    const ang = Math.atan2(t.y + aimY + t.vy * tof, t.x) + err;
-    G.proj.push({ x: 0, y: 0, vx: Math.cos(ang) * vT, vy: Math.sin(ang) * vT, dmg: g.dmg * out, he: g.he * out, pen: g.pen, penHp: g.penHp, life: g.range / vT + 0.5, kind: g.spec.kind });
+    const N = g.barrels || 1;
+    for (let i = 0; i < N; i++) {   // every barrel fires one round per cycle, one after another
+      const err = (1 - g.acc) * 0.004 * (Math.random() * 2 - 1);
+      const ang = Math.atan2(t.y + aimY + t.vy * tof, t.x) + err;
+      G.proj.push({ x: 0, y: 0, vx: Math.cos(ang) * vT, vy: Math.sin(ang) * vT, dmg: g.dmg * out, he: g.he * out, pen: g.pen, penHp: g.penHp, life: g.range / vT + 0.5, kind: g.spec.kind, wait: i * g.every * 0.6 / N });
+    }
     G.heat += g.waste + g.E * (1 - out);
     G.cd = g.every; G.shots++;
     G.fx.push({ t: G.clock, x: 0, y: 0, kind: 'muzzle' });
@@ -1388,6 +1411,7 @@ const FLIGHT = (() => {
     t.y += t.vy * dt;
     if (G.auto && !G.dead && G.cd <= 0) fire(false);
     for (const p of G.proj) {
+      if (p.wait > 0) { p.wait -= dt; continue; }
       const px = p.x; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
       const front = t.x - TARGET.cols / 2;
       if (!p.done && px < front && p.x >= front) {
@@ -1503,7 +1527,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1130.0633';
+const DRIFT_BUILD = '1130.0636';
 
 const FEEDBACK = (() => {
   const errors = [];
@@ -1959,6 +1983,42 @@ const AIM_GAIN = 2.5; // the aim circle moves this much faster than your thumb
 function queueBurst(sh, p, aim) {
   const W = WEAPON[p.t], n = W.burst || 1, gap = (W.every || 1) * 0.6 / n;
   for (let k = 1; k < n; k++) D.volley.push({ at: D.clock + k * gap, sh, p, aim: aim ? { x: aim.x, y: aim.y } : null, round: true });
+}
+// ---------- your gun designs as ship parts ----------
+// Every valid design saved in the gun yard (GUNLIB) becomes part 'cg_<id>': its size, mass, power, damage, rate,
+// range, muzzle speed, accuracy and barrel count all come from the laws (LAWS.compileLayout). Nothing is typed in.
+function registerGuns() {
+  if (typeof PARTS === 'undefined' || typeof LAWS === 'undefined') return;
+  for (const id of Object.keys(PARTS)) if (PARTS[id].custom) { delete PARTS[id]; delete WEAPON[id]; if (typeof SPRITES !== 'undefined') delete SPRITES[id]; if (typeof WEAP_PARTS !== 'undefined') WEAP_PARTS.delete(id); }
+  for (let i = WEAPON_ORDER.length - 1; i >= 0; i--) if (!WEAPON[WEAPON_ORDER[i]]) WEAPON_ORDER.splice(i, 1);
+  const list = typeof GUNLIB !== 'undefined' ? GUNLIB.list() : [];
+  for (const d of list) {
+    let g; try { g = LAWS.compileLayout(d.layout, d.round); } catch (_) { continue; }
+    if (!g || g.empty || g.errors.length) continue;
+    const id = 'cg_' + d.id, w = Math.max(1, Math.ceil(g.w / 4)), h = Math.max(1, Math.ceil(g.h / 4)), N = g.barrels || 1;
+    const dps = g.volley / g.every;
+    PARTS[id] = { g: 'X', n: d.name, k: 'weap', w, h, m: Math.round(g.mass * 10) / 10, fire: Math.max(1, Math.round(g.power / g.every)), dps, arc: 1, custom: d.id, gun: g,
+      d: 'Your design. ' + (N > 1 ? N + ' barrels, ' + Math.round(g.dmg * 10) / 10 + ' a round' : Math.round(g.dmg) + ' a shot') + ' every ' + g.every + ' s (' + (Math.round(dps * 10) / 10) + '/s), range ' + Math.round(g.range) + ' tiles, ' + Math.round(g.v) + ' m/s' + (g.pen ? ', penetrates' : '') + (g.turret ? '' : '. Fixed: aim by turning') + '.' };
+    WEAPON[id] = { range: Math.round(g.range), acc: g.acc, sig: g.sig || 30, pen: !!g.pen, kind: 'turret', n: d.name.toLowerCase(), every: g.every, burst: N,
+      v: g.v / M_PER_TILE, arc: g.turret ? 2.4 : 0.35, len: Math.min(30, 4 + g.spec.len * 1.2), bw: 1 + g.spec.cal };
+    WEAPON_ORDER.push(id);
+    if (typeof WEAP_PARTS !== 'undefined') WEAP_PARTS.add(id);
+    if (typeof DEF_GRP !== 'undefined') DEF_GRP[id] = w * h >= 4 ? 2 : 1;
+    if (typeof SPRITES !== 'undefined') SPRITES[id] = gunSprite(id);
+  }
+  if (typeof renderTray === 'function' && typeof SPRITES !== 'undefined' && SPRITES.lgun) {   // after boot only
+    if (state && state.parts.some(q => !PARTS[q.t])) state.parts = state.parts.filter(q => PARTS[q.t]);   // a deleted design comes off the ship
+    renderTray(); render();
+  }
+}
+// a saved gun's sprite: its own cells, drawn in the gun yard's colours on a dark plate
+function gunSprite(id) {
+  const d = PARTS[id], g = d.gun, cv = document.createElement('canvas'), W = d.w * PX, H = d.h * PX;
+  cv.width = W; cv.height = H; const c = cv.getContext('2d');
+  c.fillStyle = '#0b0f15'; c.fillRect(0, 0, W, H); c.strokeStyle = '#3a4352'; c.strokeRect(0.5, 0.5, W - 1, H - 1);
+  const COL = (typeof GUNS_TEST !== 'undefined' && GUNS_TEST.COMP) || {}, k = Math.min(W / g.w, H / g.h), ox = (W - g.w * k) / 2, oy = (H - g.h * k) / 2;
+  for (const [key, t] of Object.entries(g.cells || {})) { const [x, y] = key.split(',').map(Number); c.fillStyle = (COL[t] && COL[t].c) || '#888'; c.fillRect(ox + (x - g.box.x0) * k, oy + (y - g.box.y0) * k, Math.max(1, k - 0.5), Math.max(1, k - 0.5)); }
+  return cv;
 }
 const volleyCost = wt => PARTS[wt].fire * (WEAPON[wt].every || 1);
 const BOMB = { speed: 90, blast: 4.5, dmg: 70 };
@@ -2429,7 +2489,7 @@ function fireAll(sh, tg, shotsRec) {
       if (!p.alive || p.t !== wt) continue;
       if (pilot && (!D.auto[p.g] || (D.aim && D.aim.g === p.g) || (D.queued && D.queued[p.g]))) continue;   // a queued hand shot isn't stolen by auto-fire   // your group: auto switched off, or you're aiming it by hand
       if (dd > W.range) continue;
-      if (W.kind === 'turret' && Math.abs(rel) > 2.4) continue;
+      if (W.kind === 'turret' && Math.abs(rel) > (W.arc || 2.4)) continue;
       if (W.every && (p.cd || 0) > 0) continue;
       const cost = volleyCost(wt);
       if (pool < cost) { starved++; continue; }
@@ -2492,7 +2552,7 @@ function shoot(sh, tg, p, wt, dd, tgSpeed, rec, round) {
 function aimedShot(sh, tg, p, aim, rec, round) {
   if (WEAPON[p.t].kind === 'missile') { launchMissile(sh, tg, p, aim); return false; }
   if (!round && WEAPON[p.t].burst > 1) queueBurst(sh, p, aim);
-  const W = WEAPON[p.t], c = partCentre(p), from = localToWorld(sh, c.x, c.y), v = SHOT_SPEED[W.kind] || 240;
+  const W = WEAPON[p.t], c = partCentre(p), from = localToWorld(sh, c.x, c.y), v = W.v || SHOT_SPEED[W.kind] || 240;
   p.known = true;
   // the round leaves along your aim line (plus gun and gunner wobble) and keeps going to the gun's full range
   const wob = (1.15 - W.acc * gunMul(sh)) * 0.1, a = Math.atan2(aim.y - from.y, aim.x - from.x) + (Math.random() - 0.5) * 2 * wob;
@@ -2521,7 +2581,7 @@ function aimedShot(sh, tg, p, aim, rec, round) {
 // the computer's aim when it has no lock: lead the target, with an error that a good gunner shrinks
 function aiAim(sh, tg, p) {
   const c = partCentre(p), from = localToWorld(sh, c.x, c.y), W = WEAPON[p.t];
-  const t = Math.hypot(tg.pos.x - from.x, tg.pos.y - from.y) / (SHOT_SPEED[W.kind] || 240), sk = crewSkill(sh, 'gunner') || 2;
+  const t = Math.hypot(tg.pos.x - from.x, tg.pos.y - from.y) / (W.v || SHOT_SPEED[W.kind] || 240), sk = crewSkill(sh, 'gunner') || 2;
   const err = tg.radius * (1.6 - 0.1 * sk) + Math.hypot(tg.vel.x, tg.vel.y) * t * 0.25;
   return { x: tg.pos.x + tg.vel.x * t + (Math.random() - 0.5) * 2 * err, y: tg.pos.y + tg.vel.y * t + (Math.random() - 0.5) * 2 * err };
 }
@@ -2741,7 +2801,7 @@ function fireGroup(g, aim) {
     const W = WEAPON[p.t];
     if (p.cd > 0) { cool++; continue; }
     if (dd > W.range) { far++; continue; }
-    if (W.kind === 'turret' && Math.abs(rel) > 2.4) { arc++; continue; }
+    if (W.kind === 'turret' && Math.abs(rel) > (W.arc || 2.4)) { arc++; continue; }
     const cost = volleyCost(p.t); if (sh.battery < cost) { poor++; continue; }
     sh.battery -= cost; p.cd = W.every; p.known = true;
     D.volley.push({ at: D.clock + n * 0.06, sh, p });
@@ -4372,7 +4432,7 @@ function makeSprite(id) {
   }
   return cv;
 }
-function buildSprites() { for (const id in PARTS) SPRITES[id] = makeSprite(id); }
+function buildSprites() { for (const id in PARTS) SPRITES[id] = PARTS[id].custom ? gunSprite(id) : makeSprite(id); }
 function spriteURL(id) { return SPRITES[id].toDataURL(); }
 
 let zoom = 1, tab = 'weap', cellPx = 24;
@@ -4618,7 +4678,8 @@ function render() {
   $('grid').classList.toggle('selecting', selectMode);
   try { localStorage.setItem('drift-shipyard', encode()); } catch (e) {}
 }
-function setDesign(d) { state = { hull: d.hull, parts: d.parts.map(p => Array.isArray(p) ? HELM.fit(HELM.unpack({ t: p[0], x: p[1], y: p[2], g: p[3] || undefined, r: p[4] == null ? undefined : p[4], o: (p[6] & 3) || undefined }, p[5])) : HELM.fit(p)) }; aimThrusters(); ghost = null; sel.clear(); render(); refit(); }
+function setDesign(d) { d = { ...d, parts: d.parts.filter(p => PARTS[Array.isArray(p) ? p[0] : p.t]) };   // drop parts that no longer exist (a deleted gun design)
+  state = { hull: d.hull, parts: d.parts.map(p => Array.isArray(p) ? HELM.fit(HELM.unpack({ t: p[0], x: p[1], y: p[2], g: p[3] || undefined, r: p[4] == null ? undefined : p[4], o: (p[6] & 3) || undefined }, p[5])) : HELM.fit(p)) }; aimThrusters(); ghost = null; sel.clear(); render(); refit(); }
 // ---- thrusters: which way each one pushes (shared physics in FLIGHT) ----
 const yardMass = p => { const d = PD(p); return d.m + d.w * d.h * HULL_MASS_PER_SLOT; };
 function yardOpen(occ) { const H = HULLS[state.hull]; return (x, y) => x < 0 || y < 0 || x >= H.w || y >= H.h || occ[y][x] === -1; }
@@ -4883,6 +4944,7 @@ $('load').addEventListener('click', () => {
 
 new ResizeObserver(() => { renderGrid(analyse()); centreView(); }).observe($('viewport'));
 
+registerGuns();   // your saved gun designs become parts before the saved ship loads
 buildSprites();
 initDuelInput();
 $('launch').addEventListener('click', openLaunch);
