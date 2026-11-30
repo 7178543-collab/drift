@@ -377,7 +377,7 @@ function startDuel(oppKey) {
   const roster = loadCrew(), hired = hireForSeats(me, roster), seated = seatCrew(me, roster);
   me.crew = seated.crew; me.crewAll = seated.all; me.crewExtra = seated.extra; them.crew = aiCrew(them); them.crewAll = []; them.crewExtra = {};
   for (const sh of [me, them]) { sh.st = shipStats(sh); sh.battery = sh.st.store; sh.shield = sh.st.shieldMax; }
-  D.crewNews = null; D.salv = null; D.career = career(); D.design = state.parts.map(p => p.t); D.lostParts = null; if (dEl('d-leave')) dEl('d-leave').hidden = true;
+  D.crewNews = null; D.salv = null; D.career = career(); D.design = state.parts.map(p => p.t); D.lostParts = null; if (dEl('d-leave')) dEl('d-leave').hidden = true; if (dEl('d-hold')) { dEl('d-hold').hidden = true; dEl('d-holdp').hidden = true; }
   bakeSkin(me); bakeSkin(them);
   if (!STATION.canvas) bakeStation();
   recordFrame([]);
@@ -408,7 +408,7 @@ function startSalvage() {
   D.salv = { cap, used: 0, tools, hold: [], cur: null, warned: {} };
   log(cap ? 'The wreck is yours. Park alongside it (slow, close) to cut parts into your hold, then fly home to Taylor’s Rest to bank them. ' + (tools ? tools + ' salvager' + (tools > 1 ? 's' : '') + ' working.' : 'No salvager: the crew cuts by hand, slowly.')
           : 'The wreck is yours, but you have no cargo hold to carry anything. Fit cargo holds in the shipyard. Leave when ready.', 'good');
-  dEl('d-leave').hidden = false;
+  dEl('d-leave').hidden = false; renderHold();
 }
 function salvageTick() {
   const me = D.me, w = D.them, S = D.salv, home = Math.hypot(me.pos.x - D.home.x, me.pos.y - D.home.y) < HOME_R;
@@ -429,8 +429,25 @@ function salvageTick() {
   if (S.cur.prog >= S.cur.need) {
     const p = S.cur.p; p.alive = false; p.hp = 0; p.salvaged = true; rebuildGrid(w);
     S.hold.push(p.t); S.used += S.cur.vol; S.cur = null;
-    log('In the hold: ' + PD(p).n.toLowerCase() + '. Hold ' + S.used + ' of ' + S.cap + ' m³.', 'good');
+    log('In the hold: ' + PD(p).n.toLowerCase() + '. Hold ' + S.used + ' of ' + S.cap + ' m³.', 'good'); renderHold();
   }
+}
+// the hold panel: what you carry (volume each) and Drop to throw one overboard and free the room
+const holdVol = t => PARTS[t].w * PARTS[t].h * SALV.m3PerCell;
+function renderHold() {
+  const b = dEl('d-hold'), pnl = dEl('d-holdp'), S = D && D.salv; if (!b || !pnl) return;
+  if (!S || D.over) { b.hidden = true; pnl.hidden = true; return; }
+  b.hidden = false; b.textContent = 'Hold ' + S.used + '/' + S.cap;
+  const n = {}; S.hold.forEach(t => { n[t] = (n[t] || 0) + 1; });
+  const rows = Object.entries(n).sort((a, b) => PARTS[b[0]].m - PARTS[a[0]].m);
+  pnl.innerHTML = '<h4>CARGO HOLD · ' + S.used + ' of ' + S.cap + ' m³</h4>' + (!S.cap ? '<div class="empty">No cargo hold fitted.</div>' : !rows.length ? '<div class="empty">Empty.</div>' :
+    rows.map(([t, k]) => '<div class="hrow"><span>' + PARTS[t].n + (k > 1 ? ' ×' + k : '') + ' · ' + holdVol(t) + ' m³</span><button type="button" class="btn" data-drop="' + t + '">Drop</button></div>').join(''));
+}
+function dropHold(t) {
+  const S = D && D.salv, i = S ? S.hold.indexOf(t) : -1; if (i < 0 || D.over) return;
+  S.hold.splice(i, 1); S.used -= holdVol(t); S.warned.full = false;
+  log('Dropped ' + PARTS[t].n.toLowerCase() + ' overboard. Hold ' + S.used + ' of ' + S.cap + ' m³.', 'sys');
+  renderHold();
 }
 function leaveSalvage() {
   if (!D || D.over || !D.salv) return;
@@ -1310,7 +1327,7 @@ function settleCrew(kind) {
   saveCrew(roster); D.crewNews = news;
 }
 function endDuel(kind, why) {
-  D.over = { kind, why, T: D.T }; D.lostParts = careerLosses(kind); if (dEl('d-leave')) dEl('d-leave').hidden = true;
+  D.over = { kind, why, T: D.T }; D.lostParts = careerLosses(kind); if (dEl('d-leave')) dEl('d-leave').hidden = true; if (dEl('d-hold')) { dEl('d-hold').hidden = true; dEl('d-holdp').hidden = true; }
   settleCrew(kind);
   log(why, kind === 'won' ? 'good' : kind === 'lost' ? 'bad' : 'sys');
   setTimeout(showResult, 1800);
@@ -1946,6 +1963,8 @@ function initDuelInput() {
   dEl('d-speed').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (b) setSpeed(Number(b.dataset.s)); });
   dEl('d-back').addEventListener('click', () => { dEl('duel').hidden = true; if (typeof renderTray === 'function') { renderTray(); render(); } });   // store counts may have changed
   dEl('d-leave').addEventListener('click', leaveSalvage);
+  dEl('d-hold').addEventListener('click', () => { const pnl = dEl('d-holdp'); pnl.hidden = !pnl.hidden; dEl('d-hold').setAttribute('aria-expanded', String(!pnl.hidden)); renderHold(); });
+  dEl('d-holdp').addEventListener('click', e => { const b = e.target.closest('[data-drop]'); if (b) dropHold(b.dataset.drop); });
   dEl('d-res-yard').addEventListener('click', () => { dEl('duel').hidden = true; });
   dEl('d-res-again').addEventListener('click', () => startDuel(D.oppKey));
   dEl('d-res-replay').addEventListener('click', startReplay);

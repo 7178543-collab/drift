@@ -3,6 +3,10 @@
 Newest entries go at the top. Format is in AGENTS.md.
 
 ## 2026-11-30 · Claude → Taylor
+Files: src/duel.js, src/duel.html, src/duel.css, tests/hold_test.py
+What: Cargo hold you can open. During salvage a "Hold used/cap" button sits next to Leave. Tap it to list what you're carrying (volume each). Drop throws one overboard and frees its room, and dropped parts aren't banked. Banked parts are still managed in Store (scrap for scrap).
+
+## 2026-11-30 · Claude → Taylor
 Files: src/duel.js, tests/lock_hit_test.py
 What: Locked fire flies real rounds. Taylor turned lock off because it seemed to miss. It did: a dice roll landed about 50% even point-blank (no gunner), worse than aiming by hand.
 - Turret guns on lock now call aimedShot. The computer leads the target, and gun and gunner wobble spread the rounds.

@@ -8,12 +8,14 @@
     <button class="btn" id="d-back" type="button">Shipyard</button>
     <div class="d-title"><b id="d-title">Duel</b><span id="d-tick">T 0</span></div>
     <span class="spacer"></span>
+    <button class="btn" id="d-hold" type="button" hidden aria-expanded="false" title="Your cargo hold: see what you carry and drop what you don't want.">Hold</button>
     <button class="btn" id="d-leave" type="button" hidden title="End the fight now. Anything in your hold that isn't banked at Taylor’s Rest is lost.">Leave</button>
     <button class="btn" id="d-full" type="button" aria-label="Full screen">⛶</button>
     <div class="seg" id="d-speed" role="group" aria-label="Sim speed">
       <button type="button" data-s="0" aria-label="Pause"><svg width="12" height="14" viewBox="0 0 12 14" aria-hidden="true"><rect x="1" y="1" width="3" height="12" fill="currentColor"></rect><rect x="8" y="1" width="3" height="12" fill="currentColor"></rect></svg></button><button type="button" data-s="1">1×</button><button type="button" data-s="2">2×</button><button type="button" data-s="4">4×</button>
     </div>
   </div>
+  <div class="d-holdp" id="d-holdp" hidden></div>
   <div class="hud-cards">
     <div class="card me">
       <h3>YOU</h3>
