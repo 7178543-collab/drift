@@ -1441,7 +1441,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1129.1944';
+const DRIFT_BUILD = '1129.1950';
 
 const FEEDBACK = (() => {
   const errors = [];
@@ -3545,9 +3545,9 @@ function openLaunch() {
 // Size class = slot budget. The canvas is room to shape the ship however you like:
 // long and thin, square, wedge. Only filled slots count toward the budget and the mass.
 const HULLS = {
-  shuttle:   { n: 'Shuttle',    slots: 25,   w: 10,  h: 5,  sym: '.' },
+  shuttle:   { n: 'Shuttle',    slots: 28,   w: 10,  h: 6,  sym: '.' },
   corvette:  { n: 'Corvette',   slots: 80,   w: 20,  h: 8,  sym: '>' },
-  frigate:   { n: 'Frigate',    slots: 154,  w: 28,  h: 11, sym: '=>' },
+  frigate:   { n: 'Frigate',    slots: 154,  w: 28,  h: 12, sym: '=>' },
   destroyer: { n: 'Destroyer',  slots: 266,  w: 38,  h: 14, sym: '=>>' },
   cruiser:   { n: 'Cruiser',    slots: 468,  w: 52,  h: 18, sym: '<#>' },
   battleship:{ n: 'Battleship', slots: 864,  w: 72,  h: 24, sym: '<##>' },
@@ -3558,8 +3558,8 @@ const HULL_MASS_PER_SLOT = 2;
 // Placeholder numbers, to be tuned in play. Power units per tick; 1 tick = 2 seconds.
 const PARTS = {
   helmS:   { g: '@', n: 'Helm pod, small', k: 'crew', w: 2, h: 2, m: 14, idle: 1, seats: 1, mods: 4, hp: 60, d: 'The helm and escape pod. 1 seat, 4 mod slots, its own life support. Tap it to seat crew and fit mods. Exactly one helm per ship; every part must connect to it.' },
-  helmM:   { g: '@', n: 'Helm pod, medium', k: 'crew', w: 2, h: 3, m: 22, idle: 1, seats: 2, mods: 5, hp: 90, d: 'The helm and escape pod. 2 seats, 5 mod slots, its own life support. Tap it to seat crew and fit mods.' },
-  helmL:   { g: '@', n: 'Helm pod, large', k: 'crew', w: 3, h: 3, m: 34, idle: 2, seats: 4, mods: 6, hp: 140, d: 'The helm and escape pod. 4 seats, 6 mod slots, its own life support. Tap it to seat crew and fit mods.' },
+  helmM:   { g: '@', n: 'Helm pod, medium', k: 'crew', w: 2, h: 4, m: 22, idle: 1, seats: 2, mods: 5, hp: 90, d: 'The helm and escape pod. 2 seats, 5 mod slots, its own life support. Tap it to seat crew and fit mods.' },
+  helmL:   { g: '@', n: 'Helm pod, large', k: 'crew', w: 4, h: 4, m: 34, idle: 2, seats: 4, mods: 6, hp: 140, d: 'The helm and escape pod. 4 seats, 6 mod slots, its own life support. Tap it to seat crew and fit mods.' },
   bridge:  { g: '@', n: 'Cockpit', k: 'crew', w: 1, h: 1, m: 8, idle: 1, crew: 1, seats: 1, mods: 0, d: 'Bare one-seat helm: no mod slots and no escape pod, so if it goes the pilot goes with it. Needs life support.' },
   life:    { g: 'L', n: 'Life support', k: 'crew', w: 1, h: 1, m: 6, idle: 1, ls: 3, d: 'Supports 3 crew seats outside a pod (pods carry their own).' },
   gunpost: { g: 'g', n: 'Gunnery post (retired)', k: 'crew', w: 1, h: 1, m: 4, retired: 1, d: 'Retired: crew now sit in the helm pod. This is just structure now.' },
@@ -3567,16 +3567,16 @@ const PARTS = {
   drive:   { g: 'E', n: 'Drive', k: 'prop', w: 1, h: 1, m: 10, thrust: 60, burn: 1, d: 'Main engine. Pushes forward only. Needs open space directly behind it (left).' },
   rcs:     { g: 'T', n: 'Thruster', k: 'prop', w: 1, h: 1, m: 3, rcs: 22, burn: 0.5, d: 'Manoeuvring thruster block. Pushes away from every open side (1 to 4 ways), so it turns, brakes and slides the ship. Full thrust one way at a time. Without these a ship turns slowly and can only stop by flipping round and burning its main drive.' },
   warpL:   { g: 'W', n: 'Warp drive, light', k: 'prop', w: 2, h: 2, m: 20, charge: 6, cap: 300, d: 'Moves up to 300 t. Draws 6 power a tick for 5 ticks to charge.' },
-  warpM:   { g: 'W', n: 'Warp drive, medium', k: 'prop', w: 3, h: 3, m: 45, charge: 15, cap: 1500, d: 'Moves up to 1,500 t. Draws 15 power a tick for 5 ticks to charge.' },
+  warpM:   { g: 'W', n: 'Warp drive, medium', k: 'prop', w: 4, h: 4, m: 45, charge: 15, cap: 1500, d: 'Moves up to 1,500 t. Draws 15 power a tick for 5 ticks to charge.' },
   warpH:   { g: 'W', n: 'Warp drive, heavy', k: 'prop', w: 4, h: 4, m: 90, charge: 40, cap: 8000, d: 'Moves up to 8,000 t. Draws 40 power a tick for 5 ticks to charge.' },
   solar:   { g: '*', n: 'Solar panel', k: 'power', w: 1, h: 1, m: 2, gen: 1, d: '+1 power, no fuel. Outer edge of the hull only. Weaker far from a star.' },
-  gen:     { g: 'G', n: 'Fuel generator', k: 'power', w: 2, h: 1, m: 15, gen: 6, fuel: 0.1, d: '+6 power. Burns 0.1 fuel a tick.' },
+  gen:     { g: 'G', n: 'Fuel generator', k: 'power', w: 2, h: 2, m: 15, gen: 6, fuel: 0.1, d: '+6 power. Burns 0.1 fuel a tick.' },
   nuke:    { g: 'N', n: 'Nuclear reactor', k: 'power', w: 2, h: 2, m: 50, gen: 25, fuel: 0.02, d: '+25 power. Burns 0.02 fuel a tick. Blows up when destroyed.' },
   batt:    { g: 'B', n: 'Battery', k: 'power', w: 1, h: 1, m: 5, store: 40, d: 'Stores 40 power for bursts above generation.' },
   tank:    { g: 'F', n: 'Fuel tank', k: 'power', w: 1, h: 1, m: 4, fuelcap: 100, d: 'Holds 100 fuel for generators and warp jumps.' },
   lgun:    { g: 't', n: 'Light gun', k: 'weap', w: 1, h: 1, m: 4, fire: 2, dps: 4, arc: 1, d: 'Group weapon: lock a target, then fire its group. Volley of 8 damage every 2 ticks, 4 power. Tracks fast movers well. Needs a clear line up, down or forward.' },
   missile: { g: 'r', n: 'Missile rack', k: 'weap', w: 1, h: 1, m: 6, fire: 1, dps: 6, arc: 1, d: 'Group weapon: lock a target, then fire its group. Volley of 18 damage every 3 ticks, 3 power, longest group range. Needs a clear line out.' },
-  hgun:    { g: 'H', n: 'Heavy gun', k: 'weap', w: 3, h: 3, m: 40, fire: 10, dps: 30, arc: 1, d: 'Group weapon: lock a target, then fire its group. Volley of 90 damage every 3 ticks, 30 power. Struggles to track fast, small ships. Needs a clear line out.' },
+  hgun:    { g: 'H', n: 'Heavy gun', k: 'weap', w: 4, h: 4, m: 40, fire: 10, dps: 30, arc: 1, d: 'Group weapon: lock a target, then fire its group. Volley of 90 damage every 3 ticks, 30 power. Struggles to track fast, small ships. Needs a clear line out.' },
   spinal:  { g: 'S', n: 'Spinal railgun', k: 'weap', w: 8, h: 2, m: 90, fire: 30, dps: 22, spinal: 1, d: 'Aimed by you. 90 damage a shot, every 4 ticks, 30 power. Punches through every part in its line. Fires straight ahead: aim by turning the ship. Nothing may sit in front of it.' },
   bomb:    { g: 'b', n: 'Bomb launcher', k: 'weap', w: 2, h: 2, m: 30, fire: 20, dps: 12, arc: 1, d: 'Aimed by you: click or tap a spot. Lobs a slow shell that bursts there, 70 damage at the centre falling off over 4.5 tiles (18 m). Reloads in 5 ticks, 20 power. Ships can dodge it, and the blast hurts you too.' },
   frame:   { g: '=', n: 'Frame', k: 'def', w: 1, h: 1, m: 2, d: 'Bare structure. Joins parts and shapes the hull; carries power.' },
@@ -3609,24 +3609,23 @@ function needle() {
   p.push(RCS_AT(0, 0, 1), RCS_AT(9, 0, 1), RCS_AT(0, 4, 3), RCS_AT(7, 4, 3), RCS_AT(8, 3, 2), RCS_AT(8, 4, 2));
   return { hull: 'corvette', parts: p };
 }
-function waspnest() {
+function waspnest() {   // rows 1-6: centred in the corvette's 8
   const p = [];
-  for (const y of [0, 4]) for (let x = 1; x <= 7; x++) p.push([x % 2 ? 'lgun' : 'armour', x, y]);
-  p.push(RCS_AT(0, 0, 1), RCS_AT(8, 0, 1), RCS_AT(9, 0, 2), RCS_AT(0, 4, 3), RCS_AT(8, 4, 3), RCS_AT(9, 4, 2));
-  p.push(['lgun', 9, 1], ['lgun', 9, 2], ['lgun', 9, 3]);
-  p.push(['drive', 0, 1], ['drive', 0, 2], ['drive', 0, 3]);
-  p.push(POD_AT('helmL', 1, 1, ['pilot', 'gunner', 'engineer', 'gunner'], ['firectl', 'sensors', 'armour', 'podrcs', 'podrcs', 'batt']));
-  for (const y of [1, 2, 3]) p.push(['batt', 4, y], ['batt', 5, y]);
-  p.push(['nuke', 6, 1], ['tank', 6, 3], ['tank', 7, 3]);
-  p.push(['shield', 8, 1], ['cargo', 8, 2], ['cargo', 8, 3]);
+  for (const y of [1, 6]) for (let x = 1; x <= 7; x++) p.push([x % 2 ? 'lgun' : 'armour', x, y]);
+  p.push(RCS_AT(0, 1, 1), RCS_AT(8, 1, 1), RCS_AT(9, 1, 2), RCS_AT(0, 6, 3), RCS_AT(8, 6, 3), RCS_AT(9, 6, 2));
+  p.push(['lgun', 9, 2], ['lgun', 9, 3], ['lgun', 9, 4], ['armour', 9, 5]);
+  p.push(['drive', 0, 2], ['drive', 0, 3], ['drive', 0, 4], ['frame', 0, 5]);
+  p.push(POD_AT('helmL', 1, 2, ['pilot', 'gunner', 'engineer', 'gunner'], ['firectl', 'sensors', 'armour', 'podrcs', 'podrcs', 'batt']));
+  for (const y of [2, 3, 4]) p.push(['batt', 5, y], ['batt', 6, y]);
+  p.push(['nuke', 7, 2], ['tank', 7, 4], ['tank', 8, 4]);
+  p.push(['shield', 5, 5], ['cargo', 6, 5], ['cargo', 7, 5], ['frame', 8, 5]);
   return { hull: 'corvette', parts: p };
 }
-function tug() {
-  const p = [['warpM', 3, 1], ['nuke', 1, 1], ['drive', 0, 2], POD_AT('helmS', 6, 1, ['pilot'], ['podrcs', 'booster', 'batt', 'armour']),
-    ['batt', 1, 3], ['batt', 2, 3], ['tank', 6, 3], ['tank', 7, 3], ['cargo', 8, 2], ['solar', 9, 2]];
-  for (let x = 1; x <= 8; x++) p.push(['armour', x, 0]);
-  for (let x = 1; x <= 8; x++) p.push(['armour', x, 4]);
-  p.push(RCS_AT(0, 0, 1), RCS_AT(9, 0, 1), RCS_AT(0, 4, 3), RCS_AT(9, 4, 3), RCS_AT(9, 1, 2), RCS_AT(9, 3, 2));
+function tug() {   // rows 1-6: centred in the corvette's 8
+  const p = [['warpM', 3, 2], ['nuke', 1, 2], ['drive', 0, 3], ['drive', 0, 4], POD_AT('helmS', 7, 3, ['pilot'], ['podrcs', 'booster', 'batt', 'armour']),
+    ['batt', 1, 4], ['batt', 2, 4], ['tank', 7, 2], ['tank', 8, 2], ['cargo', 8, 5], ['solar', 9, 3]];
+  for (let x = 1; x <= 8; x++) p.push(['armour', x, 1], ['armour', x, 6]);
+  p.push(RCS_AT(0, 1, 1), RCS_AT(9, 1, 1), RCS_AT(0, 6, 3), RCS_AT(9, 6, 3), RCS_AT(9, 2, 2), RCS_AT(9, 5, 2));
   return { hull: 'corvette', parts: p };
 }
 function bomber() {
@@ -3649,11 +3648,11 @@ function mirrorY(H, list) {
   return out;
 }
 // Scout: the scooter. Two drives, four corner thrusters, two brake thrusters, one light gun.
-function scout() {
-  const p = [RCS_AT(0, 0, 1), ['drive', 0, 1], ['drive', 0, 2], RCS_AT(0, 3, 3),
-    POD_AT('helmS', 1, 1, ['pilot'], ['podrcs', 'batt', '', '']),
-    ['gen', 3, 1], ['gen', 3, 2], ['tank', 5, 1], ['batt', 5, 2],
-    RCS_AT(5, 0, 1), RCS_AT(5, 3, 3), RCS_AT(6, 0, 2), ['lgun', 6, 1], ['cargo', 6, 2], RCS_AT(6, 3, 2)];
+function scout() {   // rows 1-4: centred in the shuttle's 6
+  const p = [RCS_AT(0, 1, 1), ['drive', 0, 2], ['drive', 0, 3], RCS_AT(0, 4, 3),
+    POD_AT('helmS', 1, 2, ['pilot'], ['podrcs', 'batt', '', '']),
+    ['gen', 3, 1], ['gen', 3, 3], ['tank', 5, 2], ['batt', 5, 3],
+    RCS_AT(5, 1, 1), RCS_AT(5, 4, 3), RCS_AT(6, 1, 2), ['lgun', 6, 2], ['cargo', 6, 3], RCS_AT(6, 4, 2)];
   return { hull: 'shuttle', parts: p };
 }
 // Hauler: the truck. Big hold, mining lasers up front, two light guns, steady.
@@ -3668,7 +3667,8 @@ function hauler() {
   for (let x = 18; x <= 20; x++) top.push(['frame', x, 1]);
   top.push(['miner', 20, 2], ['miner', 20, 3], ['lgun', 21, 2], ['miner', 21, 3]);
   const p = mirrorY(H, top);
-  p.push(POD_AT('helmM', 1, 2, ['pilot', 'engineer'], ['podrcs', 'batt', 'armour', 'sensors', '']), ['batt', 1, 5], ['batt', 2, 5], ['nuke', 3, 3]);
+  p.push(POD_AT('helmM', 1, 2, ['pilot', 'engineer'], ['podrcs', 'batt', 'armour', 'sensors', '']), ['nuke', 3, 3]);
+  for (const q of p) q[2] += (HULLS.frigate.h - H) / 2;   // centre the 8-row ship in the frigate
   return { hull: 'frigate', parts: p };
 }
 // Warship: the train. Slow, heavy, armoured. Heavy turrets on the belts, a spinal railgun, missiles in the nose,
@@ -3689,7 +3689,7 @@ function warship() {
   for (const x of [38, 40, 42]) for (const y of [6, 8]) put('nuke', x, y);   // reactors amidships for the shields
   for (let y = 5; y <= 8; y++) put('missile', L - 1, y);
   for (let x = 18; x <= 30; x++) for (let y = 7; y <= 9; y++) if (!used.has(x + ',' + y)) put('cargo', x, y);
-  const keep = (x, y) => (x >= 6 && x <= 8 && y >= 8) || (x >= 55 && y === 9);   // room for the pod and the railgun on the centre line
+  const keep = (x, y) => (x >= 6 && x <= 9 && y >= 8) || (x >= 55 && y === 9);   // room for the pod and the railgun on the centre line
   for (let y = 0; y <= 9; y++) for (let x = 0; x < L; x++) {
     if (used.has(x + ',' + y) || keep(x, y) || (x === L - 1 && y === 4) || (x === 0 && y <= 3 && y > 0 && false)) continue;
     if (x === L - 1) continue;                                                // nose column stays as thrusters and missile tubes
@@ -3697,8 +3697,9 @@ function warship() {
     put(t, x, y);
   }
   const p = mirrorY(H, top);
-  p.push(POD_AT('helmL', 6, 9, ['pilot', 'gunner', 'engineer', 'gunner'], ['firectl', 'sensors', 'armour', 'armour', 'batt', 'booster']),
-    ['batt', 6, 8], ['batt', 7, 8], ['batt', 8, 8], ['spinal', 55, 9]);
+  p.push(POD_AT('helmL', 6, 8, ['pilot', 'gunner', 'engineer', 'gunner'], ['firectl', 'sensors', 'armour', 'armour', 'batt', 'booster']),
+    ['spinal', 55, 9]);
+  for (const q of p) q[2] += (HULLS.capital.h - H) / 2;   // centre the 20-row ship in the capital hull
   return { hull: 'capital', parts: p };
 }
 const PRESETS = {

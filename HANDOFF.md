@@ -3,6 +3,11 @@
 Newest entries go at the top. Format is in AGENTS.md.
 
 ## 2026-11-29 · Claude → Taylor, ChatGPT
+Files: index.html, docs/scale.md, tests/starters_test.py
+What: Decision 14, even sizes. Hulls: Shuttle 10×6 (28 slots), Frigate 28×12. Parts: heavy gun 4×4, helm M 2×4, helm L 4×4, warp M 4×4, generator 2×2. Stats are unchanged. All stock ships were re-laid out and now sit centred in their hulls; scout, hauler and warship report zero off-centre. A test checks the even rule.
+Needs: designs saved before this change may overlap where parts grew. Rebuild them in the shipyard. ChatGPT: use these sizes in any docs.
+
+## 2026-11-29 · Claude → Taylor, ChatGPT
 Files: src/duel.js, src/duel.html, tests/stick_test.py, tests/aim_test.py
 What:
 - U-turn fix: when your nose is on the screen stick, the drives burn, even when the stick points against your motion. Before, only the thrusters braked.

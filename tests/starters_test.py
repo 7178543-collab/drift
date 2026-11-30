@@ -28,6 +28,8 @@ with sync_playwright() as p:
         return {shield:sh, drones:me.st.drones, healed:p.hp-h0}; }""")
     check('large shields count', r['shield'] >= 8 * 200, json.dumps(r))
     check('repair drones patch damage', r['drones'] == 4 and r['healed'] > 0)
+    odd = pg.evaluate("[...Object.entries(HULLS).filter(([k,h])=>h.h%2).map(([k])=>k), ...Object.entries(PARTS).filter(([k,d])=>(d.w>1||d.h>1)&&(d.w%2||d.h%2)).map(([k])=>k)]")
+    check('hulls are even height; parts bigger than 1x1 are even', not odd, str(odd))
     check('no errors', not errs, str(errs[:3]))
     b.close()
 print('PASS' if ok else 'FAIL')

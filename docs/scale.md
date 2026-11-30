@@ -62,3 +62,4 @@ Test the Scout in a slalom, the loaded Hauler on a docking approach, and the War
 11. Warp drives can be pre-charged and held at full charge. Holding the charge costs a steady power drain for as long as it's held.
 12. Taylor's Rest (see chatgpt/writing/lore-bible.md §9) is where the game starts and sits at the centre of the starting system. For now, the home station in the duel is labelled Taylor's Rest.
 13. DRIFT is single-player for now. The MMO is a "someday". Focus is one fun loop: build a ship, fly out, fight, salvage the wreck, come home, upgrade. No new systems (drones, warp, moving stations, auto movement) until that loop is fun.
+14. Even sizes so things centre. Every hull has an even height, and every part bigger than 1×1 is even on both sides: heavy gun 4×4, helm medium 2×4, helm large 4×4, warp medium 4×4, fuel generator 2×2. Shuttle is 10×6 (28 slots), frigate 28×12. A 1×1 part centres by placing it in mirrored pairs.
