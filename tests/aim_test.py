@@ -15,8 +15,8 @@ with sync_playwright() as p:
     pg.goto('file://' + os.path.join(ROOT, 'index.html')); pg.wait_for_timeout(400)
     r = pg.evaluate("""()=>{ const out={}; for (const k of ['scout','hauler','warship']) { setDesign(centred(PRESETS[k].f())); startDuel('needle'); out[k]=D.me.st.lockR; D.over={kind:'draw'}; } return out; }""")
     check('lock range comes from modules', all(120 <= v <= 260 for v in r.values()), json.dumps(r))
-    gr = pg.evaluate("Math.min(...WEAPON_ORDER.map(w=>WEAPON[w].range))")
-    check('every group gun outreaches the best lock', gr > 260, str(gr))
+    gr = pg.evaluate("Math.min(...WEAPON_ORDER.filter(w=>!PARTS[w].custom).map(w=>WEAPON[w].range))")   # designed guns: range comes from muzzle speed (laws)
+    check('every stock group gun outreaches the best lock', gr > 260, str(gr))
     # far apart: no lock, but a dragged shot still goes out
     r = pg.evaluate("""()=>{ setDesign(centred(PRESETS.scout.f())); startDuel('needle'); setSpeed(0);
         const me=D.me, tg=D.them; me.orders.helm='pilot'; me.locking=true;

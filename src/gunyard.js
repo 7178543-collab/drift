@@ -21,6 +21,46 @@
   // Your saved gun designs: they show up in the shipyard as parts (src/duel.js registerGuns reads them).
   const lib = () => { try { return JSON.parse(localStorage.getItem(LIB_KEY) || '[]') || []; } catch (_) { return []; } };
   const libSave = list => { try { localStorage.setItem(LIB_KEY, JSON.stringify(list)); } catch (_) {} if (typeof root.registerGuns === 'function') root.registerGuns(); };
+  // Starter armoury (Taylor: "build the first set of weapons"). Each is a recipe; buildGun lays it out and sizes the
+  // magazine, frame, radiators and turret ring by the laws. Seeded into your guns once; delete any you don't want.
+  const STARTER = [
+    { id: 'st_buzzsaw', name: 'Buzzsaw', cls: 'M', cal: 1, n: 6, len: 8, mags: 15, round: { type: 'slug', slug: 2, powder: 1 } },   // ten little ones
+    { id: 'st_twin', name: 'Twin 2', cls: 'M', cal: 2, n: 2, len: 8, mags: 8, round: { type: 'slug', slug: 15, powder: 1 } },
+    { id: 'st_thumper', name: 'Thumper', cls: 'M', cal: 3, n: 1, len: 7, mags: 4, round: { type: 'slug', slug: 60, powder: 1 } },   // one big round
+    { id: 'st_flak', name: 'Flak 3', cls: 'M', cal: 1, n: 3, len: 6, mags: 10, fc: 2, round: { type: 'he', slug: 8, powder: 1 } },
+    { id: 'st_lance', name: 'Lance', cls: 'L', cal: 3, n: 1, len: 26, mags: 4, fc: 4, ring: false, round: { type: 'ap', slug: 25, powder: 1 } }
+  ];
+  function buildGun(r) {
+    const key = (x, y) => x + ',' + y, b = r.cal, N = r.n || 1, { w: W, h: H } = LAWS.gridFor(r.cls, b);
+    const y0 = Math.floor((H - (N * b + N - 1)) / 2), bx = W - r.len, base = {};
+    for (let i = 0; i < N; i++) {   // barrels one row apart, each with its breech
+      const by = y0 + i * (b + 1);
+      for (let y = by; y < by + b; y++) { for (let x = bx; x < W; x++) base[key(x, y)] = 'barrel'; for (let x = bx - b; x < bx; x++) base[key(x, y)] = 'breech'; }
+    }
+    const px = bx - b / 2, cy = (H - 1) / 2, free = [];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (!base[key(x, y)]) free.push({ x, y, d: Math.hypot(x - px, (y - cy) * 1.15) });
+    free.sort((p, q) => p.d - q.d || q.x - p.x || p.y - q.y);
+    const fill = c => { const cells = Object.assign({}, base); let i = 0; for (const [t, n] of c) for (let k = 0; k < n && i < free.length; k++) { const f = free[i++]; cells[key(f.x, f.y)] = t; } return { cells }; };
+    let mag = 1, rad = 0, ring = 0;
+    const counts = () => [['ring', ring], ['mag', mag], ['fc', r.fc || 0], ['rad', rad], ['frame', 4 * b * b * N]];
+    for (let it = 0; it < 80; it++) {
+      const s = LAWS.compileLayout(fill(counts()), r.round); let more = false;
+      if (s.magShots < r.mags) { mag++; more = true; }
+      if (s.heatPerS > s.cool) { rad++; more = true; }
+      const need = r.ring === false ? 0 : Math.ceil(s.mass / LAWS.L.RING_T_PER_CELL);
+      if (ring < need) { ring = need; more = true; }
+      if (!more) break;
+    }
+    return { id: r.id, name: r.name, cls: r.cls, layout: fill(counts()), round: Object.assign({}, r.round) };
+  }
+  (function seedStarter() {
+    try {
+      if (localStorage.getItem('drift.guns.starter')) return;
+      const have = lib(), ids = new Set(have.map(d => d.id));
+      localStorage.setItem(LIB_KEY, JSON.stringify(have.concat(STARTER.filter(r => !ids.has(r.id)).map(buildGun))));
+      localStorage.setItem('drift.guns.starter', '1');
+    } catch (_) {}
+  })();
   let G = null;
 
   const css = `
@@ -142,7 +182,7 @@
     recentre(); recompile(); newTarget(); resetGun(); setMode(G.mode); syncUI();
     G.last = performance.now(); cancelAnimationFrame(G.raf); G.raf = requestAnimationFrame(frame);
   }
-  root.GUNLIB = { list: lib, save: libSave };
+  root.GUNLIB = { list: lib, save: libSave, STARTER, buildGun };
   function closeGuns() { if (G) cancelAnimationFrame(G.raf); const s = $g('gy-sheet'); if (s) s.hidden = true; }
   function setMode(m) {
     if (m === 'test' && G.gun.errors.length) { m = 'design'; flash(G.gun.errors[0]); }

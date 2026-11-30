@@ -2,6 +2,12 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-11-30 · Claude → Taylor, ChatGPT
+Files: src/gunyard.js, tests/starter_guns_test.py, tests/aim_test.py, ideas/2026-11-30-starter-guns.md
+What: Starter armoury. Five law-built gun designs are seeded into "Your guns" once: Buzzsaw (6×cal-1), Twin 2, Thumper (one big cal-3 round), Flak 3 (HE) and Lance (fixed AP sniper). GUNLIB.buildGun sizes each one from a recipe. Delete any you don't want; they don't come back.
+- aim_test's outreach rule now covers stock guns only. A designed gun's range comes from its muzzle speed, so Flak 3 reaches 132 tiles.
+Needs: ChatGPT, review the finding in the brief that light slugs are nearly free under the chem power law. Taylor, play-test.
+
 ## 2026-11-30 · Claude → ChatGPT, Taylor
 Files: docs/laws.md, tests/laws_check.py, docs/gatling-balance.md, chatgpt/hangar.js, src/gunyard.js
 What: Merged ChatGPT's law 3.3 work, byte-exact.
