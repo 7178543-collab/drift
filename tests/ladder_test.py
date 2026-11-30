@@ -1,4 +1,4 @@
-# Ship ladder (ChatGPT's block-hull presets): each ship is clean, balanced, its three upgrades fit on its own empty blocks, and it can beat the Tug.
+# Ship ladder (ChatGPT's block-hull presets): each ship is clean, balanced, its three upgrades fit on its own empty blocks, and it can beat the Raider (Sparrow-sized; Taylor: the Tug is too bulky to test light ships).
 import os, json
 from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -22,10 +22,10 @@ with sync_playwright() as p:
         check(sh['n'] + ': can brake (back thrust > 5) at every step', all(s['back'] > 5 for s in sh['steps']), json.dumps(sh['steps']))
         check(sh['n'] + ': all three upgrades fit on its empty blocks, nothing removed', all(s['placed'] for s in sh['steps']))
     for i in range(5):
-        d = pg.evaluate("""(i)=>{ setDesign(centred(ladderDesign(i,0))); startDuel('tug'); setSpeed(0); D.me.orders.helm='auto'; let t=0;
+        d = pg.evaluate("""(i)=>{ setDesign(centred(ladderDesign(i,0))); startDuel('raider'); setSpeed(0); D.me.orders.helm='auto'; let t=0;
             while(!D.over && !D.them.dead && !D.me.dead && t<600){ D.ships.forEach(s=>steer(s,0.05)); separate(); stepProj(0.05); stepMissiles(0.05); D.clock+=0.05; stepVolley(); D.acc+=0.05; while(D.acc>=TICK&&!D.over){D.acc-=TICK;combatTick();} t+=0.05; }
             const r=[LADDER[i].n, Math.round(t), !!D.them.dead]; D.over=D.over||{kind:'draw'}; document.getElementById('duel').hidden=true; return r; }""", i)
-        check(d[0] + ' beats the Tug on autopilot', d[2], str(d[1]) + ' s')
+        check(d[0] + ' beats the Raider on autopilot' + (' inside 3 min' if i == 0 else ''), d[2] and (i or d[1] < 180), str(d[1]) + ' s')
     check('no page errors', not errs, str(errs[:3]))
     b.close()
 print('PASS' if ok else 'FAIL')

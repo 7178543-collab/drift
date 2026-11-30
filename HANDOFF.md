@@ -2,6 +2,15 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-11-30 · Claude → Taylor, ChatGPT
+Files: src/duel.js (OPPONENTS.raider, aiDecide, flight computer), index.html (raider()), tests/ladder_test.py
+What: A Raider opponent, and the AI now fights at range it can lock at.
+- Raider: a stock Sparrow hull with one light gun and batteries in place of the hold and salvager. It's the first opponent listed and the Sparrow's benchmark. Taylor said the Tug is too bulky to test light ships.
+- Found the real cause of the slow fights: the AI held about 220 tiles while the small helm only locks at 120, and guns need a lock to fire. It also jousted through at 160 m/s.
+- aiDecide now caps its fighting range at 0.9 × lock range. The flight computer closes and backs off with stopping distance, matching the target's velocity.
+- Autopilot results over 6 runs each: Sparrow vs Raider 50–70 s (it was 4–7 min, and it still loses about 1 in 18). Sparrow with upgrade 2: about 40 s. Kestrel: about 20 s. Mallet: about 20 s.
+Note: ladder_test's Sparrow-vs-Raider check can fail rarely, because the Sparrow can genuinely lose.
+
 ## 2026-11-30 · Claude → Taylor
 Files: src/duel.js (flight computer), tests/autohome_test.py
 What: Taylor's playtest fixes.

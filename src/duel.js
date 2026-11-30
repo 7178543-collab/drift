@@ -405,6 +405,7 @@ let D = null; // the running duel
 const dEl = id => document.getElementById(id);
 
 const OPPONENTS = {
+  raider: { n: 'Raider', d: 'Sparrow-sized pirate with one light gun. Your first real fight.', f: () => raider() },
   scout: { n: 'Scout', d: 'The starter shuttle. Tiny, quick, one light gun. Hard to pin down, easy to break.', f: () => scout() },
   hauler: { n: 'Hauler', d: 'Mining frigate with a big hold and two light guns. Steady, and tougher than it looks.', f: () => hauler() },
   warship: { n: 'Warship', d: 'Capital ship. Heavy turrets, a railgun, missiles, big shields and repair drones. Slow to turn: get behind it.', f: () => warship() },
@@ -1209,7 +1210,8 @@ function detachLoose(sh) {
 // Tactical AI, also your autopilot: kites when it outranges you, otherwise works round to your rear
 // (behind your turret arcs and onto your drives), sidesteps a spinal's line of fire, and backs off to recharge.
 function aiDecide(sh, tg, st, dd, to) {
-  const myR = Math.min(RANGES[sh.orders.range], Math.max(40, st.range * 0.8)), thR = tg.st.range || 0;
+  // guns only fire with a lock, so fight inside lock range too (the Sparrow's small helm locks at 120, its guns reach 360)
+  const myR = Math.min(RANGES[sh.orders.range], Math.max(40, st.range * 0.8), Math.max(40, (st.lockR || 0) * 0.9)), thR = Math.min(tg.st.range || 0, tg.st.lockR || Infinity);
   const spinal = st.spinalDps > 0 && st.spinalDps >= st.dps * 0.5;
   const phi = Math.atan2(sh.pos.y - tg.pos.y, sh.pos.x - tg.pos.x);   // where I sit around them
   const offNose = angNorm(phi - tg.head);                              // 0 = straight down their nose
@@ -1238,8 +1240,8 @@ function aiDecide(sh, tg, st, dd, to) {
   }
   const kite = myR > thR + 40;
   const R = kite ? Math.min(myR, thR + 60) : Math.max(50, myR * 0.75);
-  if (dd > R + 20) return { des: to, thr: 1 };
-  if (dd < R - 30) return { des: to + Math.PI + sh.orbit * 0.6, thr: 0.8 };
+  if (dd > R + 20) return { des: to, thr: 1, gap: dd - R, rel: true };   // close in, but arrive at fighting range instead of flying through it
+  if (dd < R - 30) return { des: to + Math.PI + sh.orbit * 0.6, thr: 0.8, gap: R - dd, rel: true };
   if (!kite) { const want = angNorm(tg.head + Math.PI - phi); if (Math.abs(want) > 0.3) sh.orbit = want > 0 ? -1 : 1; }
   return { des: to + sh.orbit * (Math.PI / 2 - clamp((dd - R) * 0.02, -0.7, 0.7)), thr: 0.7 };
 }
@@ -1309,10 +1311,11 @@ function steer(sh, dt) {
     if (goal) { const hx2 = goal.x - sh.pos.x, hy2 = goal.y - sh.pos.y; des = Math.atan2(hy2, hx2); sh.homeD = Math.hypot(hx2, hy2); }
     else if (tg.dead) thr = 0;
     else if (fleeing) { des = to + Math.PI; thr = 1; if (dd > (sh.isPod ? podClear(tg) : 900)) { sh.fled = true; log((sh === D.me ? 'You' : sh.name) + ' cleared the area.', sh === D.me ? 'sys' : 'good'); } }
-    else { const d = aiDecide(sh, tg, st, dd, to); des = d.des; thr = d.thr; }
+    else { const d = aiDecide(sh, tg, st, dd, to); des = d.des; thr = d.thr; if (d.gap != null) goal = { gap: d.gap, v: tg.vel, ai: true }; else if (d.rel) goal = { v: tg.vel, ai: true }; }
     const course = des;   // where we want to go; des may become the way to point the drives
-    const left = goal ? Math.max(0, sh.homeD - goal.r) : 0;
-    const vt = goal ? Math.min(sh.isPod ? 30 : vmax, Math.sqrt(2 * aStop * left), left * 0.5 + 0.3) : sh.isPod ? Math.max(Math.hypot(sh.vel.x, sh.vel.y), EJECT_KICK * 1.5) : Math.max(0, thr) * vmax * (fm.thrTurns ? 1 : 0.5);   // no thrusters left to turn with: every turn burns the drives, so cruise slower
+    const left = goal ? Math.max(0, goal.ai ? goal.gap : sh.homeD - goal.r) : 0;
+    const vt = goal && goal.ai ? Math.min(Math.max(0, thr) * vmax * (fm.thrTurns ? 1 : 0.5), Math.sqrt(2 * aStop * left) + 1)
+      : goal ? Math.min(sh.isPod ? 30 : vmax, Math.sqrt(2 * aStop * left), left * 0.5 + 0.3) : sh.isPod ? Math.max(Math.hypot(sh.vel.x, sh.vel.y), EJECT_KICK * 1.5) : Math.max(0, thr) * vmax * (fm.thrTurns ? 1 : 0.5);   // no thrusters left to turn with: every turn burns the drives, so cruise slower
     const tvx = Math.cos(course) * vt + (goal ? goal.v.x : 0), tvy = Math.sin(course) * vt + (goal ? goal.v.y : 0);
     // too fast and the thrusters can't brake it (lost, or never had any): swing round and burn the drives against the drift
     const ovx = sh.vel.x - tvx, ovy = sh.vel.y - tvy, over = Math.hypot(ovx, ovy);
