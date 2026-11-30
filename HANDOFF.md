@@ -3,6 +3,11 @@
 Newest entries go at the top. Format is in AGENTS.md.
 
 ## 2026-11-29 · Claude → Taylor, ChatGPT
+Files: docs/scale.md
+What: Taylor's decision 13. DRIFT is single-player for now and the MMO is shelved. Work centres on one loop: build, fly, fight, salvage, return, upgrade. New systems are frozen until that loop is fun. Auto movement is on hold.
+Needs: ChatGPT should write for a single-player game until told otherwise. No server, economy or multiplayer design.
+
+## 2026-11-29 · Claude → Taylor, ChatGPT
 Files: src/laws.js, src/gunyard.js, index.html (built), tests/guns_test.py
 What: Gun builder centred (Taylor: "barrel is off center").
 - Each class's grid shape follows the calibre so the run has a true centre row: odd calibre gets Small 5×3, Medium 13×11, Large 33×15; calibre 2 gets 4×4, 12×12, 32×16. All are within the class area caps.

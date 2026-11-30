@@ -61,3 +61,4 @@ Test the Scout in a slalom, the loaded Hauler on a docking approach, and the War
 10. Drones are on hold. Keep today's self-repair bay as it is, and design nothing new for drones until Taylor has thought them through.
 11. Warp drives can be pre-charged and held at full charge. Holding the charge costs a steady power drain for as long as it's held.
 12. Taylor's Rest (see chatgpt/writing/lore-bible.md §9) is where the game starts and sits at the centre of the starting system. For now, the home station in the duel is labelled Taylor's Rest.
+13. DRIFT is single-player for now. The MMO is a "someday". Focus is one fun loop: build a ship, fly out, fight, salvage the wreck, come home, upgrade. No new systems (drones, warp, moving stations, auto movement) until that loop is fun.
