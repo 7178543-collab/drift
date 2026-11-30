@@ -183,6 +183,7 @@
     G.last = performance.now(); cancelAnimationFrame(G.raf); G.raf = requestAnimationFrame(frame);
   }
   root.GUNLIB = { list: lib, save: libSave, STARTER, buildGun };
+  root.GUNYARD_CSS = css;   // the module yard (src/modyard.js) uses the same look
   function closeGuns() { if (G) cancelAnimationFrame(G.raf); const s = $g('gy-sheet'); if (s) s.hidden = true; }
   function setMode(m) {
     if (m === 'test' && G.gun.errors.length) { m = 'design'; flash(G.gun.errors[0]); }

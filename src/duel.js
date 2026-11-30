@@ -137,12 +137,43 @@ function registerGuns() {
     renderTray(); render();
   }
 }
-// a saved gun's sprite: its own cells, drawn in the gun yard's colours on a dark plate
+// ---------- your module designs as ship parts (laws 3.4 section 5) ----------
+// Every valid design saved in the module yard (MODLIB) becomes part 'cm_<id>' with role = its family, so the game
+// treats it as the stock part it replaces (roleOf). Ratings are the laws' sustained ones (thermal derating included).
+function registerMods() {
+  if (typeof PARTS === 'undefined' || typeof LAWS === 'undefined' || !LAWS.compileComponent) return;
+  for (const id of Object.keys(PARTS)) if (PARTS[id].mod) { delete PARTS[id]; if (typeof SPRITES !== 'undefined') delete SPRITES[id]; }
+  const list = typeof MODLIB !== 'undefined' ? MODLIB.list() : [];
+  const NAME = { drive: 'drive', rcs: 'thruster', gen: 'generator', nuke: 'reactor', solar: 'solar panel', batt: 'battery', tank: 'fuel tank' };
+  for (const d of list) {
+    let g; try { g = LAWS.compileComponent(d.kind, d.cells, d.cls); } catch (_) { continue; }
+    if (!g || g.empty || g.errors.length) continue;
+    if ((d.kind === 'rcs' || d.kind === 'solar') && g.tiles > 1) continue;   // thrusters and panels are one hull tile
+    const id = 'cm_' + d.id, [w, h] = g.footprint, r1 = x => Math.round(x * 100) / 100;
+    const P = { g: 'M', n: d.name, k: d.kind === 'drive' || d.kind === 'rcs' ? 'prop' : 'power', w, h, m: Math.round(g.mass * 10) / 10, role: d.kind, mod: d.id, comp: g };
+    if (d.kind === 'drive') { P.thrust = r1(g.sustainedExhaust.left); P.burn = r1(g.burn * g.sustainedFraction); }
+    if (d.kind === 'rcs') { P.rcs = r1(Math.max(...Object.values(g.sustainedExhaust))); P.burn = r1(g.burn * g.sustainedFraction); }
+    if (d.kind === 'gen' || d.kind === 'nuke' || d.kind === 'solar') { P.gen = r1(g.sustainedGen); if (g.fuel) P.fuel = g.sustainedFuel; }
+    if (d.kind === 'batt') P.store = r1(g.store);
+    if (d.kind === 'tank') P.fuelcap = r1(g.fuelcap);
+    const out = d.kind === 'drive' ? 'thrust ' + P.thrust + ', ' + P.burn + ' power a tick' : d.kind === 'rcs' ? 'thrust ' + P.rcs + ' one way at a time, ' + P.burn + ' power a tick'
+      : d.kind === 'batt' ? 'stores ' + P.store + ' power' : d.kind === 'tank' ? 'holds ' + P.fuelcap + ' fuel' : '+' + P.gen + ' power' + (P.fuel ? ', burns ' + r1(P.fuel) + ' fuel a tick' : '');
+    P.d = 'Your ' + NAME[d.kind] + ' design: ' + out + (g.sustainedFraction < 1 ? ' (heat-limited to ' + Math.round(g.sustainedFraction * 100) + '%)' : '') + '.' +
+      (d.kind === 'drive' ? ' Needs open space behind it (left).' : d.kind === 'solar' ? ' Outer edge only.' : d.kind === 'nuke' ? ' Blows up when destroyed.' : '');
+    PARTS[id] = P;
+    if (typeof SPRITES !== 'undefined') SPRITES[id] = gunSprite(id);
+  }
+  if (typeof renderTray === 'function' && typeof SPRITES !== 'undefined' && SPRITES.lgun) {
+    if (state && state.parts.some(q => !PARTS[q.t])) state.parts = state.parts.filter(q => PARTS[q.t]);
+    renderTray(); render();
+  }
+}
+// a saved gun's (or module's) sprite: its own cells, drawn in the yard's colours on a dark plate
 function gunSprite(id) {
-  const d = PARTS[id], g = d.gun, cv = document.createElement('canvas'), W = d.w * PX, H = d.h * PX;
+  const d = PARTS[id], g = d.gun || d.comp, cv = document.createElement('canvas'), W = d.w * PX, H = d.h * PX;
   cv.width = W; cv.height = H; const c = cv.getContext('2d');
   c.fillStyle = '#0b0f15'; c.fillRect(0, 0, W, H); c.strokeStyle = '#3a4352'; c.strokeRect(0.5, 0.5, W - 1, H - 1);
-  const COL = (typeof GUNS_TEST !== 'undefined' && GUNS_TEST.COMP) || {}, k = Math.min(W / g.w, H / g.h), ox = (W - g.w * k) / 2, oy = (H - g.h * k) / 2;
+  const COL = Object.assign({}, (typeof GUNS_TEST !== 'undefined' && GUNS_TEST.COMP) || {}, (typeof MODLIB !== 'undefined' && MODLIB.COMP) || {}), k = Math.min(W / g.w, H / g.h), ox = (W - g.w * k) / 2, oy = (H - g.h * k) / 2;
   for (const [key, t] of Object.entries(g.cells || {})) { const [x, y] = key.split(',').map(Number); c.fillStyle = (COL[t] && COL[t].c) || '#888'; c.fillRect(ox + (x - g.box.x0) * k, oy + (y - g.box.y0) * k, Math.max(1, k - 0.5), Math.max(1, k - 0.5)); }
   return cv;
 }
@@ -186,7 +217,7 @@ function buildShip(design, name, side) {
   const parts = design.parts.map(p => {
     const t = p.t || p[0], x = p.t ? p.x : p[1], y = p.t ? p.y : p[2], hp = partHP(t);
     const r = p.t ? p.r : p[4];
-    const q = { t, x, y, o: (p.t ? p.o : p[6]) & 3 || 0, hp, max: hp, alive: true, known: VISIBLE_OUTSIDE.has(t), aim: 0, g: (p.t ? p.g : p[3]) || DEF_GROUP[t] || 0, r: r == null ? null : r };
+    const q = { t, x, y, o: (p.t ? p.o : p[6]) & 3 || 0, hp, max: hp, alive: true, known: VISIBLE_OUTSIDE.has(roleOf(t)), aim: 0, g: (p.t ? p.g : p[3]) || DEF_GROUP[t] || 0, r: r == null ? null : r };
     if (HELM.isHelm(t)) {   // seats and mods ride on the helm part; pod armour adds hit points
       if (p.t) { q.seats = p.seats && p.seats.slice(); q.mods = p.mods && p.mods.slice(); } else HELM.unpack(q, p[5]);
       HELM.fit(q); q.hp = q.max = hp + HELM.count(q, 'armour') * HELM.MODS.armour.hp;
@@ -206,7 +237,7 @@ function buildShip(design, name, side) {
   sh.cx = cx / n; sh.cy = cy / n; sh.tiles0 = n;
   // thrusters from older designs have no direction: point each away from an open side
   const fm0 = flightModel(sh);
-  parts.forEach(p => { if (p.t === 'rcs' && p.r == null) p.r = FLIGHT.autoDir(p.x, p.y, (x, y) => cellAt(sh, x, y) === -1, fm0.com); });
+  parts.forEach(p => { if (roleOf(p.t) === 'rcs' && p.r == null) p.r = FLIGHT.autoDir(p.x, p.y, (x, y) => cellAt(sh, x, y) === -1, fm0.com); });
   const fm1 = flightModel(sh); sh.cx = fm1.com.x; sh.cy = fm1.com.y;   // the ship turns about its centre of mass
   sh.radius = Math.hypot(sh.W, sh.H) / 2;
   sh.maxHP = parts.reduce((a, p) => a + p.max, 0);
@@ -233,13 +264,13 @@ function shipStats(sh) {
   sh.parts.forEach(p => {
     if (!p.alive) return; const d = PD(p);
     s.mass += d.m + d.w * d.h * HULL_MASS_PER_SLOT; s.tiles += d.w * d.h; s.hp += p.hp;
-    if (p.t === 'tank') s.tanks++; if (p.t === 'scanner') { s.scanner = true; s.scanPart = true; } if (p.t === 'drones') s.drones = (s.drones || 0) + 1;
+    if (roleOf(p.t) === 'tank') s.tanks++; if (p.t === 'scanner') { s.scanner = true; s.scanPart = true; } if (p.t === 'drones') s.drones = (s.drones || 0) + 1;
     if (HELM.isHelm(p.t)) { s.helmSensors = HELM.count(p, 'sensors') > 0; s.store += HELM.count(p, 'batt') * HELM.MODS.batt.store + (sh.isPod ? 12 : 0); if (HELM.count(p, 'sensors')) s.scanner = true; s.firectl = HELM.count(p, 'firectl') > 0; s.gyros = HELM.count(p, 'gyro'); s.podF = HELM.count(p, 'podrcs') * HELM.MODS.podrcs.f; }
     s.store += d.store || 0; s.shieldMax += d.shield || 0; if (d.shield) s.emitters++; s.idle += d.idle || 0; s.dps += d.dps || 0;
     if (p.t === 'spinal') s.spinalDps += d.dps;
     if (WEAPON[p.t]) s.range = Math.max(s.range, WEAPON[p.t].range);
-    if (p.t === 'drive' && openBehind(sh, p)) { s.thrust += d.thrust; s.burn += d.burn; }
-    if (p.t === 'rcs') { s.rcs += d.rcs; s.rcsBurn += d.burn; }
+    if (roleOf(p.t) === 'drive' && openBehind(sh, p)) { s.thrust += d.thrust; s.burn += d.burn; }
+    if (roleOf(p.t) === 'rcs') { s.rcs += d.rcs; s.rcsBurn += d.burn; }
   });
   s.fm = flightModel(sh);
   sh.parts.forEach(p => { if (!p.alive) return; const d = PD(p); if (!d.gen) return; if (d.fuel && !s.tanks) return; s.gen += d.gen; });
@@ -296,10 +327,10 @@ function bakeSkin(sh) {
     if (!p.alive) return;
     const d = PD(p), X0 = p.x * ART, Y0 = p.y * ART, PW = d.w * ART, PH = d.h * ART;
     const ring = (r0, r1, r2) => { for (let j = 0; j < PH; j++) for (let i = 0; i < PW; i++) { const dd = Math.hypot(i + 0.5 - PW / 2, j + 0.5 - PH / 2); if (dd <= r0) put(X0 + i, Y0 + j, '#5a6474'); else if (dd <= r1) put(X0 + i, Y0 + j, '#1a1e24'); else if (dd <= r2) put(X0 + i, Y0 + j, '#3c4450'); } };
-    if (p.t === 'drive') {
+    if (roleOf(p.t) === 'drive') {
       for (let j = 1; j < PH - 1; j++) for (let i = 2; i < 6; i++) put(X0 + i, Y0 + j, j === 1 ? '#3d4551' : '#1a1e24');
       if (openBehind(sh, p)) for (let j = 2; j < PH - 2; j++) { put(X0, Y0 + j, '#ff7a2a'); put(X0 + 1, Y0 + j, '#c4501c'); }
-    } else if (p.t === 'rcs') {
+    } else if (roleOf(p.t) === 'rcs') {
       for (let j = 2; j < 6; j++) for (let i = 2; i < 6; i++) put(X0 + i, Y0 + j, (i === 2 || j === 2) ? '#3d4551' : '#1a1e24');
       const [ux, uy] = FLIGHT.DIRS[p.r || 0];   // nozzle on the side opposite the push
       for (let k = 2; k < 6; k++) { const a = ux ? (ux > 0 ? 0 : 7) : k, b = uy ? (uy > 0 ? 0 : 7) : k, a2 = ux ? (ux > 0 ? 1 : 6) : k, b2 = uy ? (uy > 0 ? 1 : 6) : k; put(X0 + a, Y0 + b, '#8a93a3'); put(X0 + a2, Y0 + b2, '#6a7282'); }
@@ -318,7 +349,7 @@ function bakeSkin(sh) {
         at(s, 1, '#0d0f13'); at(s, 2, '#22262d'); at(s, 3, '#16191e');
       }
       const m = o === 0 || o === 1 ? L - 1 : 0; at(m, -1, '#ffb35c'); at(m, 0, '#ffb35c');
-    } else if (p.t === 'solar') {
+    } else if (roleOf(p.t) === 'solar') {
       for (let j = 1; j < 7; j++) for (let i = 1; i < 7; i++) put(X0 + i, Y0 + j, (i % 3 === 0 || j % 3 === 0) ? '#0e1a2a' : ((i + j) % 5 === 0 ? '#3a6aa8' : '#1d3a66'));
     }
     if (p.hp < p.max) {
@@ -1137,7 +1168,7 @@ function destroyPart(tg, i, by, wt, out) {
     log(whose + (tg.isPod ? ' escape pod' : HELM.isPod(P.t) ? ' helm pod' : ' cockpit') + ' destroyed' + how + '.' + (tg === D.me && names ? ' Lost with it: ' + names + '.' : ''), tg === D.me ? 'bad' : 'good');  } else if (['nuke', 'gen', 'spinal', 'hgun', 'warpL', 'warpM', 'warpH', 'shield', 'drive'].includes(P.t) || d.w * d.h >= 2) {
     log(whose + ' ' + d.n.toLowerCase() + ' destroyed' + how + '.', tg === D.me ? 'bad' : 'good');
   }
-  if (P.t === 'nuke') {
+  if (roleOf(P.t) === 'nuke') {
     log((tg === D.me ? 'Your' : 'Their') + ' reactor breaches.', tg === D.me ? 'bad' : 'good');
     tg.parts.forEach((Q, j) => {
       if (!Q.alive) return; const q = partCentre(Q);
@@ -1488,7 +1519,7 @@ function drawShip(c, sh, S, ppt) {
   // engine burn
   if (!sh.dead) {
     sh.parts.forEach(p => {
-      if (!p.alive || p.t !== 'drive' || !openBehind(sh, p)) return;
+      if (!p.alive || roleOf(p.t) !== 'drive' || !openBehind(sh, p)) return;
       const th = D.replay || p.fire == null ? sh.throttle : p.fire;   // each drive burns at its own throttle
       if (th < 0.02) return;
       const len = (5 + 16 * th) * (sh.boost ? 1.8 : 1) * (0.85 + Math.random() * 0.3), y0 = p.y * ART;
@@ -1499,7 +1530,7 @@ function drawShip(c, sh, S, ppt) {
   }
   if (!sh.dead) {   // thruster puffs come out of the nozzle, sized by how hard each one fires
     sh.parts.forEach(p => {
-      if (!p.alive || p.t !== 'rcs' || !p.fireDirs) return;
+      if (!p.alive || roleOf(p.t) !== 'rcs' || !p.fireDirs) return;
       p.fireDirs.forEach((f, dir) => {   // a puff out of each nozzle that's firing
         if (!(f > 0.05)) return;
         const [ux, uy] = FLIGHT.DIRS[dir];

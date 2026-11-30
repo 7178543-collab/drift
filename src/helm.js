@@ -37,7 +37,9 @@ const HELM = (() => {
 // placed part's shape matters; PARTS[t] is still the unturned template. A turned spinal railgun fires out
 // the side it faces (broadsides). Drives and thrusters keep their facing for now.
 const PART_TURNED = {};
-const FIXED_FACING = new Set(['drive', 'rcs']);
+// a designed module (PARTS[t].role) acts as the stock part it replaces: drive, rcs, solar, tank, nuke, gen, batt
+const roleOf = t => (typeof PARTS !== 'undefined' && PARTS[t] && PARTS[t].role) || t;
+const FIXED_FACING = { has: t => t === 'drive' || t === 'rcs' || roleOf(t) === 'drive' || roleOf(t) === 'rcs' };
 function PD(p) {
   const d = PARTS[p.t];
   if (!d || !(p.o & 1) || d.w === d.h) return d;

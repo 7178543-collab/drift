@@ -28,10 +28,10 @@ const FLIGHT = (() => {
     const thr = [], drives = [];
     live.forEach(p => {
       const d = PD(p);
-      if (p.t === 'rcs') {
+      if (roleOf(p.t) === 'rcs') {
         const rx = p.x + 0.5 - com.x, ry = p.y + 0.5 - com.y, F = d.rcs * RCS_MUL;
         for (let r = 0; r < 4; r++) { const [ux, uy] = DIRS[r], ok = open(p.x - ux, p.y - uy); thr.push({ p, r, ux, uy, F, ok, rx, ry, fx: ux * F, fy: uy * F, tq: rx * uy * F - ry * ux * F }); }
-      } else if (p.t === 'drive') {
+      } else if (roleOf(p.t) === 'drive') {
         let ok = true; for (let dy = 0; dy < d.h; dy++) if (!open(p.x - 1, p.y + dy)) ok = false;
         const ry = p.y + d.h / 2 - com.y, F = d.thrust * DRIVE_MUL;
         drives.push({ p, ok, F: d.thrust, ry, drive: true, fx: F, fy: 0, tq: -ry * F, rx: p.x + d.w / 2 - com.x });
@@ -48,7 +48,7 @@ const FLIGHT = (() => {
     const nonDrive = act.filter(q => !q.drive);
     const thrTurns = nonDrive.some(q => q.tq > 1e-3) && nonDrive.some(q => q.tq < -1e-3);   // can turn both ways without the drives
     const m = { M, com, I, rg, thr, act, drives, T, off, wT, G, thrTurns, u: new Float64Array(n), ub: new Float64Array(n).fill(1), Fsum: act.reduce((a, q) => a + Math.hypot(q.fx, q.fy), 0) };   // translation only (a gyro adds none)
-    const gi = new Map(); m.grp = act.map(q => q.p && q.p.t === 'rcs' ? (gi.has(q.p) ? gi.get(q.p) : (gi.set(q.p, gi.size), gi.size - 1)) : -1); m.nGrp = gi.size;
+    const gi = new Map(); m.grp = act.map(q => q.p && roleOf(q.p.t) === 'rcs' ? (gi.has(q.p) ? gi.get(q.p) : (gi.set(q.p, gi.size), gi.size - 1)) : -1); m.nGrp = gi.size;
     m.caps = caps(m);
     return m;
   }

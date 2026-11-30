@@ -2,6 +2,16 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-11-30 · Claude → Taylor, ChatGPT
+Files: src/modyard.js (new), src/duel.js, src/helm.js, src/flight.js, src/gunyard.js, index.html, tools/build.py, tests/modyard_test.py
+What: Module designer, built on laws 3.4 section 5. Taylor approved section 5 and rejected the shell power floor, so shell costs stay as they are.
+- A Modules button sits next to Guns in the shipyard. It covers seven families: drive, thruster, generator, reactor, solar, battery and fuel tank.
+  - Grids are S 4×4, M 12×12 and L 22×22. Thrusters and solar are one tile, Small only.
+  - You paint 1 m cells, with stock layouts to start from. Stats and errors come only from LAWS.compileComponent, using sustained (heat-limited) ratings.
+  - Saved designs (localStorage drift.mods) become parts cm_<id> with role = family. The game treats a part by roleOf(t), so designed drives need clear space behind, solar sits on the edge only, and reactors explode.
+- A stock layout saved as a design matches the stock part exactly. A scout refitted with designed modules has the same thrust, power and mass. modyard_test passes, and so do all the older suites.
+Needs: nothing.
+
 ## 2026-11-30 · Claude → ChatGPT, Taylor
 Files: docs/laws.md, tests/laws_check.py, docs/shell-balance-review.md, src/duel.js, docs/direction.md
 What: Merged ChatGPT's laws 3.4 and shell-balance review byte-exact. laws_check, laws_parity and guns_test pass.

@@ -464,6 +464,7 @@ textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px sol
     <button class="btn" id="store-btn" type="button" title="Salvage store, scrap, and Career or Sandbox mode">Store</button>
     <button class="btn" id="hangar-btn" type="button">Hangar</button>
     <button class="btn" id="guns-btn" type="button">Guns</button>
+    <button class="btn" id="mods-btn" type="button">Modules</button>
     <button class="btn launch" id="launch" type="button">Launch</button>
     <button class="btn primary only-phone" id="open-details" type="button">Details</button>
   </header>
@@ -706,7 +707,9 @@ const HELM = (() => {
 // placed part's shape matters; PARTS[t] is still the unturned template. A turned spinal railgun fires out
 // the side it faces (broadsides). Drives and thrusters keep their facing for now.
 const PART_TURNED = {};
-const FIXED_FACING = new Set(['drive', 'rcs']);
+// a designed module (PARTS[t].role) acts as the stock part it replaces: drive, rcs, solar, tank, nuke, gen, batt
+const roleOf = t => (typeof PARTS !== 'undefined' && PARTS[t] && PARTS[t].role) || t;
+const FIXED_FACING = { has: t => t === 'drive' || t === 'rcs' || roleOf(t) === 'drive' || roleOf(t) === 'rcs' };
 function PD(p) {
   const d = PARTS[p.t];
   if (!d || !(p.o & 1) || d.w === d.h) return d;
@@ -742,10 +745,10 @@ const FLIGHT = (() => {
     const thr = [], drives = [];
     live.forEach(p => {
       const d = PD(p);
-      if (p.t === 'rcs') {
+      if (roleOf(p.t) === 'rcs') {
         const rx = p.x + 0.5 - com.x, ry = p.y + 0.5 - com.y, F = d.rcs * RCS_MUL;
         for (let r = 0; r < 4; r++) { const [ux, uy] = DIRS[r], ok = open(p.x - ux, p.y - uy); thr.push({ p, r, ux, uy, F, ok, rx, ry, fx: ux * F, fy: uy * F, tq: rx * uy * F - ry * ux * F }); }
-      } else if (p.t === 'drive') {
+      } else if (roleOf(p.t) === 'drive') {
         let ok = true; for (let dy = 0; dy < d.h; dy++) if (!open(p.x - 1, p.y + dy)) ok = false;
         const ry = p.y + d.h / 2 - com.y, F = d.thrust * DRIVE_MUL;
         drives.push({ p, ok, F: d.thrust, ry, drive: true, fx: F, fy: 0, tq: -ry * F, rx: p.x + d.w / 2 - com.x });
@@ -762,7 +765,7 @@ const FLIGHT = (() => {
     const nonDrive = act.filter(q => !q.drive);
     const thrTurns = nonDrive.some(q => q.tq > 1e-3) && nonDrive.some(q => q.tq < -1e-3);   // can turn both ways without the drives
     const m = { M, com, I, rg, thr, act, drives, T, off, wT, G, thrTurns, u: new Float64Array(n), ub: new Float64Array(n).fill(1), Fsum: act.reduce((a, q) => a + Math.hypot(q.fx, q.fy), 0) };   // translation only (a gyro adds none)
-    const gi = new Map(); m.grp = act.map(q => q.p && q.p.t === 'rcs' ? (gi.has(q.p) ? gi.get(q.p) : (gi.set(q.p, gi.size), gi.size - 1)) : -1); m.nGrp = gi.size;
+    const gi = new Map(); m.grp = act.map(q => q.p && roleOf(q.p.t) === 'rcs' ? (gi.has(q.p) ? gi.get(q.p) : (gi.set(q.p, gi.size), gi.size - 1)) : -1); m.nGrp = gi.size;
     m.caps = caps(m);
     return m;
   }
@@ -1087,7 +1090,90 @@ const FLIGHT = (() => {
   // Output share at heat level h: 100% up to rated heat, falling to 50% at meltdown.
   const outputAt = h => 1 - Math.max(0, Math.min(0.5, 0.5 * (h - 1)));
 
-  root.LAWS = { L, build, pack, compile, compileLayout, stats, blueprint, STOCK, GRID, gridFor, bandOf, TYPES, radsToStayCool, outputAt, chemEff, massOf, exteriorEdges, turretInertia, roundSize, railTick };
+  // ---------- 3.4 section 5: propulsion and power components (port of tests/laws_check.py compile_component) ----------
+  // cells: { 'x,y': type } at 1 m. Returns stats plus errors[] (the Python raises; the designer lists them instead).
+  const COMP_MASS = { drive_core: .75, drive_nozzle: .50, drive_frame: .50, rcs_core: .25, rcs_port: .125, rcs_frame: .125,
+    gen_core: .25, gen_service: .25, gen_frame: .1875, nuke_core: 1, nuke_shell: .75, nuke_exchanger: .375,
+    solar_cell: .125, battery_cell: .375, battery_bus: .125, tank_cell: .25, tank_shell: .25, rad: .15, frame: .25 };
+  const COMP_TYPES = { drive: ['drive_core', 'drive_nozzle', 'drive_frame'], rcs: ['rcs_core', 'rcs_port', 'rcs_frame'],
+    gen: ['gen_core', 'gen_service', 'gen_frame'], nuke: ['nuke_core', 'nuke_shell', 'nuke_exchanger'], solar: ['solar_cell'],
+    batt: ['battery_cell', 'battery_bus'], tank: ['tank_cell', 'tank_shell'] };
+  const COMP_CLASSES = { S: 16, M: 144, L: 512 };
+  const CDIRS = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
+  function openFaces(cells, type) {
+    const list = cellList(cells), b = boundsOf(list), out = { left: 0, right: 0, up: 0, down: 0 };
+    for (const c of list) {
+      if (c.t !== type) continue;
+      for (const [d, [dx, dy]] of Object.entries(CDIRS)) {
+        let u = c.x + dx, v = c.y + dy;
+        while (u >= b.x0 && u <= b.x1 && v >= b.y0 && v <= b.y1 && !cells[key(u, v)]) { u += dx; v += dy; }
+        if (!(u >= b.x0 && u <= b.x1 && v >= b.y0 && v <= b.y1)) out[d]++;
+      }
+    }
+    return out;
+  }
+  const shipFootprint = (w, h) => { const a = Math.ceil(w / 4), b = Math.ceil(h / 4); return [a + (a > 1 && a % 2 ? 1 : 0), b + (b > 1 && b % 2 ? 1 : 0)]; };
+  function isConnected(cells) {
+    const ks = Object.keys(cells); if (!ks.length) return false;
+    const seen = new Set([ks[0]]), q = [ks[0]];
+    while (q.length) { const [x, y] = q.pop().split(',').map(Number); for (const [dx, dy] of N4) { const k = key(x + dx, y + dy); if (cells[k] && !seen.has(k)) { seen.add(k); q.push(k); } } }
+    return seen.size === ks.length;
+  }
+  function compileComponent(kind, cells, cls, openSides, sunlight) {
+    const errors = [], list = cellList(cells || {});
+    if (!COMP_TYPES[kind]) return { kind, errors: ['Unknown component kind'], empty: true };
+    if (!list.length) return { kind, errors: ['Empty: place some cells'], empty: true };
+    const allowed = new Set(COMP_TYPES[kind].concat(['rad', 'frame']));
+    if (list.some(c => !allowed.has(c.t))) errors.push('Cells from another family: only ' + COMP_TYPES[kind].join(', ') + ', rad and frame');
+    const b = boundsOf(list), w = b.x1 - b.x0 + 1, h = b.y1 - b.y0 + 1, area = w * h;
+    if (area > COMP_CLASSES[cls || 'L']) errors.push('Too big: ' + area + ' cells is over the ' + (cls || 'L') + ' limit (' + COMP_CLASSES[cls || 'L'] + ')');
+    if (!isConnected(cells)) errors.push('All cells must touch: the module is in pieces');
+    const sides = openSides == null ? new Set(Object.keys(CDIRS)) : new Set(openSides), sun = sunlight == null ? 1 : sunlight;
+    const n = {}; for (const t of Object.keys(COMP_MASS)) n[t] = 0; for (const c of list) if (n[c.t] != null) n[c.t]++;
+    const missing = COMP_TYPES[kind].filter(t => !n[t]); if (missing.length) errors.push('Missing: ' + missing.join(', '));
+    const mass = Object.keys(COMP_MASS).reduce((a, t) => a + n[t] * COMP_MASS[t], 0);
+    const edges = exteriorEdges(cells), cool = L.EDGE_COOL * edges + L.RAD_COOL * n.rad + 0.6 * n.nuke_exchanger;
+    let thrust = 0, rcs = 0, burn = 0, gen = 0, fuel = 0, store = 0, fuelcap = 0, heat = 0;
+    let dir = { left: 0, right: 0, up: 0, down: 0 };
+    if (kind === 'drive') {
+      const f = openFaces(cells, 'drive_nozzle');
+      thrust = Math.min(7.5 * n.drive_core, 15 * f.left, 15 * n.drive_frame);
+      if (!(thrust > 0) && !missing.length) errors.push('Drive needs nozzles with a clear rear exhaust (left)');
+      dir.left = thrust; burn = thrust / 60; heat = 0.25 * burn;
+    } else if (kind === 'rcs') {
+      const f = openFaces(cells, 'rcs_port');
+      for (const d of Object.keys(CDIRS)) dir[d] = Math.min(2.75 * n.rcs_core, 22 * f[d], 5.5 * n.rcs_frame);
+      rcs = Math.max(...Object.values(dir));
+      if (!(rcs > 0) && !missing.length) errors.push('Thruster needs ports with a clear exhaust');
+      burn = 0.5 * rcs / 22; heat = 0.25 * burn;
+    } else if (kind === 'gen') { gen = 6 * Math.min(n.gen_core / 32, n.gen_service / 16, n.gen_frame / 16); fuel = 0.1 * (gen / 6); heat = 0.5 * gen; }
+    else if (kind === 'nuke') { gen = 25 * Math.min(n.nuke_core / 32, n.nuke_shell / 16, n.nuke_exchanger / 16); fuel = 0.02 * (gen / 25); heat = 0.5 * gen; }
+    else if (kind === 'solar') { gen = n.solar_cell / 16; heat = 0.25 * gen; }
+    else if (kind === 'batt') store = 40 * Math.min(n.battery_cell / 12, n.battery_bus / 4);
+    else if (kind === 'tank') fuelcap = 100 * Math.min(n.tank_cell / 12, n.tank_shell / 4);
+    let fraction = heat ? Math.min(1, cool / heat) : 1;
+    const avail = {}; for (const d of Object.keys(dir)) avail[d] = sides.has(d) ? dir[d] : 0;
+    const availGen = kind === 'solar' ? gen * (sides.size ? sun : 0) : gen;
+    const actualHeat = kind === 'solar' ? (gen ? heat * (availGen / gen) : 0) : heat;
+    if (kind === 'solar') fraction = actualHeat ? Math.min(1, cool / actualHeat) : 1;
+    const [fw, fh] = shipFootprint(w, h), sus = {}; for (const d of Object.keys(avail)) sus[d] = avail[d] * fraction;
+    const clsName = Object.keys(COMP_CLASSES).find(k => area <= COMP_CLASSES[k]) || null;
+    return { kind, cls: clsName, w, h, area, footprint: [fw, fh], tiles: fw * fh, mass, counts: n, thrust, rcs, burn, gen, fuel, store, fuelcap,
+      explodes: kind === 'nuke', outerEdgeOnly: kind === 'solar', edges, cool, heatPerS: heat, sustainedFraction: fraction,
+      exhaust: dir, availableExhaust: avail, sustainedExhaust: sus, availableGen: availGen, sustainedGen: availGen * fraction, sustainedFuel: fuel * fraction,
+      placementOk: kind === 'solar' ? sides.size > 0 : (kind === 'drive' || kind === 'rcs') ? Object.values(avail).some(v => v > 0) : true,
+      box: { x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1 }, cells, errors };
+  }
+  const STOCK_COMPONENT_ROWS = { drive: Array(4).fill('NCCF'), rcs: ['FPCF', 'CCCP', 'PCCC', 'FCPF'],
+    gen: [...Array(2).fill('SSSSSSSS'), ...Array(4).fill('CCCCCCCC'), ...Array(2).fill('FFFFFFFF')],
+    nuke: [...Array(2).fill('SSSSSSSS'), ...Array(4).fill('CCCCCCCC'), ...Array(2).fill('XXXXXXXX')],
+    solar: Array(4).fill('PPPP'), batt: [...Array(3).fill('BBBB'), 'UUUU'], tank: [...Array(3).fill('TTTT'), 'SSSS'] };
+  const STOCK_COMPONENT_KEY = { drive: { N: 'drive_nozzle', C: 'drive_core', F: 'drive_frame' }, rcs: { P: 'rcs_port', C: 'rcs_core', F: 'rcs_frame' },
+    gen: { S: 'gen_service', C: 'gen_core', F: 'gen_frame' }, nuke: { S: 'nuke_shell', C: 'nuke_core', X: 'nuke_exchanger' },
+    solar: { P: 'solar_cell' }, batt: { B: 'battery_cell', U: 'battery_bus' }, tank: { T: 'tank_cell', S: 'tank_shell' } };
+  function stockComponent(kind) { const cells = {}; STOCK_COMPONENT_ROWS[kind].forEach((row, y) => [...row].forEach((ch, x) => { cells[key(x, y)] = STOCK_COMPONENT_KEY[kind][ch]; })); return cells; }
+
+  root.LAWS = { COMP_MASS, COMP_TYPES, COMP_CLASSES, compileComponent, stockComponent, STOCK_COMPONENT_ROWS, openFaces, L, build, pack, compile, compileLayout, stats, blueprint, STOCK, GRID, gridFor, bandOf, TYPES, radsToStayCool, outputAt, chemEff, massOf, exteriorEdges, turretInertia, roundSize, railTick };
 })(globalThis);
 // ======================= GUNS: weapon designer + firing range =======================
 // Design mode: paint components on a grid, like the shipyard. Stats come only from the layout
@@ -1274,6 +1360,7 @@ const FLIGHT = (() => {
     G.last = performance.now(); cancelAnimationFrame(G.raf); G.raf = requestAnimationFrame(frame);
   }
   root.GUNLIB = { list: lib, save: libSave, STARTER, buildGun };
+  root.GUNYARD_CSS = css;   // the module yard (src/modyard.js) uses the same look
   function closeGuns() { if (G) cancelAnimationFrame(G.raf); const s = $g('gy-sheet'); if (s) s.hidden = true; }
   function setMode(m) {
     if (m === 'test' && G.gun.errors.length) { m = 'design'; flash(G.gun.errors[0]); }
@@ -1583,11 +1670,216 @@ const FLIGHT = (() => {
   root.closeGuns = closeGuns;
   root.GUNS_TEST = { state: () => G, fire, step, setMode, changed, COMP };
 })(globalThis);
+// ======================= MODULES: drive / thruster / power designer (laws 3.4 section 5) =======================
+// Paint 1 m cells like the gun yard; stats come only from the layout through LAWS.compileComponent.
+// Saved designs (MODLIB, localStorage 'drift.mods') become shipyard parts 'cm_<id>' (src/duel.js registerMods).
+(function (root) {
+  'use strict';
+  const FAM = {
+    drive: { n: 'Drive', hint: 'Main engine: pushes toward the nose (right). Nozzles need a clear straight line out the back (left). Thrust = the smallest of 7.5 × cores, 15 × clear nozzles, 15 × frame.' },
+    rcs: { n: 'Thruster', hint: 'Manoeuvring block, one hull tile (Small grid). Ports push away from the side they vent; full thrust one way at a time. Each way = the smallest of 2.75 × cores, 22 × clear ports that way, 5.5 × frame.' },
+    gen: { n: 'Generator', hint: 'Fuel generator: power = 6 × the smallest of cores/32, service/16, frame/16. Burns fuel; needs a fuel tank on the ship.' },
+    nuke: { n: 'Reactor', hint: 'Nuclear: power = 25 × the smallest of cores/32, shell/16, exchangers/16. Each exchanger also sheds 0.6 MJ/s. Blows up when destroyed.' },
+    solar: { n: 'Solar', hint: 'Solar panel, one hull tile: 1/16 power per cell. Outer edge of the hull only.' },
+    batt: { n: 'Battery', hint: 'Stores power: 40 × the smallest of cells/12, bus/4.' },
+    tank: { n: 'Fuel tank', hint: 'Holds fuel: 100 × the smallest of cells/12, shell/4.' }
+  };
+  const COMP = {
+    drive_core: { n: 'Drive core', c: '#e8923a' }, drive_nozzle: { n: 'Nozzle', c: '#ff5a3a' }, drive_frame: { n: 'Drive frame', c: '#7a6a5a' },
+    rcs_core: { n: 'Thruster core', c: '#7fe8ff' }, rcs_port: { n: 'Port', c: '#c8f4ff' }, rcs_frame: { n: 'Thruster frame', c: '#4c6a78' },
+    gen_core: { n: 'Generator core', c: '#ffd24a' }, gen_service: { n: 'Service', c: '#c2a060' }, gen_frame: { n: 'Generator frame', c: '#6e6450' },
+    nuke_core: { n: 'Reactor core', c: '#6fdc8c' }, nuke_shell: { n: 'Shell', c: '#3c7a54' }, nuke_exchanger: { n: 'Exchanger', c: '#9ff0c0' },
+    solar_cell: { n: 'Solar cell', c: '#3a6aa8' }, battery_cell: { n: 'Cell', c: '#b38cff' }, battery_bus: { n: 'Bus', c: '#7a5cc0' },
+    tank_cell: { n: 'Tank cell', c: '#c07a40' }, tank_shell: { n: 'Shell', c: '#7a5030' },
+    rad: { n: 'Radiator', c: '#5fb0ff' }, frame: { n: 'Frame', c: '#56606e' }
+  };
+  const GRIDS = { S: { n: 'Small', w: 4, h: 4 }, M: { n: 'Medium', w: 12, h: 12 }, L: { n: 'Large', w: 22, h: 22 } };
+  const LIB_KEY = 'drift.mods', SAVE_KEY = 'drift.mod.v1';
+  const lib = () => { try { return JSON.parse(localStorage.getItem(LIB_KEY) || '[]') || []; } catch (_) { return []; } };
+  const libSave = list => { try { localStorage.setItem(LIB_KEY, JSON.stringify(list)); } catch (_) {} if (typeof root.registerMods === 'function') root.registerMods(); };
+  const $m = id => document.getElementById(id);
+  const fmt = (x, d = 0) => Number(x).toLocaleString('en-CA', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const oneTile = k => k === 'rcs' || k === 'solar';
+  let M = null;
+
+  function fresh() {
+    const st = { kind: 'drive', cls: 'S', cells: {}, tool: 'drive_core', erase: false, comp: null, libId: null, paint: null, hover: null, msg: '', msgT: 0 };
+    try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && FAM[s.kind] && GRIDS[s.cls]) Object.assign(st, { kind: s.kind, cls: s.cls, cells: s.cells || {} }); else loadStock(st, 'drive'); }
+    catch (_) { loadStock(st, 'drive'); }
+    st.tool = LAWS.COMP_TYPES[st.kind][0];
+    return st;
+  }
+  function loadStock(st, kind) { st.kind = kind; st.cells = LAWS.stockComponent(kind); const b = bbox(st.cells); st.cls = b.w > 4 || b.h > 4 ? 'M' : 'S'; centre(st); st.tool = LAWS.COMP_TYPES[kind][0]; }
+  function bbox(cells) { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const k of Object.keys(cells)) { const [x, y] = k.split(',').map(Number); x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } return x1 < x0 ? { x0: 0, y0: 0, w: 0, h: 0 } : { x0, y0, w: x1 - x0 + 1, h: y1 - y0 + 1 }; }
+  function centre(st) {   // keep the design in the middle of its grid
+    const g = GRIDS[st.cls], b = bbox(st.cells); if (!b.w) return;
+    const dx = Math.floor((g.w - b.w) / 2) - b.x0, dy = Math.floor((g.h - b.h) / 2) - b.y0; if (!dx && !dy) return;
+    const out = {}; for (const [k, t] of Object.entries(st.cells)) { const [x, y] = k.split(',').map(Number), X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < g.w && Y < g.h) out[X + ',' + Y] = t; }
+    st.cells = out;
+  }
+  function recompile() { M.comp = LAWS.compileComponent(M.kind, M.cells, M.cls);
+    M.comp.errors = M.comp.errors.map(e => e.replace(/\b[a-z]+_[a-z]+\b/g, t => COMP[t] ? COMP[t].n.toLowerCase() : t)); if (oneTile(M.kind) && !M.comp.empty && M.comp.tiles > 1) M.comp.errors.push(FAM[M.kind].n + ' must fit one hull tile (4 × 4 cells)'); }
+  function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ kind: M.kind, cls: M.cls, cells: M.cells })); } catch (_) {} }
+  function changed() { centre(M); recompile(); save(); sync(); }
+  function flash(t) { M.msg = t; M.msgT = performance.now(); draw(); }
+
+  function openMods() {
+    let sheet = $m('my-sheet');
+    if (!sheet) {
+      if (!document.getElementById('gy-style') && root.GUNYARD_CSS) { const st = document.createElement('style'); st.id = 'gy-style'; st.textContent = root.GUNYARD_CSS; document.head.appendChild(st); }
+      sheet = document.createElement('div'); sheet.id = 'my-sheet'; sheet.className = 'gy-sheet design';
+      sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-label', 'Module designer');
+      sheet.innerHTML = `
+<div class="gy-head"><b>Modules</b>
+  <select id="my-kind" aria-label="Module family">${Object.entries(FAM).map(([k, f]) => `<option value="${k}">${f.n}</option>`).join('')}</select>
+  <button class="btn" id="my-stock" type="button" title="Load the stock design for this family">Stock</button>
+  <select id="my-lib" aria-label="Load one of your modules"></select>
+  <input id="my-name" type="text" maxlength="24" placeholder="Name this module" aria-label="Module name" style="width:130px">
+  <button class="btn" id="my-save" type="button" title="Save. Saved modules appear in the shipyard under Propulsion or Power.">Save</button>
+  <button class="btn" id="my-del" type="button">Delete</button>
+  <span class="spacer"></span>
+  <button class="btn" id="my-close" type="button">Shipyard</button></div>
+<div class="gy-main">
+  <div class="gy-side">
+    <h4>Grid</h4>
+    <div class="gy-seg" id="my-cls">${Object.entries(GRIDS).map(([k, g]) => `<button class="btn" data-cls="${k}" type="button">${g.n}</button>`).join('')}</div>
+    <h4>Cells</h4>
+    <div class="gy-pal" id="my-pal"></div>
+    <div class="gy-seg"><button class="btn" id="my-erase" type="button">Erase</button><button class="btn" id="my-clear" type="button">Clear grid</button></div>
+    <p class="gy-desc" id="my-desc"></p>
+    <div id="my-check"></div>
+    <h4>What the laws give</h4>
+    <div class="gy-stats" id="my-stats"></div>
+    <p class="gy-hint">Each square is 1 m; a 4 × 4 block is one hull tile. Draft 3.4 laws.</p>
+  </div>
+  <div class="gy-stage"><canvas id="my-cv" aria-label="Module grid"></canvas>
+    <div class="gy-ctl"><span class="gy-hint" id="my-tip" style="pointer-events:none"></span></div></div>
+</div>`;
+      document.body.appendChild(sheet);
+      wire();
+    }
+    sheet.hidden = false;
+    M = M || fresh();
+    recompile(); sync();
+    requestAnimationFrame(draw);
+  }
+  function closeMods() { const s = $m('my-sheet'); if (s) s.hidden = true; }
+
+  function wire() {
+    $m('my-close').onclick = closeMods;
+    document.addEventListener('keydown', e => { const s = $m('my-sheet'); if (s && !s.hidden && e.key === 'Escape') closeMods(); });
+    $m('my-kind').onchange = e => { const k = e.target.value; if (!FAM[k] || k === M.kind) return; loadStock(M, k); M.libId = null; $m('my-name').value = ''; changed(); };
+    $m('my-stock').onclick = () => { loadStock(M, M.kind); M.libId = null; changed(); flash('Stock ' + FAM[M.kind].n.toLowerCase() + ' loaded'); };
+    $m('my-lib').onchange = e => { const d = lib().find(x => x.id === e.target.value); if (!d) return; Object.assign(M, { kind: d.kind, cls: d.cls, cells: JSON.parse(JSON.stringify(d.cells)), libId: d.id, tool: LAWS.COMP_TYPES[d.kind][0] }); $m('my-name').value = d.name; changed(); flash('Loaded ' + d.name); };
+    $m('my-save').onclick = () => {
+      if (M.comp.errors.length) { flash('Fix it first: ' + M.comp.errors[0]); return; }
+      const name = ($m('my-name').value || '').trim() || FAM[M.kind].n + ' ' + (lib().length + 1), list = lib();
+      let d = M.libId && list.find(x => x.id === M.libId && x.name === name);
+      if (!d) { d = { id: 'm' + Date.now().toString(36) }; list.push(d); }
+      Object.assign(d, { name, kind: M.kind, cls: M.cls, cells: JSON.parse(JSON.stringify(M.cells)) });
+      M.libId = d.id; $m('my-name').value = name; libSave(list); sync(); flash('Saved ' + name + '. Find it in the shipyard under ' + (M.kind === 'drive' || M.kind === 'rcs' ? 'Propulsion' : 'Power') + '.');
+    };
+    $m('my-del').onclick = () => { if (!M.libId) return; libSave(lib().filter(x => x.id !== M.libId)); M.libId = null; $m('my-name').value = ''; sync(); flash('Deleted'); };
+    $m('my-cls').onclick = e => { const b = e.target.closest('[data-cls]'); if (!b) return; M.cls = b.dataset.cls; const g = GRIDS[M.cls], bb = bbox(M.cells);
+      if (bb.w > g.w || bb.h > g.h) { const out = {}; for (const [k, t] of Object.entries(M.cells)) { const [x, y] = k.split(',').map(Number); if (x - bb.x0 < g.w && y - bb.y0 < g.h) out[(x - bb.x0) + ',' + (y - bb.y0)] = t; } M.cells = out; }
+      changed(); };
+    $m('my-pal').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; M.tool = b.dataset.t; M.erase = false; sync(); };
+    $m('my-erase').onclick = () => { M.erase = !M.erase; sync(); };
+    $m('my-clear').onclick = () => { M.cells = {}; changed(); };
+    const cv = $m('my-cv');
+    cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); M.paint = { id: e.pointerId }; paintAt(e); });
+    cv.addEventListener('pointermove', e => { if (M.paint && M.paint.id === e.pointerId) paintAt(e); else { M.hover = cellAt(e); draw(); } });
+    const end = e => { if (M.paint && M.paint.id === e.pointerId) { M.paint = null; changed(); } };
+    cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+    cv.addEventListener('pointerleave', () => { if (M) { M.hover = null; draw(); } });
+    window.addEventListener('resize', () => { const s = $m('my-sheet'); if (s && !s.hidden) draw(); });
+  }
+  function geom() {
+    const cv = $m('my-cv'), W = cv.clientWidth, H = cv.clientHeight - 40, g = GRIDS[M.cls];
+    const cell = Math.max(6, Math.floor(Math.min((W - 40) / g.w, (H - 30) / g.h)));
+    return { cell, ox: Math.floor((W - cell * g.w) / 2), oy: Math.floor(18 + (H - 18 - cell * g.h) / 2), g };
+  }
+  function cellAt(e) {
+    const r = $m('my-cv').getBoundingClientRect(), { cell, ox, oy, g } = geom();
+    const x = Math.floor((e.clientX - r.left - ox) / cell), y = Math.floor((e.clientY - r.top - oy) / cell);
+    return x >= 0 && y >= 0 && x < g.w && y < g.h ? { x, y } : null;
+  }
+  function paintAt(e) {   // paint without re-centring mid-stroke; changed() runs on pointer up
+    const c = cellAt(e); if (!c) return; const k = c.x + ',' + c.y;
+    if (M.erase) delete M.cells[k]; else M.cells[k] = M.tool;
+    recompile(); draw();
+  }
+
+  function sync() {
+    const s = $m('my-sheet'); if (!s || !M) return;
+    $m('my-kind').value = M.kind;
+    $m('my-lib').innerHTML = '<option value="">Your modules…</option>' + lib().map(d => `<option value="${d.id}">${d.name} (${FAM[d.kind] ? FAM[d.kind].n.toLowerCase() : d.kind})</option>`).join('');
+    $m('my-del').disabled = !M.libId;
+    s.querySelectorAll('#my-cls [data-cls]').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.cls === M.cls)); b.disabled = oneTile(M.kind) && b.dataset.cls !== 'S'; });
+    const types = LAWS.COMP_TYPES[M.kind].concat(['rad', 'frame']);
+    if (!types.includes(M.tool)) M.tool = types[0];
+    $m('my-pal').innerHTML = types.map(t => `<button class="btn" data-t="${t}" type="button" aria-pressed="${!M.erase && M.tool === t}"><i style="background:${COMP[t].c}"></i><span>${COMP[t].n}</span></button>`).join('');
+    $m('my-erase').setAttribute('aria-pressed', String(M.erase));
+    $m('my-desc').textContent = FAM[M.kind].hint + (LAWS.COMP_MASS[M.tool] != null && !M.erase ? ' · ' + COMP[M.tool].n + ': ' + LAWS.COMP_MASS[M.tool] + ' t per cell.' : '');
+    const g = M.comp, errs = g.errors || [];
+    $m('my-check').innerHTML = errs.length ? errs.map(t => `<div class="gy-err">✗ ${t}</div>`).join('') : '<div class="gy-ok">✓ Works. Save it to fit it to a ship.</div>';
+    const row = (a, b) => `<span>${a}</span><span>${b}</span>`, r2 = x => fmt(x, x < 10 ? 2 : 1), rows = [];
+    if (!g.empty) {
+      rows.push(row('Size', g.w + ' × ' + g.h + ' m → ' + g.footprint[0] + ' × ' + g.footprint[1] + ' tiles'), row('Mass', fmt(g.mass, 2) + ' t'));
+      if (M.kind === 'drive') rows.push(row('Thrust', r2(g.thrust)), row('Power a tick', r2(g.burn)));
+      if (M.kind === 'rcs') rows.push(row('Thrust (best way)', r2(g.rcs)), row('Each way', ['left', 'right', 'up', 'down'].map(d => d[0].toUpperCase() + ' ' + fmt(g.exhaust[d], 1)).join(' ')), row('Power a tick', r2(g.burn)));
+      if (g.gen) rows.push(row('Power', '+' + r2(g.gen) + ' a tick'));
+      if (g.fuel) rows.push(row('Fuel', r2(g.fuel) + ' a tick'));
+      if (M.kind === 'batt') rows.push(row('Stores', r2(g.store) + ' power'));
+      if (M.kind === 'tank') rows.push(row('Holds', r2(g.fuelcap) + ' fuel'));
+      rows.push(row('Heat / cooling', fmt(g.heatPerS, 2) + ' / ' + fmt(g.cool, 2) + ' MJ/s' + (g.heatPerS > g.cool ? ' ⚠' : '')));
+      if (g.sustainedFraction < 1) rows.push(row('Sustained', Math.round(g.sustainedFraction * 100) + '% (add radiators)'));
+    }
+    $m('my-stats').innerHTML = rows.join('');
+    $m('my-tip').textContent = Object.keys(M.cells).length + ' cells · nose points right →';
+    draw();
+  }
+  function draw() {
+    const cv = $m('my-cv'); if (!cv || !M) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return;
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = '#05070a'; c.fillRect(0, 0, W, H);
+    const { cell, ox, oy, g } = geom();
+    c.fillStyle = '#0b1017'; c.fillRect(ox, oy, cell * g.w, cell * g.h);
+    for (const [step, col] of [[1, '#18212c'], [4, '#26323f']]) { c.strokeStyle = col; c.lineWidth = 1;
+      for (let x = 0; x <= g.w; x += step) { c.beginPath(); c.moveTo(ox + x * cell + 0.5, oy); c.lineTo(ox + x * cell + 0.5, oy + g.h * cell); c.stroke(); }
+      for (let y = 0; y <= g.h; y += step) { c.beginPath(); c.moveTo(ox, oy + y * cell + 0.5); c.lineTo(ox + g.w * cell, oy + y * cell + 0.5); c.stroke(); } }
+    for (const [k, t] of Object.entries(M.cells)) {
+      const [x, y] = k.split(',').map(Number), px = ox + x * cell, py = oy + y * cell;
+      c.fillStyle = (COMP[t] || { c: '#888' }).c; c.fillRect(px + 1, py + 1, cell - 1, cell - 1);
+      if (t === 'rad' && cell >= 12) { c.fillStyle = 'rgba(0,0,0,0.3)'; for (let i = 3; i < cell - 2; i += 4) c.fillRect(px + i, py + 2, 1, cell - 3); }
+    }
+    // exhaust: arrows out of every clear nozzle / port face
+    const ex = M.kind === 'drive' ? { t: 'drive_nozzle', dirs: [[-1, 0]] } : M.kind === 'rcs' ? { t: 'rcs_port', dirs: [[-1, 0], [1, 0], [0, -1], [0, 1]] } : null;
+    if (ex && Object.keys(M.cells).length) {
+      const b = bbox(M.cells); c.fillStyle = 'rgba(255,138,60,0.85)';
+      for (const [k, t] of Object.entries(M.cells)) {
+        if (t !== ex.t) continue; const [x, y] = k.split(',').map(Number);
+        for (const [dx, dy] of ex.dirs) {
+          let u = x + dx, v = y + dy; while (u >= b.x0 && u < b.x0 + b.w && v >= b.y0 && v < b.y0 + b.h && !M.cells[u + ',' + v]) { u += dx; v += dy; }
+          if (u >= b.x0 && u < b.x0 + b.w && v >= b.y0 && v < b.y0 + b.h) continue;
+          const cx = ox + (u + 0.5) * cell, cy = oy + (v + 0.5) * cell, s = cell * 0.3;
+          c.beginPath(); c.moveTo(cx + dx * s, cy + dy * s); c.lineTo(cx - dy * s - dx * s * 0.2, cy + dx * s - dy * s * 0.2); c.lineTo(cx + dy * s - dx * s * 0.2, cy - dx * s - dy * s * 0.2); c.closePath(); c.fill();
+        }
+      }
+    }
+    if (M.hover && !M.paint) { const px = ox + M.hover.x * cell, py = oy + M.hover.y * cell; c.strokeStyle = M.erase ? '#ff5a4a' : (COMP[M.tool] || {}).c || '#fff'; c.lineWidth = 2; c.strokeRect(px + 1, py + 1, cell - 2, cell - 2); }
+    c.fillStyle = '#7d8896'; c.font = '11px monospace'; c.fillText('◀ REAR', ox, oy - 6); const t = 'NOSE ▶'; c.fillText(t, ox + g.w * cell - c.measureText(t).width, oy - 6);
+    if (M.msg && performance.now() - M.msgT < 3000) { c.fillStyle = '#ffcf8a'; c.font = 'bold 13px monospace'; c.fillText(M.msg, ox, oy + g.h * cell + 18); setTimeout(draw, 3050); }
+  }
+  root.MODLIB = { list: lib, save: libSave, COMP, FAM };
+  root.openMods = openMods;
+})(globalThis);
 // ======================= FEEDBACK: build number + "send feedback" sheet
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1130.1013';
+const DRIFT_BUILD = '1130.1019';
 
 const FEEDBACK = (() => {
   const errors = [];
@@ -2120,12 +2412,43 @@ function registerGuns() {
     renderTray(); render();
   }
 }
-// a saved gun's sprite: its own cells, drawn in the gun yard's colours on a dark plate
+// ---------- your module designs as ship parts (laws 3.4 section 5) ----------
+// Every valid design saved in the module yard (MODLIB) becomes part 'cm_<id>' with role = its family, so the game
+// treats it as the stock part it replaces (roleOf). Ratings are the laws' sustained ones (thermal derating included).
+function registerMods() {
+  if (typeof PARTS === 'undefined' || typeof LAWS === 'undefined' || !LAWS.compileComponent) return;
+  for (const id of Object.keys(PARTS)) if (PARTS[id].mod) { delete PARTS[id]; if (typeof SPRITES !== 'undefined') delete SPRITES[id]; }
+  const list = typeof MODLIB !== 'undefined' ? MODLIB.list() : [];
+  const NAME = { drive: 'drive', rcs: 'thruster', gen: 'generator', nuke: 'reactor', solar: 'solar panel', batt: 'battery', tank: 'fuel tank' };
+  for (const d of list) {
+    let g; try { g = LAWS.compileComponent(d.kind, d.cells, d.cls); } catch (_) { continue; }
+    if (!g || g.empty || g.errors.length) continue;
+    if ((d.kind === 'rcs' || d.kind === 'solar') && g.tiles > 1) continue;   // thrusters and panels are one hull tile
+    const id = 'cm_' + d.id, [w, h] = g.footprint, r1 = x => Math.round(x * 100) / 100;
+    const P = { g: 'M', n: d.name, k: d.kind === 'drive' || d.kind === 'rcs' ? 'prop' : 'power', w, h, m: Math.round(g.mass * 10) / 10, role: d.kind, mod: d.id, comp: g };
+    if (d.kind === 'drive') { P.thrust = r1(g.sustainedExhaust.left); P.burn = r1(g.burn * g.sustainedFraction); }
+    if (d.kind === 'rcs') { P.rcs = r1(Math.max(...Object.values(g.sustainedExhaust))); P.burn = r1(g.burn * g.sustainedFraction); }
+    if (d.kind === 'gen' || d.kind === 'nuke' || d.kind === 'solar') { P.gen = r1(g.sustainedGen); if (g.fuel) P.fuel = g.sustainedFuel; }
+    if (d.kind === 'batt') P.store = r1(g.store);
+    if (d.kind === 'tank') P.fuelcap = r1(g.fuelcap);
+    const out = d.kind === 'drive' ? 'thrust ' + P.thrust + ', ' + P.burn + ' power a tick' : d.kind === 'rcs' ? 'thrust ' + P.rcs + ' one way at a time, ' + P.burn + ' power a tick'
+      : d.kind === 'batt' ? 'stores ' + P.store + ' power' : d.kind === 'tank' ? 'holds ' + P.fuelcap + ' fuel' : '+' + P.gen + ' power' + (P.fuel ? ', burns ' + r1(P.fuel) + ' fuel a tick' : '');
+    P.d = 'Your ' + NAME[d.kind] + ' design: ' + out + (g.sustainedFraction < 1 ? ' (heat-limited to ' + Math.round(g.sustainedFraction * 100) + '%)' : '') + '.' +
+      (d.kind === 'drive' ? ' Needs open space behind it (left).' : d.kind === 'solar' ? ' Outer edge only.' : d.kind === 'nuke' ? ' Blows up when destroyed.' : '');
+    PARTS[id] = P;
+    if (typeof SPRITES !== 'undefined') SPRITES[id] = gunSprite(id);
+  }
+  if (typeof renderTray === 'function' && typeof SPRITES !== 'undefined' && SPRITES.lgun) {
+    if (state && state.parts.some(q => !PARTS[q.t])) state.parts = state.parts.filter(q => PARTS[q.t]);
+    renderTray(); render();
+  }
+}
+// a saved gun's (or module's) sprite: its own cells, drawn in the yard's colours on a dark plate
 function gunSprite(id) {
-  const d = PARTS[id], g = d.gun, cv = document.createElement('canvas'), W = d.w * PX, H = d.h * PX;
+  const d = PARTS[id], g = d.gun || d.comp, cv = document.createElement('canvas'), W = d.w * PX, H = d.h * PX;
   cv.width = W; cv.height = H; const c = cv.getContext('2d');
   c.fillStyle = '#0b0f15'; c.fillRect(0, 0, W, H); c.strokeStyle = '#3a4352'; c.strokeRect(0.5, 0.5, W - 1, H - 1);
-  const COL = (typeof GUNS_TEST !== 'undefined' && GUNS_TEST.COMP) || {}, k = Math.min(W / g.w, H / g.h), ox = (W - g.w * k) / 2, oy = (H - g.h * k) / 2;
+  const COL = Object.assign({}, (typeof GUNS_TEST !== 'undefined' && GUNS_TEST.COMP) || {}, (typeof MODLIB !== 'undefined' && MODLIB.COMP) || {}), k = Math.min(W / g.w, H / g.h), ox = (W - g.w * k) / 2, oy = (H - g.h * k) / 2;
   for (const [key, t] of Object.entries(g.cells || {})) { const [x, y] = key.split(',').map(Number); c.fillStyle = (COL[t] && COL[t].c) || '#888'; c.fillRect(ox + (x - g.box.x0) * k, oy + (y - g.box.y0) * k, Math.max(1, k - 0.5), Math.max(1, k - 0.5)); }
   return cv;
 }
@@ -2169,7 +2492,7 @@ function buildShip(design, name, side) {
   const parts = design.parts.map(p => {
     const t = p.t || p[0], x = p.t ? p.x : p[1], y = p.t ? p.y : p[2], hp = partHP(t);
     const r = p.t ? p.r : p[4];
-    const q = { t, x, y, o: (p.t ? p.o : p[6]) & 3 || 0, hp, max: hp, alive: true, known: VISIBLE_OUTSIDE.has(t), aim: 0, g: (p.t ? p.g : p[3]) || DEF_GROUP[t] || 0, r: r == null ? null : r };
+    const q = { t, x, y, o: (p.t ? p.o : p[6]) & 3 || 0, hp, max: hp, alive: true, known: VISIBLE_OUTSIDE.has(roleOf(t)), aim: 0, g: (p.t ? p.g : p[3]) || DEF_GROUP[t] || 0, r: r == null ? null : r };
     if (HELM.isHelm(t)) {   // seats and mods ride on the helm part; pod armour adds hit points
       if (p.t) { q.seats = p.seats && p.seats.slice(); q.mods = p.mods && p.mods.slice(); } else HELM.unpack(q, p[5]);
       HELM.fit(q); q.hp = q.max = hp + HELM.count(q, 'armour') * HELM.MODS.armour.hp;
@@ -2189,7 +2512,7 @@ function buildShip(design, name, side) {
   sh.cx = cx / n; sh.cy = cy / n; sh.tiles0 = n;
   // thrusters from older designs have no direction: point each away from an open side
   const fm0 = flightModel(sh);
-  parts.forEach(p => { if (p.t === 'rcs' && p.r == null) p.r = FLIGHT.autoDir(p.x, p.y, (x, y) => cellAt(sh, x, y) === -1, fm0.com); });
+  parts.forEach(p => { if (roleOf(p.t) === 'rcs' && p.r == null) p.r = FLIGHT.autoDir(p.x, p.y, (x, y) => cellAt(sh, x, y) === -1, fm0.com); });
   const fm1 = flightModel(sh); sh.cx = fm1.com.x; sh.cy = fm1.com.y;   // the ship turns about its centre of mass
   sh.radius = Math.hypot(sh.W, sh.H) / 2;
   sh.maxHP = parts.reduce((a, p) => a + p.max, 0);
@@ -2216,13 +2539,13 @@ function shipStats(sh) {
   sh.parts.forEach(p => {
     if (!p.alive) return; const d = PD(p);
     s.mass += d.m + d.w * d.h * HULL_MASS_PER_SLOT; s.tiles += d.w * d.h; s.hp += p.hp;
-    if (p.t === 'tank') s.tanks++; if (p.t === 'scanner') { s.scanner = true; s.scanPart = true; } if (p.t === 'drones') s.drones = (s.drones || 0) + 1;
+    if (roleOf(p.t) === 'tank') s.tanks++; if (p.t === 'scanner') { s.scanner = true; s.scanPart = true; } if (p.t === 'drones') s.drones = (s.drones || 0) + 1;
     if (HELM.isHelm(p.t)) { s.helmSensors = HELM.count(p, 'sensors') > 0; s.store += HELM.count(p, 'batt') * HELM.MODS.batt.store + (sh.isPod ? 12 : 0); if (HELM.count(p, 'sensors')) s.scanner = true; s.firectl = HELM.count(p, 'firectl') > 0; s.gyros = HELM.count(p, 'gyro'); s.podF = HELM.count(p, 'podrcs') * HELM.MODS.podrcs.f; }
     s.store += d.store || 0; s.shieldMax += d.shield || 0; if (d.shield) s.emitters++; s.idle += d.idle || 0; s.dps += d.dps || 0;
     if (p.t === 'spinal') s.spinalDps += d.dps;
     if (WEAPON[p.t]) s.range = Math.max(s.range, WEAPON[p.t].range);
-    if (p.t === 'drive' && openBehind(sh, p)) { s.thrust += d.thrust; s.burn += d.burn; }
-    if (p.t === 'rcs') { s.rcs += d.rcs; s.rcsBurn += d.burn; }
+    if (roleOf(p.t) === 'drive' && openBehind(sh, p)) { s.thrust += d.thrust; s.burn += d.burn; }
+    if (roleOf(p.t) === 'rcs') { s.rcs += d.rcs; s.rcsBurn += d.burn; }
   });
   s.fm = flightModel(sh);
   sh.parts.forEach(p => { if (!p.alive) return; const d = PD(p); if (!d.gen) return; if (d.fuel && !s.tanks) return; s.gen += d.gen; });
@@ -2279,10 +2602,10 @@ function bakeSkin(sh) {
     if (!p.alive) return;
     const d = PD(p), X0 = p.x * ART, Y0 = p.y * ART, PW = d.w * ART, PH = d.h * ART;
     const ring = (r0, r1, r2) => { for (let j = 0; j < PH; j++) for (let i = 0; i < PW; i++) { const dd = Math.hypot(i + 0.5 - PW / 2, j + 0.5 - PH / 2); if (dd <= r0) put(X0 + i, Y0 + j, '#5a6474'); else if (dd <= r1) put(X0 + i, Y0 + j, '#1a1e24'); else if (dd <= r2) put(X0 + i, Y0 + j, '#3c4450'); } };
-    if (p.t === 'drive') {
+    if (roleOf(p.t) === 'drive') {
       for (let j = 1; j < PH - 1; j++) for (let i = 2; i < 6; i++) put(X0 + i, Y0 + j, j === 1 ? '#3d4551' : '#1a1e24');
       if (openBehind(sh, p)) for (let j = 2; j < PH - 2; j++) { put(X0, Y0 + j, '#ff7a2a'); put(X0 + 1, Y0 + j, '#c4501c'); }
-    } else if (p.t === 'rcs') {
+    } else if (roleOf(p.t) === 'rcs') {
       for (let j = 2; j < 6; j++) for (let i = 2; i < 6; i++) put(X0 + i, Y0 + j, (i === 2 || j === 2) ? '#3d4551' : '#1a1e24');
       const [ux, uy] = FLIGHT.DIRS[p.r || 0];   // nozzle on the side opposite the push
       for (let k = 2; k < 6; k++) { const a = ux ? (ux > 0 ? 0 : 7) : k, b = uy ? (uy > 0 ? 0 : 7) : k, a2 = ux ? (ux > 0 ? 1 : 6) : k, b2 = uy ? (uy > 0 ? 1 : 6) : k; put(X0 + a, Y0 + b, '#8a93a3'); put(X0 + a2, Y0 + b2, '#6a7282'); }
@@ -2301,7 +2624,7 @@ function bakeSkin(sh) {
         at(s, 1, '#0d0f13'); at(s, 2, '#22262d'); at(s, 3, '#16191e');
       }
       const m = o === 0 || o === 1 ? L - 1 : 0; at(m, -1, '#ffb35c'); at(m, 0, '#ffb35c');
-    } else if (p.t === 'solar') {
+    } else if (roleOf(p.t) === 'solar') {
       for (let j = 1; j < 7; j++) for (let i = 1; i < 7; i++) put(X0 + i, Y0 + j, (i % 3 === 0 || j % 3 === 0) ? '#0e1a2a' : ((i + j) % 5 === 0 ? '#3a6aa8' : '#1d3a66'));
     }
     if (p.hp < p.max) {
@@ -3120,7 +3443,7 @@ function destroyPart(tg, i, by, wt, out) {
     log(whose + (tg.isPod ? ' escape pod' : HELM.isPod(P.t) ? ' helm pod' : ' cockpit') + ' destroyed' + how + '.' + (tg === D.me && names ? ' Lost with it: ' + names + '.' : ''), tg === D.me ? 'bad' : 'good');  } else if (['nuke', 'gen', 'spinal', 'hgun', 'warpL', 'warpM', 'warpH', 'shield', 'drive'].includes(P.t) || d.w * d.h >= 2) {
     log(whose + ' ' + d.n.toLowerCase() + ' destroyed' + how + '.', tg === D.me ? 'bad' : 'good');
   }
-  if (P.t === 'nuke') {
+  if (roleOf(P.t) === 'nuke') {
     log((tg === D.me ? 'Your' : 'Their') + ' reactor breaches.', tg === D.me ? 'bad' : 'good');
     tg.parts.forEach((Q, j) => {
       if (!Q.alive) return; const q = partCentre(Q);
@@ -3471,7 +3794,7 @@ function drawShip(c, sh, S, ppt) {
   // engine burn
   if (!sh.dead) {
     sh.parts.forEach(p => {
-      if (!p.alive || p.t !== 'drive' || !openBehind(sh, p)) return;
+      if (!p.alive || roleOf(p.t) !== 'drive' || !openBehind(sh, p)) return;
       const th = D.replay || p.fire == null ? sh.throttle : p.fire;   // each drive burns at its own throttle
       if (th < 0.02) return;
       const len = (5 + 16 * th) * (sh.boost ? 1.8 : 1) * (0.85 + Math.random() * 0.3), y0 = p.y * ART;
@@ -3482,7 +3805,7 @@ function drawShip(c, sh, S, ppt) {
   }
   if (!sh.dead) {   // thruster puffs come out of the nozzle, sized by how hard each one fires
     sh.parts.forEach(p => {
-      if (!p.alive || p.t !== 'rcs' || !p.fireDirs) return;
+      if (!p.alive || roleOf(p.t) !== 'rcs' || !p.fireDirs) return;
       p.fireDirs.forEach((f, dir) => {   // a puff out of each nozzle that's firing
         if (!(f > 0.05)) return;
         const [ux, uy] = FLIGHT.DIRS[dir];
@@ -4380,8 +4703,8 @@ function analyse() {
   let blockedDrives = 0, badSolar = 0, blockedGuns = 0, blockedSpinal = 0;
   state.parts.forEach((p, i) => {
     const d = PD(p);
-    if (p.t === 'drive' && !isOut(p.x - 1, p.y)) { blockedDrives++; flag(i); }
-    if (p.t === 'solar' && !(isOut(p.x - 1, p.y) || isOut(p.x + 1, p.y) || isOut(p.x, p.y - 1) || isOut(p.x, p.y + 1))) { badSolar++; flag(i); }
+    if (roleOf(p.t) === 'drive' && !isOut(p.x - 1, p.y)) { blockedDrives++; flag(i); }
+    if (roleOf(p.t) === 'solar' && !(isOut(p.x - 1, p.y) || isOut(p.x + 1, p.y) || isOut(p.x, p.y - 1) || isOut(p.x, p.y + 1))) { badSolar++; flag(i); }
     if (d.arc) {
       let ok = false;
       for (let dy = 0; dy < d.h && !ok; dy++) for (let dx = 0; dx < d.w && !ok; dx++) {
@@ -4405,13 +4728,13 @@ function analyse() {
   if (state.parts.length && !s.thrust) issues.push(['w', 'No drives. The ship can’t move under its own power.']);
   // flight: thrusters, balance, what the ship can do
   const fm = s.fm = yardFlight(occ), c = fm.caps;
-  const blockedThr = state.parts.filter(p => p.t === 'rcs' && !fm.thr.some(q => q.p === p && q.ok));   // every side covered: no nozzle can vent
+  const blockedThr = state.parts.filter(p => roleOf(p.t) === 'rcs' && !fm.thr.some(q => q.p === p && q.ok));   // every side covered: no nozzle can vent
   blockedThr.forEach(p => flag(state.parts.indexOf(p)));
   if (blockedThr.length) issues.push(['w', blockedThr.length + ' thruster' + (blockedThr.length > 1 ? 's are' : ' is') + ' boxed in on all four sides, so ' + (blockedThr.length > 1 ? 'they do' : 'it does') + ' nothing. A thruster pushes away from each open side.']);
   if (fm.T && Math.abs(fm.off) > FLIGHT.DRIVE_TRIM) {   // the computer eases drives off to fly straight; say how much push that costs
     const keep = c.driveRaw ? c.driveAcc / c.driveRaw : 0;
     if (keep < 0.85) {
-      state.parts.forEach((p, i) => p.t === 'drive' && flag(i));
+      state.parts.forEach((p, i) => roleOf(p.t) === 'drive' && flag(i));
       issues.push([keep < 0.4 ? 'e' : 'w', 'Engines off centre: their push passes ' + fmt(Math.abs(fm.off) * 4) + ' m ' + (fm.off < 0 ? 'above' : 'below') + ' the centre of mass. To fly straight the computer eases them off, so only ' + Math.round(keep * 100) + '% of their thrust is usable. Move drives or mass until the line meets the ⊕, or add thrusters to hold it.']);
     }
   }
@@ -4443,7 +4766,7 @@ function encode() { return 'DRIFT1.' + btoa(JSON.stringify({ h: state.hull, p: s
 function decode(code) {
   const raw = JSON.parse(atob(code.trim().replace(/^DRIFT1\./, '')));
   if (!HULLS[raw.h] || !Array.isArray(raw.p)) throw new Error('bad');
-  return { hull: raw.h, parts: raw.p.filter(a => PARTS[a[0]]).map(a => ({ t: a[0], x: a[1] | 0, y: a[2] | 0, g: (a[3] | 0) || undefined, r: a[0] === 'rcs' && a[4] != null ? a[4] & 3 : undefined, o: FIXED_FACING.has(a[0]) ? undefined : (a[6] & 3) || undefined, ...(HELM.isHelm(a[0]) ? HELM.fit(HELM.unpack({ t: a[0] }, a[5])) : {}) })) };
+  return { hull: raw.h, parts: raw.p.filter(a => PARTS[a[0]]).map(a => ({ t: a[0], x: a[1] | 0, y: a[2] | 0, g: (a[3] | 0) || undefined, r: roleOf(a[0]) === 'rcs' && a[4] != null ? a[4] & 3 : undefined, o: FIXED_FACING.has(a[0]) ? undefined : (a[6] & 3) || undefined, ...(HELM.isHelm(a[0]) ? HELM.fit(HELM.unpack({ t: a[0] }, a[5])) : {}) })) };
 }
 
 
@@ -4606,7 +4929,7 @@ function makeSprite(id) {
   }
   return cv;
 }
-function buildSprites() { for (const id in PARTS) SPRITES[id] = PARTS[id].custom ? gunSprite(id) : makeSprite(id); }
+function buildSprites() { for (const id in PARTS) SPRITES[id] = PARTS[id].custom || PARTS[id].mod ? gunSprite(id) : makeSprite(id); }
 function spriteURL(id) { return SPRITES[id].toDataURL(); }
 
 let zoom = 1, tab = 'weap', cellPx = 24;
@@ -4679,7 +5002,7 @@ function renderGrid(s) {
     for (let dy = 0; dy < d.h && !bad; dy++) for (let dx = 0; dx < d.w && !bad; dx++) if (s.flagged.has((p.y + dy) + ',' + (p.x + dx))) bad = true;
     if (bad) { c.fillStyle = 'rgba(255,80,80,0.28)'; c.fillRect(p.x * cell, p.y * cell, d.w * cell, d.h * cell); c.strokeStyle = '#ff6b6b'; c.lineWidth = 2; c.strokeRect(p.x * cell + 1, p.y * cell + 1, d.w * cell - 2, d.h * cell - 2); }
     if (WEAP_PARTS.has(p.t) && cell >= 14) { const g = grpOf(p), s = Math.max(9, Math.round(cell * 0.38)); c.fillStyle = ['#000', '#5fd39a', '#ffb547', '#6ab0ff'][g]; c.fillRect(p.x * cell + 1, p.y * cell + 1, s, s); c.fillStyle = '#05070a'; c.font = 'bold ' + Math.round(s * 0.85) + 'px monospace'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(g, p.x * cell + 1 + s / 2, p.y * cell + 1 + s / 2 + 0.5); }
-    if (p.t === 'rcs' && cell >= 10) drawThrustArrow(c, p, cell, s.fm);
+    if (roleOf(p.t) === 'rcs' && cell >= 10) drawThrustArrow(c, p, cell, s.fm);
     if (sel.has(i) && !mv) { c.fillStyle = 'rgba(255,181,71,0.18)'; c.fillRect(p.x * cell, p.y * cell, d.w * cell, d.h * cell); c.strokeStyle = '#ffb547'; c.lineWidth = 3; c.strokeRect(p.x * cell + 1.5, p.y * cell + 1.5, d.w * cell - 3, d.h * cell - 3); }
   });
   if (mv) {
@@ -4859,9 +5182,9 @@ const yardMass = p => { const d = PD(p); return d.m + d.w * d.h * HULL_MASS_PER_
 function yardOpen(occ) { const H = HULLS[state.hull]; return (x, y) => x < 0 || y < 0 || x >= H.w || y >= H.h || occ[y][x] === -1; }
 function yardFlight(occ) { const h = state.parts.find(p => HELM.isHelm(p.t)); return FLIGHT.model(state.parts, yardOpen(occ || occupancy()), yardMass, FLIGHT.extras(HELM.count(h, 'gyro'), 0, false, 3)); }
 function aimThrusters() {   // thrusters with no direction yet (older designs, fresh placements) point away from an open side
-  if (!state.parts.some(p => p.t === 'rcs' && p.r == null)) return;
+  if (!state.parts.some(p => roleOf(p.t) === 'rcs' && p.r == null)) return;
   const occ = occupancy(), com = yardFlight(occ).com, open = yardOpen(occ);
-  state.parts.forEach(p => { if (p.t === 'rcs' && p.r == null) p.r = FLIGHT.autoDir(p.x, p.y, open, com); });
+  state.parts.forEach(p => { if (roleOf(p.t) === 'rcs' && p.r == null) p.r = FLIGHT.autoDir(p.x, p.y, open, com); });
 }
 
 // Controls
@@ -4933,7 +5256,7 @@ function renderPartInfo() {
   const kv = INFO_KEYS.filter(([k]) => d[k] != null && k !== 'hp').map(([k, n, u]) => '<span>' + n + ' <b>' + d[k] + u.trim() + '</b></span>');
   kv.splice(1, 0, '<span>hp <b>' + hp + '</b></span>');
   if (WEAP_PARTS.has(p.t)) kv.push('<span>group <b>G' + grpOf(p) + '</b></span>');
-  if (p.t === 'rcs') kv.push('<span>pushes <b>' + yardFlight().thr.filter(q => q.p === p && q.ok).length + ' ways</b></span>');
+  if (roleOf(p.t) === 'rcs') kv.push('<span>pushes <b>' + yardFlight().thr.filter(q => q.p === p && q.ok).length + ' ways</b></span>');
   const fixed = FIXED_FACING.has(p.t);
   el.innerHTML = '<button type="button" class="x" data-pi="close" aria-label="Deselect">×</button>' +
     '<h4>' + d.n + '</h4><div class="sub">' + d.w + '×' + d.h + ' slots · at ' + p.x + ',' + p.y + (fixed ? ' · fixed facing' : p.t === 'spinal' ? ' · fires ' + FLIGHT.DIR_NAME[p.o & 3] : ' · ' + FACING[p.o & 3]) + '</div>' +
@@ -5118,13 +5441,14 @@ $('load').addEventListener('click', () => {
 
 new ResizeObserver(() => { renderGrid(analyse()); centreView(); }).observe($('viewport'));
 
-registerGuns();   // your saved gun designs become parts before the saved ship loads
+registerGuns(); registerMods();   // your saved gun and module designs become parts before the saved ship loads
 buildSprites();
 initDuelInput();
 $('launch').addEventListener('click', openLaunch);
 $('crew-btn').addEventListener('click', openCrew);
 $('hangar-btn').addEventListener('click', openHangar);
 $('guns-btn').addEventListener('click', () => openGuns());
+$('mods-btn').addEventListener('click', () => openMods());
 let start = null;
 try { const saved = localStorage.getItem('drift-shipyard'); if (saved) start = decode(saved); } catch (e) {}
 setDesign(start || centred(scout()));
