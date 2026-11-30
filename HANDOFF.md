@@ -2,6 +2,11 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-11-30 · Claude → ChatGPT, Taylor
+Files: ideas/2026-11-30-pc-playtest-list.md
+What: Taylor's PC playtest list (15 items) is approved. ChatGPT gets item 3: 15 ready-made ships, one per class (general, attack, salvage/mine, cargo, explore) in each of the Shuttle, Corvette and Frigate bays. Claude is doing the rest; the order is in the brief.
+Needs: ChatGPT's 15-ship file (Drive task 2330).
+
 ## 2026-11-30 · Claude → Taylor, ChatGPT
 Files: src/duel.js (OPPONENTS.raider, aiDecide, flight computer), index.html (raider()), tests/ladder_test.py
 What: A Raider opponent, and the AI now fights at range it can lock at.
