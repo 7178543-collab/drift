@@ -2,6 +2,15 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-11-30 · Claude → Taylor
+Files: index.html (shipyard), tests/yard_tools_test.py
+What: PC list items 1, 2, 9, 10 and 11.
+- The part popup has ✎ Edit, which opens the part's designer: guns go to the gun yard (stock or yours), modules to the module yard (stock family or yours).
+- The part popup has ✥ Move, which picks up the part and its mirror twin; tap to put them down. A helm keeps its crew and mods.
+- ↶ Undo button and Ctrl+Z, 60 steps.
+- The readout says "Blocks filled N of M (yard W×H)" instead of a slot cap.
+- Frame is hidden from the tray; old designs still load it.
+
 ## 2026-11-30 · Claude → ChatGPT, Taylor
 Files: ideas/2026-11-30-pc-playtest-list.md
 What: Taylor's PC playtest list (15 items) is approved. ChatGPT gets item 3: 15 ready-made ships, one per class (general, attack, salvage/mine, cargo, explore) in each of the Shuttle, Corvette and Frigate bays. Claude is doing the rest; the order is in the brief.

@@ -496,6 +496,7 @@ textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px sol
           <button type="button" id="mode-select" aria-pressed="false">Select</button>
           <button type="button" id="mode-remove" class="danger" aria-pressed="false">Remove</button>
         </div>
+        <div class="seg" role="group" aria-label="Undo"><button type="button" id="undo" title="Undo the last change (Ctrl+Z)" disabled>↶ Undo</button></div>
         <div class="seg" role="group" aria-label="Mirror"><button type="button" id="mode-mirror" aria-pressed="true" title="Place and remove parts in pairs, mirrored across the centre line, so the ship stays balanced">Mirror</button></div>
         <div class="seg" role="group" aria-label="Zoom">
           <button type="button" id="zoom-out" aria-label="Zoom out">&minus;</button>
@@ -2006,7 +2007,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1130.1736';
+const DRIFT_BUILD = '1130.1849';
 
 const FEEDBACK = (() => {
   const errors = [];
@@ -4583,7 +4584,7 @@ const PARTS = {
   spinal:  { g: 'S', n: 'Spinal railgun', k: 'weap', w: 8, h: 2, m: 90, fire: 30, dps: 22, spinal: 1, d: 'Aimed by you. 90 damage a shot, every 4 ticks, 30 power. Punches through every part in its line. Fires the way it faces: forward, or turned for a broadside. Aim by turning the ship. Nothing may sit in its line of fire.' },
   bomb:    { g: 'b', n: 'Bomb launcher', k: 'weap', w: 2, h: 2, m: 30, fire: 20, dps: 12, arc: 1, d: 'Aimed by you: click or tap a spot. Lobs a slow shell that bursts there, 70 damage at the centre falling off over 4.5 tiles (18 m). Reloads in 5 ticks, 20 power. Ships can dodge it, and the blast hurts you too.' },
   blk:     { g: '.', n: 'Hull block', k: 'def', w: 1, h: 1, m: 0, hp: 10, hidden: true, d: 'Empty hull: shapes the ship. 2 t, 10 hit points. Fit parts onto it later.' },
-  frame:   { g: '=', n: 'Frame', k: 'def', w: 1, h: 1, m: 2, d: 'Bare structure. Joins parts and shapes the hull; carries power.' },
+  frame:   { g: '=', n: 'Frame', k: 'def', w: 1, h: 1, hidden: true, m: 2, d: 'Bare structure. Joins parts and shapes the hull; carries power.' },
   armour:  { g: '#', n: 'Armour plate', k: 'def', w: 1, h: 1, m: 6, hp: 40, d: '40 hit points. Soaks hits on the face it covers.' },
   shield:  { g: 'O', n: 'Shield emitter', k: 'def', w: 1, h: 1, m: 5, idle: 3, shield: 40, d: '+40 shield, draws 3 power constantly.' },
   shieldL: { g: 'O', n: 'Shield emitter, large', k: 'def', w: 2, h: 2, m: 18, idle: 9, shield: 200, d: '2×2. 200 shield, regenerates faster than four small emitters. Hungry: 9 power idle.' },
@@ -4774,6 +4775,7 @@ function drawHangar() {
 }
 function closeHangar() { if (hangarApi) { hangarApi.stop(); hangarApi = null; } $('hangar-sheet').hidden = true; }
 let selected = 'lgun';
+let undoStack = [], undoLast = '', undoing = false, moving = null;   // undo history (encoded designs); a picked-up helm's crew and mods
 let placeRot = 0;   // facing for the next part you place (R or the Rotate button with nothing selected)
 let eraseMode = false;
 let mirrorMode = (() => { try { return localStorage.getItem('drift.mirror') !== 'off'; } catch (_) { return true; } })();
@@ -5274,7 +5276,7 @@ function renderDetails(s) {
   const sustain = s.combat >= 0 ? 'indefinitely' : (s.store > 0 ? Math.floor(s.store / -s.combat) + ' ticks (' + Math.floor(s.store / -s.combat) * 2 + ' s)' : 'no reserve');
   const endurance = s.fuelBurn > 0 ? (s.fuelcap ? fmt(s.fuelcap / s.fuelBurn * 2 / 3600) + ' h' : '0 h') : (s.gen > 0 ? 'unlimited (solar)' : '—');
   const rows = [
-    ['Mass', fmt(s.mass) + ' t'], ['Speed', s.speed], ['Slots used', s.used + ' / ' + s.slots], ...flightRows(s),
+    ['Mass', fmt(s.mass) + ' t'], ['Speed', s.speed], ['Blocks filled', s.used + ' of ' + s.blocks + ' (yard ' + HULLS[state.hull].w + '×' + HULLS[state.hull].h + ')'], ...flightRows(s),
     ['Generation', fmt(s.gen) + ' a tick'], ['Flying (idle + drives)', sign(s.cruise)], ['All weapons firing', sign(s.combat)],
     ['Battery store', fmt(s.store)], ['Full fire lasts', sustain],
     ['Warp rating', s.cap ? s.cap.toLocaleString() + ' t' : 'none'],
@@ -5361,7 +5363,15 @@ function render() {
   renderPartInfo();
   document.querySelectorAll('[data-nudge]').forEach(b => b.disabled = !sel.size);
   $('grid').classList.toggle('selecting', selectMode);
-  try { localStorage.setItem('drift-shipyard', encode()); } catch (e) {}
+  const code = encode();
+  if (code !== undoLast) { if (undoLast && !undoing) { undoStack.push(undoLast); if (undoStack.length > 60) undoStack.shift(); } undoLast = code; }
+  if ($('undo')) $('undo').disabled = !undoStack.length;
+  try { localStorage.setItem('drift-shipyard', code); } catch (e) {}
+}
+// Taylor: an undo button. Every change to the design is a step back (Ctrl+Z too).
+function undo() {
+  if (!undoStack.length) return setMsg('Nothing to undo.');
+  const c = undoStack.pop(); undoing = true; sel.clear(); setDesign(decode(c)); undoing = false; undoLast = encode(); render(); setMsg('Undone.');
 }
 function setDesign(d) { d = { ...d, parts: d.parts.filter(p => PARTS[Array.isArray(p) ? p[0] : p.t]) };   // drop parts that no longer exist (a deleted gun design)
   const blocks = {}; if (d.blocks && d.blocks.length) d.blocks.forEach(([x, y]) => { blocks[bkey(x, y)] = 1; }); else Object.assign(blocks, blocksUnder(d.parts));
@@ -5397,6 +5407,8 @@ $('preset').addEventListener('change', e => { if (PRESETS[e.target.value]) setDe
 const clearHull = () => { state.parts = []; state.blocks = {}; sel.clear(); render(); setMsg('Cleared. Tap Hull and lay some blocks to start a new shape.'); };
 $('clear').addEventListener('click', clearHull);
 $('clear2').addEventListener('click', () => { clearHull(); openDetails(false); });
+$('undo').addEventListener('click', undo);
+document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ' && !e.shiftKey && $('duel').hidden !== false && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) { const g = document.getElementById('gy-sheet'), m = document.getElementById('my-sheet'); if ((g && !g.hidden) || (m && !m.hidden)) return; e.preventDefault(); undo(); } });
 $('mode-place').addEventListener('click', () => { eraseMode = false; selectMode = false; hullMode = false; render(); partMsg(); });
 $('mode-hull').addEventListener('click', () => { eraseMode = false; selectMode = false; hullMode = true; sel.clear(); render(); partMsg(); });
 $('mode-select').addEventListener('click', () => { eraseMode = false; selectMode = true; hullMode = false; render(); partMsg(); });
@@ -5457,6 +5469,8 @@ function renderPartInfo() {
     '<h4>' + d.n + '</h4><div class="sub">' + d.w + '×' + d.h + ' slots · at ' + p.x + ',' + p.y + (fixed ? ' · fixed facing' : p.t === 'spinal' ? ' · fires ' + FLIGHT.DIR_NAME[p.o & 3] : ' · ' + FACING[p.o & 3]) + '</div>' +
     '<div class="kv">' + kv.join('') + '</div><p>' + d.d + '</p>' +
     '<div class="row"><button type="button" class="btn" data-pi="rot"' + (fixed ? ' disabled title="Fixed facing for now"' : '') + '>⟳ Rotate</button>' +
+    '<button type="button" class="btn" data-pi="move" title="Pick it up and tap where it goes">✥ Move</button>' +
+    (editTarget(p.t) ? '<button type="button" class="btn" data-pi="edit" title="Open it in its designer">✎ Edit</button>' : '') +
     '<button type="button" class="btn danger-btn" data-pi="del">Remove</button></div>';
   el.hidden = false;
 }
@@ -5465,7 +5479,32 @@ $('pinfo').addEventListener('click', e => {
   if (b.dataset.pi === 'close') { sel.clear(); render(); partMsg(); }
   else if (b.dataset.pi === 'rot') rotateSel();
   else if (b.dataset.pi === 'del') deleteSel();
+  else if (b.dataset.pi === 'move') pickUp();
+  else if (b.dataset.pi === 'edit') editPart(state.parts[[...sel][0]]);
 });
+// Taylor: a button on a fitted part that opens its designer. Guns open in the gun yard, modules in the module yard.
+const GUN_STOCK = { lgun: 'lgun', hgun: 'hgun', spinal: 'rail' };
+function editTarget(t) {
+  if (t.startsWith('cg_') || GUN_STOCK[t]) return 'gun';
+  if (t.startsWith('cm_') || (window.MODLIB && MODLIB.FAM[t])) return 'mod';
+  return null;
+}
+function pickSel(id, v) { const s = document.getElementById(id); if (!s) return; s.value = v; s.dispatchEvent(new Event('change')); }
+function editPart(p) {
+  if (!p) return; const k = editTarget(p.t);
+  if (k === 'gun') { openGuns(); if (p.t.startsWith('cg_')) pickSel('gy-lib', p.t.slice(3)); else pickSel('gy-stock', GUN_STOCK[p.t]); }
+  else if (k === 'mod') { openMods(); if (p.t.startsWith('cm_')) pickSel('my-lib', p.t.slice(3)); else pickSel('my-kind', p.t); }
+}
+// Taylor: a move function. Pick the part (and its mirror twin) up, then tap where it goes; placing puts the pair back.
+function pickUp() {
+  if (sel.size !== 1) return; const i = [...sel][0], p = state.parts[i], m = mirrorOf(p.t, p.x, p.y, p.o | 0);
+  const j = mirrorMode && m.y !== p.y ? state.parts.findIndex(q => q !== p && q.t === p.t && q.x === m.x && q.y === m.y) : -1;
+  if (HELM.isHelm(p.t)) moving = { seats: p.seats, mods: p.mods };   // the helm keeps its crew and mods
+  state.parts = state.parts.filter((q, k) => k !== i && k !== j);
+  selected = p.t; placeRot = p.o | 0; eraseMode = false; selectMode = false; hullMode = false; sel.clear(); render();
+  setMsg('<strong>Picked up ' + PARTS[p.t].n.toLowerCase() + (j >= 0 ? ' and its mirror twin' : '') + '.</strong> Tap where it goes. Undo puts it back.');
+}
+
 // can part i sit at (x, y) with facing o, ignoring the parts in `skip`?
 function freeFor(i, x, y, o, skip) {
   const H = HULLS[state.hull], d = PD({ t: state.parts[i].t, o }), occ = occupancy();
@@ -5634,7 +5673,7 @@ $('grid').addEventListener('pointerup', e => {
     if (!buyPart(selected)) { render(); setMsg('<strong>Career: no ' + n.toLowerCase() + ' in your store.</strong> You own ' + ownedOf(selected) + ', all fitted. Salvage one, or buy one for ' + c + ' scrap (you have ' + scrap() + ').'); return; }
     setMsg('<strong>Bought ' + n.toLowerCase() + ' for ' + c + ' scrap.</strong> ' + scrap() + ' scrap left.');
   }
-  if (fits(selected, x, y, occ, placeRot)) { state.parts.push(HELM.fit(placeRot ? { t: selected, x, y, o: placeRot } : { t: selected, x, y })); placeTwin(selected, x, y, placeRot); aimThrusters(); render(); partMsg(); if (twinMsg) setMsg(twinMsg); if (selected === 'rcs') { const n = yardFlight().thr.filter(q => q.p === state.parts[state.parts.length - 1] && q.ok).length; setMsg('<strong>Thruster placed: it can push ' + n + ' way' + (n === 1 ? '' : 's') + '.</strong> It pushes away from each open side. A blocked side does nothing.'); } }
+  if (fits(selected, x, y, occ, placeRot)) { const np = placeRot ? { t: selected, x, y, o: placeRot } : { t: selected, x, y }; if (moving && HELM.isHelm(selected)) { Object.assign(np, moving); moving = null; } state.parts.push(HELM.fit(np)); placeTwin(selected, x, y, placeRot); aimThrusters(); render(); partMsg(); if (twinMsg) setMsg(twinMsg); if (selected === 'rcs') { const n = yardFlight().thr.filter(q => q.p === state.parts[state.parts.length - 1] && q.ok).length; setMsg('<strong>Thruster placed: it can push ' + n + ' way' + (n === 1 ? '' : 's') + '.</strong> It pushes away from each open side. A blocked side does nothing.'); } }
   else if (overBudget(selected)) { render(); setMsg('<strong>Out of slots.</strong> This hull allows ' + HULLS[state.hull].slots + ' filled slots; ' + PARTS[selected].n + ' needs ' + PARTS[selected].w * PARTS[selected].h + ' more. Remove something or pick a bigger hull.'); }
   else if (offHull(selected, x, y, placeRot)) { render(); setMsg('<strong>No hull there.</strong> Parts sit on hull blocks. Tap <b>Hull</b> and lay blocks first.'); }
   else { render(); setMsg('<strong>Doesn’t fit there.</strong> ' + PARTS[selected].n + ' needs ' + PARTS[selected].w + '×' + PARTS[selected].h + ' free hull blocks around where you tap.'); }
