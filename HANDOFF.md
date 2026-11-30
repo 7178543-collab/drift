@@ -3,6 +3,16 @@
 Newest entries go at the top. Format is in AGENTS.md.
 
 ## 2026-11-30 · Claude → Taylor
+Files: src/duel.js, index.html
+What: The light gun was too weak (Taylor shot the Tug 50+ times and it kept limping).
+- The light gun is now rapid fire: each volley is a 10-round burst (300 rounds a minute per gun), and each round is hit-tested on its own.
+- Damage is up 50% (dps 4 to 6). Power cost is the same.
+- An enemy that runs out of power is now a wreck you can salvage, not an instant win.
+- The time limit is 10 minutes (was 4).
+- Scout vs Tug on autopilot: damage dealt went from about 245 to about 410 in the same time.
+Needs: Taylor, play-test. The Tug is still a brick (1,090 hp, armour on both sides). Hit it from the nose or tail.
+
+## 2026-11-30 · Claude → Taylor
 Files: src/duel.js, src/duel.html, tests/limiter_test.py
 What: The speed limiter snaps to 10, 25, 50, 100 or 150 m/s, or Max (no limit), which is the default.
 Needs: nothing.

@@ -77,11 +77,16 @@ const WEAPON = {
   bomb:    { range: 320, acc: 1,    sig: 1,   pen: false, kind: 'bomb',    n: 'bomb', every: 5, aimed: true },
   hgun:    { range: 560, acc: 0.75, sig: 60,  pen: true,  kind: 'turret',  n: 'heavy gun', len: 20, bw: 4, every: 3 },
   missile: { range: 600, acc: 0.9,  sig: 14,  pen: false, kind: 'missile', n: 'missile rack', every: 3 },
-  lgun:    { range: 360, acc: 0.85, sig: 8,   pen: false, kind: 'turret',  n: 'light gun', len: 9, bw: 2, every: 2 }
+  lgun:    { range: 360, acc: 0.85, sig: 8,   pen: false, kind: 'turret',  n: 'light gun', len: 9, bw: 2, every: 2, burst: 10 }   // Taylor: rapid fire, 10 rounds a volley (300 rpm)
 };
 const WEAPON_ORDER = ['hgun', 'missile', 'lgun']; // group weapons: need a lock; fire in volleys, then reload (each shot hits for `every` ticks' worth)
 const ACT_LOCK = 0.5; // seconds between your trigger presses (a whole volley is one press)
 const AIM_GAIN = 2.5; // the aim circle moves this much faster than your thumb
+// A burst weapon splits each volley into rounds fired one after another, each hit-tested on its own.
+function queueBurst(sh, p, aim) {
+  const W = WEAPON[p.t], n = W.burst || 1, gap = (W.every || 1) * 0.6 / n;
+  for (let k = 1; k < n; k++) D.volley.push({ at: D.clock + k * gap, sh, p, aim: aim ? { x: aim.x, y: aim.y } : null, round: true });
+}
 const volleyCost = wt => PARTS[wt].fire * (WEAPON[wt].every || 1);
 const BOMB = { speed: 90, blast: 4.5, dmg: 70 };
 // How far your sensors can hold a lock (tiles). Every gun reaches further than any lock: past lock range you aim by hand.
@@ -506,9 +511,9 @@ function combatTick() {
     else if (them.dead) { if (!D.salv) { log('Their bridge is gone. ' + them.name + ' is a wreck.', 'good'); startSalvage(); } salvageTick(); }
     else if (me.fled) endDuel('fled', 'You broke off and escaped.');
     else if (them.fled) endDuel('won', them.name + ' ran.');
-    else if (D.T >= 240) endDuel('draw', 'Time limit reached.');
+    else if (D.T >= 600) endDuel('draw', 'Time limit reached.');   // 10 minutes: tough targets take a while with light guns
     else if (!me.st.dps && !them.st.dps) endDuel('draw', 'Neither ship has a working weapon left.');
-    else if (!them.st.gen && them.battery < 1) endDuel('won', them.name + ' has no power left. It drifts, helpless.');
+    else if (!them.st.gen && them.battery < 1) { them.dead = true; log(them.name + ' has no power left. Its crew abandons ship: it’s a wreck.', 'good'); startSalvage(); }   // a dead hulk can be salvaged too
     else if (!me.st.gen && me.battery < 1) { if (!ejectPod(me, 'Power is gone.')) endDuel('lost', 'Your power is gone. You drift, helpless.'); }
   }
   recordFrame(shotsRec);
@@ -586,15 +591,16 @@ function updateLock(sh, dt) {
   if (sh === D.me && prev >= 1 && sh.lock < 1) log('Lock lost: they are past your ' + Math.round(sh.st.lockR) + '-tile lock range. Hold a group and drag to aim.', 'sys');
 }
 
-function shoot(sh, tg, p, wt, dd, tgSpeed, rec) {
+function shoot(sh, tg, p, wt, dd, tgSpeed, rec, round) {
   if (WEAPON[wt].kind === 'missile') { launchMissile(sh, tg, p, null); return false; }   // locked: it homes from launch
+  if (!round && WEAPON[wt].burst > 1) queueBurst(sh, p, null);
   const W = WEAPON[wt];
   p.known = true;
   const c = partCentre(p), from = localToWorld(sh, c.x, c.y);
   const lands = Math.random() < hitChance(sh, tg, wt);
   let to, hit = false, destroyed = [];
   if (lands) {
-    const res = applyHit(sh, tg, PARTS[wt].dps * DMG * (W.every || 1), W, wt);
+    const res = applyHit(sh, tg, PARTS[wt].dps * DMG * (W.every || 1) / (W.burst || 1), W, wt);
     to = res.point; hit = res.hull ? 'hull' : 'shield'; destroyed = res.destroyed;
   } else {   // a miss passes clear beside the hull and keeps flying out to full range
     const ax = tg.pos.x - from.x, ay = tg.pos.y - from.y, L = Math.hypot(ax, ay) || 1, side = Math.random() < 0.5 ? -1 : 1;
@@ -610,8 +616,9 @@ function shoot(sh, tg, p, wt, dd, tgSpeed, rec) {
 
 // ---------- aimed group fire (no lock needed) ----------
 // The round flies to the point you picked at its own speed; it hits if the target is there when it arrives.
-function aimedShot(sh, tg, p, aim, rec) {
+function aimedShot(sh, tg, p, aim, rec, round) {
   if (WEAPON[p.t].kind === 'missile') { launchMissile(sh, tg, p, aim); return false; }
+  if (!round && WEAPON[p.t].burst > 1) queueBurst(sh, p, aim);
   const W = WEAPON[p.t], c = partCentre(p), from = localToWorld(sh, c.x, c.y), v = SHOT_SPEED[W.kind] || 240;
   p.known = true;
   // the round leaves along your aim line (plus gun and gunner wobble) and keeps going to the gun's full range
@@ -631,7 +638,7 @@ function aimedShot(sh, tg, p, aim, rec) {
   }
   let hit = false, destroyed = [], shot;
   if (tc >= 0) {   // its path crosses a real part: it hits. No dice roll, so what you see is what lands.
-    const res = applyHit(sh, tg, PD(p).dps * DMG * (W.every || 1), W, p.t);
+    const res = applyHit(sh, tg, PD(p).dps * DMG * (W.every || 1) / (W.burst || 1), W, p.t);
     hit = res.hull ? 'hull' : 'shield'; destroyed = res.destroyed;
     shot = { wt: p.t, from, to: res.point, hit, side: sh.side, t0: D.clock, dur: Math.max(0.12, tc), destroyed, tgt: tg, loc: worldToLocal(tg, res.point.x, res.point.y) };
   } else shot = { wt: p.t, from, to: { x: from.x + ux * W.range, y: from.y + uy * W.range }, hit, side: sh.side, t0: D.clock, dur: Math.max(0.12, T), destroyed };
@@ -944,8 +951,9 @@ function stepVolley() {
   for (const v of due) {
     const sh = v.sh, tg = other(sh);
     if (!v.p.alive || sh.dead || tg.dead || tg.fled) continue;
+    if (v.round && !v.aim && sh === D.me && sh.orders.helm === 'pilot' && !D.auto[v.p.g]) continue;   // auto switched off: the rest of the burst holds
     const dd = dist(sh, tg);
-    if (v.aim ? aimedShot(sh, tg, v.p, v.aim, D.pendingShots) : shoot(sh, tg, v.p, v.p.t, dd, Math.hypot(tg.vel.x, tg.vel.y), D.pendingShots)) detachLoose(tg);
+    if (v.aim ? aimedShot(sh, tg, v.p, v.aim, D.pendingShots, v.round) : shoot(sh, tg, v.p, v.p.t, dd, Math.hypot(tg.vel.x, tg.vel.y), D.pendingShots, v.round)) detachLoose(tg);
   }
 }
 function flashGroup(g, t) { const b = dEl('d-g' + g); if (!b) return; b.dataset.flash = t; setTimeout(() => { delete b.dataset.flash; renderOrders(); }, 700); renderOrders(); }
