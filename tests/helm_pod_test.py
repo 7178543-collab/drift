@@ -9,7 +9,7 @@ ok = True
 def check(name, cond, info=''):
     global ok
     ok &= bool(cond); print(('OK  ' if cond else 'BAD ') + name, info)
-RUN = """(lim)=>{ let t=0; while(!D.over && t<lim){ D.ships.forEach(s=>steer(s,0.05)); D.wrecks.forEach(s=>steer(s,0.05)); separate(); stepProj(0.05); stepVolley(); D.acc+=0.05; while(D.acc>=TICK&&!D.over){D.acc-=TICK;combatTick();} t+=0.05; } return t; }"""
+RUN = """(lim)=>{ let t=0; while(!D.over && !D.them.dead && t<lim){ D.ships.forEach(s=>steer(s,0.05)); D.wrecks.forEach(s=>steer(s,0.05)); separate(); stepProj(0.05); stepMissiles(0.05); D.clock+=0.05; stepVolley(); D.acc+=0.05; while(D.acc>=TICK&&!D.over){D.acc-=TICK;combatTick();} t+=0.05; } return t; }"""
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
     pg = b.new_page(viewport={'width': 1280, 'height': 800}); errs = []
@@ -77,10 +77,10 @@ with sync_playwright() as p:
     # 6. cockpit ship: no eject
     r = pg.evaluate("""()=>{ setDesign(PRESETS.needle.f()); startDuel('needle'); renderHud(); return {btn:dEl('d-eject').hidden, ej:!!ejectPod(D.me)}; }""")
     check('cockpit ship has no eject', r['btn'] and not r['ej'])
-    # 7. AI duels still finish
+    # 7. AI duels still finish (a win now opens salvage, so a dead enemy counts as finished)
     res = []
     for opp in ['needle', 'waspnest', 'bomber', 'tug']:
-        r = pg.evaluate("""(opp)=>{ setDesign(PRESETS.waspnest.f()); startDuel(opp); setSpeed(0); D.me.orders.helm='auto'; const t=RUN(300); return {opp, t:Math.round(t), over:D.over&&D.over.kind, pod:!!D.me.isPod}; }""", opp)
+        r = pg.evaluate("""(opp)=>{ setDesign(PRESETS.waspnest.f()); startDuel(opp); setSpeed(0); D.me.orders.helm='auto'; const t=RUN(300); return {opp, t:Math.round(t), over:D.over ? D.over.kind : D.them.dead ? 'won (salvage)' : null, pod:!!D.me.isPod}; }""", opp)
         res.append(r)
     check('AI duels finish', all(r['over'] for r in res), json.dumps(res))
     check('no errors', not errs, str(errs[:3]))

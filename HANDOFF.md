@@ -2,6 +2,13 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-11-30 · Claude → Taylor
+Files: tests/thrusters_test.py, tests/helm_pod_test.py
+What: Why "AI duels don't finish". The sim harness in these tests never advanced D.clock, so light-gun bursts (D.volley) and missiles never fired. A win also opens salvage now instead of ending the duel.
+- The harness now steps the clock and missiles, and counts a dead enemy as finished. thrusters_test passes.
+- With the clock right, the autopilot kills the Tug in about 70 s (hauler) and about 230 s (scout, one light gun, 120-tile lock). The Tug needs about 480 damage on its reactor or pod.
+- Still open: in helm_pod_test, Waspnest vs Waspnest (the mirror) can stall for 300 s. Both ships sit close with neither firing, or they drift apart. Not investigated yet.
+
 ## 2026-11-30 · Claude → Taylor, ChatGPT
 Files: src/duel.js, src/duel.css, tests/salvage_pick_test.py, tests/pilot_test.py, tests/flight_test.py, tests/gundesign_test.py, tests/starter_guns_test.py
 What: Work done while Taylor was at work.

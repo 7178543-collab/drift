@@ -90,8 +90,8 @@ with sync_playwright() as p:
     res = []
     for opp in ['needle', 'waspnest', 'bomber', 'tug']:
         r = pg.evaluate("""(opp)=>{ startDuel(opp); setSpeed(0); D.me.orders.helm='auto'; let t=0, maxw=0;
-            while(!D.over && t<300){ D.ships.forEach(s=>steer(s,0.05)); separate(); stepProj(0.05); stepVolley(); D.acc+=0.05; while(D.acc>=TICK&&!D.over){D.acc-=TICK;combatTick();} t+=0.05; maxw=Math.max(maxw,...D.ships.map(s=>Math.abs(s.omega||0))); }
-            return {opp, t:Math.round(t), over:!!D.over, maxw:+maxw.toFixed(2)}; }""", opp)
+            while(!D.over && !D.them.dead && t<300){ D.ships.forEach(s=>steer(s,0.05)); separate(); stepProj(0.05); stepMissiles(0.05); D.clock+=0.05; stepVolley(); D.acc+=0.05; while(D.acc>=TICK&&!D.over){D.acc-=TICK;combatTick();} t+=0.05; maxw=Math.max(maxw,...D.ships.map(s=>Math.abs(s.omega||0))); }
+            return {opp, t:Math.round(t), over:!!D.over || !!D.them.dead, maxw:+maxw.toFixed(2)}; }""", opp)
         res.append(r)
     check('AI duels finish', all(r['over'] for r in res), json.dumps(res))
     check('no errors', not errs, str(errs[:3]))
