@@ -1368,7 +1368,7 @@ const FLIGHT = (() => {
       const ang = Math.atan2(t.y + aimY + t.vy * tof, t.x) + err;
       G.proj.push({ x: 0, y: 0, vx: Math.cos(ang) * vT, vy: Math.sin(ang) * vT, dmg: g.dmg * out, he: g.he * out, pen: g.pen, penHp: g.penHp, life: g.range / vT + 0.5, kind: g.spec.kind, wait: i * g.every * 0.6 / N });
     }
-    G.heat += g.waste + g.E * (1 - out);
+    G.heat += g.waste + g.E * (1 - out) * N;   // waste is already ×N; lost output heat is per round
     G.cd = g.every; G.shots++;
     G.fx.push({ t: G.clock, x: 0, y: 0, kind: 'muzzle' });
     if (G.heat / g.heatCap >= LAWS.L.MELT_AT) { G.dead = true; G.meltT = G.clock - G.t0; G.fx.push({ t: G.clock, x: 0, y: 0, kind: 'melt' }); flash('MELTDOWN after ' + G.shots + ' shots'); }
@@ -1527,7 +1527,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1130.0636';
+const DRIFT_BUILD = '1130.0647';
 
 const FEEDBACK = (() => {
   const errors = [];
@@ -1620,11 +1620,14 @@ const FEEDBACK = (() => {
 </script>
 <script>
 // ======================= HANGAR: generated from chatgpt/hangar.js by tools/build.py, do not edit here
+// HANDOFF 2026-11-30 ChatGPT -> Claude: chatgpt/hangar.js; quarter-turn part facing and art; no interface changes.
 /* DRIFT hangar — plain Canvas 2D, no assets or dependencies.
  * renderHangar(canvas, design, PARTS, HULLS, opts) -> { stop() }
  * Read-only snapshot: call again after a design/options change. A new call on
  * the same canvas stops its predecessor. stop() releases listeners/observers.
  * x points toward the nose; all model coordinates are tiles (1 tile = 4 m).
+ * Part o = 0..3 clockwise quarter turns (screen/grid y grows down).
+ * Missing or invalid o is treated as 0 for backwards compatibility.
  * Only occupied tiles have geometry. Display heights are artistic, not stats.
  * Canvas CSS size belongs to the caller; backing resolution is capped at 480.
  * Drag to turn. opts.spin defaults to false for reduced-motion users; an
@@ -1665,23 +1668,41 @@ const FEEDBACK = (() => {
     for (const p of design.parts) {
       const d = p && PARTS && PARTS[p.t];
       if (!d || !Number.isInteger(p.x) || !Number.isInteger(p.y) ||
-          !Number.isInteger(d.w) || !Number.isInteger(d.h) || d.w < 1 || d.h < 1 ||
-          p.x < 0 || p.y < 0 || p.x + d.w > hull.w || p.y + d.h > hull.h) continue;
+          !Number.isInteger(d.w) || !Number.isInteger(d.h) || d.w < 1 || d.h < 1) continue;
+      const o = Number.isInteger(p.o) && p.o >= 0 && p.o <= 3 ? p.o : 0;
+      const w = o % 2 ? d.h : d.w, h = o % 2 ? d.w : d.h;
+      if (p.x < 0 || p.y < 0 || p.x + w > hull.w || p.y + h > hull.h) continue;
       let overlap = false;
-      for (let y = p.y; y < p.y + d.h; y++) for (let x = p.x; x < p.x + d.w; x++) {
+      for (let y = p.y; y < p.y + h; y++) for (let x = p.x; x < p.x + w; x++) {
         if (cells.has(y * hull.w + x)) overlap = true;
       }
       if (overlap) continue;
-      placed.push({ t: p.t, x: p.x, y: p.y, w: d.w, h: d.h, kind: d.k, seats: d.seats, retired: d.retired });
-      for (let y = p.y; y < p.y + d.h; y++) for (let x = p.x; x < p.x + d.w; x++) {
+      placed.push({ t: p.t, x: p.x, y: p.y, w, h, o, artW: d.w, artH: d.h,
+        kind: d.k, seats: d.seats, retired: d.retired });
+      for (let y = p.y; y < p.y + h; y++) for (let x = p.x; x < p.x + w; x++) {
         cells.set(y * hull.w + x, { x, y });
       }
       xmin = Math.min(xmin, p.x); ymin = Math.min(ymin, p.y);
-      xmax = Math.max(xmax, p.x + d.w); ymax = Math.max(ymax, p.y + d.h);
+      xmax = Math.max(xmax, p.x + w); ymax = Math.max(ymax, p.y + h);
     }
     const cx = (xmin + xmax) / 2, cy = (ymin + ymax) / 2;
     let radius = 1;
+    // Draw every component in its original local coordinates, then rotate
+    // all of its vertices AND normals about the footprint centre. Hull
+    // plating is already in rotated world cells and does not use this.
+    let artPart = null;
     function face(points, normal, color, glow) {
+      if (artPart && artPart.o) {
+        const { x, y, artW, artH, o } = artPart;
+        points = points.map(([px, py, pz]) => {
+          const u = px - x, v = py - y;
+          if (o === 1) return [x + artH - v, y + u, pz];
+          if (o === 2) return [x + artW - u, y + artH - v, pz];
+          return [x + v, y + artW - u, pz];
+        });
+        const [nx, ny, nz] = normal;
+        normal = o === 1 ? [-ny, nx, nz] : o === 2 ? [-nx, -ny, nz] : [ny, -nx, nz];
+      }
       const v = points.map(p => [p[0] - cx, p[1] - cy, p[2]]);
       const center = [0, 0, 0];
       for (const p of v) {
@@ -1714,11 +1735,16 @@ const FEEDBACK = (() => {
          y % 4 === 0 ? .025 : 0, y % 4 === 3 ? .025 : 0]);
     }
     for (const p of placed) {
-      const { t, x, y, w, h } = p;
+      const { t, x, y, artW: w, artH: h } = p;
       if (p.retired || (!hidden && !external.has(t))) continue;
       const b = (dx, dy, z, bw, bh, bz, col, glow) => box(x+dx, y+dy, z, bw, bh, bz, col, glow);
-      if (helmPods.has(t)) drawHelmPod(p, b);
-      else drawPart(t, b, w, h, p.kind);
+      artPart = p;
+      try {
+        if (helmPods.has(t)) drawHelmPod({ x, y, w, h, seats: p.seats }, b);
+        else drawPart(t, b, w, h, p.kind);
+      } finally {
+        artPart = null;
+      }
     }
 
     function drawHelmPod({ x, y, w, h, seats }, b) {

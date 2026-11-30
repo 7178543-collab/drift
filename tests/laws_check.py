@@ -1,4 +1,4 @@
-"""DRIFT draft 3.2 reference and regression checker. Run with plain python3.
+"""DRIFT draft 3.3 reference and regression checker. Run with plain python3.
 
 All coordinates, energies and rates are parameters of the fictional DRIFT game.
 Placed layouts are dictionaries mapping (x, y) design cells to component names.
@@ -112,20 +112,26 @@ def rail_tick(phase, stored, bank, bank_rate, ship_power, control_power, cargo_r
     return 'charge', stored, False
 
 
-def pack_layout(kind, bore, length, parts, width, height):
+def pack_layout(kind, bore, length, parts, width, height, barrels=1):
     """Deterministic paper-check blueprint. Pilot-facing compiler uses placed cells."""
     right = width - length
-    top = (height - bore) // 2
+    span = barrels * bore + barrels - 1
+    top = (height - span) // 2
     if top < 0 or right < (bore if kind == 'chem' else 0):
         raise ValueError('barrel, rail or breech does not fit')
     run = 'barrel' if kind == 'chem' else 'rail'
-    cells = {(x, y): run for x in range(right, width) for y in range(top, top + bore)}
-    if kind == 'chem':
-        cells.update({(x, y): 'breech' for x in range(right - bore, right)
-                      for y in range(top, top + bore)})
+    cells = {}
+    for i in range(barrels):
+        y0 = top + i * (bore + 1)
+        cells.update({(x, y): run for x in range(right, width) for y in range(y0, y0 + bore)})
+        if kind == 'chem':
+            cells.update({(x, y): 'breech' for x in range(right - bore, right)
+                          for y in range(y0, y0 + bore)})
     free = {(x, y) for x in range(width) for y in range(height)} - cells.keys()
+    # No component can block any muzzle (runs end at width). Final compiler
+    # checks that the shared equipment joins the individual runs.
     frontier = {point for cell in cells for point in adjacent(cell) if point in free}
-    centre_y = top + (bore - 1) / 2
+    centre_y = top + (span - 1) / 2
     for part in ('ring', 'mag', 'cap', 'fc', 'rad', 'frame'):
         for _ in range(parts.get(part, 0)):
             require(frontier, 'components do not fit the design envelope')
@@ -153,13 +159,34 @@ def compile_layout(cells, kind, slug, charge=0., rnd='slug', ship_power=None):
     for part in cells.values():
         parts[part] += 1
     run = 'barrel' if kind == 'chem' else 'rail'
-    band = [p for p, part in cells.items() if part == run]
-    require(bool(band), 'missing barrel or rails')
-    bx0, bx1, by0, by1 = bounds(band)
-    length, b = bx1 - bx0 + 1, by1 - by0 + 1
-    require(1 <= b <= 3 and len(band) == length * b, 'barrel or rails must form one straight band')
-    require(not any(x > bx1 and by0 <= y <= by1 for x, y in cells), 'muzzle obstructed')
-    require(parts['frame'] >= MOUNT_FRAME_PER_B2 * b * b, 'mount too weak')
+    remaining = {p for p, part in cells.items() if part == run}
+    require(bool(remaining), 'missing barrel or rails')
+    runs = []
+    while remaining:
+        first = min(remaining)
+        remaining.remove(first)
+        band, queue = {first}, deque([first])
+        while queue:
+            for point in adjacent(queue.popleft()):
+                if point in remaining:
+                    remaining.remove(point)
+                    band.add(point)
+                    queue.append(point)
+        runs.append(band)
+    N = len(runs)
+    require(kind != 'rail' or N == 1, 'one rail per railgun')
+    b = length = None
+    breeches = set()
+    for band in runs:
+        bx0, bx1, by0, by1 = bounds(band)
+        rl, rb = bx1 - bx0 + 1, by1 - by0 + 1
+        require(1 <= rb <= 3 and len(band) == rl * rb, 'barrel or rails must form one straight band')
+        if b is None:
+            b, length = rb, rl
+        require((rb, rl) == (b, length), 'all barrels must match')
+        require(not any(x > bx1 and by0 <= y <= by1 for x, y in cells), 'muzzle obstructed')
+        breeches.update((x, y) for x in range(bx0 - b, bx0) for y in range(by0, by1 + 1))
+    require(parts['frame'] >= MOUNT_FRAME_PER_B2 * b * b * N, 'mount too weak')
     require(slug <= SLUG_PER_B3 * b ** 3 + 1e-9, 'slug too big for calibre')
     M = mass(parts)
     turret = parts['ring'] > 0
@@ -167,9 +194,8 @@ def compile_layout(cells, kind, slug, charge=0., rnd='slug', ship_power=None):
         require(parts['ring'] >= math.ceil(M / RING_T_PER_CELL), 'turret ring too small')
     control = CONTROL_POWER * parts['fc']
     if kind == 'chem':
-        breech = {(x, y) for x in range(bx0 - b, bx0) for y in range(by0, by1 + 1)}
-        require({p for p, part in cells.items() if part == 'breech'} == breech and not parts['rail'],
-                'cannon needs one aligned breech and no rails')
+        require({p for p, part in cells.items() if part == 'breech'} == breeches and not parts['rail'],
+                'cannon needs one aligned breech per barrel and no rails')
         require(charge <= CHARGE_PER_B3 * b ** 3 + 1e-9, 'charge too high for calibre')
         E = charge * PROP_MJ_PER_KG * chem_eff(length) * slug / (slug + charge * GAS_SHARE)
         waste = charge * PROP_MJ_PER_KG - E
@@ -193,6 +219,9 @@ def compile_layout(cells, kind, slug, charge=0., rnd='slug', ship_power=None):
     capacity = parts['mag'] * MAG_M3_PER_CELL
     magazine_rounds = math.floor((capacity + 1e-12) / volume)
     require(magazine_rounds >= 1, 'magazine cannot hold one round')
+    require(magazine_rounds >= N, 'magazine cannot hold a round for every barrel')
+    power *= N
+    waste *= N
 
     v = math.sqrt(2 * E * 1e6 / slug)
     dmul, pmul = ROUND[rnd]
@@ -200,7 +229,7 @@ def compile_layout(cells, kind, slug, charge=0., rnd='slug', ship_power=None):
     edges = exterior_edges(cells)
     heat_cap = max(M, waste / 1.8)
     return dict(
-        dmg=E / DMG_MJ * dmul, v=v, pen=v >= PEN_SPEED,
+        dmg=E / DMG_MJ * dmul, volley=N * E / DMG_MJ * dmul, barrels=N, v=v, pen=v >= PEN_SPEED,
         pen_hp=slug * v / PEN_NS_PER_HP * pmul,
         range_tiles=min(RANGE_CAP, v * FC_HORIZON / TILE_M), every=reload, power=power,
         bank=bank, bank_rate=bank_rate, control_power=control, mass=M,
@@ -208,15 +237,17 @@ def compile_layout(cells, kind, slug, charge=0., rnd='slug', ship_power=None):
         acc=saturated_accuracy(max(.30, .86 - M / 360), parts['fc'], .5) if turret else 1.,
         waste=waste, E=E, heat_per_s=waste / reload, heat_cap=heat_cap,
         cool=EDGE_COOL * edges + RAD_COOL * parts['rad'], edges=edges,
-        ammo_kg=ammo, ammo_l=volume * 1000, mag_shots=magazine_rounds,
+        ammo_kg=ammo, ammo_l=volume * 1000, mag_rounds=magazine_rounds, mag_shots=magazine_rounds // N,
         hold_shots=math.floor(HOLD_M3 / volume), hold_t=HOLD_M3 / volume * ammo / 1000,
         w=w, h=h, bore=b, length=length, parts=parts,
         tile_area=math.ceil(w / 4) * math.ceil(h / 4))
 
 
-def compile_gun(bp, rnd='slug', ship_power=None):
+def compile_gun(bp, rnd='slug', ship_power=None, barrels=1):
     """Compile a placed blueprint or pack a conventional count-based fixture."""
     kind, parts, b = bp['kind'], bp['parts'], bp['bore']
+    require(type(barrels) is int and barrels >= 1, 'invalid barrel count')
+    require(kind != 'rail' or barrels == 1, 'one rail per railgun')
     cells = bp.get('cells')
     if cells is None:
         require(type(b) is int and 1 <= b <= 3, 'invalid blueprint calibre')
@@ -226,13 +257,15 @@ def compile_gun(bp, rnd='slug', ship_power=None):
         require(set(parts) <= GUN_PARTS and all(type(n) is int and n >= 0 for n in parts.values()),
                 'invalid component counts')
         run = 'barrel' if kind == 'chem' else 'rail'
-        length, remainder = divmod(parts.get(run, 0), b)
+        length, remainder = divmod(parts.get(run, 0), b * barrels)
         require(length and not remainder, 'component counts do not form a straight run')
-        require(parts.get('breech', 0) == (b * b if kind == 'chem' else 0)
+        require(parts.get('breech', 0) == (b * b * barrels if kind == 'chem' else 0)
                 and not parts.get('barrel' if kind == 'rail' else 'rail', 0), 'wrong breech or run')
         require(sum(parts.values()) <= w * h, 'too many cells')
-        cells = pack_layout(kind, b, length, parts, w, h)
-    return compile_layout(cells, kind, bp['slug_kg'], bp.get('charge_kg', 0.), rnd, ship_power)
+        cells = pack_layout(kind, b, length, parts, w, h, barrels)
+    result = compile_layout(cells, kind, bp['slug_kg'], bp.get('charge_kg', 0.), rnd, ship_power)
+    require(result['barrels'] == barrels, 'barrel count does not match layout')
+    return result
 
 
 def compile_missile(bp):
@@ -251,7 +284,7 @@ def compile_missile(bp):
 def shot_heat(s, heat):
     h = heat / s['heat_cap']
     output = 1 - .5 * min(1., max(0., h - 1))
-    new_heat = heat + s['waste'] + s['E'] * (1 - output)
+    new_heat = heat + s['waste'] + s['E'] * s.get('barrels', 1) * (1 - output)
     return new_heat, output, new_heat >= 2 * s['heat_cap']
 
 
@@ -336,6 +369,73 @@ def rejects(fn, message):
     raise AssertionError(f'expected rejection: {message}')
 
 
+def medium_multi_fixtures():
+    """Same Medium design envelope and length; full loads; shared 12-cell magazine."""
+    cases = {}
+    for name, b, N, rad in (('Gatling', 1, 6, 7), ('Cannon', 3, 1, 35)):
+        parts = dict(barrel=N*b*6, breech=N*b*b, mag=12,
+                     frame=4*b*b*N, ring=1, rad=rad)
+        while parts['ring'] < math.ceil(mass(parts) / RING_T_PER_CELL):
+            parts['ring'] += 1
+        bp = dict(kind='chem', w=13, h=11, bore=b, slug_kg=10*b**3,
+                  charge_kg=1.1*b**3, parts=parts)
+        cases[name] = bp, N
+    return cases
+
+
+def check_multiple_barrels():
+    cases = medium_multi_fixtures()
+    results = {name: compile_gun(bp, barrels=N) for name, (bp, N) in cases.items()}
+    g, c = results['Gatling'], results['Cannon']
+    expect(g['barrels'] == 6 and c['barrels'] == 1, 'barrel inference')
+    for name, s in results.items():
+        bp, N = cases[name]
+        base = compile_gun(dict(kind='chem', w=13, h=11, bore=bp['bore'],
+                           slug_kg=bp['slug_kg'], charge_kg=bp['charge_kg'],
+                           parts=dict(barrel=bp['bore']*6, breech=bp['bore']**2,
+                                      mag=12, frame=4*bp['bore']**2)))
+        for field in ('dmg', 'E', 'v', 'every', 'range_tiles', 'pen_hp'):
+            expect(math.isclose(s[field], base[field]), f'{name}: per-round {field}')
+        for field in ('power', 'waste', 'heat_per_s'):
+            expect(math.isclose(s[field], base[field]*N), f'{name}: volley {field}')
+        expect(math.isclose(s['volley'], s['dmg']*N) and s['mag_shots'] == s['mag_rounds']//N,
+               'volley damage or magazine')
+        expect(math.isclose(s['heat_cap'], max(s['mass'], s['waste']/1.8)), 'volley heat cap')
+        expect(s['w'] <= 13 and s['h'] <= 11 and s['w']*s['h'] <= 144, 'Medium envelope')
+        expect(s['cool'] >= s['heat_per_s'], 'comparison must be thermally sustainable')
+        expect(not shot_heat(s, 0.)[2], 'cold volley must survive')
+        expect(math.isclose(shot_heat(s, 1.5*s['heat_cap'])[0],
+                            1.5*s['heat_cap']+s['waste']+.25*s['E']*N), 'hot volley heat')
+    # Six full-load cal-1 rounds fit in one 20 L cell, so test shortage
+    # with a higher count in a direct layout, or cal-2 with one cell.
+    small = dict(kind='chem', w=12, h=12, bore=2, slug_kg=80, charge_kg=8.8,
+                 parts=dict(barrel=12, breech=8, mag=1, frame=32))
+    rejects(lambda: compile_gun(small, barrels=2), 'magazine cannot hold a round for every barrel')
+    bp, N = cases['Gatling']
+    rejects(lambda: compile_gun(dict(bp, parts=dict(bp['parts'], frame=23)), barrels=N), 'mount too weak')
+    rejects(lambda: compile_gun(STOCK['spinal'], barrels=2), 'one rail per railgun')
+    # Direct layout checks: separated runs, matching lengths and own breeches.
+    cells = pack_layout('chem', 1, 6, bp['parts'], 13, 11, N)
+    expect(compile_layout(cells, 'chem', 10, 1.1)['barrels'] == N, 'placed run inference')
+    bad = dict(cells); del bad[(12, 0)]
+    rejects(lambda: compile_layout(bad, 'chem', 10, 1.1), 'all barrels must match')
+    bad = dict(cells); bad[(12, 0)] = 'frame'
+    rejects(lambda: compile_layout(bad, 'chem', 10, 1.1), 'muzzle obstructed')
+    bad = dict(cells); bad[(6, 0)] = 'frame'
+    rejects(lambda: compile_layout(bad, 'chem', 10, 1.1), 'aligned breech')
+    print('OK  multiple barrels, shared magazine, frame, breeches, heat and per-round laws')
+    print('Medium multi-barrel comparison (draft 3.3):')
+    for name, s in results.items():
+        dps = s['volley']/s['every']
+        print(f"  {name}: {s['barrels']}x cal {s['bore']}, {s['length']} m, {s['w']}x{s['h']}, "
+              f"{s['mass']:.2f} t, {s['tile_area']} tiles, {s['dmg']:.3f} dmg/round, "
+              f"{s['volley']:.3f} volley / {s['every']} s, {s['power']} power/volley, "
+              f"{s['heat_per_s']:.3f}/{s['cool']:.3f} MJ/s heat/cool, "
+              f"{s['mag_rounds']} rounds / {s['mag_shots']} volleys, "
+              f"DPS {dps:.3f}, {dps/s['mass']:.3f}/t, {dps/s['tile_area']:.3f}/tile")
+    return results
+
+
 def run_checks():
     stock = {k: compile_gun(bp) for k, bp in STOCK.items()}
     rail = stock['spinal']
@@ -409,8 +509,9 @@ def run_checks():
     far[(1, 0)], far[(2, 0)] = far[(2, 0)], far[(1, 0)]
     expect(turret_inertia(far) > turret_inertia(near) and rail['sig'] is None, 'angular tracking')
     print('OK  moving mass away from the ring raises inertia; fixed mount has no turret tracking')
+    check_multiple_barrels()
 
-    print('\nStock checks (draft 3.2):')
+    print('\nStock checks (draft 3.3; single-barrel laws unchanged):')
     for name, s in [*stock.items(), ('missile', compile_missile(MISSILE))]:
         print(f"  {name}: {s['dmg']:.1f} dmg / {s['every']} s, range {s['range_tiles']:.0f} tiles, "
               f"{s['mass']:.2f} t, acc {s['acc']:.3f}, sig {s['sig']}")

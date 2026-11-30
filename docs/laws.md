@@ -1,10 +1,10 @@
-# DRIFT component laws · draft 3.2
+# DRIFT component laws · draft 3.3
 
-**Draft 3.2 · 2026-11-29.** Reference implementation and probes in
+**Draft 3.3 · 2026-11-30.** Reference implementation and probes in
 `tests/laws_check.py`. Numbers here tune the fictional DRIFT simulation.
 Weapons assemble from components and their stats compile from the laws.
 Ammo comes from cargo. Rounds carry calibre size. Grids cap by area and
-weapons impart zero recoil. Draft 3.2 changes are marked below.
+weapons impart zero recoil. Draft 3.2 and 3.3 changes are marked below. Single-barrel laws are unchanged.
 
 ## 0. Units and footprint
 
@@ -30,11 +30,11 @@ hull tiles.
 | Breech | 0.50 | Chemical chamber of calibre × calibre cells immediately behind the barrel. |
 | Rail | 1.00 | Straight band replaces the barrel and breech on EM guns. Each metre can transfer up to 1.5 MJ. |
 | Capacitor | 0.40 | Stores 2 MJ, accepts up to 0.5 MJ per tick from ship power. |
-| Magazine | 0.35 | Each cell adds 20 L of feed buffer. It must fit at least one selected round and can refill one from cargo per tick. |
+| Magazine | 0.35 | Each cell adds 20 L of feed buffer. It must fit at least one selected round per barrel (§3.14); the existing cargo refill rule is one round per tick. |
 | Turret ring | 0.30 | Needs one ring cell per 4 t of fitted weapon mass, rounded up. With no ring, the mount is fixed. |
 | Fire control | 0.25 | Improves turret accuracy with diminishing returns. Each cell draws 0.25 MJ per active tick. |
 | Radiator | 0.15 | Sheds 0.5 MJ/s. |
-| Frame | 0.25 | Needs at least 4 × calibre² cells. Empty cells weigh nothing. |
+| Frame | 0.25 | Needs at least 4 × calibre² × barrel count cells. Empty cells weigh nothing. |
 | Launch tube / motor / warhead / seeker | 0.35 / 0.40 / 0.50 / 0.50 | Missile and bomb components. Each seeker reserves 0.25 MJ per in-flight guidance tick. |
 
 Ship-level core parts are hull, armour, frame, drive, thruster, reactor,
@@ -44,8 +44,8 @@ not change its mass contribution.
 
 ## 2. Rounds (3.2)
 
-Each gun has one calibre, set by the width of its straight barrel or rail
-band. Slug mass is positive and at most `10 kg × calibre³`. Chemical
+Each gun has one calibre, set by the width of each identical straight
+barrel or rail band. Slug mass is positive and at most `10 kg × calibre³`. Chemical
 propellant is at most `1.1 kg × calibre³` (1.1, 8.8 and 29.7 kg). Rail
 slugs also have a lower bound of `0.25 kg × calibre³`.
 
@@ -100,8 +100,8 @@ The gun's efficiency and round type determine the delivered damage.
 8. **Ammo and feed (3.2).** Cargo stock is the source. A magazine can take
    one whole round from cargo per tick if its packed volume fits. The feeder
    passes that round to the weapon. A design is illegal if the magazine or
-   any defined feed volume holds less than one complete round at the selected
-   calibre and load. The current component set uses the magazine as the
+   any defined feed volume holds less than one complete round per barrel at the selected
+   calibre and load (see §3.14). The current component set uses the magazine as the
    feed volume. Round mass and volume include casing per §2. The rail magazine
    may buffer multiple rounds, while the chamber is strictly one round.
 9. **Power (3.2).** Chemical retains the compatibility shot draw
@@ -144,7 +144,45 @@ The gun's efficiency and round type determine the delivered damage.
     Bombs remain warhead + fuse, lobbed by a short chemical barrel, with approximate blast radius
     `1.3 × sqrt(warhead cells)` tiles. Stock bomb is still uncompiled.
 
-## 4. Checker results (3.2)
+### 3.14. Multiple barrels (3.3)
+
+- Each orthogonally connected group of barrel cells is one run. Each run
+  must be a solid straight rectangle pointing toward the muzzle (+x).
+  Edge-touching runs merge into one run, so distinct runs need separation
+  by non-barrel space or cells. All runs must have the same calibre (1–3)
+  and length, and no component can sit in front of a muzzle.
+- A chemical run needs its own calibre × calibre breech immediately behind
+  it. No extra breech cells. A railgun has exactly one rail run; chemical
+  and rail runs cannot share a mount. All components must be connected.
+- Magazine, turret ring, fire control, radiators and frame are shared.
+  For `N` barrels, minimum frame cells are `4 × calibre² × N`. Ring cells
+  (when fitted) are at least `ceil(total dry mass / 4 t)`. Cooling and
+  tracking use the actual entire layout. Shared fire control is charged once.
+- Per-round muzzle energy `E`, velocity, damage `d`, reload `every`,
+  penetration and range are unchanged. Each barrel fires one round per
+  cycle; this is one volley of `N × d` damage (per-round hit and penetration
+  stats stay separate). Chemical shot power and baseline waste heat are
+  `N` times their single-barrel values. Baseline heat per second is
+  `N × single-round waste / every`; rated capacity is the greater of dry
+  mass and total volley waste divided by 1.8. On a hot volley, the checker
+  accounts for lost output from all N rounds in law 11.
+- Round size is unchanged. Let `R = floor(mag cells × 0.02 m³ / round m³)`.
+  The magazine holds `R` individual rounds and `floor(R/N)` complete
+  volleys; the design is invalid if `R < N`. Partial volleys do not count
+  as a full feed buffer. `magShots` in JS / `mag_shots` in Python means
+  complete volleys (identical to rounds when N=1).
+- Barrel count, calibre and length come from placed components, not a typed
+  weapon-class or damage multiplier. The checker may accept a count for
+  constructing a test fixture, then validates the actual layout.
+
+Integration note: the compile-time rate assumes ammunition and power are
+available. Law 8 currently specifies one cargo refill round per tick; a
+six-barrel mount cycling every two ticks needs three rounds/tick for
+indefinite firing. The live feed/reload behaviour and volley application of
+hot-output losses need verification in the duel integration. This draft
+does not silently change the cargo feed law or any balance constants.
+
+## 4. Checker results (3.3)
 
 Best sustained-fire packed turret at each calibre found by the checker
 over barrel lengths 2–39 m, with the heaviest legal slug and full charge.
@@ -165,8 +203,36 @@ rail takes five ticks with 7.5 MJ/tick allocated to charge and nine ticks
 with 3.75 MJ/tick. Rail cadence, tracking and cooling need playtesting
 after the JS port.
 
+### Medium grid comparison (3.3)
+
+Both use a 13×11 Medium design envelope, 6 m barrels, maximum legal slug
+and propellant, a shared 12-cell magazine (240 L), and just enough fitted
+radiators in these deterministic layouts to sustain baseline cooling.
+Bounding-box dimensions, not the full empty grid, determine the footprint.
+
+| Metric | Six calibre-1 barrels | One calibre-3 barrel |
+| --- | ---: | ---: |
+| Occupied bounding box | 12×11 | 13×11 |
+| Hull tiles / dry mass | 9 / 27.15 t | 12 / 30.75 t |
+| Radiator cells | 7 | 35 |
+| Damage per round | 11.318 | 305.595 |
+| Damage per volley | 67.910 | 305.595 |
+| Cycle | 2 s | 4 s |
+| Power per volley | 84 | 326 |
+| Baseline heat / cooling (MJ/s) | 9.805 / 9.900 | 22.060 / 22.300 |
+| Magazine rounds / full volleys | 102 / 17 | 3 / 3 |
+| Nominal DPS | 33.955 | 76.399 |
+| DPS per dry tonne | 1.251 | 2.485 |
+| DPS per hull tile | 3.773 | 6.367 |
+
+Python regression checker passes, including the unchanged single-barrel
+probes and new multiple-run, breech, magazine, mount, heat and rail checks.
+Both placed comparison layouts were independently compiled with GitHub
+`src/laws.js` (`LAWS.compileLayout`), with no errors and matching displayed
+stats. These are nominal values, not a full duel playtest.
+
 ## FOR TAYLOR
 
 - Flak role, fuse and targets.
-- Gatling role and multi-barrel feed.
+- Gatling balance and live multi-barrel feed throughput (compile-time law is now defined).
 - HE filler, packaging and blast rules beyond the existing paper example.

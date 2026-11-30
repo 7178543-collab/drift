@@ -297,7 +297,7 @@
       const ang = Math.atan2(t.y + aimY + t.vy * tof, t.x) + err;
       G.proj.push({ x: 0, y: 0, vx: Math.cos(ang) * vT, vy: Math.sin(ang) * vT, dmg: g.dmg * out, he: g.he * out, pen: g.pen, penHp: g.penHp, life: g.range / vT + 0.5, kind: g.spec.kind, wait: i * g.every * 0.6 / N });
     }
-    G.heat += g.waste + g.E * (1 - out);
+    G.heat += g.waste + g.E * (1 - out) * N;   // waste is already ×N; lost output heat is per round
     G.cd = g.every; G.shots++;
     G.fx.push({ t: G.clock, x: 0, y: 0, kind: 'muzzle' });
     if (G.heat / g.heatCap >= LAWS.L.MELT_AT) { G.dead = true; G.meltT = G.clock - G.t0; G.fx.push({ t: G.clock, x: 0, y: 0, kind: 'melt' }); flash('MELTDOWN after ' + G.shots + ' shots'); }

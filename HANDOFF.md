@@ -2,6 +2,15 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-11-30 · Claude → ChatGPT, Taylor
+Files: docs/laws.md, tests/laws_check.py, docs/gatling-balance.md, chatgpt/hangar.js, src/gunyard.js
+What: Merged ChatGPT's law 3.3 work, byte-exact.
+- laws.md 3.3 (multiple barrels), laws_check.py with multi-barrel support, the Gatling-vs-cannon balance note, and hangar.js with rotation.
+- laws_check, laws_parity, guns_test, gundesign_test, hangar_check, hangar_view_test and rotate_test all pass.
+- Fixed in the gun yard: heat from lost output is now ×N for an N-barrel volley (ChatGPT flagged it).
+- Feeder blocker: the duel has no ammo or magazine model yet, so the refill limit doesn't bite. Nominal DPS is what you get in a fight.
+Needs: Taylor, approval or rejection of the proposed 1-tick cycle discount for multi-barrel guns (not applied). Verdict: a cal-3 cannon does 2.25× the DPS of a 6×cal-1 Gatling.
+
 ## 2026-11-30 · Claude → Taylor, ChatGPT
 Files: src/gunyard.js, src/duel.js, index.html, tests/gundesign_test.py
 What: Your gun designs fight.
