@@ -57,3 +57,36 @@ with sync_playwright() as p:
         pg.close()
     b.close()
 print('PASS' if ok else 'FAIL')
+
+# ---- broadside railguns ----
+ok2 = True
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
+    pg = b.new_page(viewport={'width': 1280, 'height': 800}); errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e))); pg.route('**/fonts.googleapis.com/**', lambda r: r.abort())
+    pg.goto('file://' + os.path.join(ROOT, 'index.html')); pg.wait_for_timeout(400)
+    pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(400)
+    # Needle with its rail turned to fire starboard: clear line down, so no blocked error
+    r = pg.evaluate("""(()=>{ setDesign({hull:'corvette', parts:[{t:'spinal',x:8,y:0,o:1},{t:'helmS',x:2,y:3},{t:'drive',x:0,y:3},{t:'drive',x:0,y:4},{t:'nuke',x:4,y:3},{t:'batt',x:6,y:3},{t:'batt',x:6,y:4}]});
+        const s=analyse(); sel.clear(); sel.add(0); render();
+        return {blocked: s.issues ? s.issues.some(i=>/Railgun is blocked/.test(i[1])) : null, card:$('pinfo').textContent}; })()""")
+    check('turned rail can be placed and says where it fires', r['blocked'] is False and 'fires starboard' in r['card'], json.dumps(r)[:200])
+    r = pg.evaluate("""(()=>{ rotateSel(); return state.parts[0].o; })()""")
+    check('railgun can be rotated', r == 2)
+    # in a fight: a starboard rail fires 90 deg off the nose, and hits a target sitting off the starboard side
+    r = pg.evaluate("""(()=>{ setDesign({hull:'corvette', parts:[{t:'spinal',x:8,y:0,o:1},{t:'helmS',x:2,y:3},{t:'drive',x:0,y:3},{t:'drive',x:0,y:4},{t:'nuke',x:4,y:3},{t:'batt',x:6,y:3},{t:'batt',x:6,y:4}]});
+        startDuel('tug'); setSpeed(0); const me=D.me, tg=other(me), sp=me.parts.find(p=>p.t==='spinal');
+        me.head=0; me.pos={x:0,y:0}; me.vel={x:0,y:0}; tg.vel={x:0,y:0}; const m0=railRay(me,sp).from; tg.pos={x:m0.x,y:m0.y+120};
+        const ray=railRay(me,sp); const inCone=aimRail(me,ray); const hits=traceRail(ray,tg).length;
+        tg.pos={x:120,y:0}; const ray2=railRay(me,sp); const ahead=aimRail(me,ray2);
+        return {base:+ray.base.toFixed(3), inCone, hits, ahead, face:railFace(me)}; })()""")
+    check('starboard rail aims starboard and hits a ship there', abs(r['base'] - 1.571) < 0.01 and r['inCone'] and r['hits'] > 0, json.dumps(r))
+    check('starboard rail cannot hit a ship dead ahead', r['ahead'] is False and r['face'] == 1, json.dumps(r))
+    # AI with a broadside rail turns its side to you when in range
+    r = pg.evaluate("""(()=>{ const ai=other(D.me); ai.parts.forEach(p=>{}); const sh=D.me; sh.orders.helm='auto';
+        const st=sh.st, tg=other(sh); tg.pos={x:200,y:0}; sh.pos={x:0,y:0};
+        let d=null; for(let dd=40; dd<400; dd+=5){ tg.pos={x:dd,y:0}; const q=aiDecide(sh,tg,st,dd,0); if(q.thr===0){ d=q; break; } } return {des:d?+angNorm(d.des).toFixed(3):null, thr:d?d.thr:null, spinal: st.spinalDps>=st.dps*0.5}; })()""")
+    check('autopilot turns a broadside rail onto the target', r['spinal'] and r['des'] is not None and abs(r['des'] + 1.571) < 0.05, json.dumps(r))
+    check('no errors (broadside)', not errs, str(errs[:3]))
+    b.close()
+print('PASS' if ok else 'FAIL')

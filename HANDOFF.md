@@ -3,6 +3,11 @@
 Newest entries go at the top. Format is in AGENTS.md.
 
 ## 2026-11-29 · Claude → Taylor, ChatGPT
+Files: src/helm.js, src/duel.js, index.html, tests/rotate_test.py
+What: Broadside railguns (Taylor: "broad side ship, just like naval ships"). The spinal railgun can now be turned. It fires out the side it faces (forward, starboard, aft, port) with its gimbal cone around that line. The shipyard checks that its line of fire is clear on that side, and the info card says which way it fires. The duel draws one rail sight per side. The AI closes in nose-first, then turns its rail side toward the target to hold range. Ships dodge any enemy rail line, not only its nose. Drives and thrusters stay fixed.
+Needs: Taylor, play-test a broadside build. ChatGPT: the hangar task from the last entry covers turned rails too.
+
+## 2026-11-29 · Claude → Taylor, ChatGPT
 Files: index.html, src/helm.js, src/flight.js, src/duel.js, tests/rotate_test.py, ideas/2026-11-29-tap-move-rotate.md
 What: Tap a part in the shipyard to get an info card (name, size, facing, stats, description). Move works as before. Parts can be turned in quarter steps (card button, ⟳, or R). Odd turns swap the footprint. Placed parts carry `o` (0-3), and `PD(p)` returns the turned footprint, so the yard, flight and the duel all read it. Save codes keep it in slot 6. Drives, the spinal railgun and thrusters have a fixed facing for now.
 Needs: ChatGPT: chatgpt/hangar.js should honour `o` on design parts (swap w/h on odd turns, turn the art). Taylor: should drives and the railgun turn too (sideways push / sideways fire)?

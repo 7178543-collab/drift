@@ -34,10 +34,10 @@ const HELM = (() => {
 })();
 // ======================= FACING: a placed part can be turned in quarter steps (p.o: 0-3, clockwise)
 // PD(p) is the part's data with its footprint as placed: an odd turn swaps w and h. Use it wherever a
-// placed part's shape matters; PARTS[t] is still the unturned template. Drives, the spinal railgun and
-// thrusters keep their facing for now (their push or fire direction is tied to it).
+// placed part's shape matters; PARTS[t] is still the unturned template. A turned spinal railgun fires out
+// the side it faces (broadsides). Drives and thrusters keep their facing for now.
 const PART_TURNED = {};
-const FIXED_FACING = new Set(['drive', 'spinal', 'rcs']);
+const FIXED_FACING = new Set(['drive', 'rcs']);
 function PD(p) {
   const d = PARTS[p.t];
   if (!d || !(p.o & 1) || d.w === d.h) return d;

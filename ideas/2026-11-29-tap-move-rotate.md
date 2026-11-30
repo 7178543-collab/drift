@@ -16,8 +16,8 @@
 ## ChatGPT part
 - chatgpt/hangar.js: the 3D hangar view should honour `o` on each design part (swap w/h on odd turns, turn the art). Until then a turned 2×4 pod shows unturned in the hangar.
 
-## Open question (Taylor)
-- Should drives and the railgun rotate too? A drive turned sideways would push sideways (like a big thruster); a turned railgun would fire sideways. That's a new flight/weapon rule, so it waits for your go.
+## Taylor's answer
+- "I like the idea of being able to set up a broad side ship. Just like naval ships" → the railgun now turns and fires the way it faces. Drives stay fixed (not asked).
 
 ## Done when
 - Taylor can tap any part on his phone, read what it is, move it and turn it, and the fight flies the turned shape.

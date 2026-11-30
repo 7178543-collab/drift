@@ -242,13 +242,14 @@ function bakeSkin(sh) {
       for (let j = 1; j < 7; j++) for (let i = 1; i < 7; i++) put(X0 + i, Y0 + j, '#22262d');
       for (const [a, b] of [[2, 2], [4, 2], [2, 4], [4, 4]]) { put(X0 + a, Y0 + b, '#0b0d10'); put(X0 + a + 1, Y0 + b, '#0b0d10'); put(X0 + a, Y0 + b + 1, '#0b0d10'); put(X0 + a + 1, Y0 + b + 1, '#c4501c'); }
     } else if (p.t === 'spinal') {
-      const cy = Y0 + PH / 2;
-      for (let x = X0; x < X0 + PW; x++) {
-        put(x, cy - 4, '#4c5564'); put(x, cy - 3, '#22262d'); put(x, cy - 2, '#0d0f13');
-        put(x, cy - 1, x % 4 === 0 ? '#ff6a2b' : '#3a170b'); put(x, cy, x % 4 === 2 ? '#ff6a2b' : '#3a170b');
-        put(x, cy + 1, '#0d0f13'); put(x, cy + 2, '#22262d'); put(x, cy + 3, '#16191e');
+      const o = p.o & 3, vert = o & 1, L = vert ? PH : PW, mid = (vert ? X0 + PW / 2 : Y0 + PH / 2);
+      const at = (s, k, col) => vert ? put(mid + k, Y0 + s, col) : put(X0 + s, mid + k, col);   // s along the barrel, k across it
+      for (let s = 0; s < L; s++) {
+        at(s, -4, '#4c5564'); at(s, -3, '#22262d'); at(s, -2, '#0d0f13');
+        at(s, -1, s % 4 === 0 ? '#ff6a2b' : '#3a170b'); at(s, 0, s % 4 === 2 ? '#ff6a2b' : '#3a170b');
+        at(s, 1, '#0d0f13'); at(s, 2, '#22262d'); at(s, 3, '#16191e');
       }
-      put(X0 + PW - 1, cy - 1, '#ffb35c'); put(X0 + PW - 1, cy, '#ffb35c');
+      const m = o === 0 || o === 1 ? L - 1 : 0; at(m, -1, '#ffb35c'); at(m, 0, '#ffb35c');
     } else if (p.t === 'solar') {
       for (let j = 1; j < 7; j++) for (let i = 1; i < 7; i++) put(X0 + i, Y0 + j, (i % 3 === 0 || j % 3 === 0) ? '#0e1a2a' : ((i + j) % 5 === 0 ? '#3a6aa8' : '#1d3a66'));
     }
@@ -557,7 +558,13 @@ function aiAim(sh, tg, p) {
 
 // ---------- aimed weapons ----------
 // Railgun: fires down the nose (the mount gimbals ~2° toward the target) and punches through every part in its line.
-function railRay(sh, p) { const c = partCentre(p); return { from: localToWorld(sh, p.x + PD(p).w, c.y), ux: Math.cos(sh.head), uy: Math.sin(sh.head), R: WEAPON.spinal.range }; }
+// a rail fires out the way it faces: o = 0 nose, 1 starboard, 2 aft, 3 port (broadsides)
+function railRay(sh, p) {
+  const c = partCentre(p), o = p.o & 3, [fx, fy] = FLIGHT.DIRS[o], half = PARTS.spinal.w / 2, base = sh.head + o * Math.PI / 2;
+  return { from: localToWorld(sh, c.x + fx * half, c.y + fy * half), ux: Math.cos(base), uy: Math.sin(base), base, R: WEAPON.spinal.range };
+}
+// which way most of a ship's live rails face (0-3), or -1 with none
+function railFace(sh) { const n = [0, 0, 0, 0]; sh.parts.forEach(p => { if (p.alive && p.t === 'spinal') n[p.o & 3]++; }); const m = Math.max(...n); return m ? n.indexOf(m) : -1; }
 function aimPoint(tg) { // middle of what's left of the hull (a split hull's old centre can be empty space)
   let x = 0, y = 0, n = 0;
   for (const p of tg.parts) if (p.alive) { const c = partCentre(p), k = PD(p).w * PD(p).h; x += c.x * k; y += c.y * k; n += k; }
@@ -566,7 +573,7 @@ function aimPoint(tg) { // middle of what's left of the hull (a split hull's old
 function aimRail(sh, ray) {
   const tg = other(sh); if (tg.dead || tg.fled) return false;
   const ap = aimPoint(tg), b = Math.atan2(ap.y - ray.from.y, ap.x - ray.from.x);
-  if (Math.abs(angNorm(b - sh.head)) > gimbal(sh)) return false;
+  if (Math.abs(angNorm(b - ray.base)) > gimbal(sh)) return false;
   ray.ux = Math.cos(b); ray.uy = Math.sin(b); return true;
 }
 function traceRail(ray, tg) {
@@ -887,10 +894,10 @@ function aiDecide(sh, tg, st, dd, to) {
   }
   if (st.shieldMax && st.store && sh.shield < st.shieldMax * 0.15 && sh.battery < st.store * 0.15 && st.hp / sh.maxHP > 0.3) sh.recharge = true;
   if (sh.recharge && (sh.shield > st.shieldMax * 0.7 || sh.battery > st.store * 0.6)) sh.recharge = false;
-  const theirSpinal = tg.parts.some(p => p.alive && p.t === 'spinal' && !(p.cd > 1));
-  if (theirSpinal && dd < WEAPON.spinal.range + 40 && Math.abs(offNose) < 0.3) {
+  const railLine = tg.parts.filter(p => p.alive && p.t === 'spinal' && !(p.cd > 1)).map(p => angNorm(phi - tg.head - (p.o & 3) * Math.PI / 2)).find(a => Math.abs(a) < 0.3);
+  if (railLine !== undefined && dd < WEAPON.spinal.range + 40) {
     sh.boost = sh.battery > st.store * 0.3;
-    const side = phi + (offNose >= 0 ? 1 : -1) * Math.PI / 2;
+    const side = phi + (railLine >= 0 ? 1 : -1) * Math.PI / 2;
     return { des: side + angNorm(to - side) * 0.3, thr: 1 };
   }
   if (sh.recharge) return dd < thR + 80 ? { des: to + Math.PI, thr: 1 } : { des: to, thr: 0 };
@@ -898,7 +905,8 @@ function aiDecide(sh, tg, st, dd, to) {
     const R = Math.min(myR, Math.max(thR + 50, 120));
     if (dd > R + 20) return { des: to, thr: 1 };
     if (dd < R - 40) return { des: to, thr: -0.5 };
-    return { des: to, thr: 0 };
+    const f = railFace(sh);
+    return { des: to - (f > 0 ? f : 0) * Math.PI / 2, thr: 0 };   // broadside ships turn their rail side on
   }
   const kite = myR > thR + 40;
   const R = kite ? Math.min(myR, thR + 60) : Math.max(50, myR * 0.75);
@@ -1145,12 +1153,12 @@ function draw() {
   }
   groupFill();
   // rail sight: nose line plus the ~2° gimbal cone; turns bright when the target sits inside it
-  const mySp = D.me.parts.find(p => p.alive && p.t === 'spinal');
-  if (mySp && !D.me.dead && !D.replay && D.me.orders.helm === 'pilot') {
+  const sights = D.me.dead || D.replay || D.me.orders.helm !== 'pilot' ? [] : D.me.parts.filter(p => p.alive && p.t === 'spinal').filter((p, i, all) => all.findIndex(q => (q.o & 3) === (p.o & 3)) === i);   // one sight per side
+  for (const mySp of sights) {
     const ray = railRay(D.me, mySp), R = ray.R, inCone = aimRail(D.me, ray), ready = !(mySp.cd > 0);
     const [ax, ay] = S(ray.from.x, ray.from.y);
     c.lineWidth = 1;
-    for (const s of [-1, 1]) { const a = D.me.head + s * gimbal(D.me), [bx, by] = S(ray.from.x + Math.cos(a) * R, ray.from.y + Math.sin(a) * R); c.strokeStyle = 'rgba(255,106,43,0.16)'; c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.stroke(); }
+    for (const s of [-1, 1]) { const a = ray.base + s * gimbal(D.me), [bx, by] = S(ray.from.x + Math.cos(a) * R, ray.from.y + Math.sin(a) * R); c.strokeStyle = 'rgba(255,106,43,0.16)'; c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.stroke(); }
     const [bx, by] = S(ray.from.x + ray.ux * R, ray.from.y + ray.uy * R);
     c.strokeStyle = inCone ? (ready ? 'rgba(255,80,40,0.95)' : 'rgba(255,80,40,0.4)') : (ready ? 'rgba(255,106,43,0.5)' : 'rgba(255,106,43,0.18)');
     c.lineWidth = inCone ? 2 : 1.5; c.setLineDash(inCone ? [] : [2, 6]);
