@@ -20,14 +20,14 @@ const FLIGHT = (() => {
   function model(parts, open, massOf, extra) {
     let M = 0, mx = 0, my = 0;
     const live = parts.filter(p => p.alive !== false);
-    live.forEach(p => { const d = PARTS[p.t], m = massOf(p); M += m; mx += m * (p.x + d.w / 2); my += m * (p.y + d.h / 2); });
+    live.forEach(p => { const d = PD(p), m = massOf(p); M += m; mx += m * (p.x + d.w / 2); my += m * (p.y + d.h / 2); });
     const com = M ? { x: mx / M, y: my / M } : { x: 0, y: 0 };
     let I = 0;
-    live.forEach(p => { const d = PARTS[p.t], m = massOf(p), rx = p.x + d.w / 2 - com.x, ry = p.y + d.h / 2 - com.y; I += m * (rx * rx + ry * ry + (d.w * d.w + d.h * d.h) / 12); });
+    live.forEach(p => { const d = PD(p), m = massOf(p), rx = p.x + d.w / 2 - com.x, ry = p.y + d.h / 2 - com.y; I += m * (rx * rx + ry * ry + (d.w * d.w + d.h * d.h) / 12); });
     I = Math.max(I, 1);
     const thr = [], drives = [];
     live.forEach(p => {
-      const d = PARTS[p.t];
+      const d = PD(p);
       if (p.t === 'rcs') {
         const rx = p.x + 0.5 - com.x, ry = p.y + 0.5 - com.y, F = d.rcs * RCS_MUL;
         for (let r = 0; r < 4; r++) { const [ux, uy] = DIRS[r], ok = open(p.x - ux, p.y - uy); thr.push({ p, r, ux, uy, F, ok, rx, ry, fx: ux * F, fy: uy * F, tq: rx * uy * F - ry * ux * F }); }

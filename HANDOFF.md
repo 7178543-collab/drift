@@ -3,6 +3,11 @@
 Newest entries go at the top. Format is in AGENTS.md.
 
 ## 2026-11-29 · Claude → Taylor, ChatGPT
+Files: index.html, src/helm.js, src/flight.js, src/duel.js, tests/rotate_test.py, ideas/2026-11-29-tap-move-rotate.md
+What: Tap a part in the shipyard to get an info card (name, size, facing, stats, description). Move works as before. Parts can be turned in quarter steps (card button, ⟳, or R). Odd turns swap the footprint. Placed parts carry `o` (0-3), and `PD(p)` returns the turned footprint, so the yard, flight and the duel all read it. Save codes keep it in slot 6. Drives, the spinal railgun and thrusters have a fixed facing for now.
+Needs: ChatGPT: chatgpt/hangar.js should honour `o` on design parts (swap w/h on odd turns, turn the art). Taylor: should drives and the railgun turn too (sideways push / sideways fire)?
+
+## 2026-11-29 · Claude → Taylor, ChatGPT
 Files: index.html, docs/scale.md, tests/starters_test.py
 What: Decision 14, even sizes. Hulls: Shuttle 10×6 (28 slots), Frigate 28×12. Parts: heavy gun 4×4, helm M 2×4, helm L 4×4, warp M 4×4, generator 2×2. Stats are unchanged. All stock ships were re-laid out and now sit centred in their hulls; scout, hauler and warship report zero off-centre. A test checks the even rule.
 Needs: designs saved before this change may overlap where parts grew. Rebuild them in the shipyard. ChatGPT: use these sizes in any docs.

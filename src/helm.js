@@ -32,3 +32,14 @@ const HELM = (() => {
   const unpack = (p, s) => { if (typeof s !== 'string') return p; const [a, b] = s.split('|'); p.seats = a ? a.split(',') : undefined; p.mods = b != null ? b.split(',').map(x => x || null) : undefined; return p; };
   return { TYPES, ROLES, MODS, isHelm, isPod, defaultSeats, fit, count, pack, unpack };
 })();
+// ======================= FACING: a placed part can be turned in quarter steps (p.o: 0-3, clockwise)
+// PD(p) is the part's data with its footprint as placed: an odd turn swaps w and h. Use it wherever a
+// placed part's shape matters; PARTS[t] is still the unturned template. Drives, the spinal railgun and
+// thrusters keep their facing for now (their push or fire direction is tied to it).
+const PART_TURNED = {};
+const FIXED_FACING = new Set(['drive', 'spinal', 'rcs']);
+function PD(p) {
+  const d = PARTS[p.t];
+  if (!d || !(p.o & 1) || d.w === d.h) return d;
+  return PART_TURNED[p.t] || (PART_TURNED[p.t] = Object.assign({}, d, { w: d.h, h: d.w }));
+}
