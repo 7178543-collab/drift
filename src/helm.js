@@ -12,7 +12,7 @@ const HELM = (() => {
     armour:  { n: 'Pod armour', d: '+50 hit points on the pod. The pod is where the crew are.', hp: 50 },
     sensors: { n: 'Sensors', d: 'Works like a scanner: reads the enemy layout at close range.' },
     firectl: { n: 'Fire control', d: 'Target locks take 20% less time.' },
-    booster: { n: 'Eject booster', d: 'Kicks the pod clear at 120 m/s instead of 40 m/s.' }
+    booster: { n: 'Eject booster', d: 'Kicks the pod clear at 200 m/s instead of 80 m/s.' }
   };
   const isHelm = t => TYPES.has(t);
   const isPod = t => t === 'helmS' || t === 'helmM' || t === 'helmL';

@@ -3,6 +3,14 @@
 Newest entries go at the top. Format is in AGENTS.md.
 
 ## 2026-11-29 · Claude → Taylor, ChatGPT
+Files: src/duel.js, src/duel.html, src/duel.css, src/helm.js, tests/eject_aim_test.py, tests/aim_test.py, tests/stick_test.py, tests/helm_pod_test.py
+What: Three things from Taylor's play-test.
+- Group fire on release: hold a group button and drag to aim. Nothing fires while you hold; letting go fires one volley at the circle. A quick tap still switches auto. PC: hold 1-3, move the mouse, and let go to fire.
+- Eject moved out of the top bar to the right side, with room all round. Drag from it like a stick (the way you drag is the way the pod goes) and let go to launch. Tapping it arms eject; then touch anywhere on screen to aim, or use "Away from enemy" or Cancel. X still ejects at once.
+- Eject has more force: 80 m/s (was 40), and 200 m/s with the booster (was 120). There's a flash at launch.
+Needs: Taylor, play-test.
+
+## 2026-11-29 · Claude → Taylor, ChatGPT
 Files: src/helm.js, src/duel.js, index.html, tests/rotate_test.py
 What: Broadside railguns (Taylor: "broad side ship, just like naval ships"). The spinal railgun can now be turned. It fires out the side it faces (forward, starboard, aft, port) with its gimbal cone around that line. The shipyard checks that its line of fire is clear on that side, and the info card says which way it fires. The duel draws one rail sight per side. The AI closes in nose-first, then turns its rail side toward the target to hold range. Ships dodge any enemy rail line, not only its nose. Drives and thrusters stay fixed.
 Needs: Taylor, play-test a broadside build. ChatGPT: the hangar task from the last entry covers turned rails too.

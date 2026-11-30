@@ -1,11 +1,13 @@
 <section class="duel" id="duel" aria-label="Duel" hidden>
+  <div class="d-ejectbar" id="d-ejectbar" hidden role="alert"><b>Eject armed.</b> <span>Touch where the pod should go, let go to launch.</span>
+    <button class="btn" id="d-eject-away" type="button">Away from enemy</button><button class="btn" id="d-eject-cancel" type="button">Cancel</button></div>
   <canvas id="space" aria-label="Space. Tap the enemy to lock on, tap a spot to drop a bomb, drag to pan, pinch or scroll to zoom."></canvas>
   <div class="rotate" id="d-rotate"><b>Turn your phone sideways</b><span>DRIFT flies in landscape.</span></div>
+  <button class="btn eject" id="d-eject" type="button" hidden title="Eject the helm pod (X). Hold and drag the way you want to go, let go to launch. Or tap, then touch anywhere.">Eject</button>
   <div class="hud-top">
     <button class="btn" id="d-back" type="button">Shipyard</button>
     <div class="d-title"><b id="d-title">Duel</b><span id="d-tick">T 0</span></div>
     <span class="spacer"></span>
-    <button class="btn eject" id="d-eject" type="button" hidden title="Eject the helm pod (X). Hold and drag to aim the launch.">Eject</button>
     <button class="btn" id="d-full" type="button" aria-label="Full screen">⛶</button>
     <div class="seg" id="d-speed" role="group" aria-label="Sim speed">
       <button type="button" data-s="0" aria-label="Pause"><svg width="12" height="14" viewBox="0 0 12 14" aria-hidden="true"><rect x="1" y="1" width="3" height="12" fill="currentColor"></rect><rect x="8" y="1" width="3" height="12" fill="currentColor"></rect></svg></button><button type="button" data-s="1">1×</button><button type="button" data-s="2">2×</button><button type="button" data-s="4">4×</button>
@@ -45,7 +47,7 @@
     <button class="btn grp" id="d-g3" type="button" aria-pressed="false">G3</button>
     <button class="btn" id="d-open-orders" type="button">Orders</button>
     <button class="btn danger" id="d-retreat" type="button" aria-pressed="false">Retreat</button>
-    <span class="keyhint">W forward · A D turn · S brake, then reverse · Q E slide · Shift boost · 1 2 3 hold and move the mouse: fire there every reload; tap: auto-fire on or off · click the enemy or T to lock (auto groups fire) · Space fires the rail down your nose · click a spot to drop a bomb · right-drag pan · scroll zoom</span>
+    <span class="keyhint">W forward · A D turn · S brake, then reverse · Q E slide · Shift boost · 1 2 3 hold and move the mouse, let go to fire there; tap: auto-fire on or off · click the enemy or T to lock (auto groups fire) · Space fires the rail down your nose · click a spot to drop a bomb · right-drag pan · scroll zoom</span>
   </div>
 
   <div class="flypad" id="d-flypad">

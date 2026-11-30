@@ -184,5 +184,15 @@
 .stick.car i { border-radius: 10px; }
 .duel .btn.small { min-height: 30px; padding: 2px 8px; font-size: 12px; }
 @media (pointer: coarse) { .stickbox { display: flex; } }
-.duel .hud-top .btn.eject { background: #3a0f0f; border-color: #ff6b6b; color: #ffb3b3; touch-action: none; }
+.d-ejectbar { position: absolute; left: 50%; bottom: 62px; transform: translateX(-50%); z-index: 8; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; max-width: calc(100% - 24px);
+  background: rgba(58,15,15,0.9); border: 1px solid #ff6b6b; border-radius: 8px; padding: 4px 8px; color: #ffd0d0; font-size: 12px; }
+.d-ejectbar.aiming { opacity: 0.25; pointer-events: none; }
+.d-ejectbar[hidden] { display: none; }
+.d-ejectbar b { color: #ff8a8a; letter-spacing: 0.04em; text-transform: uppercase; }
+.d-ejectbar .btn { min-height: 34px; padding: 2px 10px; font-size: 13px; }
+/* Eject sits clear of every edge so you can drag it any way: right side, between the contact panel and the fire buttons */
+.duel > .btn.eject { position: absolute; right: 72px; top: 46%; transform: translateY(-50%); z-index: 6; min-width: 84px; min-height: 46px; font-weight: 700; letter-spacing: 0.06em; }
+.duel > .btn.eject.aiming { box-shadow: 0 0 0 30px rgba(255,107,107,0.12), 0 0 0 31px rgba(255,107,107,0.5); }
+.duel .btn.eject[aria-pressed="true"] { background: #ff6b6b; color: #1a0505; }
+.duel .btn.eject { background: #3a0f0f; border-color: #ff6b6b; color: #ffb3b3; touch-action: none; }
 @media (orientation: landscape) and (max-height: 540px) { .stick { width: 112px; height: 112px; } .stick i { width: 44px; height: 44px; margin: -22px 0 0 -22px; } }

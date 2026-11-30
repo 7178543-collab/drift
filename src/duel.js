@@ -346,7 +346,7 @@ const other = sh => sh === D.me ? D.them : D.me;
 
 // ---------- escape pod ----------
 // The helm pod is a ship in a ship: eject it and it flies on its own with whatever mods it carries.
-const EJECT_KICK = 40 / M_PER_TILE, EJECT_BOOST = 120 / M_PER_TILE;   // m/s → tiles/s
+const EJECT_KICK = 80 / M_PER_TILE, EJECT_BOOST = 200 / M_PER_TILE;   // Taylor: eject with force   // m/s → tiles/s
 const HOME_R = 25, POD_AIR = 300;   // reach within this many tiles of your home station; the pod's air lasts this many seconds
 const podClear = tg => (D.T - D.ejectT < 8 ? 1e9 : Math.max(200, (tg.st.range || 0) * 1.25));   // clear = 8 s alive and well outside their guns
 const podOf = sh => !sh.isPod && !sh.dead && sh.parts.find(p => p.alive && HELM.isPod(p.t));
@@ -373,6 +373,7 @@ function ejectPod(sh, why, dir) {   // dir: world angle to fire the pod out; def
   if (sh === D.me) D.me = pod; else D.them = pod;
   D.ejectT = D.T;
   bakeSkin(pod);
+  spark(at, '#ffd27a', 22); spark(at, '#ff7a2a', 14);   // the charge that blows the pod clear
   log((sh === D.me || pod === D.me ? 'EJECT. ' : sh.name + ' ejects. ') + (why || '') + ' The pod is away' + (kick === EJECT_BOOST ? ' on its booster' : '') + '.', pod === D.me ? 'bad' : 'good');
   return pod;
 }
@@ -668,6 +669,11 @@ function detonate(b) {
   D.shots.push(shot); D.pendingShots.push(shot);
 }
 
+// Eject armed: the next touch anywhere in space aims the pod (arrow from your ship to your finger), release launches
+function armEject(on) {
+  if (!D) return; D.ejectArm = !!on && !D.over && !D.replay && !!podOf(D.me);
+  dEl('d-ejectbar').hidden = !D.ejectArm; if (!D.ejectArm) dEl('d-ejectbar').classList.remove('aiming'); dEl('d-eject').setAttribute('aria-pressed', D.ejectArm);
+}
 // ---------- your trigger ----------
 function pilotFire() {
   if (!D || D.over || D.replay) return;
@@ -745,7 +751,14 @@ function fireAimed(g, aim) {
   if (poor) log('Power ran short: ' + poor + ' gun' + (poor > 1 ? 's' : '') + ' in group ' + g + ' didn’t fire.', 'bad');
   renderOrders();
 }
-// Held aim: while you hold a group and steer its circle, it fires there every time it reloads. No lead: that's on you.
+// Held aim: hold a group and steer its circle; it fires once, there, when you let go. No lead: that's on you.
+// (stepHeld is kept for the old fire-while-held mode, now off.)
+const FIRE_WHILE_HELD = false;
+function releaseAim(a) {   // a drag (not a tap) on a group just ended: one volley at the circle
+  if (!D || D.over || D.replay || D.me.dead || D.me.fled || D.me.orders.helm !== 'pilot') return;
+  D.me.actT = Math.min(D.me.actT, D.clock);   // a release always gets its shot
+  fireAimed(a.g, screenToWorld(a.x, a.y));
+}
 function heldAim() {
   const a = D.aim; if (!a || ![1, 2, 3].includes(a.g)) return null;
   if (a.moved < 8 && performance.now() - a.t0 < 250) return null;   // could still be a tap
@@ -754,6 +767,7 @@ function heldAim() {
 function stepHeld() {
   if (D.over || D.replay) return;
   const sh = D.me; if (sh.dead || sh.fled || sh.orders.helm !== 'pilot') return;
+  if (!FIRE_WHILE_HELD) return;
   const h = heldAim(); if (!h) return;
   const guns = sh.parts.filter(p => p.alive && p.g === h.g && WEAPON_ORDER.includes(p.t));
   if (!guns.length || D.clock < sh.actT || !guns.some(p => !(p.cd > 0) && sh.battery >= volleyCost(p.t))) return;
@@ -1436,6 +1450,7 @@ function renderHud() {
   dEl('d-tgt').textContent = !kinds.length ? 'No auto weapons' : kinds.map(([t, n]) => n + ' ' + (dist(me, them) > WEAPON[t].range ? 'out' : me.lock >= 1 ? Math.round(hitChance(me, them, t) * 100) + '%' : '–')).join(' · ');
   dEl('d-boost').setAttribute('aria-pressed', !!me.boost);
   dEl('d-eject').hidden = !podOf(me) || !!D.over || !!D.replay;
+  if (!D.ejectArm || !podOf(me) || D.over || D.replay) armEject(false);
   dEl('d-flypad').hidden = me.orders.helm !== 'pilot' || !!D.over;
   dEl('d-starved').textContent = me.starved ? me.starved + ' gun' + (me.starved > 1 ? 's' : '') + ' held: not enough power' : '';
 }
@@ -1538,13 +1553,24 @@ function initDuelInput() {
   cv.addEventListener('contextmenu', e => { e.preventDefault(); });
   cv.addEventListener('mousemove', e => { if (!D) return; D.mouse = { x: e.clientX, y: e.clientY }; if (D.aim && D.aim.key) { D.aim.moved += Math.abs(e.clientX - D.aim.x) + Math.abs(e.clientY - D.aim.y); D.aim.x = e.clientX; D.aim.y = e.clientY; } });
   cv.addEventListener('mouseleave', () => { if (D) D.mouse = null; });
-  cv.addEventListener('pointerdown', e => { try { cv.setPointerCapture(e.pointerId); } catch (_) {} ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (ptrs.size === 1) drag = { x: e.clientX, y: e.clientY, cx: D.cam.x, cy: D.cam.y, moved: false }; else { drag = null; const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), ppt: D.cam.ppt }; } });
+  cv.addEventListener('pointerdown', e => {
+    if (D && D.ejectArm && !D.over && !D.replay && podOf(D.me) && !ptrs.size) {
+      try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+      D.aim = { g: 'eject', id: e.pointerId, x: e.clientX, y: e.clientY, onSpace: true }; dEl('d-ejectbar').classList.add('aiming'); return;
+    }
+    try { cv.setPointerCapture(e.pointerId); } catch (_) {} ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (ptrs.size === 1) drag = { x: e.clientX, y: e.clientY, cx: D.cam.x, cy: D.cam.y, moved: false }; else { drag = null; const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), ppt: D.cam.ppt }; } });
   cv.addEventListener('pointermove', e => {
+    if (D && D.aim && D.aim.onSpace && D.aim.id === e.pointerId) { D.aim.x = e.clientX; D.aim.y = e.clientY; return; }
     if (!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pinch && ptrs.size >= 2) { const [a, b] = [...ptrs.values()]; D.cam.ppt = clamp(pinch.ppt * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d, 0.03, 48); return; }
     if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.hypot(dx, dy) > 6) { drag.moved = true; if (D.cam.mode !== 'free') { D.cam.mode = 'free'; renderOrders(); } } if (drag.moved) { D.cam.x = drag.cx - dx / D.cam.ppt; D.cam.y = drag.cy - dy / D.cam.ppt; } }
   });
   const up = e => {
+    if (D && D.aim && D.aim.onSpace && D.aim.id === e.pointerId) {
+      const a = D.aim; D.aim = null; armEject(false);
+      if (e.type === 'pointerup' && podOf(D.me) && D.me === D.ships[0] && !D.over) { const w = screenToWorld(a.x, a.y); ejectPod(D.me, 'You pulled the handle.', Math.atan2(w.y - D.me.pos.y, w.x - D.me.pos.x)); renderHud(); }
+      return;
+    }
     if (e.type === 'pointerup' && drag && !drag.moved && !pinch && ptrs.size === 1) { if (e.button === 2) { if (D.me.orders.helm === 'pilot') toggleLock(); } else handleTap(e.clientX, e.clientY); }
     ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; if (!ptrs.size) drag = null;
   };
@@ -1557,7 +1583,7 @@ function initDuelInput() {
   dEl('d-xray').addEventListener('click', () => { D.xray = !D.xray; renderOrders(); });
   dEl('d-helm').addEventListener('click', () => { const o = D.me.orders; o.helm = o.helm === 'pilot' ? 'auto' : 'pilot'; renderOrders(); renderHud(); });
   if (matchMedia('(pointer: coarse)').matches) [1, 2, 3].forEach(g => dEl('d-grprow').appendChild(dEl('d-g' + g))); // phone: groups sit by the thumb
-  // Group buttons: tap = auto-fire on/off; hold and drag = a circle you steer, it fires there every reload until you let go.
+  // Group buttons: tap = auto-fire on/off; hold and drag = a circle you steer, it fires there when you let go.
   [1, 2, 3].forEach(g => {
     const b = dEl('d-g' + g);
     b.addEventListener('pointerdown', e => {
@@ -1578,7 +1604,7 @@ function initDuelInput() {
       D.aim = null;
       if (cancel) return;
       const tap = a.moved < 8 && performance.now() - a.t0 < 250;
-      if (tap) tapGroup(g);
+      if (tap) tapGroup(g); else releaseAim(a);
     };
     b.addEventListener('pointerup', e => end(e, false));
     b.addEventListener('pointercancel', e => end(e, true));
@@ -1593,23 +1619,29 @@ function initDuelInput() {
     b.addEventListener('pointerdown', e => {
       if (!D || D.over || D.replay || !podOf(D.me)) return;
       e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (_) {}
-      const p = worldToScreen(D.me.pos), tg = D.them, a = Math.atan2(D.me.pos.y - tg.pos.y, D.me.pos.x - tg.pos.x);
-      D.aim = { g: 'eject', id: e.pointerId, t0: performance.now(), px: e.clientX, py: e.clientY, moved: 0, x: p.x + Math.cos(a) * 80, y: p.y + Math.sin(a) * 80 };
+      // like a stick: the way you drag from the button's centre is the way the pod goes
+      const br = b.getBoundingClientRect(), p = worldToScreen(D.me.pos), tg = D.them, a = Math.atan2(D.me.pos.y - tg.pos.y, D.me.pos.x - tg.pos.x);
+      D.aim = { g: 'eject', id: e.pointerId, t0: performance.now(), cx: br.left + br.width / 2, cy: br.top + br.height / 2, moved: 0, ang: a, x: p.x + Math.cos(a) * 110, y: p.y + Math.sin(a) * 110 };
+      b.classList.add('aiming');
     });
     b.addEventListener('pointermove', e => {
       const a = D && D.aim; if (!a || a.g !== 'eject' || a.id !== e.pointerId) return;
-      const dx = e.clientX - a.px, dy = e.clientY - a.py, r = space().getBoundingClientRect();
-      a.px = e.clientX; a.py = e.clientY; a.moved += Math.abs(dx) + Math.abs(dy);
-      a.x = clamp(a.x + dx * AIM_GAIN, r.left, r.right); a.y = clamp(a.y + dy * AIM_GAIN, r.top, r.bottom);
+      const dx = e.clientX - a.cx, dy = e.clientY - a.cy; a.moved = Math.max(a.moved, Math.hypot(dx, dy));
+      if (Math.hypot(dx, dy) < 14) return;
+      const p = worldToScreen(D.me.pos); a.ang = Math.atan2(dy, dx); a.x = p.x + Math.cos(a.ang) * 110; a.y = p.y + Math.sin(a.ang) * 110;
     });
     b.addEventListener('pointerup', e => {
       const a = D && D.aim; if (!a || a.g !== 'eject' || a.id !== e.pointerId) return;
-      D.aim = null; if (!podOf(D.me) || D.me !== D.ships[0]) return;
-      const tap = a.moved < 8 && performance.now() - a.t0 < 250, w = screenToWorld(a.x, a.y);
-      ejectPod(D.me, 'You pulled the handle.', tap ? null : Math.atan2(w.y - D.me.pos.y, w.x - D.me.pos.x)); renderHud();
+      D.aim = null; b.classList.remove('aiming'); if (!podOf(D.me) || D.me !== D.ships[0]) return;
+      const tap = a.moved < 14 && performance.now() - a.t0 < 300;
+      if (tap) { armEject(!D.ejectArm); return; }   // a tap arms it: then touch anywhere on screen to aim
+      if (a.moved < 14) return;                     // held without dragging: nothing picked, nothing happens
+      armEject(false); ejectPod(D.me, 'You pulled the handle.', a.ang); renderHud();
     });
-    b.addEventListener('pointercancel', () => { if (D && D.aim && D.aim.g === 'eject') D.aim = null; });
-    b.addEventListener('click', e => { if (e.detail === 0 && D && !D.replay && podOf(D.me)) { ejectPod(D.me, 'You pulled the handle.'); renderHud(); } });
+    b.addEventListener('pointercancel', () => { b.classList.remove('aiming'); if (D && D.aim && D.aim.g === 'eject') D.aim = null; });
+    b.addEventListener('click', e => { if (e.detail === 0 && D && !D.replay && podOf(D.me)) { armEject(false); ejectPod(D.me, 'You pulled the handle.'); renderHud(); } });
+    dEl('d-eject-away').addEventListener('click', () => { if (!D || D.over || D.replay || !podOf(D.me)) return armEject(false); armEject(false); ejectPod(D.me, 'You pulled the handle.'); renderHud(); });
+    dEl('d-eject-cancel').addEventListener('click', () => armEject(false));
   }
   addEventListener('keydown', e => { if (e.code === 'KeyX' && D && !D.over && !D.replay && !dEl('duel').hidden && podOf(D.me)) { ejectPod(D.me, 'You pulled the handle.'); renderHud(); } });
   const bst = dEl('d-boost');
@@ -1669,7 +1701,7 @@ function initDuelInput() {
     if (!D || !D.input) return;
     if (KEYS[e.code]) { held.delete(KEYS[e.code]); applyKeys(); }
     else if (e.key === 'Shift') D.input.boost = false;
-    else if (D.aim && D.aim.key === e.code) { const a = D.aim; D.aim = null; if (a.moved < 8 && performance.now() - a.t0 < 250) tapGroup(a.g); }
+    else if (D.aim && D.aim.key === e.code) { const a = D.aim; D.aim = null; if (a.moved < 8 && performance.now() - a.t0 < 250) tapGroup(a.g); else releaseAim(a); }
   });
   dEl('d-retreat').addEventListener('click', () => { D.me.retreat = !D.me.retreat; dEl('d-retreat').setAttribute('aria-pressed', D.me.retreat); log(D.me.retreat ? 'Breaking off. Get 3.6 km clear to escape.' : 'Retreat cancelled.', 'sys'); });
   dEl('d-open-orders').addEventListener('click', () => { dEl('d-orders').hidden = !dEl('d-orders').hidden; });

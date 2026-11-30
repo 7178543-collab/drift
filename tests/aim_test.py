@@ -39,7 +39,7 @@ with sync_playwright() as p:
         if (aimedShot(me,tg,p,{x:tg.pos.x,y:tg.pos.y+40},[]) || D.shots.at(-1).hit) wide++; D.over={kind:'draw'}; }
         return {hit, wide}; }""")
     check('aimed on target mostly hits; aimed wide misses', r['hit'] >= 15 and r['wide'] == 0, json.dumps(r))
-    # the real button: hold and drag fires, release stops
+    # the real button: hold and drag aims, release fires
     r = pg.evaluate("""()=>{ setDesign(centred(PRESETS.scout.f())); startDuel('needle'); setSpeed(0);
         const me=D.me, tg=D.them; me.orders.helm='pilot'; renderOrders(); me.battery=1e4; me.actT=0; D.clock=5;
         tg.pos={x:me.pos.x+me.st.lockR+40,y:me.pos.y}; tg.vel={x:0,y:0};
@@ -52,11 +52,13 @@ with sync_playwright() as p:
     pg.mouse.move(x - 40, y - 30, steps=6); pg.wait_for_timeout(80)
     moved = pg.evaluate("D.aim && {x:D.aim.x,y:D.aim.y}")
     pg.wait_for_timeout(300); pg.evaluate("stepHeld(); 0")
+    held = pg.evaluate("D.volley.length + D.me.parts.filter(p=>p.g===%d&&WEAPON_ORDER.includes(p.t)&&p.cd>0).length" % g)
     pg.mouse.up(); pg.wait_for_timeout(100)
     r = pg.evaluate("({gone:!D.aim, queued:D.volley.length + D.shots.length, cd:D.me.parts.filter(p=>p.g===%d&&WEAPON_ORDER.includes(p.t)).map(p=>p.cd)})" % g)
     check('holding a group button pops the aim circle', shown)
     check('dragging moves it', bool(moved), json.dumps(moved))
-    check('holding fires the group there; release ends the aim', r['gone'] and all(c > 0 for c in r['cd']), json.dumps(r))
+    check('holding alone does not fire', held == 0, str(held))
+    check('letting go fires the group there once and ends the aim', r['gone'] and all(c > 0 for c in r['cd']), json.dumps(r))
     pg.evaluate("draw()")
     fill = pg.evaluate("getComputedStyle(dEl('d-g%d')).getPropertyValue('--fill')" % g).strip()
     check('button shows reload fill', fill.endswith('%') and fill != '100%', fill)

@@ -47,7 +47,7 @@ with sync_playwright() as p:
           crew:pod.crewAll.length, parts:pod.parts.length, button:dEl('d-eject').hidden, pods:D.ships.indexOf(pod), podF:pod.fm?1:0,
           port:+pod.st.fm.caps.port.toFixed(1)}; }""")
     check('eject: the pod becomes your ship, the hull a wreck', r['isPod'] and r['same'] and r['wrecks'] == 1 and r['hullDead'] and r['pods'] == 0, json.dumps(r))
-    check('pod gets a kick of 40 m/s', abs(r['kick'] - 10) < 0.2)
+    check('pod gets a kick of 80 m/s', abs(r['kick'] - 20) < 0.2)
     check('crew go with the pod', r['crew'] == 4 and r['parts'] == 1)
     check('pod thrusters work once alone', r['port'] > 1)
     check('eject button gone after ejecting', r['button'])
@@ -73,7 +73,7 @@ with sync_playwright() as p:
         D.me.parts.forEach(p=>{ if(['nuke','gen','solar','batt'].includes(p.t)) {p.alive=false;p.hp=0;} }); rebuildGrid(D.me); D.me.battery=0; combatTick();
         return {pod:!!D.me.isPod, over:!!D.over, booster:+Math.hypot(D.me.vel.x-D.wrecks[0].vel.x, D.me.vel.y-D.wrecks[0].vel.y).toFixed(1)}; }""")
     check('power gone: the pod ejects by itself', r['pod'] and not r['over'], json.dumps(r))
-    check('eject booster gives 120 m/s', abs(r['booster'] - 30) < 0.5)
+    check('eject booster gives 200 m/s', abs(r['booster'] - 50) < 0.5)
     # 6. cockpit ship: no eject
     r = pg.evaluate("""()=>{ setDesign(PRESETS.needle.f()); startDuel('needle'); renderHud(); return {btn:dEl('d-eject').hidden, ej:!!ejectPod(D.me)}; }""")
     check('cockpit ship has no eject', r['btn'] and not r['ej'])

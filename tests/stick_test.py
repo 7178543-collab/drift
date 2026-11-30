@@ -18,7 +18,7 @@ with sync_playwright() as p:
     pg.evaluate("localStorage.removeItem('drift.stick'); localStorage.removeItem('drift.assist')"); pg.reload(); pg.wait_for_timeout(300)
     pg.click('#launch'); pg.wait_for_timeout(300); pg.locator('#d-pick-list button').first.click(); pg.wait_for_timeout(300)
     check('stick on screen, helm buttons gone', pg.evaluate("dEl('d-stick').offsetParent!==null && !dEl('d-left') && !dEl('d-fwd')"))
-    check('eject lives in the top bar', pg.evaluate("!!dEl('d-eject').closest('.hud-top')"))
+    check('eject sits clear of the screen edges', pg.evaluate("(()=>{const r=dEl('d-eject').getBoundingClientRect(); return r.top>60 && r.right<innerWidth-50 && r.bottom<innerHeight-60;})()"))
     # screen stick: push up the screen -> ship turns to face up (-y) and moves that way
     r = pg.evaluate("()=>{ setSpeed(0); " + STEP + """ const me=D.me; D.them.pos={x:3000,y:0}; me.head=0; me.vel={x:0,y:0}; me.omega=0;
         D.input.dir={a:-Math.PI/2, m:1}; step(12); D.input.dir=null;
@@ -79,8 +79,11 @@ with sync_playwright() as p:
     pg.evaluate("D.them.pos={x:D.me.pos.x+40,y:D.me.pos.y}; 0")
     n0 = pg.evaluate("D.shots.length")
     pg.mouse.move(700, 300); pg.keyboard.down('Digit%d' % g); pg.wait_for_timeout(50)
-    pg.mouse.move(760, 340, steps=5); pg.evaluate("D.clock+=1; stepHeld(); stepVolley(); D.clock+=1; stepVolley(); 0"); pg.keyboard.up('Digit%d' % g); pg.wait_for_timeout(50)
-    check('PC: hold a number and move the mouse fires there', pg.evaluate("D.shots.length") > n0)
+    pg.mouse.move(760, 340, steps=5); pg.evaluate("D.clock+=1; stepHeld(); stepVolley(); 0")
+    held = pg.evaluate("D.shots.length + D.volley.length") - n0
+    pg.keyboard.up('Digit%d' % g); pg.wait_for_timeout(50); pg.evaluate("D.clock+=1; stepVolley(); 0")
+    check('PC: holding a number only aims', held == 0, str(held))
+    check('PC: letting go of the number fires there', pg.evaluate("D.shots.length") > n0)
     pg.keyboard.press('Digit%d' % g); pg.wait_for_timeout(50)
     check('PC: tap a number switches auto', pg.evaluate("D.auto[%d]===false" % g))
     check('stick hidden on PC', pg.evaluate("dEl('d-stick').offsetParent===null"))
