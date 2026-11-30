@@ -474,7 +474,7 @@ function fireAll(sh, tg, shotsRec) {
     const W = WEAPON[wt];
     for (const p of sh.parts) {
       if (!p.alive || p.t !== wt) continue;
-      if (pilot && (!D.auto[p.g] || (D.aim && D.aim.g === p.g))) continue;   // your group: auto switched off, or you're aiming it by hand
+      if (pilot && (!D.auto[p.g] || (D.aim && D.aim.g === p.g) || (D.queued && D.queued[p.g]))) continue;   // a queued hand shot isn't stolen by auto-fire   // your group: auto switched off, or you're aiming it by hand
       if (dd > W.range) continue;
       if (W.kind === 'turret' && Math.abs(rel) > 2.4) continue;
       if (W.every && (p.cd || 0) > 0) continue;
@@ -756,8 +756,24 @@ function fireAimed(g, aim) {
 const FIRE_WHILE_HELD = false;
 function releaseAim(a) {   // a drag (not a tap) on a group just ended: one volley at the circle
   if (!D || D.over || D.replay || D.me.dead || D.me.fled || D.me.orders.helm !== 'pilot') return;
-  D.me.actT = Math.min(D.me.actT, D.clock);   // a release always gets its shot
-  fireAimed(a.g, screenToWorld(a.x, a.y));
+  const sh = D.me, pt = screenToWorld(a.x, a.y), guns = sh.parts.filter(p => p.alive && p.g === a.g && WEAPON_ORDER.includes(p.t));
+  if (!guns.length) return;
+  sh.actT = Math.min(sh.actT, D.clock);   // a release always gets its shot
+  if (guns.some(p => !(p.cd > 0))) { fireAimed(a.g, pt); return; }
+  // still reloading: hold the shot and fire it the moment the guns are loaded
+  D.queued = D.queued || {};
+  D.queued[a.g] = { pt, until: D.clock + Math.max(...guns.map(p => p.cd || 0)) + 0.5 };
+  flashGroup(a.g, 'Queued');
+}
+function stepQueued() {   // released shots waiting on a reload
+  if (!D.queued || D.over || D.replay) return;
+  const sh = D.me;
+  for (const g in D.queued) {
+    const q = D.queued[g];
+    if (D.clock > q.until || sh.dead || sh.fled) { delete D.queued[g]; continue; }
+    const guns = sh.parts.filter(p => p.alive && p.g === +g && WEAPON_ORDER.includes(p.t));
+    if (guns.some(p => !(p.cd > 0))) { delete D.queued[g]; sh.actT = Math.min(sh.actT, D.clock); fireAimed(+g, q.pt); }
+  }
 }
 function heldAim() {
   const a = D.aim; if (!a || ![1, 2, 3].includes(a.g)) return null;
@@ -766,6 +782,7 @@ function heldAim() {
 }
 function stepHeld() {
   if (D.over || D.replay) return;
+  stepQueued();
   const sh = D.me; if (sh.dead || sh.fled || sh.orders.helm !== 'pilot') return;
   if (!FIRE_WHILE_HELD) return;
   const h = heldAim(); if (!h) return;
@@ -777,7 +794,7 @@ function stepHeld() {
 function tapGroup(g) {
   if (D.me.orders.helm !== 'pilot') { setAuto(g); return; }
   D.auto[g] = !D.auto[g];
-  log('G' + g + ' auto ' + (D.auto[g] ? 'on: it fires on its own while you hold a lock.' : 'off: it only fires while you hold it and aim.'), 'sys');
+  log('G' + g + ' auto ' + (D.auto[g] ? 'on: it fires on its own while you hold a lock.' : 'off: it only fires when you drag it to aim and let go.'), 'sys');
   renderOrders();
 }
 function stepVolley() {

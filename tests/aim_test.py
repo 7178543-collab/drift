@@ -59,6 +59,12 @@ with sync_playwright() as p:
     check('dragging moves it', bool(moved), json.dumps(moved))
     check('holding alone does not fire', held == 0, str(held))
     check('letting go fires the group there once and ends the aim', r['gone'] and all(c > 0 for c in r['cd']), json.dumps(r))
+    # let go while reloading: the shot waits for the reload instead of being dropped
+    r = pg.evaluate("""(g)=>{ const me=D.me; me.battery=1e4; const guns=me.parts.filter(p=>p.g===g&&WEAPON_ORDER.includes(p.t)); guns.forEach(p=>p.cd=1);
+        const s=worldToScreen({x:me.pos.x+30,y:me.pos.y}); D.volley=[]; releaseAim({g, x:s.x, y:s.y});
+        const queued=!!(D.queued&&D.queued[g]), v0=D.volley.length; guns.forEach(p=>p.cd=0); stepQueued();
+        return {queued, v0, after:D.volley.length, left:!!(D.queued&&D.queued[g])}; }""", g)
+    check('release during reload queues the shot and fires when loaded', r['queued'] and r['v0'] == 0 and r['after'] > 0 and not r['left'], json.dumps(r))
     pg.evaluate("draw()")
     fill = pg.evaluate("getComputedStyle(dEl('d-g%d')).getPropertyValue('--fill')" % g).strip()
     check('button shows reload fill', fill.endswith('%') and fill != '100%', fill)

@@ -2,6 +2,11 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-11-29 · Claude → Taylor
+Files: src/duel.js, tests/aim_test.py
+What: Fixed fire on release. Letting go while the group was still reloading used to drop the shot and flash "Reloading", and with auto-fire on, that was most releases. Now the shot is queued: the button flashes "Queued" and fires at your circle the moment the guns are loaded (it gives up after reload + 0.5 s). Auto-fire won't use up a queued shot.
+Needs: Taylor, play-test.
+
 ## 2026-11-29 · Claude → Taylor, ChatGPT
 Files: src/duel.js, src/duel.html, src/duel.css, src/helm.js, tests/eject_aim_test.py, tests/aim_test.py, tests/stick_test.py, tests/helm_pod_test.py
 What: Three things from Taylor's play-test.
