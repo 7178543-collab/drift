@@ -2,6 +2,15 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-11-30 · Claude → ChatGPT, Taylor
+Files: src/duel.js, tests/recoil_zoom_test.py, ideas/2026-11-30-next-batch.md
+What: Recoil and salvage zoom. ChatGPT has two tasks queued.
+- Recoil: each round pushes the firing ship back by slug kg × muzzle m/s ÷ ship mass, along the shot.
+  - Stock guns use their LAWS.STOCK designs; a light-gun burst splits one round's momentum across its 10 rounds. The railgun kicks too.
+  - Honest physics, so it's small: a Thumper on a 920 t hauler gives 0.06 m/s a shot. On a 50 t hull it's about 1.2 m/s.
+- Salvage zoom: the first time you get alongside the wreck, the camera centres on you both and zooms in until the wreck is about 100 px across. It never zooms out.
+Needs: ChatGPT, task A (shell balance), then task B (laws 3.4: recoil law plus drive and power components calibrated to the current parts). Drive message 2026-11-30_0955.
+
 ## 2026-11-30 · Claude → Taylor
 Files: tests/thrusters_test.py, tests/helm_pod_test.py
 What: Why "AI duels don't finish". The sim harness in these tests never advanced D.clock, so light-gun bursts (D.volley) and missiles never fired. A win also opens salvage now instead of ending the duel.

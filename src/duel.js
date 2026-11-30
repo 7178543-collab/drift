@@ -87,6 +87,25 @@ function queueBurst(sh, p, aim) {
   const W = WEAPON[p.t], n = W.burst || 1, gap = (W.every || 1) * 0.6 / n;
   for (let k = 1; k < n; k++) D.volley.push({ at: D.clock + k * gap, sh, p, aim: aim ? { x: aim.x, y: aim.y } : null, round: true });
 }
+// ---------- recoil (direction.md: recoil pushes your own ship) ----------
+// Plain momentum: each round shoves the firing ship back along its line by slug kg × muzzle m/s ÷ ship mass.
+// Stock guns use their law designs (LAWS.STOCK); a burst splits the design's one round across its rounds.
+const KICK = {};   // N·s per round, by weapon type
+function kickOf(wt) {
+  if (KICK[wt] !== undefined) return KICK[wt];
+  let k = 0;
+  try {
+    const P = PARTS[wt], stock = { lgun: 'lgun', hgun: 'hgun', spinal: 'rail' }[wt];
+    if (P && P.gun) k = P.gun.spec.slug * P.gun.v;
+    else if (stock && typeof LAWS !== 'undefined') { const S = LAWS.STOCK[stock], g = LAWS.compileLayout(S.layout(), S.round); k = g.spec.slug * g.v / (WEAPON[wt].burst || 1); }
+  } catch (_) { k = 0; }
+  return (KICK[wt] = k || 0);
+}
+function recoil(sh, wt, ux, uy) {
+  const k = kickOf(wt), M = (sh.st && sh.st.mass) || 0; if (!k || !M) return 0;
+  const dv = k / (M * 1000) / M_PER_TILE;   // m/s → tiles/s
+  sh.vel.x -= ux * dv; sh.vel.y -= uy * dv; return dv;
+}
 // ---------- your gun designs as ship parts ----------
 // Every valid design saved in the gun yard (GUNLIB) becomes part 'cg_<id>': its size, mass, power, damage, rate,
 // range, muzzle speed, accuracy and barrel count all come from the laws (LAWS.compileLayout). Nothing is typed in.
@@ -94,6 +113,7 @@ function registerGuns() {
   if (typeof PARTS === 'undefined' || typeof LAWS === 'undefined') return;
   for (const id of Object.keys(PARTS)) if (PARTS[id].custom) { delete PARTS[id]; delete WEAPON[id]; if (typeof SPRITES !== 'undefined') delete SPRITES[id]; if (typeof WEAP_PARTS !== 'undefined') WEAP_PARTS.delete(id); }
   for (let i = WEAPON_ORDER.length - 1; i >= 0; i--) if (!WEAPON[WEAPON_ORDER[i]]) WEAPON_ORDER.splice(i, 1);
+  for (const k of Object.keys(KICK)) delete KICK[k];
   const list = typeof GUNLIB !== 'undefined' ? GUNLIB.list() : [];
   for (const d of list) {
     let g; try { g = LAWS.compileLayout(d.layout, d.round); } catch (_) { continue; }
@@ -417,6 +437,7 @@ function salvageTick() {
   const left = w.parts.filter(p => p.alive);
   if (!left.length) { if (!S.warned.empty) { S.warned.empty = true; log('Nothing left on the wreck. Fly home to bank your hold.', 'sys'); } return; }
   const near = dist(me, w) < w.radius + SALV.reach, slow = Math.hypot(me.vel.x - w.vel.x, me.vel.y - w.vel.y) < SALV.relV;
+  if (near && !S.zoomed) { S.zoomed = true; zoomOnWreck(); }   // first time alongside: zoom in so you can tap parts
   if (!near || !slow) { if (S.cur) { log(near ? 'Salvage paused: match the wreck’s speed.' : 'Salvage paused: get alongside the wreck.', 'sys'); S.cur = null; } return; }
   if (!S.cur) {   // the part you tapped, if it fits; else the best part that still fits: weapons first, then the heaviest
     const vol = p => PD(p).w * PD(p).h * SALV.m3PerCell, room = S.cap - S.used;
@@ -450,6 +471,15 @@ function dropHold(t) {
   S.hold.splice(i, 1); S.used -= holdVol(t); S.warned.full = false;
   log('Dropped ' + PARTS[t].n.toLowerCase() + ' overboard. Hold ' + S.used + ' of ' + S.cap + ' m³.', 'sys');
   renderHold();
+}
+// Salvage zoom: centre between you and the wreck, close enough that the wreck fills about a third of the screen.
+function zoomOnWreck() {
+  const cv = space(); if (!cv || !cv.clientWidth) return;
+  const w = cv.clientWidth, h = Math.max(1, cv.clientHeight - 120), a = D.me.pos, b = D.them.pos;
+  const fitBoth = Math.min(w / (Math.abs(a.x - b.x) + 2 * D.them.radius + 20), h / (Math.abs(a.y - b.y) + 2 * D.them.radius + 20));
+  const want = 0.35 * Math.min(w, h) / (2 * D.them.radius);
+  D.cam.ppt = clamp(Math.min(want, fitBoth), D.cam.ppt, 48);   // only ever zooms in
+  D.cam.mode = 'both'; renderOrders();
 }
 // Taylor: choose what to cut. Tap a part on the wreck: it is cut next (the current cut stops). Tap it again to unpick.
 function salvPickAt(x, y) {
@@ -704,6 +734,7 @@ function aimedShot(sh, tg, p, aim, rec, round) {
   // the round leaves along your aim line (plus gun and gunner wobble) and keeps going to the gun's full range
   const wob = (1.15 - W.acc * gunMul(sh)) * 0.1, a = Math.atan2(aim.y - from.y, aim.x - from.x) + (Math.random() - 0.5) * 2 * wob;
   const ux = Math.cos(a), uy = Math.sin(a), T = W.range / v;
+  recoil(sh, p.t, ux, uy);
   // closest pass between the round and the target as both move (target keeps its velocity)
   const rx = from.x - tg.pos.x, ry = from.y - tg.pos.y, wx = ux * v - tg.vel.x, wy = uy * v - tg.vel.y, w2 = wx * wx + wy * wy || 1;
   // walk the round's path through the target's bounding circle and test the real hull cells (empty corners don't count)
@@ -768,7 +799,7 @@ function fireRail(sh, p, rec) {
   const tg = other(sh), ray = railRay(sh, p); aimRail(sh, ray);
   const err = (Math.random() - 0.5) * 2 * shakeOf(sh), ca = Math.cos(err), sa = Math.sin(err); // hand shake on the trigger
   [ray.ux, ray.uy] = [ray.ux * ca - ray.uy * sa, ray.ux * sa + ray.uy * ca];
-  p.cd = WEAPON.spinal.every; p.known = true;
+  p.cd = WEAPON.spinal.every; p.known = true; recoil(sh, 'spinal', ray.ux, ray.uy);
   const cells = traceRail(ray, tg), destroyed = [];
   let dmg = 90 * DMG, end = { x: ray.from.x + ray.ux * ray.R, y: ray.from.y + ray.uy * ray.R }, impact = null, hull = false, n = 0;
   if (cells.length) {
