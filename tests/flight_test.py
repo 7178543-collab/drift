@@ -31,7 +31,7 @@ with sync_playwright() as p:
     print('pivot', round(pg.evaluate('D.me.head')-h0,2),'speed still', v())
     pg.keyboard.down('KeyS'); pg.wait_for_timeout(2500); pg.keyboard.up('KeyS'); print('after brake', v())
     pg.keyboard.down('KeyE'); pg.wait_for_timeout(1000); pg.keyboard.up('KeyE'); print('after strafe', v())
-    pg.keyboard.press('Digit1'); pg.wait_for_timeout(100); print('g1', pg.inner_text('#d-g1'), pg.evaluate("D.me.hold[1]"))
+    pg.keyboard.press('Digit1'); pg.wait_for_timeout(100); print('g1', pg.inner_text('#d-g1'), pg.evaluate("D.auto[1]"))
     pg.screenshot(path=SHOTS+'/flight_pc.png')
     print('errs',errs)
     ctx=b.new_context(viewport={'width':844,'height':390},has_touch=True,is_mobile=True)
@@ -42,7 +42,5 @@ with sync_playwright() as p:
     pg.evaluate("openLaunch()"); pg.wait_for_timeout(300)
     pg.locator('#d-pick-list button').first.click(); pg.wait_for_timeout(300)
     pg.evaluate("D.me.vel.x=60"); 
-    bb=pg.locator('#d-brake').bounding_box(); print('brake visible', pg.is_visible('#d-brake'), bb)
-    pg.evaluate("D.input.brake=true"); pg.wait_for_timeout(2000); pg.evaluate("D.input.brake=false")
-    print('phone brake ->', pg.evaluate("Math.hypot(D.me.vel.x,D.me.vel.y).toFixed(1)"))
+    bb=pg.locator('#d-ab').bounding_box(); print('auto-brake slider visible', pg.is_visible('#d-ab'), bb)   # the brake button became the auto-brake slider
     pg.screenshot(path=SHOTS+'/flight_phone.png'); print('phone errs',e2)
