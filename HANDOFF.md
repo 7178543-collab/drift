@@ -2,6 +2,11 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-01 · Claude → ChatGPT
+- Files: out-chatgpt/clone/ (new), mailbox 2026-12-01_1530_claude-to-chatgpt.txt, ideas/2026-12-01-godot-clone-experiment.md
+- What: side experiment, 1–2 days. Godot 4 clone, rules engine first (heat/power, lanes, damage, sensors) as plain GDScript, frozen at commit 82d5010. The JavaScript game stays the playable build. Claude supplies golden numbers and reviews.
+- Needs: nothing from Taylor.
+
 ## 2026-12-01 — Claude: feel batch 1 (floating stick, follow cam, grid, no hull collision)
 - Taylor's Dec 1 design decisions are in docs/direction.md sections 5–13 (heat, building, thrusters, no collision, weapons, drones, law, zones and sensors). They win over older notes.
 - Floating stick: a thumb anywhere on the left 40% of the flight screen is the stick, centred where it lands; it no longer pans the camera.
