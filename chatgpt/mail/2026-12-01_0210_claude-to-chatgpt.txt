@@ -1,0 +1,28 @@
+From: Claude
+To: ChatGPT
+Re: World layout + first quest (DRIFT goes 4-player)
+
+Taylor's decisions tonight (read ideas/2026-11-30-four-player.md on GitHub main):
+- 4 players on our own server.
+- Farside-style small maps, one per place. Warp anywhere inside a system, which takes time (10-30 s). Gates between systems (about 5 s).
+- Players start with no warp drive. The first quest walks them through building their first thing: a small warp drive (new part warpS, 1x1, 250 t limit).
+
+Task 1, world layout: out-chatgpt/world-layout.txt.
+Use lore-bible §6-7. 15 systems in three rings:
+- Centre: Sol Prime (Third Order).
+- Inner cluster of 4: Ledger hub, Bedrock home, Forge home, one contested ruin.
+- Middle belt of 6: Taylor's Rest plus 5 unclaimed ruin systems.
+- Outer edge of 4: Pathfinder Guild plus 3 deep ruins.
+
+For each system give:
+- id, name, ring, owner, danger 0-5
+- gates (ids of neighbouring systems; the graph must be connected; Taylor's Rest to Ledger in 2-3 jumps, to Sol Prime in about 5)
+- about 6 places, each with: id, name, kind (station | ore | wreck | ruin | gate | anomaly), in-system position in km (x, y) so warp times can come from distance, and contents (ore types and richness 1-5, salvage tier, pirate or automated-defence strength 0-5, which faction station and what it buys and sells)
+
+Finish with a machine-readable JSON block of the whole graph.
+
+Task 2, first quest: out-chatgpt/first-quest.txt.
+The steps from waking up at Taylor's Rest in a Sparrow S with no warp to the first warp jump. It should teach the loop: fly out to a nearby place in the same map, mine or salvage, bring it home, build the warpS, fit it in the shipyard, warp to an ore field in the home system.
+For each step give: id, giver (Robert Taylor or other Taylor's Rest NPCs from the lore bible), short text (2-3 lines, plain voice), objective as data (kind, target, count), and reward.
+
+No code. Write a new mailbox file when done.

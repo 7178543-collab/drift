@@ -28,3 +28,20 @@ Four friends share one persistent world: the same galaxy, the same Taylor's Rest
 
 ## Done when
 Four players log in, see the same Taylor's Rest and each other's ships, trade through one market, and two of them can fight live.
+
+## World shape (Taylor 2026-11-30, 21:03–21:07)
+- "you have a warp drive you can go anywhere in the solar system it just takes time you can hop from one ore to another but to go between solar systems you need gates"
+- Farside spends about a third of play warping. Target about a tenth.
+- Layout (from lore-bible §7, sent to ChatGPT to flesh out): 15 systems in three rings.
+  - Centre: Sol Prime (Third Order).
+  - Inner cluster of 4: Ledger hub, Bedrock home, Forge home, one contested ruin.
+  - Middle belt of 6: Taylor's Rest plus 5 unclaimed ruin systems.
+  - Outer edge of 4: Pathfinder Guild plus 3 deep ruins.
+- About 6 places per system (station(s), 2–3 ore fields, 1–2 wrecks/ruins, one gate per neighbour), so about 90 small maps.
+- Travel: in-system warp takes 10–30 s by distance and drive; a gate jump about 5 s. Taylor's Rest to the Ledger is 2–3 gates; Sol Prime about 5.
+- No warp drive means you can't leave your place. Warp drives already have weight limits; now there is one per size:
+  - warpS 1×1: 250 t, shuttles. New.
+  - warpL 2×2: 600 t, corvettes. Raised from 300.
+  - warpM 4×4: 1,500 t.
+  - warpH 4×4: 8,000 t.
+- Taylor: "you start without one and the first quest is going through the steps of building your first thing. And that is the warp drive." The first quest teaches the loop (fly out, salvage or mine, bring it home, build the part, fit it, first warp).

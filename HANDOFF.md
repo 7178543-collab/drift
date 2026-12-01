@@ -2,6 +2,11 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-11-30 — Claude → ChatGPT: world layout + first quest; warpS
+- DRIFT goes 4-player on our own server (ideas/2026-11-30-four-player.md). World shape: Farside-style places, warp inside a system, gates between systems.
+- New part warpS (1×1, 250 t, charge 3) so shuttles can warp. warpL's limit is raised to 600 t so corvettes fit.
+- ChatGPT tasks (mailbox 2026-12-01_0210): out-chatgpt/world-layout.txt (15 systems, about 90 places, JSON graph) and out-chatgpt/first-quest.txt (no warp to first warp: build the warpS).
+
 ## 2026-11-30 — Claude: old ships gone, Taylor's Rest bay, construction modules (Space build)
 - Taylor: keep only the 15 ships. The Examples menu is the 15 (grouped by bay). Opponents: Raider, the 15, Mirror. The old hand-built ships (scout, hauler, warship, needle, waspnest, bomber, tug) are now FIXTURES, hidden from every menu and kept only as test fixtures. LADDER and ladder_test are deleted. New games start in the Sparrow S; the Raider is built from it.
 - Building (Taylor: stations are giant ships; "any ship with the module can build"; "the biggest needs to be silly big"):

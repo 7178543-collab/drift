@@ -2046,7 +2046,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1130.2047';
+const DRIFT_BUILD = '1130.2107';
 
 const FEEDBACK = (() => {
   const errors = [];
@@ -4706,7 +4706,8 @@ const PARTS = {
   engpost: { g: 'e', n: 'Engineering post (retired)', k: 'crew', w: 1, h: 1, m: 4, retired: 1, d: 'Retired: crew now sit in the helm pod. This is just structure now.' },
   drive:   { g: 'E', n: 'Drive', k: 'prop', w: 1, h: 1, m: 10, thrust: 60, burn: 1, d: 'Main engine. Pushes forward only. Needs open space directly behind it (left).' },
   rcs:     { g: 'T', n: 'Thruster', k: 'prop', w: 1, h: 1, m: 3, rcs: 22, burn: 0.5, d: 'Manoeuvring thruster block. Pushes away from every open side (1 to 4 ways), so it turns, brakes and slides the ship. Full thrust one way at a time. Without these a ship turns slowly and can only stop by flipping round and burning its main drive.' },
-  warpL:   { g: 'W', n: 'Warp drive, light', k: 'prop', w: 2, h: 2, m: 20, charge: 6, cap: 300, d: 'Moves up to 300 t. Draws 6 power a tick for 5 ticks to charge.' },
+  warpS:   { g: 'W', n: 'Warp drive, small', k: 'prop', w: 1, h: 1, m: 8, charge: 3, cap: 250, d: 'Shuttle warp. Moves up to 250 t. Draws 3 power a tick for 5 ticks to charge.' },
+  warpL:   { g: 'W', n: 'Warp drive, light', k: 'prop', w: 2, h: 2, m: 20, charge: 6, cap: 600, d: 'Corvette warp. Moves up to 600 t. Draws 6 power a tick for 5 ticks to charge.' },
   warpM:   { g: 'W', n: 'Warp drive, medium', k: 'prop', w: 4, h: 4, m: 45, charge: 15, cap: 1500, d: 'Moves up to 1,500 t. Draws 15 power a tick for 5 ticks to charge.' },
   warpH:   { g: 'W', n: 'Warp drive, heavy', k: 'prop', w: 4, h: 4, m: 90, charge: 40, cap: 8000, d: 'Moves up to 8,000 t. Draws 40 power a tick for 5 ticks to charge.' },
   solar:   { g: '*', n: 'Solar panel', k: 'power', w: 1, h: 1, m: 2, gen: 1, d: '+1 power, no fuel. Outer edge of the hull only. Weaker far from a star.' },
@@ -5152,7 +5153,7 @@ function makeSprite(id) {
       for (let i = 0; i < 6; i++) r(3 + i, 4 - Math.floor(i / 3), 1, 8 + 2 * Math.floor(i / 3), 'light');
       r(0, 5, 3, 6, 'amber'); r(0, 6, 2, 4, 'flame'); r(0, 7, 1, 2, 'white');
       break;
-    case 'warpL': case 'warpM': case 'warpH': {
+    case 'warpS': case 'warpL': case 'warpM': case 'warpH': {
       base('hull'); const R = Math.min(W, H) / 2 - 2;
       ring(cx, cy, R, R - 2, 'purple2'); ring(cx, cy, R - 2, R - 3, 'purple'); ring(cx, cy, R * 0.62, R * 0.62 - 1.5, 'cyan'); disc(cx, cy, R * 0.32, 'cyan'); disc(cx, cy, R * 0.16, 'white');
       for (let a = 0; a < 8; a++) { const t = a * Math.PI / 4; r(Math.round(cx + Math.cos(t) * (R - 1)) - 1, Math.round(cy + Math.sin(t) * (R - 1)) - 1, 2, 2, 'lilac'); }
