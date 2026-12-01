@@ -1563,10 +1563,11 @@ const PIRATE_SHIPS = [null, () => raider(), () => classDesign(1), () => classDes
 const WRECK_SHIPS = [[2, 3], [2, 3], [5, 7, 8], [10, 12, 13], [10, 11, 12, 13]];   // by salvage tier: shuttles, corvettes, frigates
 const NETHOLD = 'drift.net.hold';
 function rng32(seed) { let a = seed >>> 0 || 1; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-function wreckDesign(ids, keep, R) {   // a class ship with some parts stripped or blown off
+function wreckDesign(ids, keep, R, must) {   // a class ship with some parts stripped or blown off; `must` keeps at least one part of that type (the Restward contract jobs need a tank and a battery)
   R = R || Math.random;
-  const d = classDesign(ids[Math.floor(R() * ids.length)]);
+  const d = classDesign(ids[Math.floor(R() * ids.length)]), all = d.parts.slice();
   d.parts = d.parts.filter(() => R() < keep);
+  if (must && !d.parts.some(p => (p.t || p[0]) === must)) { const q = all.find(p => (p.t || p[0]) === must); if (q) d.parts.push(q); }
   return d;
 }
 function placeEncounter(room, enc) {
@@ -1582,9 +1583,9 @@ function placeEncounterBase(room, R, c, pir, tier, enc) {
   if (pir) { const f = PIRATE_SHIPS[pir], n = 'Pirate ' + (pir === 1 ? 'Raider' : CLASS_SHIPS[[0, 0, 1, 6, 11, 11][pir]].n), at = { x: 520, y: (R() - 0.5) * 240 };
     if (enc && enc.dead) return { n: n + ' (wreck)', f, dead: true, at, say: 'Someone killed the ' + n.toLowerCase() + ' here. Its wreck is still worth cutting.' };
     return { n, f, dead: false, shared: !!enc, at, say: n + ' (danger ' + pir + ') is closing from 2 km. Kill it and its wreck is yours to cut up.' }; }
-  if (room.kind === 'wreck' || room.kind === 'ruin') return { n: room.kind === 'ruin' ? 'Old hulk' : 'Wreck', f: () => wreckDesign(WRECK_SHIPS[tier], 0.75, R), dead: true, at: { x: 200, y: 60 },
+  if (room.kind === 'wreck' || room.kind === 'ruin') return { n: room.kind === 'ruin' ? 'Old hulk' : 'Wreck', f: () => wreckDesign(WRECK_SHIPS[tier], 0.75, R, room.place === 'rest_tender' ? 'tank' : null), dead: true, at: { x: 200, y: 60 },
     say: 'A ' + (tier >= 3 ? 'big ' : '') + 'wreck drifts 0.8 km out. Cut what you can carry.' };
-  if (room.kind === 'ore') return { n: 'Dead miner', f: () => wreckDesign(WRECK_SHIPS[1], 0.6, R), dead: true, at: { x: 180, y: -50 },
+  if (room.kind === 'ore') return { n: 'Dead miner', f: () => room.place === 'rest_quiet_copper' ? wreckDesign([2], 0.6, R, 'batt') : wreckDesign(WRECK_SHIPS[1], 0.6, R), dead: true, at: { x: 180, y: -50 },
     say: 'Ore field. A dead miner drifts 0.7 km out.' };
   if (room.kind === 'gate') return { n: 'Beacon', f: tenderDesign, dead: true, at: { x: 160, y: 40 }, say: 'The gate. Jump from the Online panel.' };
   return { n: 'Derelict', f: () => wreckDesign(WRECK_SHIPS[1], 0.6, R), dead: true, at: { x: 160, y: 40 }, say: 'A derelict drifts nearby.' };

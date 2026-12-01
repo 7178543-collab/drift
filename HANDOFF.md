@@ -2,6 +2,11 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-01 — Claude: world draft 2 + Restward contracts integrated
+- Files: tools/world.py, server/server.js (contracts, hold tracking, post-tutorial bank), server/data/*, src/net.js (board), src/duel.js (guaranteed tank/battery), tests/contracts_test.mjs, tests/contracts_ui_test.py, server/README.md, docs/direction.md.
+- What: Taylor said "yes". Seven contracts work end to end on the server and in the Online panel.
+- Needs: nothing. Rewards and cooldowns are still ChatGPT's proposed defaults.
+
 ## 2026-12-01 — Claude: skills screen + Missile Rank I live
 - Files: src/rpg.js (LIVE set, rankOpen), src/duel.js (skillsHTML, missile speed/life), src/duel.css, tests/rpg_skills_test.py (new), tests/rpg_test.mjs.
 - What: Taylor said "pick now". Crew screen shows levels and skills; Fast Launch / Long Burn work; respec works. Published to the prototype.

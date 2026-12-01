@@ -1,0 +1,115 @@
+{
+ "schema_version": "draft-1",
+ "contracts": [
+  {
+   "id": "rest_nearfield_check",
+   "giver": "Robert Taylor",
+   "text": "Run out to Nearfield Iron and log the arrival. I need a fresh run since we moved the departure marker.",
+   "objective": {
+    "kind": "warp_arrival",
+    "place": "rest_nearfield_iron",
+    "count": 1
+   },
+   "reward": {
+    "scrap": 1
+   },
+   "cooldown_min": 15
+  },
+  {
+   "id": "rest_copper_check",
+   "giver": "Mara Holt, berth watch",
+   "text": "Warp to Quiet Copper and send your arrival mark. The ore can wait.",
+   "objective": {
+    "kind": "warp_arrival",
+    "place": "rest_quiet_copper",
+    "count": 1
+   },
+   "reward": {
+    "scrap": 1
+   },
+   "cooldown_min": 15
+  },
+  {
+   "id": "rest_cinder_check",
+   "giver": "Mara Holt, berth watch",
+   "text": "Tag the Cinder gate from our side. The freight crews can check the far end themselves.",
+   "objective": {
+    "kind": "warp_arrival",
+    "place": "rest_gate_cinder",
+    "count": 1
+   },
+   "reward": {
+    "scrap": 2
+   },
+   "cooldown_min": 20
+  },
+  {
+   "id": "rest_lantern_check",
+   "giver": "Mara Holt, berth watch",
+   "text": "Make a run to the Far Lantern gate and let us know when you’re there. Leave the jump to the survey crews.",
+   "objective": {
+    "kind": "warp_arrival",
+    "place": "rest_gate_pathfinder",
+    "count": 1
+   },
+   "reward": {
+    "scrap": 2
+   },
+   "cooldown_min": 20
+  },
+  {
+   "id": "rest_spindle_check",
+   "giver": "Mara Holt, berth watch",
+   "text": "The Spindle report on my desk is a week old. Warp to the gate and give me an arrival time.",
+   "objective": {
+    "kind": "warp_arrival",
+    "place": "rest_gate_spindle",
+    "count": 1
+   },
+   "reward": {
+    "scrap": 2
+   },
+   "cooldown_min": 20
+  },
+  {
+   "id": "rest_tender_tank",
+   "giver": "Robert Taylor",
+   "text": "There’s a fuel tank worth cutting at the Abandoned Tender. Bring it back and bank it at the Rest.",
+   "objective": {
+    "kind": "salvage_and_bank",
+    "place": "rest_tender",
+    "count": 1,
+    "parts": [
+     {
+      "t": "tank",
+      "count": 1
+     }
+    ]
+   },
+   "reward": {
+    "scrap": 3
+   },
+   "cooldown_min": 25
+  },
+  {
+   "id": "rest_workshop_battery",
+   "giver": "Ellis Venn, workshop",
+   "text": "I’m short one battery for the berth winch. I’ll buy one from your bank when you hand it over at the workshop.",
+   "objective": {
+    "kind": "deliver_banked_parts",
+    "place": "rest_station",
+    "count": 1,
+    "parts": [
+     {
+      "t": "batt",
+      "count": 1
+     }
+    ]
+   },
+   "reward": {
+    "scrap": 8
+   },
+   "cooldown_min": 30
+  }
+ ]
+}

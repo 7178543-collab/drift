@@ -25,6 +25,8 @@ const WORLD = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'world.jso
 const PLACES = {};                       // id -> {sys, place}
 for (const s of WORLD.systems) for (const p of s.places) PLACES[p.id] = { sys: s, place: p };
 const TRAVEL = WORLD.travel;
+const CONTRACTS = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'contracts_rest.json'), 'utf8')).contracts;
+const CBY = Object.fromEntries(CONTRACTS.map(c => [c.id, c]));
 const QUEST = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'quest_first_warp.json'), 'utf8'));
 
 function warpSeconds(fromId, toId) {
@@ -80,13 +82,14 @@ function startTravel(c, to, secs, kind) {
   const a = c.acct;
   flyOff(c);
   leave(c, kind);
-  a.travel = { kind, from: a.place, to, arrive: Date.now() + secs * 1000 * TIME_SCALE };
+  a.travel = { kind, from: a.place, to, started: Date.now(), arrive: Date.now() + secs * 1000 * TIME_SCALE };
   save();
   send(c, { t: 'travel', kind, to, name: PLACES[to].place.name, seconds: secs });
 }
 function arrive(c) {
-  const a = c.acct; a.place = a.travel.to; const kind = a.travel.kind; a.travel = null; save();
+  const a = c.acct; a.place = a.travel.to; const kind = a.travel.kind, started = a.travel.started || 0; a.travel = null; save();
   if (kind === 'warp' && a.place === 'rest_nearfield_iron') questDone(c, 6);   // before the room, so the panel can say so on arrival
+  if (kind === 'warp') contractArrival(c, started);
   enter(c);
 }
 setInterval(() => {                       // travel clock; offline travellers land on next login
@@ -131,6 +134,37 @@ function questShip(c) {                    // a ship report can finish step 0 or
   if (q.step === 5 && s && s.warpS > 0 && s.warpS <= (a.inv.warpS || 0) && s.warpCap > 0 && s.mass <= s.warpCap) questDone(c, 5);
 }
 const canWarp = a => FREE_WARP || questOf(a).step >= 6;
+
+
+// ---------- Restward contracts board (GTP's chatgpt/world/contracts-rest.txt) ----------
+// One active contract per pilot, taken at the Rest after A Way Out. Rewards pay once; the cooldown starts on payout and is
+// kept per pilot per contract. Warp jobs pay only for a warp that began after you accepted (the tutorial arrival, gate jumps and
+// just standing there pay nothing). The tank job needs a tank you cut at the objective place AFTER accepting, banked at the Rest.
+// The battery job takes a banked battery from your bank (from any source) at the workshop.
+function contractsOf(a) {
+  if (!a.contracts) a.contracts = { active: null, accepted: 0, cd: {}, cut: false };
+  a.hold = a.hold || {};
+  return a.contracts;
+}
+function contractsView(a) {
+  const k = contractsOf(a), now = Date.now();
+  return { t: 'contracts', open: !!questOf(a).done, active: k.active, scrap: a.scrap, inv: a.inv,
+    list: CONTRACTS.map(c => ({ id: c.id, giver: c.giver, text: c.text, kind: c.objective.kind, place: c.objective.place,
+      placeName: PLACES[c.objective.place] ? PLACES[c.objective.place].place.name : c.objective.place, parts: c.objective.parts || null,
+      reward: c.reward.scrap, cooldown: Math.max(0, Math.ceil(((k.cd[c.id] || 0) - now) / 1000 / TIME_SCALE)), active: k.active === c.id })) };
+}
+function contractPay(c, def) {
+  const a = c.acct, k = contractsOf(a);
+  a.scrap += def.reward.scrap; k.cd[def.id] = Date.now() + def.cooldown_min * 60 * 1000 * TIME_SCALE;
+  k.active = null; k.cut = false; k.accepted = 0; save();
+  send(c, { t: 'paid', contract: def.id, scrap: def.reward.scrap }); send(c, contractsView(a));
+}
+function contractArrival(c, started) {
+  const a = c.acct, k = contractsOf(a), def = k.active && CBY[k.active];
+  if (!def || def.objective.kind !== 'warp_arrival' || a.place !== def.objective.place) return;
+  if (!(started >= k.accepted)) return;
+  contractPay(c, def);
+}
 
 // ---------- shared encounters ----------
 // A place's pirate is shared by everyone flying there. The first pilot to start flying (the host) runs it in their
@@ -216,14 +250,30 @@ const handlers = {
   },
   salvaged(c, m) {                        // a part from your own dead tender went into the hold
     const a = c.acct, q = questOf(a), t = m.part;
+    if (q.done && typeof t === 'string' && t.length < 20) {   // after the tutorial: track what you carry, and what you cut for a contract
+      const k = contractsOf(a), def = k.active && CBY[k.active];
+      a.hold[t] = (a.hold[t] || 0) + 1;
+      if (def && def.objective.kind === 'salvage_and_bank' && a.place === def.objective.place && def.objective.parts.some(p => p.t === t)) k.cut = true;
+      save(); return;
+    }
     if (a.place !== 'rest_station' || !RECIPE.consume_parts[t]) return;
     if (q.step < 2 || q.step > 3) return;
     q.cut[t] = 1; save();
     if (q.step === 2 && Object.keys(RECIPE.consume_parts).every(k => q.cut[k])) questDone(c, 2); else send(c, questView(a));
   },
-  dropped(c, m) { const q = questOf(c.acct); if (q.step <= 3 && q.cut[m.part]) { delete q.cut[m.part]; if (q.step === 3) q.step = 2; save(); send(c, questView(c.acct)); } },
+  dropped(c, m) {
+    const a = c.acct, q = questOf(a);
+    if (q.done) { const k = contractsOf(a), t = m.part; if (a.hold[t] > 0) a.hold[t]--; const def = k.active && CBY[k.active];
+      if (def && def.objective.kind === 'salvage_and_bank' && def.objective.parts.some(p => p.t === t) && !(a.hold[t] > 0)) k.cut = false; save(); return; }
+     if (q.step <= 3 && q.cut[m.part]) { delete q.cut[m.part]; if (q.step === 3) q.step = 2; save(); send(c, questView(c.acct)); } },
   bank(c, m) {                            // home at the hangar: the tender parts you cut are banked with the workshop
     const a = c.acct, q = questOf(a), list = Array.isArray(m.parts) ? m.parts : [];
+    if (q.done && a.place === 'rest_station') {   // after the tutorial: what you cut goes in your bank; a tank cut for the contract pays it
+      const k = contractsOf(a), def = k.active && CBY[k.active], was = { ...a.inv };
+      for (const t of list) if (typeof t === 'string' && a.hold[t] > 0) { a.hold[t]--; a.inv[t] = (a.inv[t] || 0) + 1; }
+      if (def && def.objective.kind === 'salvage_and_bank' && k.cut && def.objective.parts.every(p => (a.inv[p.t] || 0) > (was[p.t] || 0))) contractPay(c, def); else { save(); send(c, contractsView(a)); }
+      return;
+    }
     if (a.place !== 'rest_station' || q.step !== 3) return;
     for (const t of Object.keys(RECIPE.consume_parts)) if (q.cut[t] && list.includes(t)) { a.inv[t] = (a.inv[t] || 0) + 1; delete q.cut[t]; }
     if (Object.entries(RECIPE.consume_parts).every(([t, n]) => (a.inv[t] || 0) >= n)) questDone(c, 3); else { save(); send(c, questView(a)); }
@@ -243,6 +293,25 @@ const handlers = {
     questShip(c);                         // already fitted in the shipyard? then step 5 goes too
   },
   quest(c) { send(c, questView(c.acct)); },
+  contracts(c) { send(c, contractsView(c.acct)); },
+  accept(c, m) {
+    const a = c.acct, k = contractsOf(a), def = CBY[m.id];
+    if (!def) return { err: 'no such contract' };
+    if (!questOf(a).done) return { err: 'finish A Way Out first' };
+    if (a.place !== 'rest_station') return { err: 'the board is at Taylor’s Rest' };
+    if (k.active) return { err: 'you already have a contract' };
+    if ((k.cd[def.id] || 0) > Date.now()) return { err: 'that job is on cooldown' };
+    k.active = def.id; k.accepted = Date.now(); k.cut = false; save(); send(c, contractsView(a));
+  },
+  abandon(c) { const k = contractsOf(c.acct); k.active = null; k.cut = false; k.accepted = 0; save(); send(c, contractsView(c.acct)); },
+  turnin(c, m) {                          // workshop buy-back: one banked part for scrap, in one step
+    const a = c.acct, k = contractsOf(a), def = k.active && CBY[k.active];
+    if (!def || def.objective.kind !== 'deliver_banked_parts' || def.id !== m.id) return { err: 'no such job is active' };
+    if (a.place !== def.objective.place) return { err: 'hand it over at the workshop' };
+    if (!def.objective.parts.every(p => (a.inv[p.t] || 0) >= p.count)) return { err: 'you have no banked ' + def.objective.parts.map(p => p.t).join(' + ') };
+    for (const p of def.objective.parts) a.inv[p.t] -= p.count;
+    contractPay(c, def);
+  },
   chat(c, m) { toRoom(c.acct.place, { t: 'chat', id: c.acct.id, name: c.acct.name, text: String(m.text || '').slice(0, 200) }); },
   map(c, m) {                             // look at any system you know about (all of them, for now)
     const sid = m.system || PLACES[c.acct.place].sys.id;
@@ -264,7 +333,7 @@ function onHello(sock, m) {
   online.set(a.id, c);
   sock.client = c;
   send(c, { t: 'welcome', id: a.id, token: a.token, name: a.name, quest: questOf(a) });
-  send(c, questView(a));
+  send(c, questView(a)); send(c, contractsView(a));
   if (a.travel && Date.now() >= a.travel.arrive) arrive(c);
   else if (a.travel) send(c, { t: 'travel', kind: a.travel.kind, to: a.travel.to, name: PLACES[a.travel.to].place.name,
     seconds: (a.travel.arrive - Date.now()) / 1000 / TIME_SCALE });

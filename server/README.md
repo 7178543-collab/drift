@@ -10,6 +10,8 @@ Plain Node 22, no packages. `node server/server.js` → http://localhost:8787 (W
 - First quest "A Way Out" is tracked here per pilot: step, cut parts, banked parts, workshop scrap, the warpS you built. Warp is locked until your own drive is built and fitted.
 - Not yet: the game page doesn't connect to the server yet, the server trusts the ship mass it's told, and there's no shared simulation (fights, wrecks, ore).
 
+Restward contracts (from `chatgpt/world/contracts-rest.txt`, data in `server/data/contracts_rest.json`): after A Way Out, `accept {id}` at the Rest (one at a time), `turnin {id}` for the battery job, `abandon`, `contracts`. Warp jobs pay only for a warp that started after you accepted; the tank job needs a tank cut at the objective place after accepting and banked at the Rest; rewards pay once and the cooldown is saved per pilot. Replies: `contracts`, `paid`.
+
 Messages (JSON): `hello {name|token}` · `ship {name, mass, warpCap}` · `warp {to}` · `gate` · `pos {x,y,a,vx,vy}` · `chat {text}` · `map {system}`.
 Replies: `welcome`, `room`, `join`, `leave`, `pos`, `travel`, `quest`, `chat`, `map`, `err`.
 Test: `python3 tests/server_test.py`.

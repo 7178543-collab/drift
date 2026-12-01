@@ -10,7 +10,8 @@ import json, os, sys, collections
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = {'world.json': 'chatgpt/world/world-layout-draft2.txt',
-       'quest_first_warp.json': 'chatgpt/world/first-quest.txt'}
+       'quest_first_warp.json': 'chatgpt/world/first-quest.txt',
+       'contracts_rest.json': 'chatgpt/world/contracts-rest.txt'}
 
 
 def block(path):
@@ -62,12 +63,16 @@ def check(world, quest):
 def main():
     world, quest = block(SRC['world.json']), block(SRC['quest_first_warp.json'])
     places, bad = check(world, quest)
+    contracts = block(SRC['contracts_rest.json'])
+    for c in contracts['contracts']:
+        if c['objective']['place'] not in places:
+            bad.append('contract place missing ' + c['id'])
     if bad:
         print('BAD world data:\n  ' + '\n  '.join(bad))
         sys.exit(1)
     out = os.path.join(ROOT, 'server', 'data')
     os.makedirs(out, exist_ok=True)
-    for name, data in (('world.json', world), ('quest_first_warp.json', quest)):
+    for name, data in (('world.json', world), ('quest_first_warp.json', quest), ('contracts_rest.json', contracts)):
         with open(os.path.join(out, name), 'w', encoding='utf-8') as f:
             json.dump(data, f, ensure_ascii=False, indent=1)
             f.write('\n')

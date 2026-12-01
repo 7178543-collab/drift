@@ -4,7 +4,7 @@
 // Your shipyard design is sent as your ship (mass + warp capacity) before each warp.
 const NET = (() => {
   const KEY = 'drift.net.v1';
-  let wantFly = null, questDone = false, quest = null, ws = null, me = null, room = null, travel = null, tick = null, back = null;
+  let wantFly = null, questDone = false, quest = null, ws = null, me = null, room = null, travel = null, tick = null, back = null, board = null;
   // what to do for each step of the first quest (the server keeps the real state; see server.js)
   const HINT = ['Take the Sparrow S out of the bay.',
     'Fly here, then stop alongside the dead tender, 0.7 km out.',
@@ -36,7 +36,11 @@ const NET = (() => {
 .net-msg { min-height: 1em; font-size: 14px; color: var(--warn, #ffcf5a); }
 .net-quest { border: 1px solid var(--line, #26354e); border-left: 3px solid var(--warn, #ffcf5a); border-radius: 8px; padding: 6px 8px; font-size: 14px; display: flex; flex-direction: column; gap: 4px; }
 .net-quest q { font-style: italic; quotes: none; white-space: pre-line; }
-.net-quest .do { font-weight: 600; }`;
+.net-quest .do { font-weight: 600; }
+.net-board { border: 1px solid var(--line, #26354e); border-radius: 8px; padding: 6px 8px; font-size: 14px; display: flex; flex-direction: column; gap: 4px; }
+.net-job { display: flex; gap: 8px; align-items: center; border-top: 1px solid #1c2636; padding-top: 4px; }
+.net-job > div { flex: 1; min-width: 0; }
+.net-job.on { border-left: 3px solid #5fb0ff; padding-left: 6px; }`;
 
   function build() {
     const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
@@ -53,6 +57,7 @@ const NET = (() => {
     <div class="net-row"><b id="net-where"></b><span class="spacer"></span><span id="net-ship" class="net-dim"></span><button class="btn launch" id="net-fly" type="button" hidden>Fly here</button></div>
     <small id="net-who"></small>
     <div class="net-quest" id="net-quest" hidden></div>
+    <div class="net-board" id="net-board" hidden></div>
     <div class="net-places" id="net-places"></div>
     <div class="net-chat" id="net-chat"></div>
     <div class="net-row"><input id="net-say" placeholder="say something to this room" maxlength="200"><button class="btn" id="net-send" type="button">Send</button></div>
@@ -70,6 +75,10 @@ const NET = (() => {
     q('#net-send').addEventListener('click', say);
     q('#net-fly').addEventListener('click', fly);
     q('#net-quest').addEventListener('click', e => { if (e.target.closest('#net-fab')) send({ t: 'fabricate', recipe: 'tutorial_warpS' }); });
+    q('#net-board').addEventListener('click', e => {
+      const a = e.target.closest('[data-accept]'), t = e.target.closest('[data-turnin]'), x = e.target.closest('[data-abandon]');
+      if (a) send({ t: 'accept', id: a.dataset.accept }); else if (t) send({ t: 'turnin', id: t.dataset.turnin }); else if (x) send({ t: 'abandon' });
+    });
     q('#net-say').addEventListener('keydown', e => { if (e.key === 'Enter') say(); });
     q('#net-places').addEventListener('click', e => {
       const b = e.target.closest('button[data-warp], button[data-gate]'); if (!b) return;
@@ -131,6 +140,8 @@ const NET = (() => {
       quest = m;
       if (moved && typeof D !== 'undefined' && D && D.net && typeof log === 'function') log(m.done ? 'Quest complete: ' + m.title + '.' : 'Quest: ' + HINT[m.step], 'good');
     }
+    else if (m.t === 'contracts') { board = m; }
+    else if (m.t === 'paid') { msg('Contract paid: ' + m.scrap + ' scrap.', true); if (typeof D !== 'undefined' && D && D.net && typeof log === 'function') log('Contract paid: ' + m.scrap + ' scrap.', 'good'); }
     else if (m.t === 'built') {           // the drive is yours: career shipyard counts it as owned
       try { setOwned(m.part, (salvStore()[m.part] || 0) + 1); } catch (_) {}
       msg('Built: small warp drive. Fit it in the shipyard.', true);
@@ -152,7 +163,7 @@ const NET = (() => {
     const on = !!me;
     q('#net-state').textContent = on ? 'signed in as ' + me.name : ws ? 'connecting' : 'offline';
     q('#net-login').hidden = on; q('#net-off').hidden = !on; q('#net-world').hidden = !on || (!room && !travel);
-    renderQuest();
+    renderQuest(); renderBoard();
     clearInterval(tick); tick = null;
     if (!on) return;
     const s = shipNow();
@@ -175,6 +186,20 @@ const NET = (() => {
       const btn = here ? (p.kind === 'gate' ? `<button class="btn primary" type="button" data-gate="1">Jump to ${esc(p.to)}</button>` : '<small>you are here</small>')
         : `<button class="btn" type="button" data-warp="${esc(p.id)}"${s.warpCap && s.mass <= s.warpCap ? '' : ' disabled title="Fit a warp drive that can carry this ship"'}>Warp</button>`;
       return `<div class="net-place${here ? ' here' : ''}"><small>${kinds[p.kind] || p.kind}</small><b>${esc(p.name)}</b>${btn}</div>`;
+    }).join('');
+  }
+
+  // Restward contracts board (server: contracts). Taken at the Rest; one at a time; each pays scrap once, then cools down.
+  function renderBoard() {
+    const el = q('#net-board');
+    if (!me || !board || !board.open || (quest && !quest.done)) { el.hidden = true; return; }
+    el.hidden = false;
+    const nm = t => ({ batt: 'battery', tank: 'fuel tank' }[t] || t), atRest = room && room.place === 'rest_station', mins = s => s >= 60 ? Math.ceil(s / 60) + ' min' : s + ' s';
+    el.innerHTML = '<small>Contracts · Taylor’s Rest · ' + board.scrap + ' scrap' + (atRest ? '' : ' · take jobs at the Rest') + '</small>' + board.list.map(j => {
+      const what = j.kind === 'warp_arrival' ? 'Warp to ' + j.placeName : j.kind === 'salvage_and_bank' ? 'Cut a ' + nm(j.parts[0].t) + ' at ' + j.placeName + ', bank it at the Rest' : 'Hand a banked ' + nm(j.parts[0].t) + ' to the workshop';
+      const act = j.active ? (j.kind === 'deliver_banked_parts' ? '<button class="btn primary" type="button" data-turnin="' + esc(j.id) + '"' + (atRest ? '' : ' disabled') + '>Hand over</button> ' : '') + '<button class="btn" type="button" data-abandon="1">Drop</button>'
+        : j.cooldown ? '<small>ready in ' + mins(j.cooldown) + '</small>' : '<button class="btn" type="button" data-accept="' + esc(j.id) + '"' + (atRest && !board.active ? '' : ' disabled') + '>Take</button>';
+      return '<div class="net-job' + (j.active ? ' on' : '') + '"><div><b>' + esc(j.giver) + '</b> · ' + esc(what) + ' · ' + j.reward + ' scrap<br><small>' + esc(j.text) + '</small></div>' + act + '</div>';
     }).join('');
   }
 
