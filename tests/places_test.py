@@ -43,6 +43,22 @@ with sync_playwright() as p:
     # death loses carried cargo
     r = pg.evaluate("""r => { netHold(['lgun']); startPlace(r); setSpeed(0); D.me.dead = true; combatTick(); return { why: D.over && D.over.why, aboard: netHold() }; }""", room(pick('ore', 1)))
     ok(r['aboard'] == [] and 'went with the ship' in (r['why'] or ''), 'death loses the carried cargo: ' + str(r['why']))
+    # mining: Magpie at Nearfield Iron, park by a rock, fill some ore, leave, sell at a station
+    r = pg.evaluate("""r => { localStorage.removeItem('drift.net.hold'); localStorage.removeItem('drift.net.ore'); setDesign(centred(classDesign(7)));
+      startPlace(r); setSpeed(0); const me = D.me, out = { rocks: D.rocks.length, types: [...new Set(D.rocks.map(k => k.type))] }; combatTick();
+      const R = D.rocks[0], left0 = R.left; me.vel = {x: 20, y: 0}; me.pos = { x: R.x - R.r - me.radius - 5, y: R.y }; combatTick(); out.fastNoMine = !D.salv.ore || !oreTons(D.salv.ore);
+      for (let i = 0; i < 20; i++) { me.vel = {x:0,y:0}; me.pos = { x: R.x - R.r - me.radius - 5, y: R.y }; combatTick(); }
+      out.ore = oreTons(D.salv.ore); out.taken = left0 - R.left; out.used = D.salv.used; out.mining = !!D.mining;
+      leaveSalvage(); out.aboard = oreTons(netOre()); out.why = D.over.why; return out; }""", room('rest_nearfield_iron'))
+    ok(r['rocks'] >= 4 and 'iron_ore' in r['types'], 'Nearfield Iron has iron rocks: ' + json.dumps(r['types']) + ' x' + str(r['rocks']))
+    ok(r['fastNoMine'], 'too fast: no mining')
+    ok(r['ore'] > 5 and abs(r['ore'] - r['taken']) < 0.01 and r['used'] >= r['ore'], f"mining fills the hold: {r['ore']:.1f} t")
+    ok(r['aboard'] == r['ore'] and 'iron ore' in r['why'], 'leaving keeps the ore aboard: ' + r['why'])
+    r = pg.evaluate("""r => { const s0 = scrap(); startPlace(r); setSpeed(0); combatTick(); D.me.pos = { ...D.home }; D.me.vel = {x:0,y:0}; combatTick();
+      return { gain: scrap() - s0, why: D.over && D.over.why, left: oreTons(netOre()) }; }""", room('ledger_station_1'))
+    ok(r['gain'] > 5 and r['left'] == 0 and 'Sold' in (r['why'] or ''), f"a station buys the ore: +{r['gain']} scrap · {r['why']}")
+    pg.evaluate("""r => { startPlace(r); D.cam.ppt = 2; D.cam.x = D.rocks[0].x; D.cam.y = D.rocks[0].y; draw(); }""", room('bedrock_ore_2'))
+    pg.screenshot(path=os.path.join(ROOT, 'tests/shots/places_ore.png'))
     # a pirate actually fights: run a few seconds at speed
     r = pg.evaluate("""r => { localStorage.removeItem('drift.net.hold'); startPlace(r); setSpeed(1); return true; }""", room(pick('ore', 1)))
     pg.wait_for_timeout(6000)

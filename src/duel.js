@@ -470,7 +470,7 @@ function salvBank(list) { const st = salvStore(); list.forEach(t => { st[t] = (s
 const salvList = list => { const n = {}; list.forEach(t => { n[t] = (n[t] || 0) + 1; }); return Object.entries(n).map(([t, k]) => PARTS[t].n.toLowerCase() + (k > 1 ? ' ×' + k : '')).join(', '); };
 function startSalvage() {
   const me = D.me, cap = me.parts.filter(p => p.alive && p.t === 'cargo').length * (PARTS.cargo.cargo || 20), tools = me.parts.filter(p => p.alive && p.t === 'salv').length;
-  D.salv = { cap, used: D.net ? netHold().reduce((v, t) => v + holdVol(t), 0) : 0, tools, hold: [], cur: null, warned: {} };   // online: what you already carry takes room
+  D.salv = { cap, used: D.net ? netHold().reduce((v, t) => v + holdVol(t), 0) + oreTons(netOre()) : 0, tools, hold: [], cur: null, warned: {} };   // online: what you already carry takes room
   log(cap ? (tools ? 'The wreck is yours. Get within ' + Math.round(SALV.beam * M_PER_TILE) + ' m and your salvager beam pulls it in and holds it while the crew cuts parts into your hold. ' : 'The wreck is yours. Park alongside it (slow, close) to cut parts into your hold. ') + 'Then fly home to Taylor’s Rest to bank them. ' + (tools ? tools + ' salvager' + (tools > 1 ? 's' : '') + ' working.' : 'No salvager: the crew cuts by hand, slowly.') + ' Tap a part on the wreck to cut it next.'
           : 'The wreck is yours, but you have no cargo hold to carry anything. Fit cargo holds in the shipyard. Leave when ready.', 'good');
   dEl('d-leave').hidden = false; renderHold();
@@ -492,6 +492,9 @@ function tractor(w, dt) {
 function salvageTick() {
   const me = D.me, w = D.them, S = D.salv, home = !!D.home && Math.hypot(me.pos.x - D.home.x, me.pos.y - D.home.y) < HOME_R;
   if (home && D.net && netHold().length) { S.hold = netHold().concat(S.hold); netHold([]); }
+  if (home && D.net && oreTons(netOre()) > 0) { const o = netOre(); S.ore = S.ore || {}; for (const k in o) S.ore[k] = (S.ore[k] || 0) + o[k]; netOre({}); }
+  if (home && oreTons(S.ore) >= 0.5 && !S.hold.length) { const v = oreValue(S.ore), what = oreList(S.ore); scrap(v); S.ore = {}; endDuel('won', 'Home at ' + (D.net ? D.net.name : 'Taylor’s Rest') + '. Sold ' + what + ' for ' + v + ' scrap.'); return; }
+  if (home && S.hold.length && oreTons(S.ore) >= 0.5) { const v = oreValue(S.ore), what = oreList(S.ore); scrap(v); S.ore = {}; salvBank(S.hold); S.banked = S.hold.slice(); netReport({ t: 'bank', parts: S.hold.slice() }); endDuel('won', 'Home at ' + (D.net ? D.net.name : 'Taylor’s Rest') + '. Banked: ' + salvList(S.hold) + '. Sold ' + what + ' for ' + v + ' scrap.'); return; }
   if (home && S.hold.length) { salvBank(S.hold); S.banked = S.hold.slice(); netReport({ t: 'bank', parts: S.hold.slice() }); endDuel('won', 'Home at ' + (D.net ? D.net.name : 'Taylor’s Rest') + '. Banked: ' + salvList(S.hold) + '.'); return; }
   const left = w.parts.filter(p => p.alive);
   if (!left.length) { if (!S.warned.empty) { S.warned.empty = true; log('Nothing left on the wreck. Fly home to bank your hold.', 'sys'); } return; }
@@ -519,13 +522,16 @@ const holdVol = t => PARTS[t].w * PARTS[t].h * SALV.m3PerCell;
 function renderHold() {
   const b = dEl('d-hold'), pnl = dEl('d-holdp'), S = D && D.salv; if (!b || !pnl) return;
   if (!S || D.over) { b.hidden = true; pnl.hidden = true; return; }
-  b.hidden = false; b.textContent = 'Hold ' + S.used + '/' + S.cap;
+  b.hidden = false; b.textContent = 'Hold ' + Math.round(S.used) + '/' + S.cap;
   const n = {}; S.hold.forEach(t => { n[t] = (n[t] || 0) + 1; });
   const rows = Object.entries(n).sort((a, b) => PARTS[b[0]].m - PARTS[a[0]].m);
-  pnl.innerHTML = '<h4>CARGO HOLD · ' + S.used + ' of ' + S.cap + ' m³</h4>' + (!S.cap ? '<div class="empty">No cargo hold fitted.</div>' : !rows.length ? '<div class="empty">Empty.</div>' :
-    rows.map(([t, k]) => '<div class="hrow"><span>' + PARTS[t].n + (k > 1 ? ' ×' + k : '') + ' · ' + holdVol(t) + ' m³</span><button type="button" class="btn" data-drop="' + t + '">Drop</button></div>').join(''));
+  const ores = Object.entries(S.ore || {}).filter(([, t]) => t >= 0.5);
+  pnl.innerHTML = '<h4>CARGO HOLD · ' + Math.round(S.used) + ' of ' + S.cap + ' m³</h4>' + (!S.cap ? '<div class="empty">No cargo hold fitted.</div>' : !rows.length && !ores.length ? '<div class="empty">Empty.</div>' :
+    rows.map(([t, k]) => '<div class="hrow"><span>' + PARTS[t].n + (k > 1 ? ' ×' + k : '') + ' · ' + holdVol(t) + ' m³</span><button type="button" class="btn" data-drop="' + t + '">Drop</button></div>').join('') +
+    ores.map(([k, t]) => '<div class="hrow"><span>' + ORE[k].n + ' · ' + Math.round(t) + ' t</span><button type="button" class="btn" data-drop="ore:' + k + '">Drop</button></div>').join(''));
 }
 function dropHold(t) {
+  if (t.startsWith('ore:') && D && D.salv && !D.over) { const k = t.slice(4), S = D.salv; S.used -= S.ore[k] || 0; delete S.ore[k]; S.warned.mineFull = false; log('Dumped the ' + ORE[k].n.toLowerCase() + '.', 'sys'); renderHold(); return; }
   const S = D && D.salv, i = S ? S.hold.indexOf(t) : -1; if (i < 0 || D.over) return;
   S.hold.splice(i, 1); S.used -= holdVol(t); S.warned.full = false; if (!S.hold.includes(t)) netReport({ t: 'dropped', part: t });
   log('Dropped ' + PARTS[t].n.toLowerCase() + ' overboard. Hold ' + S.used + ' of ' + S.cap + ' m³.', 'sys');
@@ -560,7 +566,9 @@ function salvPickAt(x, y) {
 }
 function leaveSalvage() {
   if (!D || D.over || !D.salv) return;
-  if (D.net) { const h = netHold().concat(D.salv.hold); netHold(h); endDuel('won', h.length ? 'Hold aboard: ' + salvList(h) + '. Bank it at any station.' : 'You left the wreck behind.'); return; }
+  if (D.net) { const h = netHold().concat(D.salv.hold), o = netOre(); for (const k in D.salv.ore || {}) o[k] = (o[k] || 0) + D.salv.ore[k]; netHold(h); netOre(o);
+    const what = [h.length ? salvList(h) : '', oreList(o)].filter(Boolean).join(', ');
+    endDuel('won', what ? 'Hold aboard: ' + what + '. Bank it at any station.' : 'You left.'); return; }
   endDuel('won', D.salv.hold.length ? 'You left before reaching Taylor’s Rest. The unbanked hold (' + salvList(D.salv.hold) + ') is lost.' : 'You left the wreck behind.');
 }
 // ---------- career economy (Taylor: "Both") ----------
@@ -684,7 +692,7 @@ function combatTick() {
     }
     else if (me.dead && them.dead) endDuel('draw', 'Both ships destroyed.');
     else if (me.dead) endDuel('lost', helmName(me) + ' was destroyed. Everyone in it was lost.' + (D.salv && D.salv.hold.length ? ' The hold went with it.' : ''));
-    else if (them.dead) { if (!D.salv) { if (!D.net) log('Their bridge is gone. ' + them.name + ' is a wreck.', 'good'); startSalvage(); } salvageTick(); }
+    else if (them.dead) { if (!D.salv) { if (!D.net) log('Their bridge is gone. ' + them.name + ' is a wreck.', 'good'); startSalvage(); } salvageTick(); if (!D.over) mineTick(); }
     else if (me.fled) endDuel('fled', 'You broke off and escaped.');
     else if (them.fled) endDuel('won', them.name + ' ran.');
     else if (D.T >= 600 && !D.net) endDuel('draw', 'Time limit reached.');   // online: no clock, and a friend may still be fighting it   // 10 minutes: tough targets take a while with light guns
@@ -1496,7 +1504,7 @@ function settleCrew(kind) {
 }
 function endDuel(kind, why) {
   if (D.net && typeof NET !== 'undefined') NET.flyOff();
-  if (D.net && kind === 'lost' && netHold().length) { why += ' The cargo you carried (' + salvList(netHold()) + ') went with the ship.'; netHold([]); }
+  if (D.net && kind === 'lost' && (netHold().length || oreTons(netOre()) > 0)) { why += ' The cargo you carried (' + [salvList(netHold()), oreList(netOre())].filter(Boolean).join(', ') + ') went with the ship.'; netHold([]); netOre({}); }
   D.over = { kind, why, T: D.T }; D.lostParts = careerLosses(kind); if (dEl('d-leave')) dEl('d-leave').hidden = true; if (dEl('d-hold')) { dEl('d-hold').hidden = true; dEl('d-holdp').hidden = true; }
   settleCrew(kind);
   log(why, kind === 'won' ? 'good' : kind === 'lost' ? 'bad' : 'sys');
@@ -1528,6 +1536,11 @@ function wreckDesign(ids, keep, R) {   // a class ship with some parts stripped 
 function placeEncounter(room, enc) {
   const R = enc ? rng32(enc.seed) : Math.random;   // shared places: the server's seed, so everyone gets the same thing
   const c = room.contents || {}, pir = Math.max(0, Math.min(5, c.pirates | 0)), tier = Math.max(0, Math.min(4, c.salvage_tier | 0));
+  const E = placeEncounterBase(room, R, c, pir, tier, enc);
+  if (room.kind === 'ore' && Array.isArray(c.ores) && c.ores.length) { E.rocks = makeRocks(c.ores, R); E.say += ' Ore: ' + c.ores.map(o => ORE[o.type] ? ORE[o.type].n.toLowerCase() : o.type).join(', ') + '. Park by a rock with mining lasers fitted; any station buys ore.'; }
+  return E;
+}
+function placeEncounterBase(room, R, c, pir, tier, enc) {
   if (room.place === 'rest_station') return { n: 'Dead tender', f: tenderDesign, dead: true, at: { x: 110, y: 40 },
     say: 'The dead tender is 0.7 km out: park alongside and cut its battery and fuel tank loose, then bring them back to the hangar.' };
   if (pir) { const f = PIRATE_SHIPS[pir], n = 'Pirate ' + (pir === 1 ? 'Raider' : CLASS_SHIPS[[0, 0, 1, 6, 11, 11][pir]].n), at = { x: 520, y: (R() - 0.5) * 240 };
@@ -1536,9 +1549,55 @@ function placeEncounter(room, enc) {
   if (room.kind === 'wreck' || room.kind === 'ruin') return { n: room.kind === 'ruin' ? 'Old hulk' : 'Wreck', f: () => wreckDesign(WRECK_SHIPS[tier], 0.75, R), dead: true, at: { x: 200, y: 60 },
     say: 'A ' + (tier >= 3 ? 'big ' : '') + 'wreck drifts 0.8 km out. Cut what you can carry.' };
   if (room.kind === 'ore') return { n: 'Dead miner', f: () => wreckDesign(WRECK_SHIPS[1], 0.6, R), dead: true, at: { x: 180, y: -50 },
-    say: 'Ore field. Mining isn’t in yet, but a dead miner drifts 0.7 km out.' };
+    say: 'Ore field. A dead miner drifts 0.7 km out.' };
   if (room.kind === 'gate') return { n: 'Beacon', f: tenderDesign, dead: true, at: { x: 160, y: 40 }, say: 'The gate. Jump from the Online panel.' };
   return { n: 'Derelict', f: () => wreckDesign(WRECK_SHIPS[1], 0.6, R), dead: true, at: { x: 160, y: 40 }, say: 'A derelict drifts nearby.' };
+}
+// ---------- mining ----------
+// Ore places get 4-6 rocks (same for everyone there). Park within MINE.reach of one, slow, with mining lasers
+// and a free hold: each laser takes perMiner t a second × the rock's richness. Ore is 1 m³ a tonne in the hold,
+// rides between places like parts, and any station hangar buys it for scrap (value per tonne by ore).
+const ORE = { iron_ore: { n: 'Iron ore', col: '#8a5a44', v: 1 }, copper_ore: { n: 'Copper ore', col: '#b87a3c', v: 1.5 }, silicate_ore: { n: 'Silicate ore', col: '#9aa0a8', v: 1 },
+  carbon_ore: { n: 'Carbon ore', col: '#4a4d56', v: 1.2 }, uranium_ore: { n: 'Uranium ore', col: '#6aa84f', v: 3 } };
+const MINE = { reach: 20, relV: 6, perMiner: 0.15, KEY: 'drift.net.ore' };
+function makeRocks(ores, R) {
+  const rocks = [], n = 4 + Math.floor(R() * 3);
+  for (let i = 0; i < n; i++) {
+    const o = ores[i % ores.length], rich = Math.max(1, o.richness | 0), r = 5 + R() * 9;
+    rocks.push({ x: 160 + R() * 280, y: (R() - 0.5) * 380, r, type: ORE[o.type] ? o.type : 'iron_ore', rich, left: Math.round(r * r * 0.8 * rich), pts: Array.from({ length: 9 }, () => 0.7 + R() * 0.3), rot: R() * 6.28 });
+  }
+  return rocks;
+}
+function netOre(v) { if (v !== undefined) lsSet(MINE.KEY, v); return lsGet(MINE.KEY, {}) || {}; }
+const oreTons = o => Object.values(o || {}).reduce((a, t) => a + t, 0);
+const oreList = o => Object.entries(o || {}).filter(([, t]) => t >= 0.5).map(([k, t]) => Math.round(t) + ' t ' + (ORE[k] ? ORE[k].n.toLowerCase() : k)).join(', ');
+const oreValue = o => Math.round(Object.entries(o || {}).reduce((a, [k, t]) => a + t * (ORE[k] ? ORE[k].v : 1), 0));
+function mineTick() {
+  const me = D.me, S = D.salv; D.mining = null;
+  if (!D.rocks || !S || me.dead || me.fled || me.isPod) return;
+  const miners = me.parts.filter(p => p.alive && p.t === 'miner').length; if (!miners) return;
+  let best = null;
+  for (const r of D.rocks) { if (r.left <= 0) continue; const d = Math.hypot(r.x - me.pos.x, r.y - me.pos.y) - r.r - me.radius; if (d < MINE.reach && (!best || d < best.d)) best = { r, d }; }
+  if (!best) return;
+  if (Math.hypot(me.vel.x, me.vel.y) * M_PER_TILE > MINE.relV * M_PER_TILE) { if (!S.warned.mineSlow) { S.warned.mineSlow = true; log('Slow down to mine.', 'sys'); } return; }
+  const room = S.cap - S.used; if (room < 0.05) { if (!S.warned.mineFull) { S.warned.mineFull = true; log('Hold full of ore. Fly to a station to sell it.', 'sys'); } return; }
+  const R = best.r, take = Math.min(room, R.left, miners * MINE.perMiner * R.rich * TICK);
+  R.left -= take; S.ore = S.ore || {}; S.ore[R.type] = (S.ore[R.type] || 0) + take; S.used += take; D.mining = R;
+  if (!S.warned.mine) { S.warned.mine = true; log('Mining ' + ORE[R.type].n.toLowerCase() + ': ' + miners + ' laser' + (miners > 1 ? 's' : '') + ', ' + (miners * MINE.perMiner * R.rich).toFixed(1) + ' t a second.', 'me'); }
+  if (R.left <= 0) log('That rock is mined out.', 'sys');
+  renderHold();
+}
+function drawRocks(c, S, ppt) {
+  for (const R of D.rocks || []) {
+    const [x, y] = S(R.x, R.y), rr = Math.max(3, R.r * ppt), o = ORE[R.type];
+    c.fillStyle = R.left > 0 ? o.col : '#2a2d33'; c.strokeStyle = '#15171b'; c.lineWidth = 1;
+    c.beginPath(); R.pts.forEach((k, i) => { const a = R.rot + i / R.pts.length * 6.283; c[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * rr * k, y + Math.sin(a) * rr * k); }); c.closePath(); c.fill(); c.stroke();
+    if (rr > 14) { c.font = '600 10px "IBM Plex Mono", monospace'; c.fillStyle = '#8a93a3'; c.textAlign = 'center'; c.fillText(R.left > 0 ? o.n.toUpperCase() + ' · ' + Math.round(R.left) + ' T' : 'MINED OUT', x, y + rr + 12); c.textAlign = 'left'; }
+  }
+  if (D.mining && !D.over) {   // the laser: you to the rock
+    const [ax, ay] = S(D.me.pos.x, D.me.pos.y), [bx, by] = S(D.mining.x, D.mining.y);
+    c.strokeStyle = 'rgba(255,210,122,' + (0.5 + 0.3 * Math.sin(D.clock * 20)) + ')'; c.lineWidth = 2; c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.stroke();
+  }
 }
 function netHold(v) { if (v !== undefined) lsSet(NETHOLD, v); return lsGet(NETHOLD, []) || []; }
 function startPlace(room, enc, myId) {
@@ -1550,6 +1609,7 @@ function startPlace(room, enc, myId) {
   if (E.dead) { w.dead = true; w.vel = { x: 0, y: 0 }; w.spin = 0; }
   D.net = { place: room.place, name: room.name, station, peers: {}, sendT: 0 };
   D.noStation = !station;
+  D.rocks = E.rocks || null; D.mining = null;
   D.coop = E.shared ? { me: myId, host: !enc.host || enc.host === myId, tgId: myId, tgShip: null, st: null, sendT: 0, last: w.parts.map(p => p.hp), lastSh: 0 } : null;
   if (station) { D.home = { x: -50, y: 0 }; me.pos = { x: -50 + me.radius + 12, y: 0 }; }
   else { D.home = null; me.pos = { x: 0, y: 0 }; }
@@ -1762,6 +1822,7 @@ function draw() {
   }
   // debris & particles behind ships
   drawParticles(c, S, ppt, true);
+  drawRocks(c, S, ppt);
   for (const sh of D.wrecks) drawShip(c, sh, S, ppt);
   for (const sh of D.ships) drawShip(c, sh, S, ppt);
   for (const sh of netPeers()) { drawShip(c, sh, S, ppt); const [px, py] = S(sh.pos.x, sh.pos.y); c.font = '600 11px "IBM Plex Mono", monospace'; c.fillStyle = '#5fd3c8'; c.textAlign = 'center'; c.fillText(sh.name, px, py - Math.max(10, sh.radius * ppt) - 6); c.textAlign = 'left'; }
@@ -1791,6 +1852,7 @@ function drawMini() {   // the minimap: you in the middle, north up like the mai
     out ? c.stroke() : c.fill();
   };
   if (D.home) pip(D.home.x, D.home.y, '#5fd39a', 4, true);
+  for (const r of D.rocks || []) if (r.left > 0) pip(r.x, r.y, ORE[r.type].col, 2);
   for (const sh of D.wrecks) if (sh !== D.them) pip(sh.pos.x, sh.pos.y, '#8a93a3', 2.5);
   for (const sh of netPeers()) pip(sh.pos.x, sh.pos.y, '#5fd3c8', 3);
   const tg = D.them; if (tg && !tg.fled) pip(tg.pos.x, tg.pos.y, tg.dead ? '#ffd27a' : '#ff5a4a', 3.5);

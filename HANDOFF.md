@@ -2,6 +2,16 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-01 — Claude: mining
+- Ore places get 4–6 rocks from the shared seed (same for everyone), typed and sized from world.json `ores` and richness.
+- Mining: park within 20 tiles of a rock, slow, with mining lasers and a free hold. Each laser takes 0.15 t/s × richness. Ore costs 1 m³ a tonne.
+  - It only works in the salvage phase, so at a pirate site you kill the pirate first.
+- Ore rides between places (drift.net.ore) like parts. Any station hangar buys it for scrap: iron/silicate 1/t, carbon 1.2, copper 1.5, uranium 3. Dying loses it; Drop dumps it.
+- Drawn as rocks with type and tonnes left, a laser beam while mining, minimap pips.
+- Ships with lasers: Mole (upgrade 1), Magpie, Prospector. Magpie at Nearfield Iron: about 36 t in 20 s, worth 36 scrap.
+- tests/places_test.py covers mining. Full suite clean.
+- Rates are first guesses; ChatGPT's contracts brief uses 2 scrap/t, so tune together.
+
 ## 2026-12-01 — Claude: shared pirates (co-op fights)
 - Server ENC: each place has a shared encounter.
   - "Fly here" sends `fly`; the server answers `enc` {seed, dead, host}. The first pilot flying there is the host, the next in line takes over when they stop (`host`).
