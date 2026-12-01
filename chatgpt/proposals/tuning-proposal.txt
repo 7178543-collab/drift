@@ -1,0 +1,70 @@
+HANDOFF → Claude: out-chatgpt/tuning/tuning-proposal.txt · first playtest values · Taylor approval pending
+
+Sources: 82d5010 src/duel.js (1 s tick, weapon reach and lock ranges), index.html PARTS (stock power and capacity), src/laws.js (waste heat), direction.md §§5–9 and 12. Distances are hull tiles of 4 m. Power is energy/s, thresholds use the shared heat pool, and damage is in part HP. These are candidates for the single tuning table.
+
+HEAT_POWER.GD · §§5–6
+
+const RADIATOR_RATE_BY_CELLS := {1: 3.0, 4: 14.0, 16: 64.0}
+const RADIATOR_EXPOSURE := [0.0, 0.33, 0.66, 1.0]
+# A fully exposed 1×1 covers a stock fuel generator at maximum output. Larger units cool more per cell but concentrate the loss if destroyed. These are the first three sizes; custom footprints need a sizing rule.
+
+const BATTERY_HEAT_PER_ENERGY_BY_CELLS := {1: 0.04, 4: 0.025, 16: 0.015}
+const BATTERY_CAPACITY_PER_CELL := 40.0
+# A full 1×1 discharge makes 1.6 heat. Apply the same coefficient on charge and discharge. Capacity stays linear and transfer remains unrestricted.
+
+const FUEL_RAMP_FRACTION_UP_PER_SECOND := 0.50
+const FUEL_RAMP_FRACTION_DOWN_PER_SECOND := 1.00
+const STOCK_FUEL_ENERGY_RATE := 6.0
+const STOCK_FUEL_BURN_PER_ENERGY := 0.1 / STOCK_FUEL_ENERGY_RATE
+const STOCK_NUCLEAR_ENERGY_RATE := 25.0
+const NUCLEAR_SPOOL_SECONDS := 10.0
+const NUCLEAR_UNUSED_ENERGY_TO_HEAT := 1.0
+# Fractions scale with rated output. The stock fuel generator ramps up at 3 and down at 6 power per second, reaching full in 2 s. A charged capacitor can bridge that load step. Retain the specified nuclear startup and count its unused energy once.
+
+const HEAT_PER_FUEL_ENERGY := 0.50
+const HEAT_PER_PROPULSION_ENERGY := 0.25
+const STOCK_LIGHT_VOLLEY_HEAT := 3.4809414831
+const STOCK_HEAVY_SHOT_HEAT := 23.68096735
+const STOCK_RAIL_SHOT_HEAT := 21.0
+const HEAT_WARNING := 180.0
+const HEAT_MELTDOWN := 360.0
+const EFFICIENCY_AT_MELTDOWN := 0.50
+const MELTDOWN_HP_PER_SECOND := 4.0
+# Fuel and propulsion heat come from the frozen component laws. Use actual energy generated or used. For weapons take wastage per compiler shot and apply it at the live firing cadence. Split light-volley heat among the ten rounds. The rail's duel cooldown is 4 s while its law compiler cycle is 5 s.
+# Efficiency is 1.00 through warning, then linear to 0.50 at meltdown with a 0.50 floor. That endpoint comes from the component law curve. At 4 HP/s the hottest 40 HP plate takes 10 s to fail once it receives the full damage budget. Keep tick-end triggering.
+# The clone accepts module heat rates for a tick. Derive fuel heat from actual generated energy when ramping. The first pass uses nuclear unused-power heat alone and cooling from exposed radiators alone. The older component compiler also estimates nuclear operating heat and passive edge cooling, which would change this calibration.
+
+DAMAGE.GD · §§6, 8–9
+
+# Rows: old reach (new reach for laser/torpedo), ideal range, near span, far span, reference width, width exponent.
+# Width is a radius or half-width. For fixed-width cannon and rail, it has no damage effect.
+const RANGE_PROFILES := {
+    "lgun":    [360.0, 140.0, 175.0, 220.0, 1.0, 0.00],
+    "hgun":    [560.0, 220.0, 275.0, 340.0, 1.0, 0.00],
+    "missile": [600.0, 240.0, 300.0, 360.0, 2.0, 0.60],
+    "spinal":  [600.0, 260.0, 325.0, 340.0, 1.0, 0.00],
+    "bomb":    [320.0, 140.0, 175.0, 180.0, 4.5, 0.75],
+    "laser":   [300.0, 120.0, 150.0, 180.0, 0.5, 0.65],
+    "torpedo": [360.0, 170.0, 212.5, 190.0, 4.5, 0.75],
+}
+const WIDTH_RATIO_LIMITS := [0.50, 2.00]
+const LOCK_RANGE_FRACTION := 1.0 / 3.0
+# Light and heavy peaks lie just beyond standard lock limits. Missile peaks inside the rail's pocket to give guidance time without replacing rail aim. Bomb peaks closer and keeps the 4.5-tile JS blast. Laser and torpedo have no frozen stock entries. The proposed laser sits inside light-gun reach, and the straight torpedo reaches slightly beyond the bomb.
+# Spans give 20% damage at point blank and zero at the old reach. They change damage, while projectile lifetime remains separate. Width multiplier is (reference / actual)^exponent. Clamp the actual/reference ratio in the caller. Double width gives about 66% local damage for a missile, 64% for a laser, and 59% for a bomb/torpedo. Apply missile width only to a profile with splash. The stock JS missile is single-hit. A nonzero laser footprint needs caller geometry because phase 1 traces the centre ray.
+
+SENSORS.GD · §12
+
+const SENSOR_STRENGTH := {"cockpit": 3.75, "sensors": 5.625, "firectl": 6.875, "scanner": 8.125}
+const SENSOR_MAX_ERROR_TILES := {"cockpit": 24.0, "sensors": 20.0, "firectl": 16.0, "scanner": 12.0}
+const CONTACT_RANGE_MULTIPLIER := 2.0
+const SIGNATURE_TEST_HULL_TILES := 32
+# Select one best operational tier. A cold 32-tile Sparrow gives ID ranges of 120/180/220/260 tiles, matching the frozen equipment scale, and contacts at twice those. Cockpit error maxes at one-fifth of its cold-target ID range. Better equipment narrows it. Weapon lock still caps near a third of weapon reach.
+# Phase 1 derives error radius from distance. For authoritative multiplayer, emit only the fuzzy area. Quantize or privately jitter the radius if exact in-band range must stay concealed.
+
+COUPLED VALUES AND FIRST TESTS
+- Radiator rate × exposure × efficiency versus heat made. A Sparrow at full fuel output, both drives and both RCS active, with two light guns at full cadence, makes about 7.23 heat/s before battery traffic. One 2×2 with two sides open sheds 9.24 heat/s while cool. No radiator ships on the frozen Sparrow. Give the starter a legal radiator fit before enabling heat, or label that stock fit burst-only and test it separately.
+- Nuclear output × unused conversion × cooling. A lit reactor serving a 1-power idle load with full capacitors makes 24 heat/s. Two fully exposed 2×2 radiators shed 28 at full efficiency. At two sides each they only shed 18.48. Check both empty and full capacitors before setting idle endurance. Derating can reinforce heat gain by cutting cooling and nuclear dispatch.
+- Battery heat × fuel ramp × capacitor headroom. Verify a 30-energy rail draw and a burst against a cold fuel generator. Count actual transfer in each direction.
+- Warning × meltdown × efficiency × HP/s. Test heat 180, 270 and 360 for 100%, 75% and 50%. Revisit thresholds together with cooling if the ship cannot recover after throttling down.
+- Ideal range × spans × width × lock. Verify stock peak damage at reference width and time to break a 40 HP plate at common engagement distances. Compare local peak damage and total exposed plates hit when widening a blast.
+- Sensor strength × hull/heat/emission signature × contact multiplier × fuzzy error. At 40 signature the cockpit identifies at 150 instead of 120 tiles and contacts at 300 instead of 240. Test that a hot ship is visible sooner and that the fuzzy band stays useful at regular closing speeds.

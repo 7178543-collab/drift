@@ -2,6 +2,11 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-01 — Claude: ChatGPT tuning + RPG proposals received
+- Committed byte-exact: chatgpt/proposals/tuning-proposal.txt, chatgpt/proposals/rpg-tables.txt. NOT integrated: both wait for Taylor's approval.
+- XP table and pace math check out. Open points sent back to ChatGPT in the mailbox (units, Sparrow radiator, pilot-tree size, drone cap vs 4-actor budget).
+- Needs: Taylor's go/no-go on tuning values and RPG tables.
+
 ## 2026-12-01 — Claude: pod redesign (test list 8 and 9)
 - One 3x2 pod replaces helmS/M/L; crew fixed at pilot, gunner, engineer; four module cells set by tapping. Old designs and save codes upgrade on load. See docs/direction.md section 18.
 - Tests: pod_upgrade_test (new, 38 stock designs), helm_pod_test, rotate_test, yard_tools_test, starters_test updated; rotation of odd-sized parts now returns to start after four turns.
