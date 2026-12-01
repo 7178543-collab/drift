@@ -437,7 +437,7 @@ function startDuel(oppKey) {
   me.orders.range = 'long'; me.orders.helm = 'pilot';
   if (keepOrders) me.orders = Object.assign({}, keepOrders);
   D = { me, them, ships: [me, them], wrecks: [], ejectT: -1, home: { x: -700, y: (Math.random() - 0.5) * 300 }, oppKey, T: 0, clock: 0, acc: 0, speed: 1, shots: [], parts: [], log: [], frames: [],
-    lost: [[], []], pendingShots: [], proj: [], msl: [], volley: [], mouse: null, input: { turn: 0, thrust: 0, strafe: 0, boost: false }, over: null, replay: null, cam: { x: 250, y: 0, ppt: 2, mode: 'both' }, xray: false, pending: [], auto: { 1: true, 2: true, 3: true } };
+    lost: [[], []], pendingShots: [], proj: [], msl: [], volley: [], mouse: null, input: { turn: 0, thrust: 0, strafe: 0, boost: false }, over: null, replay: null, cam: { x: 250, y: 0, ppt: 2, mode: 'me' }, xray: false, pending: [], auto: { 1: true, 2: true, 3: true } };
   me.locking = false; me.lock = 0; them.lock = 0;
   const roster = loadCrew(), hired = hireForSeats(me, roster), seated = seatCrew(me, roster);
   me.crew = seated.crew; me.crewAll = seated.all; me.crewExtra = seated.extra; them.crew = aiCrew(them); them.crewAll = []; them.crewExtra = {};
@@ -1442,10 +1442,9 @@ function steer(sh, dt) {
     p.aim += clamp(angNorm(a - p.aim), -3 * dt, 3 * dt);
   });
 }
-function separate() {
-  const a = D.me, b = D.them, dx = b.pos.x - a.pos.x, dy = b.pos.y - a.pos.y, dd = Math.hypot(dx, dy) || 1, min = (a.radius + b.radius) * 0.75;
-  if (dd < min) { const push = (min - dd) / 2; a.pos.x -= dx / dd * push; a.pos.y -= dy / dd * push; b.pos.x += dx / dd * push; b.pos.y += dy / dd * push; }
-}
+// Taylor 2026-12-01: hulls never collide. Ships, wrecks and stations pass through each other; bullets still hit everything.
+// Kept as a no-op so the sim loop and tests that call it still run.
+function separate() {}
 
 // ---------- replay recording ----------
 function recordFrame(shotsRec) {
@@ -1744,13 +1743,16 @@ const space = () => dEl('space');
 let STARS = null;
 function makeStars() { STARS = Array.from({ length: 260 }, () => ({ x: Math.random(), y: Math.random(), z: 0.15 + Math.random() * 0.85, b: Math.random() })); }
 
+// grid spacing in metres: the nice step that puts lines roughly 90–220 px apart at this zoom
+function gridStep(ppt) { const want = 140 / ppt * M_PER_TILE; for (const m of [10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000]) if (m >= want * 0.65) return m; return 100000; }
 function fitCamera() {
   const cv = space(), a = D.me.pos, b = D.them.pos;
   const side = Math.min(cv.clientWidth * 0.25, ((document.querySelector('.duel .card.me') || {}).offsetWidth || 0) + 24);   // keep both ships clear of the side cards and minimap
   const w = Math.max(100, cv.clientWidth - 2 * side), h = cv.clientHeight - 120;
   const span = Math.max(Math.abs(a.x - b.x) + 80, (Math.abs(a.y - b.y) + 80) * w / Math.max(1, h));
-  D.cam.ppt = clamp(w / span, 0.03, 48);
-  D.cam.x = (a.x + b.x) / 2; D.cam.y = (a.y + b.y) / 2;
+  if (D.cam.mode === 'me') {   // centred on you: fit the other ship on the same side, but never shrink yours to a speck
+    D.cam.ppt = clamp(w / (2 * span), 1.5, 48); D.cam.x = a.x; D.cam.y = a.y;
+  } else { D.cam.ppt = clamp(w / span, 0.03, 48); D.cam.x = (a.x + b.x) / 2; D.cam.y = (a.y + b.y) / 2; }
 }
 
 function draw() {
@@ -1766,6 +1768,15 @@ function draw() {
     const sx = ((s.x * w - cam.x * s.z * 0.6) % w + w) % w, sy = ((s.y * h - cam.y * s.z * 0.6) % h + h) % h;
     c.fillStyle = s.b > 0.93 ? '#9aa3b3' : s.b > 0.7 ? '#4a5262' : '#262c38';
     const r = s.b > 0.93 ? 2 : 1; c.fillRect(sx | 0, sy | 0, r, r);
+  }
+  // grid: fixed in the world, so you can see yourself move even when the stars are sparse
+  const gm = gridStep(ppt), gt = gm / M_PER_TILE, gpx = gt * ppt;
+  if (gpx > 24) {
+    c.strokeStyle = 'rgba(110,130,160,0.2)'; c.lineWidth = 1; c.beginPath();
+    const x0 = cam.x - w / 2 / ppt, y0 = cam.y - h / 2 / ppt;
+    for (let gx = Math.floor(x0 / gt) * gt; gx < x0 + w / ppt + gt; gx += gt) { const sx = Math.round((gx - cam.x) * ppt + w / 2) + 0.5; c.moveTo(sx, 0); c.lineTo(sx, h); }
+    for (let gy = Math.floor(y0 / gt) * gt; gy < y0 + h / ppt + gt; gy += gt) { const sy = Math.round((gy - cam.y) * ppt + h / 2) + 0.5; c.moveTo(0, sy); c.lineTo(w, sy); }
+    c.stroke();
   }
   // station
   const st = STATION;
@@ -1831,7 +1842,7 @@ function draw() {
   drawOverlay(c, S, ppt);
   // scale readout
   drawMini();
-  dEl('d-zoom').textContent = ppt >= 16 ? (ppt / 16).toFixed(ppt >= 32 ? 0 : 1) + '×' : '1:' + Math.round(16 / ppt);
+  { const gm = gridStep(ppt); dEl('d-zoom').textContent = (ppt >= 16 ? (ppt / 16).toFixed(ppt >= 32 ? 0 : 1) + '×' : '1:' + Math.round(16 / ppt)) + ' · grid ' + (gm >= 1000 ? gm / 1000 + ' km' : gm + ' m'); }
 }
 
 const MINI = { base: 1000, perRadar: 1000 };   // tiles. 4 km bare, +4 km for each working radar part
@@ -2115,6 +2126,8 @@ function updateCamera(dt) {
   if (!D.ships.length) return;
   if (cam.mode === 'both') { const alive = D.ships.filter(s => !s.fled || D.replay); tx = alive.reduce((a, s) => a + s.pos.x, 0) / alive.length; ty = alive.reduce((a, s) => a + s.pos.y, 0) / alive.length; }
   else if (cam.mode === 'me') { tx = D.me.pos.x; ty = D.me.pos.y; }
+  // a finger-pan leaves follow for a look around; 4 s after the last pan it comes back to your ship (Follow: off from the button stays off)
+  if (cam.mode === 'free' && cam.panT && performance.now() - cam.panT > 4000) { cam.mode = 'me'; cam.panT = 0; renderOrders(); }
   const k = Math.min(1, dt * 4); cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
 }
 
@@ -2249,7 +2262,8 @@ function drawLossChart() {
 // ---------- input ----------
 function initDuelInput() {
   const cv = space(), ptrs = new Map();
-  let drag = null, pinch = null;
+  let drag = null, pinch = null, floatStick = null;   // floatStick: set up by the stick block below
+  const FLOAT_ZONE = 0.4;   // Taylor: a thumb anywhere on the left of the screen is the stick, centred where it lands
   cv.addEventListener('contextmenu', e => { e.preventDefault(); });
   cv.addEventListener('mousemove', e => { if (!D) return; D.mouse = { x: e.clientX, y: e.clientY }; if (D.aim && D.aim.key) { D.aim.moved += Math.abs(e.clientX - D.aim.x) + Math.abs(e.clientY - D.aim.y); D.aim.x = e.clientX; D.aim.y = e.clientY; } });
   cv.addEventListener('mouseleave', () => { if (D) D.mouse = null; });
@@ -2258,14 +2272,20 @@ function initDuelInput() {
       try { cv.setPointerCapture(e.pointerId); } catch (_) {}
       D.aim = { g: 'eject', id: e.pointerId, x: e.clientX, y: e.clientY, onSpace: true }; dEl('d-ejectbar').classList.add('aiming'); return;
     }
+    if (floatStick && e.pointerType === 'touch' && D && D.input && !D.replay && !floatStick.busy()) {
+      const r = cv.getBoundingClientRect();
+      if (e.clientX < r.left + r.width * FLOAT_ZONE) { try { cv.setPointerCapture(e.pointerId); } catch (_) {} floatStick.start(e); return; }
+    }
     try { cv.setPointerCapture(e.pointerId); } catch (_) {} ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (ptrs.size === 1) drag = { x: e.clientX, y: e.clientY, cx: D.cam.x, cy: D.cam.y, moved: false }; else { drag = null; const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), ppt: D.cam.ppt }; } });
   cv.addEventListener('pointermove', e => {
+    if (floatStick && floatStick.owns(e)) { floatStick.move(e); return; }
     if (D && D.aim && D.aim.onSpace && D.aim.id === e.pointerId) { D.aim.x = e.clientX; D.aim.y = e.clientY; return; }
     if (!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pinch && ptrs.size >= 2) { const [a, b] = [...ptrs.values()]; D.cam.ppt = clamp(pinch.ppt * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d, 0.03, 48); return; }
-    if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.hypot(dx, dy) > 6) { drag.moved = true; if (D.cam.mode !== 'free') { D.cam.mode = 'free'; renderOrders(); } } if (drag.moved) { D.cam.x = drag.cx - dx / D.cam.ppt; D.cam.y = drag.cy - dy / D.cam.ppt; } }
+    if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.hypot(dx, dy) > 6) { drag.moved = true; if (D.cam.mode !== 'free') { D.cam.mode = 'free'; renderOrders(); } } if (drag.moved) { D.cam.x = drag.cx - dx / D.cam.ppt; D.cam.y = drag.cy - dy / D.cam.ppt; D.cam.panT = performance.now(); } }
   });
   const up = e => {
+    if (floatStick && floatStick.owns(e)) { floatStick.end(); return; }
     if (D && D.aim && D.aim.onSpace && D.aim.id === e.pointerId) {
       const a = D.aim; D.aim = null; armEject(false);
       if (e.type === 'pointerup' && podOf(D.me) && D.me === D.ships[0] && !D.over) { const w = screenToWorld(a.x, a.y); ejectPod(D.me, 'You pulled the handle.', Math.atan2(w.y - D.me.pos.y, w.x - D.me.pos.x)); renderHud(); }
@@ -2279,7 +2299,7 @@ function initDuelInput() {
 
   dEl('d-zin').addEventListener('click', () => { D.cam.ppt = clamp(D.cam.ppt * 1.5, 0.03, 48); });
   dEl('d-zout').addEventListener('click', () => { D.cam.ppt = clamp(D.cam.ppt / 1.5, 0.03, 48); });
-  dEl('d-follow').addEventListener('click', () => { D.cam.mode = { both: 'me', me: 'free', free: 'both' }[D.cam.mode]; renderOrders(); });
+  dEl('d-follow').addEventListener('click', () => { D.cam.mode = { both: 'me', me: 'free', free: 'both' }[D.cam.mode]; D.cam.panT = 0; renderOrders(); });
   dEl('d-xray').addEventListener('click', () => { D.xray = !D.xray; renderOrders(); });
   dEl('d-helm').addEventListener('click', () => { const o = D.me.orders, k = Object.keys(HELM_MODES); o.helm = k[(k.indexOf(o.helm) + 1) % k.length]; log(o.helm === 'pilot' ? 'You have the helm.' : 'Autopilot: ' + HELM_MODES[o.helm].slice(6) + '. It flies; you still lock and fire.', 'sys'); renderOrders(); renderHud(); });
   if (matchMedia('(pointer: coarse)').matches) [1, 2, 3].forEach(g => dEl('d-grprow').appendChild(dEl('d-g' + g))); // phone: groups sit by the thumb
@@ -2374,7 +2394,15 @@ function initDuelInput() {
         D.input.dir = m < dead ? null : { a: Math.atan2(dy, dx), m: (m - dead) / (1 - dead) };   // the camera never rotates, so screen = world
       }
     };
-    const off = () => { sid = null; knob.style.transform = ''; D.input.dir = null; D.input.turn = 0; D.input.thrust = 0; applyKeys(); };
+    const off = () => { sid = null; knob.style.transform = ''; stk.style.transform = ''; stk.classList.remove('floating'); D.input.dir = null; D.input.turn = 0; D.input.thrust = 0; applyKeys(); };
+    // floating: the stick jumps so its centre is under the thumb, then works exactly like the fixed one
+    floatStick = {
+      busy: () => sid !== null,
+      owns: e => sid !== null && e.pointerId === sid,
+      start: e => { stk.style.transform = ''; const r = stk.getBoundingClientRect(); stk.style.transform = 'translate(' + (e.clientX - r.left - r.width / 2) + 'px,' + (e.clientY - r.top - r.height / 2) + 'px)'; stk.classList.add('floating'); sid = e.pointerId; set(e); },
+      move: e => set(e),
+      end: () => off()
+    };
     stk.addEventListener('pointerdown', e => { if (!D || !D.input) return; e.preventDefault(); sid = e.pointerId; try { stk.setPointerCapture(e.pointerId); } catch (_) {} set(e); });
     stk.addEventListener('pointermove', e => { if (e.pointerId === sid) set(e); });
     ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => stk.addEventListener(ev, e => { if (e.pointerId === sid) off(); }));

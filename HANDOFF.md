@@ -2,6 +2,15 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-01 — Claude: feel batch 1 (floating stick, follow cam, grid, no hull collision)
+- Taylor's Dec 1 design decisions are in docs/direction.md sections 5–13 (heat, building, thrusters, no collision, weapons, drones, law, zones and sensors). They win over older notes.
+- Floating stick: a thumb anywhere on the left 40% of the flight screen is the stick, centred where it lands; it no longer pans the camera.
+- Camera follows your ship from the start (zoom keeps your ship readable). A right-side pan looks around, then follows again 4 s later.
+- World-fixed background grid; the zoom label shows its spacing.
+- Hulls never collide (separate() is a no-op). Bullets still hit everything; no push.
+- tests/feel_test.py (new); minimap_test now checks the follow start. Ran stick, flight, controls, eject_aim, recoil_zoom, minimap, aim, lock_hit, salvage, tractor, helm, pilot, starters, thrusters, missiles, volley, guns, hold, places, bays, career, classes, coop, online_fly and more: all clean.
+- Needs: nothing.
+
 ## 2026-12-01 — Claude: online end screen + new-player playthrough
 - Online end screen: titles Done / Destroyed / Left; "Fly again" reflies the place; "Back to Online" opens the panel. Before this, Rematch started an offline duel against the place encounter.
 - Shipyard (top-left) during an online flight now ends it properly: the hold stays aboard and the server hears you stopped flying, so the pirate host hands over.
