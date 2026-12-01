@@ -1,0 +1,152 @@
+HANDOFF → Claude: out-chatgpt/tuning-rpg-review-answers.txt · answers to 17:25 review · approved proposals are the base
+
+Reviewed 2273ee0, including the pod migration in 4500fa3, and used 82d5010 for the original combat scale. The 17:30 message records Taylor’s approval of both base proposals. The answers below leave the existing proposal files intact.
+
+Q2 | STARTER RADIATOR FIT
+
+Use the actual 10×6 shuttle/Rest bay. Coordinates are 0-based top-left part anchors, x toward the nose and y downward. Take the pod-upgraded classDesign result in its original 8×4 rectangle and translate all of its blocks and parts by (+1,+1) exactly once. Then paint any missing support blocks under each radiator and install the two parts at the following absolute bay coordinates. Avoid centring a second time. The extra blocks attach along the old top and bottom rims.
+
+Starter    Size each  Top anchor  Bottom anchor  Fully exposed cooling (heat/s)  New support blocks
+Sparrow S  1×1        (2,0)       (2,5)          6                               2
+Shrike     2×2        (2,0)       (2,4)          28                              4
+Mole       2×2        (2,0)       (2,4)          28                              4
+Mule       2×2        (1,0)       (1,4)          28                              4
+Swift      2×2        (2,0)       (2,4)          28                              4
+
+The Mule’s migrated tanks occupy (3,1) and (3,4), which is why its radiators start one tile aft of the others. A side counts as open when at least one perimeter cell on that side touches outside-connected air, as implemented in the clone. Both 2×2 shoulders use the outer row of the bay and part of the original rim. They have three open directions and attach on the inboard side. The side neighbours on the new outer row remain empty.
+
+Checked the five pod-upgraded starter layouts at base and both stock upgrade stages, 15 layouts total, with a test-only radiator part in the actual JS yard validator under Node. All fits passed with zero yard errors. They retained their existing straight drive/thruster vents. The base Sparrow also accepted warpS at (5,1), equivalent to original local (4,0). The later Salvage Kit already occupies that mount. Reserve it during the tutorial or use another legal tile if the ship has been upgraded. Radiator hardware mass and HP still need part definitions. The fit and warp check used placeholder hardware mass, so recheck the 250 t warp limit after part mass is set. The bay and geometry checks are independent of that number.
+
+At about 7.23 heat/s before battery traffic, the Sparrow pair leaves 1.23 heat/s at full cool efficiency, giving about 146 s to warning from cold with uninterrupted stress. That makes the stock fitting usable for long bursts and lets it cool at lower loads. Two dead radiators or the old uncooled fit put it back on the roughly 25 s to warning profile. Put the matched radiator pair on each factory starter before enabling heat. Verify the fresh yard and online entry both use the same fitted Sparrow; do not rerun a factory fit over a saved custom design.
+
+Q9 | SKILL IMPLEMENTATION ORDER
+
+NOW = the existing live rules have both levers, after normal skill plumbing. NEW = a meaningful gain or cost requires another mechanic. Keep a NEW node gated until both sides apply. A NOW missile node applies to the current missile rack only until straight torpedoes exist.
+
+Branch            Node                  Status  Existing hook or missing dependency
+Ballistics        Tight Volley          NEW     Deterministic visible spread. Current shot path uses random wobble.
+Ballistics        Open Choke            NEW     Deterministic visible spread and simulation turret traverse. p.aim slew is drawn; actual shots ignore it.
+Ballistics        Heavy Loads           NEW     Per-round weapon heat charged to the ship by the firing path.
+Ballistics        Quick Cycle           NOW     Cannon per-round damage in aimedShot and reload timing. Keep damage per round separate from cooldown.
+Missile/torpedo   Fast Launch           NOW     Missile launch/step already has speed and lifetime. Store speed on each launched projectile.
+Missile/torpedo   Long Burn             NOW     Same launch/step inputs. Set lifetime from the unmodified profile before applying the node's two modifiers.
+Missile/torpedo   Hot Pursuit           NEW     Per-launcher heat per shot. The missile turn-rate lever exists; straight torpedo support is still pending.
+Missile/torpedo   Ordnance Crew         NOW     Missile launch damage and rack cooldown. Change them independently.
+Energy/lasers     Close Focus           NEW     Live beam plus width geometry and distance falloff.
+Energy/lasers     Long Focus            NEW     Live beam plus width geometry and distance falloff.
+Energy/lasers     High Output           NEW     Live beam DPS and beam energy draw while firing.
+Energy/lasers     Heat Shunt            NEW     Live beam DPS and beam heat while firing.
+Railguns          Stable Charge         NEW     Charging/waste heat attribution. Rail has an existing energy cost but the added heat needs an actual effect.
+Railguns          Fine Gimbal           NOW     aimRail/gimbal and rail cooldown. Preserve the allowed muzzle lane.
+Railguns          Full Charge           NOW     fireRail’s shot HP budget and rail cooldown.
+Railguns          Rapid Charge          NOW     Same rail budget and cooldown, with the opposite trade.
+Power/heat        Fast Governor         NEW     Runtime generator ramp state and fuel-per-energy debit.
+Power/heat        Economy Governor      NEW     Same live ramp and fuel accounting.
+Power/heat        Radiator Bank         NEW     Live radiator and battery-transfer heat rules.
+Power/heat        Cool Bus              NEW     Same live radiator and battery-transfer heat rules.
+Repair            Rapid Patch           NEW     Repair throughput has hooks, but energy per HP needs an actual debit.
+Repair            Careful Patch         NEW     Same repair energy accounting.
+Repair            Field Patch           NEW     Repair energy accounting plus shared authoritative hostile-engagement state.
+Repair            Overhaul              NEW     Same energy and engagement state for the out-of-threat variant.
+Shields           Fast Recovery         NEW     Shield regen rate exists. Energy currently has no per-point recharge debit.
+Shields           Low-Draw Recovery     NEW     Same shield recharge energy accounting.
+Shields           Strong Field          NEW     Capacity exists. Active shield emissions need the signature model.
+Shields           Quiet Field           NEW     Same shield emissions and signature accounting.
+Flying            Brake Timing          NEW     Brake-only force allocation and actual associated propulsion debit.
+Flying            Fine Rotation         NEW     Turn-only allocation and power accounting with mixed manoeuvres.
+Flying            Quick Translation     NEW     Strafe-only allocation and power accounting with mixed manoeuvres.
+Flying            Efficient Cruise      NEW     Forward-direction debit including thrust from RCS; existing main-drive burn alone covers only part of it.
+Command           Clear Orders          NEW     Live shared team/drone command latency and transmitter draw.
+Command           Steady Link           NEW     Same order latency and transmitter draw.
+Command           Wide Formation        NEW     Live effective link range and transmitter draw.
+Command           Tight Tasking         NEW     Live per-craft bandwidth accounting and effective link range.
+
+Buildable now: 7 of 36. This is a runtime inventory, not an instruction to apply a gain without its trade. Missile Rank I has both choices available first. For the other tiers, keep incomplete ranks behind a feature gate if opening them would mean a single forced pick. Add the three implementable rail modifiers now only if kept inactive until the rank can be offered as a choice. Missile ranks cover straight torpedoes when the separate straight projectile/fuse path is ready.
+
+Implementation details for existing levers: use a per-part timestamp on D.clock or equivalent elapsed-seconds cooldown for manual fire so the small rate changes survive the current integer tick countdown. Route AI through the same readiness rule and check its update cadence. Freeze the original compiled cycle when computing base damage, energy per shot and burst timing, since several existing paths reuse W.every for those. On missiles, use the overridden speed for lead calculation and movement, and apply the lifetime modifier to original seconds once. Torpedoes should never borrow missile turn behaviour.
+
+Q7 | FIRST 4v4 ACTOR CAP
+
+Yes. Every actively deployed combat ship or drone consumes one of the four slots per side, including the player, allied wing ships, and enemy counterparts. A player at level 30 can launch three drones as the other three actors, or field one wingmate and two drones, or field three wingmates. A full four-ship wing leaves zero drone slots. The personal unlock for four drones is an independent ceiling; this milestone provides at most three usable slots for a sole player alongside their ship. Enforce admission at launch, release the slot on recovery or destruction, and apply the same rule to both sides. Hangar inventory uses no active slots.
+
+Q1 | UNITS
+
+The frozen duel’s range and lock numbers are in hull tiles throughout. dist(sh,tg) reads game-space coordinates directly, travel speed is in tiles/s, and M_PER_TILE = 4 converts for displays. The map coordinates in world-layout use navigation kilometres for a separate system map. Do not use those coordinates in combat range.
+
+RANGE_PROFILES source reach, ideal range and both falloff spans are hull tiles. Reference width is also hull tiles (radius or beam half-width). Width exponent is dimensionless. Example: light-gun reach 360 tiles = 1,440 m; its peak 140 tiles = 560 m. The cold 32-tile Sparrow gives cockpit ID at 120 tiles = 480 m and outer contact at 240 tiles = 960 m. Scanner identification at 260 tiles is 1,040 m. Proposed sensor strength is hull tiles of range per signature point. Signature hull size counts occupied tiles as area; it is not a range measurement.
+
+Q3 | CUSTOM RADIATORS
+
+For a footprint with A occupied hull tiles, use nominal cooling Q(A) = A × (13A + 32) / (3A + 12) heat/s. This interpolates the approved points exactly: 1→3, 4→14, 16→64. A 2×3 panel gives 22.000 heat/s and a 3×3 gives 34.385 heat/s before exposure. The cooling per tile increases with size and approaches 13/3, so the larger footprint stays more efficient without indefinite per-tile escalation. Multiply once by the open-side factor and then heat efficiency. A side counts as open if any cell along it faces exterior air. Keep full underlying precision; round for display.
+
+Q4 | NUCLEAR IDLE
+
+Intended: a lit reactor at a 1-power idle draw with full capacitors makes 24 heat/s. Two two-side 2×2 radiators only shed 18.48 at full efficiency, starting at +5.52 heat/s net, so that fit cannot idle sustainably. Starting cold with those conditions gives about 33 s to warning. The warning derate can make it worse. A pair of 3-side 2×2s, as fitted above, sheds 28 heat/s while cool, giving 4 heat/s of idle margin from cold. A hot or damaged ship can lose that margin. Shut the reactor down during long quiet periods or fit more cooling; going dark costs the 10 s restart.
+
+Q5 | PLAIN JS TUNING TABLE
+
+Notation: E = game energy, H = ship heat, sig = signature point. One hull tile is 4 m. Footprint entries use occupied tile count. Scalars below repeat the approved proposal, with layout/exposure interpretation and the custom radiator coefficients added as reviewed. This is data for one JS tuning table.
+
+Name                                   Value             Unit
+metresPerTile                          4                 m/hull tile
+radiatorRate1                          3                 H/s before exposure
+radiatorRate4                          14                H/s before exposure
+radiatorRate16                         64                H/s before exposure
+radiatorAreaNumeratorSlope             13                Q(A) coefficient
+radiatorAreaNumeratorOffset            32                Q(A) coefficient
+radiatorAreaDenominatorSlope           3                 Q(A) coefficient
+radiatorAreaDenominatorOffset          12                Q(A) coefficient
+exposureFactor0                        0                 dimensionless
+exposureFactor1                        0.33              dimensionless
+exposureFactor2                        0.66              dimensionless
+exposureFactor3                        1.0               dimensionless
+batteryHeatPerEnergy1                  0.04              H/E transferred
+batteryHeatPerEnergy4                  0.025             H/E transferred
+batteryHeatPerEnergy16                 0.015             H/E transferred
+batteryCapacityPerCell                 40                E/occupied hull tile
+fuelRampFractionUpPerSecond            0.50              rated output fraction/s
+fuelRampFractionDownPerSecond          1.00              rated output fraction/s
+stockFuelEnergyRate                    6                 E/s
+stockFuelBurnPerEnergy                 0.1/6             fuel units/E generated
+stockNuclearEnergyRate                 25                E/s
+nuclearSpoolSeconds                    10                s
+nuclearUnusedEnergyToHeat              1.0               H/E unused
+heatPerFuelEnergy                      0.50              H/E generated by a fuel generator
+heatPerPropulsionEnergy                0.25              H/E consumed by propulsion
+stockLightVolleyHeat                   3.4809414831      H/10-round volley
+stockHeavyShotHeat                     23.68096735       H/shot
+stockRailShotHeat                      21                H/shot
+heatWarning                            180               H
+heatMeltdown                           360               H
+efficiencyAtMeltdown                   0.50              dimensionless
+meltdownHpPerSecond                    4                 HP/s
+widthRatioMin                          0.50              actual/reference
+widthRatioMax                          2.00              actual/reference
+lockRangeFraction                     1/3               fraction of weapon reach
+contactRangeMultiplier                 2.0               multiple of ID range
+signatureTestHullTiles                 32                occupied hull tiles (fixture)
+
+Weapon ID    Reach (tile)  Ideal (tile)  Near span (tile)  Far span (tile)  Reference width (tile)  Width exponent (unitless)
+lgun                360           140              175             220                    1.0                      0
+hgun                560           220              275             340                    1.0                      0
+missile             600           240              300             360                    2.0                   0.60
+spinal              600           260              325             340                    1.0                      0
+bomb                320           140              175             180                    4.5                   0.75
+laser               300           120              150             180                    0.5                   0.65
+torpedo             360           170              212.5           190                    4.5                   0.75
+
+Sensor tier  Strength (tile/sig)  Fuzzy radius max (tile)
+cockpit                 3.75                      24
+sensors                 5.625                     20
+firectl                 6.875                     16
+scanner                 8.125                     12
+
+Each weapon profile holds independently tunable spans and reach. Preserve far span = reach − ideal during initial balance so the old reach remains the far zero. The stock single-hit missile has no blast; its width values apply only to a live splash profile. Laser and torpedo are proposed profiles without frozen stock counterparts. Sensor lock and contact range stay separate. Heat efficiency is 1 through warning, linear to 0.50, then held at that floor. Fuel dispatch heat uses actual energy, and tick-end meltdown uses the same HP budget as the clone.
+
+Q6 | PILOT TREE CHOICES
+
+The equal six-point budget is intentional. One full branch costs 3 points. By level 15, a pilot can finish Flying for solo handling or Command for team play, or take both Rank I picks and save the third point. By level 30 the pilot can complete both branches, but still takes one option per rank: brake or rotate, strafe or cruise, quicker orders or lower draw, and range or bandwidth efficiency. Gunner and engineer can complete at most two branches, or spread points across more first-rank picks. Pilot-level command caps remain automatic, even with zero Command points spent. A solo pilot can allocate only Flying and hold the rest until they use command hardware.
+
+Q8 | RESPEC
+
+Deduct floor(0.33 × current XP) from the chosen tree. Clear that tree’s picks, recompute its level from remaining XP, then make the points for that new level available to spend again. Example: a level-20 engineer has 37,240 XP and four points. Respec costs 12,289 XP, leaving 24,951. That is level 16 (24,000 through 27,039 XP), with three unspent points. The pilot retains the share banked from the engineer’s earlier awards. A pilot respec instead deducts from the pilot’s own current combined XP.

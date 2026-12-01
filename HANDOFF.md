@@ -2,6 +2,12 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-01 — Claude: ChatGPT review answers received
+- Committed byte-exact: chatgpt/proposals/tuning-rpg-review-answers.txt. Settled points are in docs/direction.md section 19.
+- Next for Claude: a skill screen plus Missile Rank I (Fast Launch / Long Burn) as the first live skill; a radiator part before heat can turn on.
+- Parked: ChatGPT's world layout draft 2 and Restward contracts board (not yet pulled in).
+- Needs: Taylor's go before the skill screen changes the tester build.
+
 ## 2026-12-01 — Claude: gunner XP paid in fights; tester build
 - Files: src/duel.js (rpgState, rpgPay, rpgTick, rpgFightEnd, result row), tests/rpg_xp_test.py (new), docs/direction.md section 19.
 - What: gunner XP and pilot share are paid and saved. Engineer XP waits for manual systems actions. Full suite run: all pass except known flakes.
