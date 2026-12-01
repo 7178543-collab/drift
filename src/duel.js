@@ -954,7 +954,7 @@ function launchMissile(sh, tg, p, aim) {
   p.known = true;
   const at = aim || tg.pos, h = Math.atan2(at.y - from.y, at.x - from.x);
   D.msl.push({ side: sh.side, owner: sh, x: from.x, y: from.y, h, aim: aim ? { ...aim } : null, tgt: aim ? null : tg,
-    fuel: W.range / MSL.speed, dmg: PD(p).dps * DMG * (W.every || 1), W, wt: p.t, trail: [], g: p.g, held: !!(aim && sh === D.me && D.aim && D.aim.fired && D.aim.g === p.g) });
+    speed: MSL.speed * (sh === D.me ? RPG.mult(rpgState(), 'speed', 'msl') : 1), fuel: W.range / MSL.speed * (sh === D.me ? RPG.mult(rpgState(), 'lifetime', 'msl') : 1), dmg: PD(p).dps * DMG * (W.every || 1), W, wt: p.t, trail: [], g: p.g, held: !!(aim && sh === D.me && D.aim && D.aim.fired && D.aim.g === p.g) });
 }
 function stepMissiles(dt) {
   if (!D.msl) D.msl = [];
@@ -969,13 +969,13 @@ function stepMissiles(dt) {
     }
     let want = m.h;
     if (m.tgt) {   // lead pursuit: steer for where they'll be when it gets there
-      const t = Math.hypot(m.tgt.pos.x - m.x, m.tgt.pos.y - m.y) / MSL.speed;
+      const t = Math.hypot(m.tgt.pos.x - m.x, m.tgt.pos.y - m.y) / (m.speed || MSL.speed);
       want = Math.atan2(m.tgt.pos.y + m.tgt.vel.y * t - m.y, m.tgt.pos.x + m.tgt.vel.x * t - m.x);
     } else if (m.aim) {
       if (Math.hypot(m.aim.x - m.x, m.aim.y - m.y) < 3) m.aim = null; else want = Math.atan2(m.aim.y - m.y, m.aim.x - m.x);
     }
     m.h += clamp(angNorm(want - m.h), -MSL.turn * dt, MSL.turn * dt);
-    m.x += Math.cos(m.h) * MSL.speed * dt; m.y += Math.sin(m.h) * MSL.speed * dt; m.fuel -= dt;
+    const ms = m.speed || MSL.speed; m.x += Math.cos(m.h) * ms * dt; m.y += Math.sin(m.h) * ms * dt; m.fuel -= dt;
     m.trail.push({ x: m.x, y: m.y }); if (m.trail.length > 14) m.trail.shift();
     let hitShip = null;
     for (const sh of D.ships) {
@@ -2540,10 +2540,32 @@ function openCrew() {
     el.addEventListener('click', e => {
       if (e.target === el || e.target.id === 'crew-close') { el.hidden = true; return; }
       const h = e.target.closest('[data-hire]'); if (h) { const r = loadCrew(); r.people.push(newRecruit(h.dataset.hire)); saveCrew(r); renderCrew(); }
+      const pk = e.target.closest('[data-pick]'); if (pk) { const why = RPG.pick(rpgState(), pk.dataset.pick); if (why) setMsg(why); else lsSet(RPG_KEY, rpgState()); renderCrew(); return; }
+      const rs = e.target.closest('[data-respec]'); if (rs) { if (rs.dataset.armed) { RPG.respec(rpgState(), rs.dataset.respec); lsSet(RPG_KEY, rpgState()); renderCrew(); } else { rs.dataset.armed = '1'; rs.textContent = 'Tap again to respec (' + RPG.respecCost(rpgState(), rs.dataset.respec) + ' XP)'; } return; }
       const f = e.target.closest('[data-fire]'); if (f) { const r = loadCrew(); r.people = r.people.filter(p => p.id !== f.dataset.fire); saveCrew(r); renderCrew(); }
     });
   }
   el.hidden = false; renderCrew();
+}
+// Crew levels and skills (src/rpg.js). Each tree: level, XP to the next level, free points, and its branches. A rank shows its two
+// choices; ranks whose effects are not in the game yet are shown as coming soon and cannot be picked.
+function skillsHTML() {
+  const st = rpgState(), pct = n => (n > 0 ? '+' : '') + Math.round(n * 100) + '%';
+  const tree = tr => {
+    const L = RPG.level(st, tr), x = st[tr].xp, lo = RPG.xpFor(L), hi = L >= 30 ? lo : RPG.xpFor(L + 1), free = RPG.pointsFree(st, tr);
+    const base = Object.entries(TUNING.rpg.baseBonusPerLevel[tr]).map(([k, v]) => pct(v * (L - 1)) + ' ' + k.replace('fly.', '')).join(', ');
+    const br = Object.entries(RPG.BRANCHES[tr]).map(([bk, b]) => '<div class="sk-branch"><div class="sk-name">' + b.n + '</div>' + [1, 2].map(rk => {
+      const open = RPG.rankOpen(tr, bk, rk);
+      return '<div class="sk-rank"><span class="sk-r">' + (rk === 1 ? 'I' : 'II') + '</span>' + b[rk].map(nd => {
+        const picked = st[tr].picks.includes(nd.id), why = open ? RPG.canPick(st, nd.id) : 'Coming soon', fx = Object.entries(nd.fx).map(([k, v]) => pct(v) + ' ' + k.split('.').pop().replace(/Eff$/, ' efficiency').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()).join(', ') + (open ? '' : ' · coming soon');
+        return '<button type="button" class="sk-node' + (picked ? ' on' : '') + '" data-pick="' + nd.id + '"' + (picked || why ? ' disabled' : '') + ' title="' + (why && !picked ? why : '') + '"><b>' + nd.n + '</b><span>' + fx + '</span></button>';
+      }).join('') + '</div>';
+    }).join('') + '</div>').join('');
+    return '<div class="sk-tree"><div class="sk-head"><b>' + cap(tr) + '</b> level ' + L + ' · ' + x + (L < 30 ? ' / ' + hi + ' XP' : ' XP') + ' · ' + free + ' point' + (free === 1 ? '' : 's') + ' free</div>' +
+      '<div class="crew-skill"><i style="width:' + (L >= 30 ? 100 : Math.round((x - lo) / (hi - lo) * 100)) + '%"></i><span>' + (base ? 'level bonus ' + base : '') + '</span></div>' + br +
+      '<button type="button" class="btn small" data-respec="' + tr + '"' + (x ? '' : ' disabled') + '>Respec (costs ' + RPG.respecCost(st, tr) + ' XP)</button></div>';
+  };
+  return '<h4>Levels and skills</h4><p class="crew-note">Earn XP by fighting. Every 5 levels a gunner, engineer or pilot gets a skill point. Rank I costs 1 point (level 5), Rank II costs 2 (level 15). Pick one of the two in each rank. Each pick trades something away. Respec costs a third of that tree\'s XP.</p><div class="sk-grid">' + RPG.TREES.map(tree).join('') + '</div>';
 }
 function renderCrew() {
   const r = loadCrew(), body = document.querySelector('#crew-sheet .crew-body');
@@ -2559,7 +2581,7 @@ function renderCrew() {
       (!on ? '<button class="btn small" data-fire="' + p.id + '" type="button">Dismiss</button>' : '') + '</div>';
   };
   const alive = r.people.filter(p => p.alive);
-  body.innerHTML = '<p class="crew-note">Your crew ride in the helm, one per seat; you set each seat\'s job in the shipyard, and the best person for it flies. A second person in the same job adds +1 skill. Empty seats get a rookie at launch. If the helm is destroyed, everyone in it dies. A helm pod can eject and run; if it gets clear, they all live. The dead don\'t come back.</p>' +
+  body.innerHTML = skillsHTML() + '<p class="crew-note">Your crew ride in the helm, one per seat; you set each seat\'s job in the shipyard, and the best person for it flies. A second person in the same job adds +1 skill. Empty seats get a rookie at launch. If the helm is destroyed, everyone in it dies. A helm pod can eject and run; if it gets clear, they all live. The dead don\'t come back.</p>' +
     ['pilot', 'gunner', 'engineer'].map(role => '<h4>' + cap(role) + 's</h4><div class="crew-grid">' + (alive.filter(p => p.role === role).sort((a, b) => b.skill - a.skill).map(card).join('') || '<div class="crew-meta">None. Hire one.</div>') + '</div>').join('') +
     '<h4>Memorial</h4>' + (r.memorial.length ? '<table class="memorial">' + r.memorial.map(m => '<tr><td><b>' + m.name + '</b></td><td>' + m.role + ', skill ' + m.skill.toFixed(1) + '</td><td>' + m.fights + (m.fights === 1 ? ' fight, ' : ' fights, ') + m.wins + (m.wins === 1 ? ' win' : ' wins') + '</td><td>killed vs ' + m.vs + ', ' + m.died + '</td></tr>').join('') + '</table>' : '<div class="crew-meta">No one has died yet.</div>');
 }

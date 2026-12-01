@@ -9,6 +9,11 @@ for (const [L, x] of Object.entries(table)) ok(RPG.xpFor(+L) === x, 'xp for leve
 ok(RPG.levelOf(339) === 1 && RPG.levelOf(340) === 2 && RPG.levelOf(1e9) === 30, 'levelOf edges');
 // 36 nodes, ids unique
 ok(Object.keys(RPG.NODE).length === 36, '36 nodes, got ' + Object.keys(RPG.NODE).length);
+// only complete ranks are open: missile rank I is, ballistics rank I (Open Choke not wired) is not
+{ const g = RPG.fresh(); g.gunner.xp = 82940; ok(RPG.canPick(g, 'tight_volley') === 'not available yet', 'unwired rank stays closed');
+  ok(RPG.canPick(g, 'fast_launch') === '' && RPG.canPick(g, 'long_burn') === '', 'missile rank I open');
+  RPG.pick(g, 'fast_launch'); ok(RPG.canPick(g, 'hot_pursuit') === 'not available yet', 'missile rank II closed until wired'); }
+for (const id of Object.keys(RPG.NODE)) RPG.LIVE.add(id);   // the rest of this file tests the rules themselves
 // pilot share carries: ten awards of 1 equals one of 10; 300 gunner XP pays 120
 let a = RPG.fresh(), b = RPG.fresh();
 for (let i = 0; i < 10; i++) RPG.award(a, 'gunner', 1); RPG.award(b, 'gunner', 10);

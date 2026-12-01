@@ -28,6 +28,10 @@ const RPG = (() => {
   const NODE = {};   // id -> { tree, branch, rank, node }
   for (const tr of TREES) for (const [br, b] of Object.entries(BRANCHES[tr] || {})) for (const rk of [1, 2]) for (const nd of b[rk]) NODE[nd.id] = { tree: tr, branch: br, rank: rk, node: nd };
 
+  // Skills whose effects the game really applies. A rank opens only when EVERY option in it is live, so nobody is forced into a
+  // single pick (ChatGPT review, 2026-12-01). Add an id here when its effect is wired in play.
+  const LIVE = new Set(['fast_launch', 'long_burn']);
+  const rankOpen = (tree, branch, rank) => BRANCHES[tree][branch][rank].every(nd => LIVE.has(nd.id));
   // ---- XP and levels ----
   const xpFor = L => { const k = Math.max(0, Math.min(T().maxLevel, L) - 1); return T().xpLinear * k + T().xpQuadratic * k * k; };
   const levelOf = xp => { let L = 1; while (L < T().maxLevel && xp >= xpFor(L + 1)) L++; return L; };
@@ -53,6 +57,7 @@ const RPG = (() => {
   function canPick(st, id) {
     const e = NODE[id]; if (!e) return 'unknown skill';
     const t = st[e.tree], L = level(st, e.tree);
+    if (!rankOpen(e.tree, e.branch, e.rank)) return 'not available yet';
     if (t.picks.includes(id)) return 'already picked';
     if (t.picks.some(p => NODE[p].branch === e.branch && NODE[p].rank === e.rank)) return 'this rank is already chosen in that branch';
     if (e.rank === 1 && L < T().rankILevel) return 'needs level ' + T().rankILevel;
@@ -81,5 +86,5 @@ const RPG = (() => {
   }
   const mult = (st, stat, scope) => 1 + bonus(st, stat, scope);
   function commandCaps(st) { const L = level(st, 'pilot'); let r = T().commandCaps[0]; for (const row of T().commandCaps) if (row.level <= L) r = row; return r; }
-  return { TREES, BRANCHES, NODE, xpFor, levelOf, level, fresh, award, pointsEarned, pointsSpent, pointsFree, canPick, pick, respec, respecCost, base, bonus, mult, commandCaps };
+  return { TREES, BRANCHES, NODE, LIVE, rankOpen, xpFor, levelOf, level, fresh, award, pointsEarned, pointsSpent, pointsFree, canPick, pick, respec, respecCost, base, bonus, mult, commandCaps };
 })();

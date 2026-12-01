@@ -229,3 +229,16 @@
 .flyrow.gaugerow { align-items: center; }
 .touchonly { display: none; }
 @media (pointer: coarse) { .flyrow.touchonly { display: flex; } }
+
+/* crew skills */
+.sk-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.sk-tree { border: 1px solid #2a3340; border-radius: 8px; padding: 8px; background: #10151c; }
+.sk-head { margin-bottom: 4px; }
+.sk-branch { margin-top: 6px; }
+.sk-name { font-size: 12px; color: #9aa8bb; }
+.sk-rank { display: flex; gap: 4px; align-items: stretch; margin-top: 3px; }
+.sk-r { width: 22px; flex: none; text-align: center; color: #9aa8bb; align-self: center; font-size: 12px; }
+.sk-node { flex: 1; text-align: left; background: #182030; color: #e6edf5; border: 1px solid #2f3b4d; border-radius: 6px; padding: 5px 6px; font-size: 12px; display: flex; flex-direction: column; gap: 2px; }
+.sk-node span { color: #9aa8bb; font-size: 11px; }
+.sk-node.on { border-color: #5fb0ff; background: #17304a; }
+.sk-node:disabled:not(.on) { opacity: .45; }

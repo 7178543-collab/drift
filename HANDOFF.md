@@ -2,6 +2,11 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-01 — Claude: skills screen + Missile Rank I live
+- Files: src/rpg.js (LIVE set, rankOpen), src/duel.js (skillsHTML, missile speed/life), src/duel.css, tests/rpg_skills_test.py (new), tests/rpg_test.mjs.
+- What: Taylor said "pick now". Crew screen shows levels and skills; Fast Launch / Long Burn work; respec works. Published to the prototype.
+- Needs: nothing.
+
 ## 2026-12-01 — Claude: polish pass; two tasks to ChatGPT
 - Files: src/duel.js (weapon reach and lock range now read from src/tuning.js, same values), tests/w_test.py (selector), docs. Full suite: all pass except classes_test, which loses 1 to 2 of 15 autopilot-vs-Raider runs at random since AI crews got a gunner and engineer.
 - Sent ChatGPT (mailbox 1750): Task C radiator part definition; Task D autopilot-vs-Raider review.
