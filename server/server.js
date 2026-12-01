@@ -360,7 +360,7 @@ function onClose(sock) {
 const server = http.createServer((req, res) => {
   const url = req.url.split('?')[0];
   if (url === '/health') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ ok: true, online: online.size })); }
-  const file = url === '/' ? 'index.html' : url === '/sw.js' ? 'sw.js' : null;
+  const file = url === '/' ? 'index.html' : url === '/sw.js' ? 'sw.js' : url === '/help.html' ? 'help.html' : null;
   if (!file) { res.writeHead(404); return res.end('not found'); }
   res.writeHead(200, { 'content-type': file.endsWith('.js') ? 'text/javascript' : 'text/html; charset=utf-8' });
   fs.createReadStream(path.join(ROOT, file)).pipe(res);

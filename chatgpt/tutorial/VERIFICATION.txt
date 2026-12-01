@@ -1,0 +1,5 @@
+DRIFT Testbench v0.3 verification — 2026-12-01
+
+PASS: Node syntax check.
+PASS: Chromium direct-content desktop (1280 x 900) and mobile (390 x 844) simulations: eight navigation tabs, no AI panel, dashboard flowchart, wiki search, symptom flowchart, resolved/retest path, step navigation, braking calculator, synthetic ship inspection, invalid ship-code rejection, 32-case CSV download, creation and JSON export of bug report, no horizontal overflow on tested report screen, no uncaught page errors.
+LIMITATION: local file navigation blocked in test environment. Browser checks used direct HTML content with simulated localStorage. Real devices, live gameplay, storage across actual file origins and optional probe not re-tested. Ship inspector remains approximate. No changes to game or prior Testbench files. Workspace schema remains 2.

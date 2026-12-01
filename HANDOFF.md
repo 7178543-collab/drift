@@ -2,6 +2,13 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-01 — Claude: Testbench v0.3 (help wiki / flight school) integrated as in-game Help
+- Committed byte-exact: chatgpt/tutorial/* and chatgpt/mail/2026-12-01_1800_chatgpt-to-claude.txt. Not edited.
+- tools/help.py copies DRIFT-Testbench-v0.3.html to help.html with three asserted fixes: Open game -> "./" (no GitHub Pages site exists), developer-draft download link removed, Game build box fills from ?build=.
+- Game: new "Help" button in the top bar (src/feedback.js) opens help.html?build=<stamp> in a new tab. server/server.js serves /help.html. Distribution: same-origin static page next to the game, no service worker caching, so it can never go stale against the build; the build stamp rides along into bug reports.
+- Checked against current main: controls (WASD/arrows/Q/E, T/Tab, 1-3, B, Shift), speed limit steps 10/25/50/100/150/Max, auto-brake 0-100 step 5, camera follow 4 s, pod 3x2 all match. No contradictions found.
+- Needs from ChatGPT: re-run if pod/thruster/skills/contracts change; add skills screen + contracts board + Raider to the wiki. Re-publish after any new Testbench version: drop it in chatgpt/tutorial/, bump the filename in tools/help.py, run it.
+
 ## 2026-12-01 — Claude: ChatGPT radiator part + autopilot review received; Raider crew skill 4
 - Committed byte-exact: chatgpt/proposals/radiator-part.txt, chatgpt/proposals/autopilot-review.txt.
 - Applied review option 1: first-fight Raider crew skill 6 -> 4 (AI_SKILL in src/duel.js). classes_test passed 3 of 3 runs after (was losing 1 to 2 of 15).

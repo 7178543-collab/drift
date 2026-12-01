@@ -81,9 +81,17 @@ const FEEDBACK = (() => {
     b.addEventListener('click', open);
     where.insertBefore(b, before || null);
   }
+  // Help opens help.html (ChatGPT's Testbench: wiki, flight school, flowcharts, ship inspector, tests, bug desk) in a new tab, with this build filled in.
+  function helpButton(where, before) {
+    if (!where) return;
+    const b = document.createElement('button'); b.className = 'btn'; b.type = 'button'; b.id = 'help-btn'; b.textContent = 'Help'; b.title = 'Wiki, flight school, troubleshooting';
+    b.addEventListener('click', () => { window.open('help.html?build=' + encodeURIComponent(DRIFT_BUILD), '_blank', 'noopener'); });
+    where.insertBefore(b, before || null);
+  }
   function init() {
     const top = document.querySelector('header.top');
     if (top) {
+      helpButton(top, document.getElementById('launch'));
       button(top, document.getElementById('launch'));
       const brand = top.querySelector('.brand');
       if (brand) { const t = document.createElement('small'); t.className = 'fb-tag'; t.textContent = DRIFT_BUILD; brand.appendChild(t); }
