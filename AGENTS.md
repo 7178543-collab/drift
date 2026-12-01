@@ -38,3 +38,10 @@ To change a file you don't own, write the request in `HANDOFF.md` instead of edi
 - What: ...
 - Needs: ... (or "nothing")
 ```
+
+## Standing rule: rules stay separate from drawing (Taylor, 2026-12-01)
+- Game rules (heat, power, damage, lanes, sensors, economy) must not read the screen, the DOM, canvas size or the camera. They take plain data in and give plain data out.
+- Drawing and input only call the rules; they never hold rules.
+- Why: the same rule code has to run headless on a server (about 100 players per world copy, server authoritative) and may be ported to another engine later. New code that mixes them makes both harder.
+- Every tunable number goes in one tuning table, not typed into rule code.
+

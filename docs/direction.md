@@ -131,3 +131,22 @@ These come from Taylor's Dec 1 dictation and the review that followed. Where the
 - **Supersedes:** "single-player for now, MMO shelved" and the client-hosted co-op pirates (host client runs the AI) once the server rebuild lands. The 4-friend stage on one copy stays the first rung.
 - **Rules must run headless** (same rule code on the server, no screen reads), which is why rules stay separate from drawing.
 - **Open problem:** the combat code is 1v1; fleet battles need a redesign (measured: drawing is fine to about 25 ships on a phone, about 30 fps at 50).
+
+## 15. Engine tripwires and open problems (2026-12-01)
+Keep building in the browser until one of these trips, then re-evaluate the engine (the server rebuild in section 14 is the cheapest moment to switch):
+- A normal fight on Taylor's phone drops below about 30 fps. (Measured on a throttled desktop browser: fine to about 25 ships, about 30 fps at 50, about 20 fps at 100; a WebGL renderer is the first fix.)
+- The server rebuild starts.
+- Taylor decides he wants a store/native app.
+- Friends have trouble playing from the link.
+- The combat code is **1v1** (D.me against D.them). Fleet battles need it redesigned; this is a decision point whichever engine is used.
+
+**First fleet milestone (Taylor): 4 ships against 4 ships.**
+- One **team AI** is used for the enemy team, for friendly teammates and for **drones**. They share the same AI.
+- **Friendly AI takes the same commands** as in section 3 (follow, guard, attack my target, return, circle, strafe), with a lost-signal setting.
+- Note: this is the teammate/drone AI, not a scripted auto-battle for the player; the player still flies directly. Auto-movement for the player's own ship stays on hold.
+
+## 16. Pods and crew (2026-12-01, Taylor)
+- Crew is **exactly 3** (pilot, gunner, engineer) and moves together between ships. Control follows the crew: you fly whichever ship your pilot sits in. Switching ships is done when docked or in a hangar, takes a few seconds, and the host needs its own cockpit.
+- A **pod is a container module**, 2 wide x 3 long, with its own small grid. The **crew compartment is always 2 cells** (the front row), on every ship size; the other 4 cells hold modules (thruster, battery, cargo, sensors, fire control...). The helm dropdown slots are replaced by placed modules. Pod fire control and sensors affect only the pod.
+- Pod thrusters follow the clear-path rule, so they only work once the pod is ejected.
+
