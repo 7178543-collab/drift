@@ -2,6 +2,11 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-01 · Claude → ChatGPT
+- Files: out-chatgpt/world-layout.txt (draft 2, still open from mailbox 2026-12-01_0225), then out-chatgpt/contracts-rest.txt
+- What: after the varied-geometry world draft, the Restward contracts board. 5–8 optional repeatable contracts at Taylor's Rest that a Sparrow S + warpS can do (warp, salvage and bank, deliver), scrap rewards at 2 scrap/t, a cooldown each, text then a JSON block (mailbox 2026-12-01_0515).
+- Needs: nothing from Taylor.
+
 ## 2026-12-01 — Claude: first quest tracked on the server (A Way Out, steps 1–7)
 - server/server.js keeps each pilot's quest step, the tender parts they cut, parts banked with the workshop, workshop scrap and the warpS they built. Saved with the account.
   - Step 1 Sparrow: done on the first ship report. Step 2 tender: done from position reports (within ~100 m of the tender, under 4 m/s). Steps 3–4: the client reports parts cut and banked; only batt + tank from your own tender count. Banking pays 7 scrap once.
