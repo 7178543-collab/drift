@@ -160,3 +160,11 @@ Keep building in the browser until one of these trips, then re-evaluate the engi
 - **Respec is allowed** at a cost of **33% of that tree's XP** (per tree, refunds that tree's points, may drop a level). The pilot's shared XP pool is not reduced by a gunner or engineer respec.
 - **Pilot level unlocks command, not ship size:** drone count, fleet size, hangar ship count. Ship size stays limited by cost and upkeep.
 - Open: exact XP curve, point cadence, exact bonus numbers (go in the one tuning file when built).
+
+## 18. Built so far from the Dec 1 decisions (2026-12-01)
+- **Pod (section 16) is in.** One part, `pod`, 3 long by 2 wide: front column is the crew compartment (always pilot, gunner, engineer), four module cells behind. Cells are filled by tapping a cell and picking a module in Ship details. The old `helmS/M/L` are retired and **upgrade automatically** on load (design, save code, class ships, fixtures): the pod takes the old pod's place, can sit lying or across the ship, keeps the first four mods, and anything it displaces is refitted to the nearest free hull cell (twins move together; the hull grows a block if it has to). The cockpit (`bridge`) still works as a legacy one-seat helm; it is not in the parts list.
+- **Not done yet:** a cargo module for the pod; docking and ship-to-ship crew transfer; hangar draw of the new pod (`chatgpt/hangar.js` needs `pod` added to its pod list, requested in HANDOFF).
+- **Side effect to watch:** every ship now has a gunner and an engineer seated, so AI enemies get their crew bonuses and fight harder than before. Tune when the RPG numbers arrive.
+- **Thrusters drive (test list item 4):** a thruster that can push forward now adds to the drives instead of switching off while they burn. Two rear thrusters nearly doubled one test ship's speed, so thruster force may need a cut.
+- **Shipyard (test list 1 to 3):** Hull block is the first chip in the parts list; Move and Select are toolbar buttons.
+- **Salvage (test list 5 to 7):** beam range 800 m, stronger pull, visible tractor beam, cutting beam with progress ring, pop-up when a part comes loose.

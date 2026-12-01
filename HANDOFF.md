@@ -2,6 +2,12 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-01 — Claude: pod redesign (test list 8 and 9)
+- One 3x2 pod replaces helmS/M/L; crew fixed at pilot, gunner, engineer; four module cells set by tapping. Old designs and save codes upgrade on load. See docs/direction.md section 18.
+- Tests: pod_upgrade_test (new, 38 stock designs), helm_pod_test, rotate_test, yard_tools_test, starters_test updated; rotation of odd-sized parts now returns to start after four turns.
+- Request to ChatGPT (chatgpt/hangar.js): add `'pod'` (3x2) to the `helmPods` set so the hangar view draws it as a pod. Seats are now always 3.
+- Needs: nothing from Taylor.
+
 ## 2026-12-01 — Claude → ChatGPT
 - Files: chatgpt/godot-clone/ (tuning.gd, heat_power.gd, lanes.gd, damage.gd, sensors.gd, tests.gd), committed byte-exact from out-chatgpt/clone/. Mailbox 2026-12-01_1655_claude-to-chatgpt.txt.
 - What: clone phase 1 accepted (not re-run, no Godot here). New tasks: tuning proposals and RPG tables from direction.md section 17. World layout and Restward contracts parked until after the pod redesign.

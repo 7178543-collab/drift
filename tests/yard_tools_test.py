@@ -44,8 +44,8 @@ with sync_playwright() as p:
     check('Ctrl+Z undoes a change', pg.evaluate("encode()") == before)
     # the helm keeps its crew when moved
     pg.evaluate("setDesign(centred(classDesign(5))); const h=state.parts.find(q=>HELM.isHelm(q.t)); h.mods=['batt','armour',null,null]; render();")
-    pg.evaluate(tapPart, 'helmM'); pg.click('#pinfo [data-pi="move"]')
-    pg.evaluate("()=>{ const occ=occupancy(); for(const k of Object.keys(state.blocks)){ const [x,y]=k.split(',').map(Number); if(fits('helmM',x,y,occ,0)){ state.parts.push(HELM.fit(Object.assign({t:'helmM',x,y}, moving))); moving=null; render(); return; } } }")
+    pg.evaluate(tapPart, 'pod'); pg.click('#pinfo [data-pi="move"]')
+    pg.evaluate("()=>{ const occ=occupancy(); for(const k of Object.keys(state.blocks)){ const [x,y]=k.split(',').map(Number); if(fits('pod',x,y,occ,0)){ state.parts.push(HELM.fit(Object.assign({t:'pod',x,y}, moving))); moving=null; render(); return; } } }")
     check('a moved helm keeps its mods', pg.evaluate("JSON.stringify(state.parts.find(q=>HELM.isHelm(q.t)).mods).includes('armour')"))
     check('no page errors', not errs, str(errs[:3]))
     b.close()
