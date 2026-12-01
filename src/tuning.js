@@ -1,0 +1,61 @@
+// ======================= TUNING: the one table of tunable numbers (AGENTS.md standing rule)
+// Plain data only: no DOM, no canvas, no camera. Rule code reads from here; it does not type numbers of its own.
+// Source: ChatGPT proposals chatgpt/proposals/tuning-proposal.txt and rpg-tables.txt, approved by Taylor 2026-12-01.
+// Units: distances are tiles (1 tile = 4 m), time in seconds, power in energy/s, heat in heat units, damage in part HP.
+const TUNING = (() => {
+  const heat = {
+    enabled: false,   // Heat stays OFF until the Sparrow and other starters have a legal radiator fit (open question with ChatGPT)
+    radiatorRateByCells: { 1: 3.0, 4: 14.0, 16: 64.0 },        // heat shed per second at full exposure and full efficiency
+    radiatorExposure: [0.0, 0.33, 0.66, 1.0],                  // by open sides (0 to 3+)
+    batteryHeatPerEnergyByCells: { 1: 0.04, 4: 0.025, 16: 0.015 },
+    batteryCapacityPerCell: 40.0,
+    fuelRampUpPerSecond: 0.50, fuelRampDownPerSecond: 1.00,    // fractions of rated output per second
+    stockFuelEnergyRate: 6.0, stockNuclearEnergyRate: 25.0, nuclearSpoolSeconds: 10.0, nuclearUnusedEnergyToHeat: 1.0,
+    heatPerFuelEnergy: 0.50, heatPerPropulsionEnergy: 0.25,
+    lightVolleyHeat: 3.4809414831, heavyShotHeat: 23.68096735, railShotHeat: 21.0,
+    warning: 180.0, meltdown: 360.0, efficiencyAtMeltdown: 0.50, meltdownHpPerSecond: 4.0
+  };
+  // Per weapon: [reach, idealRange, nearSpan, farSpan, referenceWidth, widthExponent]. Spans give 20% damage at point blank, 0 at reach.
+  const rangeProfiles = {
+    lgun:    { reach: 360, ideal: 140, near: 175,   far: 220, width: 1.0, widthExp: 0.00 },
+    hgun:    { reach: 560, ideal: 220, near: 275,   far: 340, width: 1.0, widthExp: 0.00 },
+    missile: { reach: 600, ideal: 240, near: 300,   far: 360, width: 2.0, widthExp: 0.60 },
+    spinal:  { reach: 600, ideal: 260, near: 325,   far: 340, width: 1.0, widthExp: 0.00 },
+    bomb:    { reach: 320, ideal: 140, near: 175,   far: 180, width: 4.5, widthExp: 0.75 },
+    laser:   { reach: 300, ideal: 120, near: 150,   far: 180, width: 0.5, widthExp: 0.65 },   // not built yet
+    torpedo: { reach: 360, ideal: 170, near: 212.5, far: 190, width: 4.5, widthExp: 0.75 }    // not built yet
+  };
+  const sensors = {
+    strength: { cockpit: 3.75, sensors: 5.625, firectl: 6.875, scanner: 8.125 },
+    maxErrorTiles: { cockpit: 24, sensors: 20, firectl: 16, scanner: 12 },
+    contactRangeMultiplier: 2.0, signatureTestHullTiles: 32,
+    lockRange: { cockpit: 120, sensors: 180, firectl: 220, scanner: 260 },   // same as the live game
+    lockRangeFraction: 1 / 3, widthRatioLimits: [0.5, 2.0]
+  };
+  // Crew progression (direction.md section 17). XP to reach level L from 1 is 250(L-1) + 90(L-1)^2.
+  const rpg = {
+    maxLevel: 30, xpLinear: 250, xpQuadratic: 90,
+    pilotShare: 0.40,                                   // of credited gunner and engineer direct XP
+    pointLevels: [5, 10, 15, 20, 25, 30],               // one skill point at each, per tree
+    rankILevel: 5, rankICost: 1, rankIILevel: 15, rankIICost: 2,
+    bonusCap: 0.25,                                     // positive bonus cap per stat, skills and base combined
+    respecFraction: 0.33,                               // of the tree's current XP, rounded down
+    baseBonusPerLevel: {                                // per level above 1
+      pilot:    { 'fly.turn': 0.0020, 'fly.brake': 0.0020 },
+      gunner:   { aim: 0.0020, reload: 0.0015 },
+      engineer: { cooling: 0.0020 }
+    },
+    commandCaps: [                                      // at pilot level: owned drones, wing ships incl. player, stored hangar ships
+      { level: 1, drones: 0, wing: 1, hangar: 2 }, { level: 5, drones: 1, wing: 1, hangar: 2 },
+      { level: 10, drones: 1, wing: 2, hangar: 3 }, { level: 15, drones: 2, wing: 3, hangar: 4 },
+      { level: 20, drones: 2, wing: 4, hangar: 5 }, { level: 25, drones: 3, wing: 4, hangar: 6 },
+      { level: 30, drones: 4, wing: 4, hangar: 8 }
+    ],
+    xpAwards: {                                         // [tree, xp, max per instance]
+      flightSegment: ['pilot', 100, 1], warpLeg: ['pilot', 120, 1], dockTurnIn: ['pilot', 120, 1], commandObjective: ['pilot', 160, 1],
+      combatBlock: ['gunner', 300, 2], encounterResolution: ['gunner', 200, 1],
+      systemsBlock: ['engineer', 150, 2], supportMilestone: ['engineer', 150, 2]
+    }
+  };
+  return { heat, rangeProfiles, sensors, rpg };
+})();

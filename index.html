@@ -717,6 +717,152 @@ textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px sol
 </section>
 <script>
 // ======================= RANGE+LAWS: generated from src/laws.js and src/gunyard.js by tools/build.py, do not edit here
+// ======================= TUNING: the one table of tunable numbers (AGENTS.md standing rule)
+// Plain data only: no DOM, no canvas, no camera. Rule code reads from here; it does not type numbers of its own.
+// Source: ChatGPT proposals chatgpt/proposals/tuning-proposal.txt and rpg-tables.txt, approved by Taylor 2026-12-01.
+// Units: distances are tiles (1 tile = 4 m), time in seconds, power in energy/s, heat in heat units, damage in part HP.
+const TUNING = (() => {
+  const heat = {
+    enabled: false,   // Heat stays OFF until the Sparrow and other starters have a legal radiator fit (open question with ChatGPT)
+    radiatorRateByCells: { 1: 3.0, 4: 14.0, 16: 64.0 },        // heat shed per second at full exposure and full efficiency
+    radiatorExposure: [0.0, 0.33, 0.66, 1.0],                  // by open sides (0 to 3+)
+    batteryHeatPerEnergyByCells: { 1: 0.04, 4: 0.025, 16: 0.015 },
+    batteryCapacityPerCell: 40.0,
+    fuelRampUpPerSecond: 0.50, fuelRampDownPerSecond: 1.00,    // fractions of rated output per second
+    stockFuelEnergyRate: 6.0, stockNuclearEnergyRate: 25.0, nuclearSpoolSeconds: 10.0, nuclearUnusedEnergyToHeat: 1.0,
+    heatPerFuelEnergy: 0.50, heatPerPropulsionEnergy: 0.25,
+    lightVolleyHeat: 3.4809414831, heavyShotHeat: 23.68096735, railShotHeat: 21.0,
+    warning: 180.0, meltdown: 360.0, efficiencyAtMeltdown: 0.50, meltdownHpPerSecond: 4.0
+  };
+  // Per weapon: [reach, idealRange, nearSpan, farSpan, referenceWidth, widthExponent]. Spans give 20% damage at point blank, 0 at reach.
+  const rangeProfiles = {
+    lgun:    { reach: 360, ideal: 140, near: 175,   far: 220, width: 1.0, widthExp: 0.00 },
+    hgun:    { reach: 560, ideal: 220, near: 275,   far: 340, width: 1.0, widthExp: 0.00 },
+    missile: { reach: 600, ideal: 240, near: 300,   far: 360, width: 2.0, widthExp: 0.60 },
+    spinal:  { reach: 600, ideal: 260, near: 325,   far: 340, width: 1.0, widthExp: 0.00 },
+    bomb:    { reach: 320, ideal: 140, near: 175,   far: 180, width: 4.5, widthExp: 0.75 },
+    laser:   { reach: 300, ideal: 120, near: 150,   far: 180, width: 0.5, widthExp: 0.65 },   // not built yet
+    torpedo: { reach: 360, ideal: 170, near: 212.5, far: 190, width: 4.5, widthExp: 0.75 }    // not built yet
+  };
+  const sensors = {
+    strength: { cockpit: 3.75, sensors: 5.625, firectl: 6.875, scanner: 8.125 },
+    maxErrorTiles: { cockpit: 24, sensors: 20, firectl: 16, scanner: 12 },
+    contactRangeMultiplier: 2.0, signatureTestHullTiles: 32,
+    lockRange: { cockpit: 120, sensors: 180, firectl: 220, scanner: 260 },   // same as the live game
+    lockRangeFraction: 1 / 3, widthRatioLimits: [0.5, 2.0]
+  };
+  // Crew progression (direction.md section 17). XP to reach level L from 1 is 250(L-1) + 90(L-1)^2.
+  const rpg = {
+    maxLevel: 30, xpLinear: 250, xpQuadratic: 90,
+    pilotShare: 0.40,                                   // of credited gunner and engineer direct XP
+    pointLevels: [5, 10, 15, 20, 25, 30],               // one skill point at each, per tree
+    rankILevel: 5, rankICost: 1, rankIILevel: 15, rankIICost: 2,
+    bonusCap: 0.25,                                     // positive bonus cap per stat, skills and base combined
+    respecFraction: 0.33,                               // of the tree's current XP, rounded down
+    baseBonusPerLevel: {                                // per level above 1
+      pilot:    { 'fly.turn': 0.0020, 'fly.brake': 0.0020 },
+      gunner:   { aim: 0.0020, reload: 0.0015 },
+      engineer: { cooling: 0.0020 }
+    },
+    commandCaps: [                                      // at pilot level: owned drones, wing ships incl. player, stored hangar ships
+      { level: 1, drones: 0, wing: 1, hangar: 2 }, { level: 5, drones: 1, wing: 1, hangar: 2 },
+      { level: 10, drones: 1, wing: 2, hangar: 3 }, { level: 15, drones: 2, wing: 3, hangar: 4 },
+      { level: 20, drones: 2, wing: 4, hangar: 5 }, { level: 25, drones: 3, wing: 4, hangar: 6 },
+      { level: 30, drones: 4, wing: 4, hangar: 8 }
+    ],
+    xpAwards: {                                         // [tree, xp, max per instance]
+      flightSegment: ['pilot', 100, 1], warpLeg: ['pilot', 120, 1], dockTurnIn: ['pilot', 120, 1], commandObjective: ['pilot', 160, 1],
+      combatBlock: ['gunner', 300, 2], encounterResolution: ['gunner', 200, 1],
+      systemsBlock: ['engineer', 150, 2], supportMilestone: ['engineer', 150, 2]
+    }
+  };
+  return { heat, rangeProfiles, sensors, rpg };
+})();
+// ======================= RPG: crew levels, XP, skill picks, respec (direction.md section 17)
+// Pure rules: plain data in, plain data out. No DOM, no canvas, no camera. All numbers come from TUNING.rpg.
+// State shape (JSON-safe, saves as is):  { pilot:{xp,picks:[]}, gunner:{xp,picks:[]}, engineer:{xp,picks:[]}, shareCarry:0 }
+// Every effect is written in "benefit" direction: + is better for the player, - is a trade-off. Positive effects on one
+// stat are capped (TUNING.rpg.bonusCap, base bonus included); trade-offs are always kept in full.
+const RPG = (() => {
+  const T = () => TUNING.rpg;
+  const TREES = ['pilot', 'gunner', 'engineer'];
+  // ---- node table: tree > branch > rank (1 or 2) > two alternatives, each {id, n, fx:{stat:fraction}} ----
+  const N = (id, n, fx) => ({ id, n, fx });
+  const BRANCHES = {
+    gunner: {
+      ballistics: { n: 'Ballistics (cannon and rapid fire)', 1: [N('tight_volley', 'Tight Volley', { 'cannon.spreadTight': 0.10, 'cannon.reload': -0.08 }), N('open_choke', 'Open Choke', { 'cannon.traverse': 0.10, 'cannon.spreadTight': -0.12 })], 2: [N('heavy_loads', 'Heavy Loads', { 'cannon.damage': 0.16, 'cannon.heatEff': -0.14 }), N('quick_cycle', 'Quick Cycle', { 'cannon.reload': 0.17, 'cannon.damage': -0.12 })] },
+      missiles: { n: 'Missiles and torpedoes', 1: [N('fast_launch', 'Fast Launch', { 'msl.speed': 0.10, 'msl.lifetime': -0.10 }), N('long_burn', 'Long Burn', { 'msl.lifetime': 0.10, 'msl.speed': -0.08 })], 2: [N('hot_pursuit', 'Hot Pursuit', { 'msl.turn': 0.16, 'torp.speed': 0.16, 'msl.heatEff': -0.14 }), N('ordnance_crew', 'Ordnance Crew', { 'msl.reload': 0.18, 'msl.damage': -0.13 })] },
+      lasers: { n: 'Energy and lasers', 1: [N('close_focus', 'Close Focus', { 'laser.beamNarrow': 0.10, 'laser.farSpan': -0.10 }), N('long_focus', 'Long Focus', { 'laser.farSpan': 0.10, 'laser.beamNarrow': -0.10 })], 2: [N('high_output', 'High Output', { 'laser.dps': 0.17, 'laser.energyEff': -0.16 }), N('heat_shunt', 'Heat Shunt', { 'laser.heatEff': 0.18, 'laser.dps': -0.12 })] },
+      rail: { n: 'Railguns', 1: [N('stable_charge', 'Stable Charge', { 'rail.energyEff': 0.09, 'rail.heatEff': -0.10 }), N('fine_gimbal', 'Fine Gimbal', { 'rail.gimbal': 0.10, 'rail.reload': -0.09 })], 2: [N('full_charge', 'Full Charge', { 'rail.damage': 0.18, 'rail.reload': -0.15 }), N('rapid_charge', 'Rapid Charge', { 'rail.reload': 0.17, 'rail.damage': -0.13 })] }
+    },
+    engineer: {
+      power: { n: 'Power and heat', 1: [N('fast_governor', 'Fast Governor', { 'power.rampUp': 0.10, 'power.fuelEff': -0.08 }), N('economy_governor', 'Economy Governor', { 'power.fuelEff': 0.09, 'power.rampUp': -0.10 })], 2: [N('radiator_bank', 'Radiator Bank', { cooling: 0.17, 'power.battHeatEff': -0.12 }), N('cool_bus', 'Cool Bus', { 'power.battHeatEff': 0.18, cooling: -0.12 })] },
+      repair: { n: 'Repair', 1: [N('rapid_patch', 'Rapid Patch', { 'repair.rate': 0.10, 'repair.energyEff': -0.10 }), N('careful_patch', 'Careful Patch', { 'repair.energyEff': 0.10, 'repair.rate': -0.09 })], 2: [N('field_patch', 'Field Patch', { 'repair.rateThreat': 0.18, 'repair.energyEffThreat': -0.15 }), N('overhaul', 'Overhaul', { 'repair.energyEffCalm': 0.18, 'repair.rateCalm': -0.12 })] },
+      shields: { n: 'Shields', 1: [N('fast_recovery', 'Fast Recovery', { 'shield.recharge': 0.10, 'shield.energyEff': -0.10 }), N('low_draw_recovery', 'Low-Draw Recovery', { 'shield.energyEff': 0.10, 'shield.recharge': -0.09 })], 2: [N('strong_field', 'Strong Field', { 'shield.capacity': 0.16, 'shield.emissionEff': -0.13 }), N('quiet_field', 'Quiet Field', { 'shield.emissionEff': 0.17, 'shield.capacity': -0.12 })] }
+    },
+    pilot: {
+      flying: { n: 'Flying', 1: [N('brake_timing', 'Brake Timing', { 'fly.brake': 0.10, 'fly.brakePowerEff': -0.10 }), N('fine_rotation', 'Fine Rotation', { 'fly.turn': 0.10, 'fly.turnPowerEff': -0.10 })], 2: [N('quick_translation', 'Quick Translation', { 'fly.strafe': 0.17, 'fly.strafePowerEff': -0.14 }), N('efficient_cruise', 'Efficient Cruise', { 'fly.cruisePowerEff': 0.16, 'fly.cruiseThrust': -0.12 })] },
+      command: { n: 'Command', 1: [N('clear_orders', 'Clear Orders', { 'cmd.delayEff': 0.10, 'cmd.linkPowerEff': -0.10 }), N('steady_link', 'Steady Link', { 'cmd.linkPowerEff': 0.10, 'cmd.delayEff': -0.10 })], 2: [N('wide_formation', 'Wide Formation', { 'cmd.range': 0.17, 'cmd.linkPowerEff': -0.14 }), N('tight_tasking', 'Tight Tasking', { 'cmd.bandwidthEff': 0.18, 'cmd.range': -0.12 })] }
+    }
+  };
+  const NODE = {};   // id -> { tree, branch, rank, node }
+  for (const tr of TREES) for (const [br, b] of Object.entries(BRANCHES[tr] || {})) for (const rk of [1, 2]) for (const nd of b[rk]) NODE[nd.id] = { tree: tr, branch: br, rank: rk, node: nd };
+
+  // ---- XP and levels ----
+  const xpFor = L => { const k = Math.max(0, Math.min(T().maxLevel, L) - 1); return T().xpLinear * k + T().xpQuadratic * k * k; };
+  const levelOf = xp => { let L = 1; while (L < T().maxLevel && xp >= xpFor(L + 1)) L++; return L; };
+  const fresh = () => ({ pilot: { xp: 0, picks: [] }, gunner: { xp: 0, picks: [] }, engineer: { xp: 0, picks: [] }, shareCarry: 0 });
+  const level = (st, tree) => levelOf(st[tree].xp);
+  // Direct XP is paid once at the server event. Gunner and engineer awards also feed the pilot 40% (integer maths in hundredths, the
+  // remainder carries, so ten awards of 1 pay the same as one award of 10). Pilot share comes only from award events, never
+  // from tree totals, so respec, refund and regain cannot change it.
+  function award(st, tree, xp) {
+    xp = Math.floor(xp); if (!(xp > 0) || !st[tree]) return 0;
+    st[tree].xp += xp;
+    if (tree !== 'pilot') {
+      const num = Math.round(T().pilotShare * 100);   // 40 -> 40/100 = 2/5
+      const tot = (st.shareCarry || 0) + xp * num;   // hundredths of an XP
+      const whole = Math.floor(tot / 100); st.shareCarry = tot - whole * 100; st.pilot.xp += whole;
+    }
+    return xp;
+  }
+  // ---- skill points and picks ----
+  const pointsEarned = (st, tree) => T().pointLevels.filter(l => l <= level(st, tree)).length;
+  const pointsSpent = (st, tree) => st[tree].picks.reduce((a, id) => a + (NODE[id].rank === 1 ? T().rankICost : T().rankIICost), 0);
+  const pointsFree = (st, tree) => pointsEarned(st, tree) - pointsSpent(st, tree);
+  function canPick(st, id) {
+    const e = NODE[id]; if (!e) return 'unknown skill';
+    const t = st[e.tree], L = level(st, e.tree);
+    if (t.picks.includes(id)) return 'already picked';
+    if (t.picks.some(p => NODE[p].branch === e.branch && NODE[p].rank === e.rank)) return 'this rank is already chosen in that branch';
+    if (e.rank === 1 && L < T().rankILevel) return 'needs level ' + T().rankILevel;
+    if (e.rank === 2) { if (L < T().rankIILevel) return 'needs level ' + T().rankIILevel; if (!t.picks.some(p => NODE[p].branch === e.branch && NODE[p].rank === 1)) return 'needs a Rank I pick in that branch first'; }
+    if (pointsFree(st, e.tree) < (e.rank === 1 ? T().rankICost : T().rankIICost)) return 'not enough skill points';
+    return '';
+  }
+  function pick(st, id) { const why = canPick(st, id); if (why) return why; st[NODE[id].tree].picks.push(id); return ''; }
+  // Respec removes 33% of the tree's own current XP (rounded down) and clears its picks. Points come back from the new level.
+  function respec(st, tree) { const t = st[tree], cost = Math.floor(t.xp * T().respecFraction); t.xp -= cost; t.picks = []; return cost; }
+  const respecCost = (st, tree) => Math.floor(st[tree].xp * T().respecFraction);
+  // ---- bonuses ----
+  function base(st) {   // automatic per-level bonuses, as { stat: fraction }
+    const o = {};
+    for (const tr of TREES) for (const [stat, per] of Object.entries(T().baseBonusPerLevel[tr])) o[stat] = (o[stat] || 0) + per * (level(st, tr) - 1);
+    return o;
+  }
+  // One stat's bonus (+ better): positives (base and picks) capped together, trade-offs added in full. A scope like 'cannon'
+  // is added to the plain stat name: bonus(st, 'reload', 'cannon') = capped(base reload + picks on cannon.reload) + penalties.
+  function bonus(st, stat, scope) {
+    const keys = scope ? [stat, scope + '.' + stat] : [stat];
+    let pos = 0, neg = 0; const b = base(st);
+    for (const k of keys) if (b[k]) pos += b[k];
+    for (const tr of TREES) for (const id of st[tr].picks) for (const [k, v] of Object.entries(NODE[id].node.fx)) if (keys.includes(k)) { if (v > 0) pos += v; else neg += v; }
+    return Math.min(T().bonusCap, pos) + neg;
+  }
+  const mult = (st, stat, scope) => 1 + bonus(st, stat, scope);
+  function commandCaps(st) { const L = level(st, 'pilot'); let r = T().commandCaps[0]; for (const row of T().commandCaps) if (row.level <= L) r = row; return r; }
+  return { TREES, BRANCHES, NODE, xpFor, levelOf, level, fresh, award, pointsEarned, pointsSpent, pointsFree, canPick, pick, respec, respecCost, base, bonus, mult, commandCaps };
+})();
 // ======================= HELM: helm pods (crew seats + mod slots; the pod is also the escape pod)
 // A ship has exactly one helm: the pod (one 3x2 container: 2-cell crew compartment, 4 module cells; the old helmS/M/L are upgraded to it) or the old one-seat cockpit ('bridge', no pod).
 // Crew sit in the pod's seats (these replace the old gunnery and engineering posts). Mods are small
@@ -2114,7 +2260,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1201.1716';
+const DRIFT_BUILD = '1201.1722';
 
 const FEEDBACK = (() => {
   const errors = [];

@@ -3,7 +3,7 @@
 
 index.html holds the shipyard; the combat screen lives in src/ and is pasted into
 three marked regions. chatgpt/hangar.js is pasted verbatim into its own <script>;
-src/helm.js + src/flight.js + src/laws.js + src/gunyard.js + src/feedback.js go in another;
+src/tuning.js + src/rpg.js + src/helm.js + src/flight.js + src/laws.js + src/gunyard.js + src/feedback.js go in another;
 feedback.js gets the build stamp (Toronto MMDD.HHMM).
 Run from anywhere:  python3 tools/build.py
 """
@@ -42,7 +42,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 stamp = datetime.now(ZoneInfo('America/Toronto')).strftime('%m%d.%H%M')
 fb = open(p('src', 'feedback.js'), encoding='utf-8').read().replace("const DRIFT_BUILD = 'dev';", f"const DRIFT_BUILD = '{stamp}';")
-rg = (open(p('src', 'helm.js'), encoding='utf-8').read().rstrip() + '\n' + open(p('src', 'flight.js'), encoding='utf-8').read().rstrip() + '\n' + open(p('src', 'laws.js'), encoding='utf-8').read().rstrip() + '\n' + open(p('src', 'gunyard.js'), encoding='utf-8').read().rstrip() + '\n' + open(p('src', 'modyard.js'), encoding='utf-8').read().rstrip()
+rg = (open(p('src', 'tuning.js'), encoding='utf-8').read().rstrip() + '\n' + open(p('src', 'rpg.js'), encoding='utf-8').read().rstrip() + '\n' + open(p('src', 'helm.js'), encoding='utf-8').read().rstrip() + '\n' + open(p('src', 'flight.js'), encoding='utf-8').read().rstrip() + '\n' + open(p('src', 'laws.js'), encoding='utf-8').read().rstrip() + '\n' + open(p('src', 'gunyard.js'), encoding='utf-8').read().rstrip() + '\n' + open(p('src', 'modyard.js'), encoding='utf-8').read().rstrip()
       + '\n' + fb.rstrip() + '\n' + open(p('src', 'net.js'), encoding='utf-8').read().rstrip())
 RM = '// ======================= RANGE+LAWS: generated from src/laws.js and src/gunyard.js by tools/build.py, do not edit here'
 if RM in h:

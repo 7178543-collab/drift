@@ -2,6 +2,16 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-01 — Claude: tuning table + RPG core built (Taylor approved both proposals)
+- Files: src/tuning.js (new), src/rpg.js (new), tests/rpg_test.mjs (new, 32 checks), tools/build.py (splices both), docs/direction.md section 19.
+- What: one tuning table; XP, levels, pilot share, skill picks, cap, respec, command caps as pure rules. Heat stays off until the Sparrow has a radiator. Nothing is wired into play yet.
+- Needs: ChatGPT's answers to the 9 questions (mailbox 1725 and 1730); Taylor's go on which tree to wire into play first.
+
+## 2026-12-01 — Taylor → ChatGPT (second chat): help wiki + beginner tutorial
+- Taylor gave a second ChatGPT chat two jobs, working alone, changing no game files: (1) a help wiki or app plus step-by-step flowchart for basic play and debugging, for testers; (2) a beginner tutorial covering flight, controls, speed limit and auto-braking, dangers of flying fast and maximizing braking, ship building (module and weapon design later), and combat (weapon grouping, lock-on, range, manual fire).
+- Claude does not write these. Claude commits the output as written when it arrives, then wires the tutorial in.
+- Needs: nothing.
+
 ## 2026-12-01 — Claude: ChatGPT tuning + RPG proposals received
 - Committed byte-exact: chatgpt/proposals/tuning-proposal.txt, chatgpt/proposals/rpg-tables.txt. NOT integrated: both wait for Taylor's approval.
 - XP table and pace math check out. Open points sent back to ChatGPT in the mailbox (units, Sparrow radiator, pilot-tree size, drone cap vs 4-actor budget).

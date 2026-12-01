@@ -168,3 +168,11 @@ Keep building in the browser until one of these trips, then re-evaluate the engi
 - **Thrusters drive (test list item 4):** a thruster that can push forward now adds to the drives instead of switching off while they burn. Two rear thrusters nearly doubled one test ship's speed, so thruster force may need a cut.
 - **Shipyard (test list 1 to 3):** Hull block is the first chip in the parts list; Move and Select are toolbar buttons.
 - **Salvage (test list 5 to 7):** beam range 800 m, stronger pull, visible tractor beam, cutting beam with progress ring, pop-up when a part comes loose.
+
+## 19. Tuning table and RPG core (built 2026-12-01, Taylor approved ChatGPT's proposals)
+- `src/tuning.js` is the one table of tunable numbers. It holds heat, radiator and battery values, weapon range profiles, sensor values and the RPG numbers. Rule code reads from it.
+- **Heat is OFF** (`TUNING.heat.enabled = false`) until the Sparrow and other starters have a legal radiator fit. The numbers are stored but nothing reads them yet. Range-profile damage falloff, lasers and torpedoes are also stored, not yet wired. Live ranges and lock ranges already match the table.
+- `src/rpg.js` is the crew rules, pure data, no screen: XP curve (250(L-1) + 90(L-1)^2, level 30 = 82,940 XP), pilot share 40% of gunner and engineer award XP (integer carry, so award size doesn't matter), skill points at levels 5/10/15/20/25/30, Rank I (1 point, level 5) then Rank II (2 points, level 15) in the same branch, one pick per rank per branch, 36 nodes, positive bonuses capped at +25% per stat with trade-offs always kept, respec = 33% of that tree's XP and clears that tree's picks, command caps by pilot level.
+- `tests/rpg_test.mjs` runs it in node: 32 checks.
+- **Not wired into the duel yet:** no XP is earned in play, no skill screen, no bonuses applied. Which nodes can work today is waiting on ChatGPT's answer (mailbox 1725).
+- Reading of "keep old progress out of the pilot share": pilot share is paid only from award events, never recomputed from tree totals, so respec, refund and regain cannot change it.
