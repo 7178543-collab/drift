@@ -37,10 +37,10 @@ with sync_playwright() as p:
         const on=run(true), off=run(false); ASSIST=true; return {on:+on.toFixed(2), off:+off.toFixed(2)}; }""")
     check('grip kills sideways slide; grip off lets you drift', r['on'] < 1 and r['off'] > 10, json.dumps(r))
     # mode buttons toggle and persist
-    pg.click('#d-stickmode'); pg.click('#d-assist')
+    pg.evaluate("dEl('d-flyset').hidden=false"); pg.click('#d-stickmode'); pg.click('#d-assist')
     r = pg.evaluate("({mode:STICK_MODE, assist:ASSIST, label:dEl('d-stickmode').textContent, saved:localStorage.getItem('drift.stick')})")
     check('toggles switch stick style and grip, and remember', r['mode'] == 'car' and r['assist'] is False and r['saved'] == 'car', json.dumps(r))
-    pg.click('#d-stickmode'); pg.click('#d-assist')
+    pg.evaluate("dEl('d-flyset').hidden=false"); pg.click('#d-stickmode'); pg.click('#d-assist')
     # real stick drag in screen mode sets a direction
     bb = pg.locator('#d-stick').bounding_box(); cx, cy = bb['x'] + bb['width'] / 2, bb['y'] + bb['height'] / 2
     pg.mouse.move(cx, cy); pg.mouse.down(); pg.mouse.move(cx, cy - bb['height'] * 0.45, steps=4); pg.wait_for_timeout(50)

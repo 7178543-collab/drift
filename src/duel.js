@@ -422,6 +422,11 @@ function startDuel(oppKey) {
     if (typeof setMsg === 'function') setMsg('<strong>Career: parts missing.</strong> You need ' + careerShort(state.parts).map(s => s.need - s.own + ' more ' + PARTS[s.t].n.toLowerCase()).join(', ') + '. Salvage them, buy them with scrap in Ship details, or switch to Sandbox.');
     return;
   }
+  if (!bayOwned(state.hull)) {   // career: you need the bay to build in it
+    dEl('duel').hidden = true;
+    if (typeof setMsg === 'function') setMsg('<strong>Career: no ' + HULLS[state.hull].n.toLowerCase() + ' bay.</strong> Buy it for ' + BAY_PRICE[state.hull] + ' scrap from the Yard menu (you have ' + scrap() + '), or switch to Sandbox.');
+    return;
+  }
   const me = buildShip({ parts: state.parts, blocks: blockList() }, 'You', 0);
   const opp = OPPONENTS[oppKey];
   const them = buildShip(opp.f(), opp.n, 1);
@@ -574,6 +579,12 @@ function careerShort(parts) {   // non-starter parts the design uses beyond what
   const need = {}; parts.forEach(p => { if (!isFree(p.t)) need[p.t] = (need[p.t] || 0) + 1; });
   return Object.entries(need).filter(([t, n]) => n > ownedOf(t)).map(([t, n]) => ({ t, need: n, own: ownedOf(t) }));
 }
+// Bays (Taylor: "limited only by the bays you have; bigger bays harder to get"). Career only: you start with the shuttle and corvette bays;
+// each bigger bay costs a lot more scrap. Sandbox has every bay.
+const BAY_PRICE = { shuttle: 0, corvette: 0, frigate: 150, destroyer: 450, cruiser: 1200, battleship: 3000, capital: 8000 };
+const BAY_KEY = 'drift.bays';
+function bayOwned(h) { return !career() || !BAY_PRICE[h] || (lsGet(BAY_KEY, []) || []).includes(h); }
+function buyBay(h) { if (bayOwned(h)) return true; const c = BAY_PRICE[h]; if (scrap() < c) return false; scrap(-c); lsSet(BAY_KEY, (lsGet(BAY_KEY, []) || []).concat(h)); return true; }
 function buyPart(t) { if (isFree(t)) return true; const c = partPrice(t); if (scrap() < c) return false; scrap(-c); setOwned(t, ownedOf(t) + 1); return true; }
 function scrapPart(t) { const n = salvStore()[t] || 0; if (!n) return false; setOwned(t, n - 1); scrap(scrapValue(t)); return true; }
 function careerLosses(kind) {   // what this fight cost you from the store
@@ -1488,7 +1499,8 @@ function makeStars() { STARS = Array.from({ length: 260 }, () => ({ x: Math.rand
 
 function fitCamera() {
   const cv = space(), a = D.me.pos, b = D.them.pos;
-  const w = cv.clientWidth, h = cv.clientHeight - 120;
+  const side = Math.min(cv.clientWidth * 0.25, ((document.querySelector('.duel .card.me') || {}).offsetWidth || 0) + 24);   // keep both ships clear of the side cards and minimap
+  const w = Math.max(100, cv.clientWidth - 2 * side), h = cv.clientHeight - 120;
   const span = Math.max(Math.abs(a.x - b.x) + 80, (Math.abs(a.y - b.y) + 80) * w / Math.max(1, h));
   D.cam.ppt = clamp(w / span, 0.03, 48);
   D.cam.x = (a.x + b.x) / 2; D.cam.y = (a.y + b.y) / 2;
@@ -1569,9 +1581,34 @@ function draw() {
   drawParticles(c, S, ppt, false);
   drawOverlay(c, S, ppt);
   // scale readout
+  drawMini();
   dEl('d-zoom').textContent = ppt >= 16 ? (ppt / 16).toFixed(ppt >= 32 ? 0 : 1) + '×' : '1:' + Math.round(16 / ppt);
 }
 
+const MINI = { base: 1000, perRadar: 1000 };   // tiles. 4 km bare, +4 km for each working radar part
+function miniRange(sh) { return MINI.base + MINI.perRadar * sh.parts.filter(p => p.alive && p.t === 'radar').length; }
+function drawMini() {   // the minimap: you in the middle, north up like the main view. Things past its edge sit on the rim as hollow pips.
+  const cv = dEl('d-mini'); if (!cv || !D || !D.me) return;
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight; if (!w) return;
+  if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+  const me = D.me, R = miniRange(me), r = w / 2 - 4, cx = w / 2, cy = h / 2, k = r / R;
+  c.strokeStyle = '#1f2630'; c.lineWidth = 1; c.beginPath(); c.arc(cx, cy, r / 2, 0, Math.PI * 2); c.stroke();
+  if (me.st.lockR) { c.strokeStyle = 'rgba(64,224,200,0.3)'; c.setLineDash([2, 3]); c.beginPath(); c.arc(cx, cy, Math.min(r, me.st.lockR * k), 0, Math.PI * 2); c.stroke(); c.setLineDash([]); }
+  const pip = (x, y, col, size, sq) => {
+    let dx = (x - me.pos.x) * k, dy = (y - me.pos.y) * k; const d = Math.hypot(dx, dy), out = d > r - size;
+    if (out) { dx *= (r - size) / d; dy *= (r - size) / d; }
+    c.fillStyle = c.strokeStyle = col; c.lineWidth = 1.5; c.beginPath();
+    if (sq) c.rect(cx + dx - size, cy + dy - size, size * 2, size * 2); else c.arc(cx + dx, cy + dy, size, 0, Math.PI * 2);
+    out ? c.stroke() : c.fill();
+  };
+  if (D.home) pip(D.home.x, D.home.y, '#5fd39a', 4, true);
+  for (const sh of D.wrecks) if (sh !== D.them) pip(sh.pos.x, sh.pos.y, '#8a93a3', 2.5);
+  const tg = D.them; if (tg && !tg.fled) pip(tg.pos.x, tg.pos.y, tg.dead ? '#ffd27a' : '#ff5a4a', 3.5);
+  for (const m of D.msl || []) { const dx = (m.x - me.pos.x) * k, dy = (m.y - me.pos.y) * k; if (Math.hypot(dx, dy) < r) { c.fillStyle = m.side === me.side ? '#ffd27a' : '#ff6a5a'; c.fillRect(cx + dx - 1, cy + dy - 1, 2, 2); } }
+  c.save(); c.translate(cx, cy); c.rotate(me.head); c.fillStyle = '#e8923a'; c.beginPath(); c.moveTo(6, 0); c.lineTo(-4, -4); c.lineTo(-2, 0); c.lineTo(-4, 4); c.closePath(); c.fill(); c.restore();
+  c.font = '600 9px "IBM Plex Mono", monospace'; c.fillStyle = '#6b7483'; c.textAlign = 'center'; c.fillText(Math.round(R * M_PER_TILE / 1000) + ' km', cx, h - 6); c.textAlign = 'left';
+}
 function drawShip(c, sh, S, ppt) {
   if (sh.fled && !D.replay) return;
   bakeSkin(sh);
@@ -2089,6 +2126,7 @@ function initDuelInput() {
     ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => stk.addEventListener(ev, e => { if (e.pointerId === sid) off(); }));
     stk.addEventListener('contextmenu', e => e.preventDefault());
   }
+  dEl('d-flysetb').addEventListener('click', () => { const p = dEl('d-flyset'), b = dEl('d-flysetb'); p.hidden = !p.hidden; b.setAttribute('aria-expanded', !p.hidden); b.setAttribute('aria-pressed', !p.hidden); });
   const ab = dEl('d-ab');
   const setAB = v => { autoBrake = v / 100; ab.value = v; dEl('d-abv').textContent = v ? v + '%' : 'Off'; try { localStorage.setItem(AB_KEY, v); } catch (_) {} };
   ab.addEventListener('input', () => setAB(+ab.value));

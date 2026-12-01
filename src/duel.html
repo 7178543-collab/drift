@@ -3,7 +3,6 @@
     <button class="btn" id="d-eject-away" type="button">Away from enemy</button><button class="btn" id="d-eject-cancel" type="button">Cancel</button></div>
   <canvas id="space" aria-label="Space. Tap the enemy to lock on, tap a spot to drop a bomb, drag to pan, pinch or scroll to zoom."></canvas>
   <div class="rotate" id="d-rotate"><b>Turn your phone sideways</b><span>DRIFT flies in landscape.</span></div>
-  <button class="btn eject" id="d-eject" type="button" hidden title="Eject the helm pod (X). Hold and drag the way you want to go, let go to launch. Or tap, then touch anywhere.">Eject</button>
   <div class="hud-top">
     <button class="btn" id="d-back" type="button">Shipyard</button>
     <div class="d-title"><b id="d-title">Duel</b><span id="d-tick">T 0</span></div>
@@ -17,6 +16,7 @@
   </div>
   <div class="d-holdp" id="d-holdp" hidden></div>
   <div class="hud-cards">
+    <div class="mecol">
     <div class="card me">
       <h3>YOU</h3>
       <div class="mbar hull" id="d-hull">Hull<div class="tr"><i></i><b></b></div></div>
@@ -25,6 +25,9 @@
       <div class="note" id="d-crew"></div>
       <div class="warn" id="d-starved" hidden></div>
     </div>
+      <button class="btn eject" id="d-eject" type="button" hidden title="Eject the helm pod (X). Hold and drag the way you want to go, let go to launch. Or tap, then touch anywhere.">Eject</button>
+    </div>
+    <div class="themcol">
     <div class="card them">
       <h3>CONTACT</h3>
       <div class="mbar shield" id="d-tshield">Shield<div class="tr"><i></i><b></b></div></div>
@@ -32,6 +35,8 @@
       <div class="mbar lock" id="d-lock">Lock<div class="tr"><i></i><b></b></div></div>
       <div class="note tgt" id="d-tgt"></div>
       <div class="note" id="d-dist"></div>
+    </div>
+    <canvas id="d-mini" aria-label="Minimap: you in the middle, contacts and home around you. Radar widens it."></canvas>
     </div>
   </div>
   <ol class="d-log" id="d-log" aria-live="polite"></ol>
@@ -50,22 +55,27 @@
     <button class="btn grp" id="d-g3" type="button" aria-pressed="false">G3</button>
     <button class="btn" id="d-open-orders" type="button">Orders</button>
     <button class="btn danger" id="d-retreat" type="button" aria-pressed="false">Retreat</button>
-    <span class="keyhint">W forward · A D turn · S brake, then reverse · Q E slide · Shift boost · 1 2 3 hold and move the mouse, let go to fire there; tap: auto-fire on or off · click the enemy or T to lock (auto groups fire) · Space fires the rail down your nose · click a spot to drop a bomb · right-drag pan · scroll zoom</span>
+    <span class="keyhint">W forward · A D turn · S brake, then reverse · Q E slide · Shift boost · T or click the enemy: lock · 1 2 3: fire that group (at the lock, or at the mouse) · hold 1 2 3: aim line, let go to fire · missiles follow the mouse while held · Space fires the rail down your nose · click a spot to drop a bomb · right-drag pan · scroll zoom</span>
   </div>
 
   <div class="flypad" id="d-flypad">
     <div class="flyleft">
+      <div class="flyset" id="d-flyset" hidden>
+      <label class="abrake">Auto-brake <input type="range" id="d-ab" min="0" max="100" step="5" value="0" aria-label="Auto-brake strength"><span id="d-abv">Off</span></label>
+      <label class="abrake">Speed limit <input type="range" id="d-lim" min="0" max="5" step="1" value="5" aria-label="Speed limit"><span id="d-limv">Max</span></label>
+        <div class="flyrow touchonly">
+          <button class="btn small" id="d-stickmode" type="button" aria-label="Stick style">Stick: screen</button>
+          <button class="btn small" id="d-assist" type="button" aria-pressed="true" aria-label="Flight assist">Grip: on</button>
+        </div>
+      </div>
+      <div class="flyrow gaugerow">
       <div class="gauge" id="d-gauge" aria-label="Speed">
         <canvas id="d-drift" width="88" height="88" aria-label="Drift: which way you are moving compared to your nose"></canvas>
         <div class="spd"><b id="d-spd">0</b><small>m/s</small></div>
       </div>
-      <label class="abrake">Auto-brake <input type="range" id="d-ab" min="0" max="100" step="5" value="0" aria-label="Auto-brake strength"><span id="d-abv">Off</span></label>
-      <label class="abrake">Speed limit <input type="range" id="d-lim" min="0" max="5" step="1" value="5" aria-label="Speed limit"><span id="d-limv">Max</span></label>
+      <button class="btn small" id="d-flysetb" type="button" aria-expanded="false" aria-controls="d-flyset" title="Auto-brake, speed limit, stick style">Flight</button>
+      </div>
       <div class="stickbox">
-        <div class="flyrow">
-          <button class="btn small" id="d-stickmode" type="button" aria-label="Stick style">Stick: screen</button>
-          <button class="btn small" id="d-assist" type="button" aria-pressed="true" aria-label="Flight assist">Grip: on</button>
-        </div>
         <div class="stick" id="d-stick" aria-label="Movement stick"><i id="d-knob"></i></div>
       </div>
     </div>

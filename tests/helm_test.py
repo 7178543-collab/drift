@@ -25,7 +25,7 @@ with sync_playwright() as p:
         pg.click('#launch'); pg.wait_for_timeout(300); pg.locator('#d-pick-list button').first.click(); pg.wait_for_timeout(300)
         r = {}
         r['buttons'] = pg.locator('#d-stick').is_visible() == touch
-        r['gauge'] = pg.locator('#d-gauge').is_visible() and pg.locator('#d-ab').is_visible()
+        r['gauge'] = pg.locator('#d-gauge').is_visible() and pg.locator('#d-flysetb').is_visible()   # sliders fold behind the Flight button
         h0 = pg.evaluate('D.me.head')
         if touch:
             pg.evaluate("STICK_MODE='screen'")   # screen stick: push down-right; the ship turns that way and burns
@@ -38,7 +38,7 @@ with sync_playwright() as p:
         r['turned'] = pg.evaluate('D.me.head') - h0 > 0.2
         r['released'] = pg.evaluate('D.input.turn === 0 && D.input.thrust === 0 && !D.input.dir')
         r['spd_shown'] = int(pg.text_content('#d-spd')) > 5
-        pg.locator('#d-ab').fill('40'); r['slider'] = pg.evaluate('autoBrake') == 0.4 and pg.text_content('#d-abv') == '40%'
+        pg.evaluate("dEl('d-flyset').hidden=false"); pg.locator('#d-ab').fill('40'); r['slider'] = pg.evaluate('autoBrake') == 0.4 and pg.text_content('#d-abv') == '40%'
         pg.screenshot(path=f'{SHOTS}/helm_{name}.png')
         pg.reload(); pg.wait_for_timeout(300); r['slider_kept'] = pg.evaluate('autoBrake') == 0.4
         pg.evaluate("localStorage.removeItem('drift.autobrake')")

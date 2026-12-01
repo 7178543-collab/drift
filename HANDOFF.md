@@ -2,6 +2,19 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-11-30 — Claude: minimap + radar, phone/PC layout, career bays (PC list items 4, 5, 6, 2b)
+- Minimap (#d-mini) under the contact card. You are in the middle, north up like the main view; it shows home, the enemy (or its wreck), other wrecks and missiles. Anything beyond range sits on the rim as a hollow pip. Range is 4 km, plus 4 km per working radar part (MINI in src/duel.js).
+- Fight screen layout:
+  - Eject sits under the YOU card, with room to drag it any direction.
+  - Auto-brake, speed limit and stick/grip fold behind a "Flight" button next to the speed gauge.
+  - The log is at the top middle on every screen.
+  - On touch screens the bottom button row sits between the stick and Lock/Boost.
+  - The opening camera keeps both ships clear of the side cards.
+  - The key hint text matches the new lock/fire controls.
+- Shipyard top bar: on ≤900 px the brand is hidden, buttons are tighter and the selects are readable. On ≤600 px (portrait) it wraps.
+- Career bays: shuttle and corvette are free. Frigate 150, destroyer 450, cruiser 1200, battleship 3000, capital 8000 scrap. Locked bays show 🔒 and a price in the Yard menu; picking one offers to buy it. A design in an unowned bay won't launch. Sandbox has every bay.
+- Tests: minimap_test (phone + PC layout checks), bays_test. helm_test and stick_test open the Flight panel first.
+
 ## 2026-11-30 — Claude: ChatGPT's 15 class ships integrated (PC list item 3)
 - chatgpt/ships/ship-classes.txt committed as written. CLASS_SHIPS and classDesign(i, upto) are in index.html. The Examples menu is grouped by bay: Shuttle (Sparrow S, Shrike, Mole, Mule, Swift), Corvette (Kestrel C, Peregrine, Magpie, Bison, Tern), Frigate (Heron, Mallet, Prospector, Atlas, Albatross).
 - New part: radar (ew, 1×1, 4 t, hp 10, idle 1). The minimap that uses it is next.

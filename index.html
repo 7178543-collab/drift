@@ -70,6 +70,13 @@ select { max-width: 100%; }
   .top select { flex: 1 1 0; min-width: 0; padding: 0 6px; }
   .brand span, .spacer { display: none; }
 }
+@media (max-width: 900px) {   /* phones: every top button fits on one row */
+  .top { gap: 6px; padding: 6px 8px; } .top .brand { display: none; }
+  .top .btn { padding: 0 9px; font-size: 14px; } .top select { min-width: 84px; }
+}
+@media (max-width: 600px) {   /* portrait: selects on one row, buttons wrap under them */
+  .top { flex-wrap: wrap; } .top select { flex: 1 1 40%; } .top .btn { flex: 1 0 auto; }
+}
 
 /* Status strip */
 .status { display: flex; gap: 6px; padding: 8px 12px; overflow-x: auto; border-bottom: 1px solid var(--line); scrollbar-width: none; }
@@ -254,7 +261,7 @@ textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px sol
 .d-title { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
 .d-title b { font-family: 'Chakra Petch', var(--sans); font-size: 16px; letter-spacing: 0.06em; color: #e8923a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .d-title span { font-family: var(--mono); font-size: 12px; color: #8a93a3; }
-.hud-cards { position: absolute; top: 62px; left: 10px; right: 10px; display: flex; justify-content: space-between; gap: 8px; pointer-events: none; }
+.hud-cards { position: absolute; top: 62px; left: 10px; right: 10px; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; pointer-events: none; }
 .card { width: 210px; max-width: 48%; background: rgba(8,11,16,0.86); border: 1px solid #1f2630; border-radius: 4px; padding: 8px 10px; display: flex; flex-direction: column; gap: 5px; }
 .card h3 { margin: 0; font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em; color: #8a93a3; font-weight: 600; }
 .card.me h3 { color: #e8923a; } .card.them h3 { color: #ff5a4a; }
@@ -265,7 +272,7 @@ textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px sol
 .mbar.hull i { background: #b9c2cf; } .mbar.shield i { background: #2aa894; } .mbar.power i { background: #e8b03a; } .mbar.intel i { background: #3f9bd1; }
 .card .note { font-family: var(--mono); font-size: 11px; color: #8a93a3; }
 .card .warn { font-size: 11px; color: #ffcf5a; }
-.d-log { position: absolute; left: 10px; bottom: 112px; max-width: min(520px, calc(100% - 20px)); margin: 0; padding: 0; list-style: none; font-size: 12px; pointer-events: none; display: flex; flex-direction: column; gap: 2px; }
+.d-log { position: absolute; left: 50%; transform: translateX(-50%); top: 58px; bottom: auto; width: max(220px, min(460px, calc(100% - 500px))); margin: 0; padding: 0; list-style: none; font-size: 12px; pointer-events: none; display: flex; flex-direction: column; gap: 2px; }
 .d-log li { background: rgba(8,11,16,0.78); padding: 3px 8px; border-left: 2px solid #3a4250; border-radius: 0 3px 3px 0; }
 .d-log li span { font-family: var(--mono); color: #6b7483; margin-right: 4px; }
 .d-log li.good { border-left-color: #e8923a; } .d-log li.bad { border-left-color: #ff5a4a; color: #ffb0a6; } .d-log li.sys { border-left-color: #3f9bd1; }
@@ -298,7 +305,7 @@ textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px sol
 @media (max-width: 640px) {
   .hud-cards { top: 58px; } .card { padding: 6px 8px; } .card .note { display: none; }
   .mbar { grid-template-columns: 40px 1fr; }
-  .d-log { bottom: 120px; font-size: 11px; } .d-log li:nth-last-child(n+4) { display: none; }
+  .d-log { font-size: 11px; } .d-log li:nth-last-child(n+4) { display: none; }
   .hud-bottom .btn { padding: 0 9px; font-size: 13px; }
   #d-speed button { min-width: 34px; padding: 0 5px; font-size: 13px; }
   .hud-top #d-back { padding: 0 9px; font-size: 13px; }
@@ -332,11 +339,10 @@ textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px sol
 @media (pointer: coarse), (max-width: 760px) {
   .flyrow.helm, .flycol.helm { display: flex; }
   .keyhint { display: none; }
-  .hud-bottom { top: 150px; bottom: auto; background: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 6px 10px; }
+  .hud-bottom { top: auto; bottom: 6px; left: 170px; right: 200px; width: auto; background: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 6px 10px; }
   .hud-bottom::-webkit-scrollbar { display: none; }
   .hud-bottom > * { flex: 0 0 auto; }
   .flypad { bottom: 14px; }
-  .d-log { bottom: 170px; }
 }
 
 /* ---------- weapons HUD ---------- */
@@ -436,8 +442,10 @@ textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px sol
 .d-ejectbar b { color: #ff8a8a; letter-spacing: 0.04em; text-transform: uppercase; }
 .d-ejectbar .btn { min-height: 34px; padding: 2px 10px; font-size: 13px; }
 /* Eject sits clear of every edge so you can drag it any way: right side, between the contact panel and the fire buttons */
-.duel > .btn.eject { position: absolute; right: 72px; top: 46%; transform: translateY(-50%); z-index: 6; min-width: 84px; min-height: 46px; font-weight: 700; letter-spacing: 0.06em; }
-.duel > .btn.eject.aiming { box-shadow: 0 0 0 30px rgba(255,107,107,0.12), 0 0 0 31px rgba(255,107,107,0.5); }
+.mecol { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; max-width: 48%; }
+.mecol .card { max-width: none; }
+.mecol .btn.eject { pointer-events: auto; margin-left: 24px; min-width: 84px; min-height: 46px; font-weight: 700; letter-spacing: 0.06em; }
+.mecol .btn.eject.aiming { box-shadow: 0 0 0 30px rgba(255,107,107,0.12), 0 0 0 31px rgba(255,107,107,0.5); }
 .duel .btn.eject[aria-pressed="true"] { background: #ff6b6b; color: #1a0505; }
 .duel .btn.eject { background: #3a0f0f; border-color: #ff6b6b; color: #ffb3b3; touch-action: none; }
 @media (orientation: landscape) and (max-height: 540px) { .stick { width: 112px; height: 112px; } .stick i { width: 44px; height: 44px; margin: -22px 0 0 -22px; } }
@@ -454,11 +462,21 @@ textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px sol
 @media (orientation: landscape) and (max-height: 380px) { .stick { width: 92px; height: 92px; } .stick i { width: 38px; height: 38px; margin: -19px 0 0 -19px; } }
 /* short touch phones (the stick is showing): the speed gauge sits beside the two sliders instead of on top, so the stack clears the YOU card */
 @media (orientation: landscape) and (max-height: 540px) and (pointer: coarse) {
-  .flyleft { display: grid; grid-template-columns: auto auto; column-gap: 6px; row-gap: 6px; align-items: center; }
-  .flyleft .gauge { grid-column: 2; grid-row: 1 / span 2; }
-  .flyleft .abrake { grid-column: 1; }
-  .flyleft .stickbox { grid-column: 1 / span 2; }
+  .flyleft { gap: 6px; }
 }
+
+/* minimap: under the contact card. You sit in the middle, nose up the screen's way; radar parts widen it */
+.themcol { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; max-width: 48%; }
+.themcol .card { max-width: none; }
+#d-mini { width: 132px; height: 132px; border-radius: 50%; background: rgba(8,11,16,0.86); border: 1px solid #1f2630; pointer-events: auto; }
+@media (orientation: landscape) and (max-height: 540px) { #d-mini { width: 96px; height: 96px; } }
+@media (orientation: landscape) and (max-height: 380px) { #d-mini { width: 84px; height: 84px; } }
+/* flight settings fold away behind one button */
+.flyset { display: flex; flex-direction: column; gap: 6px; background: rgba(8,11,16,0.92); border: 1px solid #1f2630; border-radius: 6px; padding: 6px; }
+.flyset[hidden] { display: none; }
+.flyrow.gaugerow { align-items: center; }
+.touchonly { display: none; }
+@media (pointer: coarse) { .flyrow.touchonly { display: flex; } }
 </style>
 </head>
 <body>
@@ -556,7 +574,6 @@ textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px sol
     <button class="btn" id="d-eject-away" type="button">Away from enemy</button><button class="btn" id="d-eject-cancel" type="button">Cancel</button></div>
   <canvas id="space" aria-label="Space. Tap the enemy to lock on, tap a spot to drop a bomb, drag to pan, pinch or scroll to zoom."></canvas>
   <div class="rotate" id="d-rotate"><b>Turn your phone sideways</b><span>DRIFT flies in landscape.</span></div>
-  <button class="btn eject" id="d-eject" type="button" hidden title="Eject the helm pod (X). Hold and drag the way you want to go, let go to launch. Or tap, then touch anywhere.">Eject</button>
   <div class="hud-top">
     <button class="btn" id="d-back" type="button">Shipyard</button>
     <div class="d-title"><b id="d-title">Duel</b><span id="d-tick">T 0</span></div>
@@ -570,6 +587,7 @@ textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px sol
   </div>
   <div class="d-holdp" id="d-holdp" hidden></div>
   <div class="hud-cards">
+    <div class="mecol">
     <div class="card me">
       <h3>YOU</h3>
       <div class="mbar hull" id="d-hull">Hull<div class="tr"><i></i><b></b></div></div>
@@ -578,6 +596,9 @@ textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px sol
       <div class="note" id="d-crew"></div>
       <div class="warn" id="d-starved" hidden></div>
     </div>
+      <button class="btn eject" id="d-eject" type="button" hidden title="Eject the helm pod (X). Hold and drag the way you want to go, let go to launch. Or tap, then touch anywhere.">Eject</button>
+    </div>
+    <div class="themcol">
     <div class="card them">
       <h3>CONTACT</h3>
       <div class="mbar shield" id="d-tshield">Shield<div class="tr"><i></i><b></b></div></div>
@@ -585,6 +606,8 @@ textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px sol
       <div class="mbar lock" id="d-lock">Lock<div class="tr"><i></i><b></b></div></div>
       <div class="note tgt" id="d-tgt"></div>
       <div class="note" id="d-dist"></div>
+    </div>
+    <canvas id="d-mini" aria-label="Minimap: you in the middle, contacts and home around you. Radar widens it."></canvas>
     </div>
   </div>
   <ol class="d-log" id="d-log" aria-live="polite"></ol>
@@ -603,22 +626,27 @@ textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px sol
     <button class="btn grp" id="d-g3" type="button" aria-pressed="false">G3</button>
     <button class="btn" id="d-open-orders" type="button">Orders</button>
     <button class="btn danger" id="d-retreat" type="button" aria-pressed="false">Retreat</button>
-    <span class="keyhint">W forward · A D turn · S brake, then reverse · Q E slide · Shift boost · 1 2 3 hold and move the mouse, let go to fire there; tap: auto-fire on or off · click the enemy or T to lock (auto groups fire) · Space fires the rail down your nose · click a spot to drop a bomb · right-drag pan · scroll zoom</span>
+    <span class="keyhint">W forward · A D turn · S brake, then reverse · Q E slide · Shift boost · T or click the enemy: lock · 1 2 3: fire that group (at the lock, or at the mouse) · hold 1 2 3: aim line, let go to fire · missiles follow the mouse while held · Space fires the rail down your nose · click a spot to drop a bomb · right-drag pan · scroll zoom</span>
   </div>
 
   <div class="flypad" id="d-flypad">
     <div class="flyleft">
+      <div class="flyset" id="d-flyset" hidden>
+      <label class="abrake">Auto-brake <input type="range" id="d-ab" min="0" max="100" step="5" value="0" aria-label="Auto-brake strength"><span id="d-abv">Off</span></label>
+      <label class="abrake">Speed limit <input type="range" id="d-lim" min="0" max="5" step="1" value="5" aria-label="Speed limit"><span id="d-limv">Max</span></label>
+        <div class="flyrow touchonly">
+          <button class="btn small" id="d-stickmode" type="button" aria-label="Stick style">Stick: screen</button>
+          <button class="btn small" id="d-assist" type="button" aria-pressed="true" aria-label="Flight assist">Grip: on</button>
+        </div>
+      </div>
+      <div class="flyrow gaugerow">
       <div class="gauge" id="d-gauge" aria-label="Speed">
         <canvas id="d-drift" width="88" height="88" aria-label="Drift: which way you are moving compared to your nose"></canvas>
         <div class="spd"><b id="d-spd">0</b><small>m/s</small></div>
       </div>
-      <label class="abrake">Auto-brake <input type="range" id="d-ab" min="0" max="100" step="5" value="0" aria-label="Auto-brake strength"><span id="d-abv">Off</span></label>
-      <label class="abrake">Speed limit <input type="range" id="d-lim" min="0" max="5" step="1" value="5" aria-label="Speed limit"><span id="d-limv">Max</span></label>
+      <button class="btn small" id="d-flysetb" type="button" aria-expanded="false" aria-controls="d-flyset" title="Auto-brake, speed limit, stick style">Flight</button>
+      </div>
       <div class="stickbox">
-        <div class="flyrow">
-          <button class="btn small" id="d-stickmode" type="button" aria-label="Stick style">Stick: screen</button>
-          <button class="btn small" id="d-assist" type="button" aria-pressed="true" aria-label="Flight assist">Grip: on</button>
-        </div>
         <div class="stick" id="d-stick" aria-label="Movement stick"><i id="d-knob"></i></div>
       </div>
     </div>
@@ -2018,7 +2046,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1130.1912';
+const DRIFT_BUILD = '1130.1930';
 
 const FEEDBACK = (() => {
   const errors = [];
@@ -2836,6 +2864,11 @@ function startDuel(oppKey) {
     if (typeof setMsg === 'function') setMsg('<strong>Career: parts missing.</strong> You need ' + careerShort(state.parts).map(s => s.need - s.own + ' more ' + PARTS[s.t].n.toLowerCase()).join(', ') + '. Salvage them, buy them with scrap in Ship details, or switch to Sandbox.');
     return;
   }
+  if (!bayOwned(state.hull)) {   // career: you need the bay to build in it
+    dEl('duel').hidden = true;
+    if (typeof setMsg === 'function') setMsg('<strong>Career: no ' + HULLS[state.hull].n.toLowerCase() + ' bay.</strong> Buy it for ' + BAY_PRICE[state.hull] + ' scrap from the Yard menu (you have ' + scrap() + '), or switch to Sandbox.');
+    return;
+  }
   const me = buildShip({ parts: state.parts, blocks: blockList() }, 'You', 0);
   const opp = OPPONENTS[oppKey];
   const them = buildShip(opp.f(), opp.n, 1);
@@ -2988,6 +3021,12 @@ function careerShort(parts) {   // non-starter parts the design uses beyond what
   const need = {}; parts.forEach(p => { if (!isFree(p.t)) need[p.t] = (need[p.t] || 0) + 1; });
   return Object.entries(need).filter(([t, n]) => n > ownedOf(t)).map(([t, n]) => ({ t, need: n, own: ownedOf(t) }));
 }
+// Bays (Taylor: "limited only by the bays you have; bigger bays harder to get"). Career only: you start with the shuttle and corvette bays;
+// each bigger bay costs a lot more scrap. Sandbox has every bay.
+const BAY_PRICE = { shuttle: 0, corvette: 0, frigate: 150, destroyer: 450, cruiser: 1200, battleship: 3000, capital: 8000 };
+const BAY_KEY = 'drift.bays';
+function bayOwned(h) { return !career() || !BAY_PRICE[h] || (lsGet(BAY_KEY, []) || []).includes(h); }
+function buyBay(h) { if (bayOwned(h)) return true; const c = BAY_PRICE[h]; if (scrap() < c) return false; scrap(-c); lsSet(BAY_KEY, (lsGet(BAY_KEY, []) || []).concat(h)); return true; }
 function buyPart(t) { if (isFree(t)) return true; const c = partPrice(t); if (scrap() < c) return false; scrap(-c); setOwned(t, ownedOf(t) + 1); return true; }
 function scrapPart(t) { const n = salvStore()[t] || 0; if (!n) return false; setOwned(t, n - 1); scrap(scrapValue(t)); return true; }
 function careerLosses(kind) {   // what this fight cost you from the store
@@ -3902,7 +3941,8 @@ function makeStars() { STARS = Array.from({ length: 260 }, () => ({ x: Math.rand
 
 function fitCamera() {
   const cv = space(), a = D.me.pos, b = D.them.pos;
-  const w = cv.clientWidth, h = cv.clientHeight - 120;
+  const side = Math.min(cv.clientWidth * 0.25, ((document.querySelector('.duel .card.me') || {}).offsetWidth || 0) + 24);   // keep both ships clear of the side cards and minimap
+  const w = Math.max(100, cv.clientWidth - 2 * side), h = cv.clientHeight - 120;
   const span = Math.max(Math.abs(a.x - b.x) + 80, (Math.abs(a.y - b.y) + 80) * w / Math.max(1, h));
   D.cam.ppt = clamp(w / span, 0.03, 48);
   D.cam.x = (a.x + b.x) / 2; D.cam.y = (a.y + b.y) / 2;
@@ -3983,9 +4023,34 @@ function draw() {
   drawParticles(c, S, ppt, false);
   drawOverlay(c, S, ppt);
   // scale readout
+  drawMini();
   dEl('d-zoom').textContent = ppt >= 16 ? (ppt / 16).toFixed(ppt >= 32 ? 0 : 1) + '×' : '1:' + Math.round(16 / ppt);
 }
 
+const MINI = { base: 1000, perRadar: 1000 };   // tiles. 4 km bare, +4 km for each working radar part
+function miniRange(sh) { return MINI.base + MINI.perRadar * sh.parts.filter(p => p.alive && p.t === 'radar').length; }
+function drawMini() {   // the minimap: you in the middle, north up like the main view. Things past its edge sit on the rim as hollow pips.
+  const cv = dEl('d-mini'); if (!cv || !D || !D.me) return;
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight; if (!w) return;
+  if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+  const me = D.me, R = miniRange(me), r = w / 2 - 4, cx = w / 2, cy = h / 2, k = r / R;
+  c.strokeStyle = '#1f2630'; c.lineWidth = 1; c.beginPath(); c.arc(cx, cy, r / 2, 0, Math.PI * 2); c.stroke();
+  if (me.st.lockR) { c.strokeStyle = 'rgba(64,224,200,0.3)'; c.setLineDash([2, 3]); c.beginPath(); c.arc(cx, cy, Math.min(r, me.st.lockR * k), 0, Math.PI * 2); c.stroke(); c.setLineDash([]); }
+  const pip = (x, y, col, size, sq) => {
+    let dx = (x - me.pos.x) * k, dy = (y - me.pos.y) * k; const d = Math.hypot(dx, dy), out = d > r - size;
+    if (out) { dx *= (r - size) / d; dy *= (r - size) / d; }
+    c.fillStyle = c.strokeStyle = col; c.lineWidth = 1.5; c.beginPath();
+    if (sq) c.rect(cx + dx - size, cy + dy - size, size * 2, size * 2); else c.arc(cx + dx, cy + dy, size, 0, Math.PI * 2);
+    out ? c.stroke() : c.fill();
+  };
+  if (D.home) pip(D.home.x, D.home.y, '#5fd39a', 4, true);
+  for (const sh of D.wrecks) if (sh !== D.them) pip(sh.pos.x, sh.pos.y, '#8a93a3', 2.5);
+  const tg = D.them; if (tg && !tg.fled) pip(tg.pos.x, tg.pos.y, tg.dead ? '#ffd27a' : '#ff5a4a', 3.5);
+  for (const m of D.msl || []) { const dx = (m.x - me.pos.x) * k, dy = (m.y - me.pos.y) * k; if (Math.hypot(dx, dy) < r) { c.fillStyle = m.side === me.side ? '#ffd27a' : '#ff6a5a'; c.fillRect(cx + dx - 1, cy + dy - 1, 2, 2); } }
+  c.save(); c.translate(cx, cy); c.rotate(me.head); c.fillStyle = '#e8923a'; c.beginPath(); c.moveTo(6, 0); c.lineTo(-4, -4); c.lineTo(-2, 0); c.lineTo(-4, 4); c.closePath(); c.fill(); c.restore();
+  c.font = '600 9px "IBM Plex Mono", monospace'; c.fillStyle = '#6b7483'; c.textAlign = 'center'; c.fillText(Math.round(R * M_PER_TILE / 1000) + ' km', cx, h - 6); c.textAlign = 'left';
+}
 function drawShip(c, sh, S, ppt) {
   if (sh.fled && !D.replay) return;
   bakeSkin(sh);
@@ -4503,6 +4568,7 @@ function initDuelInput() {
     ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => stk.addEventListener(ev, e => { if (e.pointerId === sid) off(); }));
     stk.addEventListener('contextmenu', e => e.preventDefault());
   }
+  dEl('d-flysetb').addEventListener('click', () => { const p = dEl('d-flyset'), b = dEl('d-flysetb'); p.hidden = !p.hidden; b.setAttribute('aria-expanded', !p.hidden); b.setAttribute('aria-pressed', !p.hidden); });
   const ab = dEl('d-ab');
   const setAB = v => { autoBrake = v / 100; ab.value = v; dEl('d-abv').textContent = v ? v + '%' : 'Off'; try { localStorage.setItem(AB_KEY, v); } catch (_) {} };
   ab.addEventListener('input', () => setAB(+ab.value));
@@ -5404,6 +5470,7 @@ function renderStore() {
   const short = on ? careerShort(state.parts) : [];
   el.innerHTML = '<div class="row"><button type="button" class="btn" id="career-toggle" aria-pressed="' + on + '">' + (on ? 'Mode: Career' : 'Mode: Sandbox') + '</button><span>Scrap: <b id="scrap-n">' + scrap() + '</b></span></div>' +
     '<p class="note">' + (on ? 'Starter parts are free. Other parts need a copy here, or scrap to buy one (placing one buys it if you have the scrap). Parts lost with your ship leave the store.' : 'Sandbox: build anything. Salvage still banks here. Switch to Career to play for parts.') + '</p>' +
+    (on ? '<p class="note">Bays: ' + Object.keys(HULLS).map(k => bayOwned(k) ? '<b>' + HULLS[k].n + '</b>' : HULLS[k].n + ' 🔒' + BAY_PRICE[k]).join(' · ') + '. Buy a bay from the Yard menu.</p>' : '') +
     (short.length ? '<p class="note warn">Missing for this design: ' + short.map(s => (s.need - s.own) + ' × ' + PARTS[s.t].n.toLowerCase()).join(', ') + '</p>' : '') +
     (rows.length ? '<table class="stats">' + rows.map(([t, k]) => { const used = state.parts.filter(q => q.t === t).length;
       return '<tr><td>' + PARTS[t].n + ' ×' + k + (on && used && !isFree(t) ? ' <small>(' + Math.min(used, k) + ' fitted)</small>' : '') + '</td><td><button type="button" class="btn small" data-scrap="' + t + '">Scrap +' + scrapValue(t) + '</button></td></tr>'; }).join('') + '</table>'
@@ -5411,7 +5478,7 @@ function renderStore() {
 }
 document.addEventListener('click', e => {
   if (e.target.closest('#store-btn')) { openDetails(true); const el = $('store'); if (el) { el.previousElementSibling.scrollIntoView({ block: 'start' }); } return; }
-  if (e.target.closest('#career-toggle')) { career(!career()); renderTray(); render(); setMsg(career() ? '<strong>Career mode.</strong> Starter parts are free; everything else comes from salvage or scrap.' : '<strong>Sandbox mode.</strong> Build anything.'); return; }
+  if (e.target.closest('#career-toggle')) { career(!career()); renderTray(); renderBays(); render(); setMsg(career() ? '<strong>Career mode.</strong> Starter parts are free; everything else comes from salvage or scrap.' : '<strong>Sandbox mode.</strong> Build anything.'); return; }
   const b = e.target.closest('[data-scrap]'); if (!b) return;
   const t = b.dataset.scrap; if (scrapPart(t)) { renderTray(); render(); setMsg('<strong>Scrapped a ' + PARTS[t].n.toLowerCase() + '</strong> for ' + scrapValue(t) + ' scrap. You have ' + scrap() + '.'); }
 });
@@ -5451,9 +5518,15 @@ function aimThrusters() {   // thrusters with no direction yet (older designs, f
 }
 
 // Controls
-$('hull').innerHTML = Object.entries(HULLS).map(([k, h]) => '<option value="' + k + '">Yard ' + h.w + '×' + h.h + ' (' + h.n + ')</option>').join('');
+function renderBays() { $('hull').innerHTML = Object.entries(HULLS).map(([k, h]) => '<option value="' + k + '">Yard ' + h.w + '×' + h.h + ' (' + h.n + ')' + (bayOwned(k) ? '' : ' 🔒 ' + BAY_PRICE[k] + ' scrap') + '</option>').join(''); $('hull').value = state.hull; }
+renderBays();
 $('preset').innerHTML = '<option value="">Examples…</option>' + (() => { const g = {}; Object.entries(PRESETS).forEach(([k, p]) => (g[p.grp || 'Other ships'] = g[p.grp || 'Other ships'] || []).push('<option value="' + k + '">' + p.n + '</option>')); return Object.entries(g).map(([n, o]) => '<optgroup label="' + n + '">' + o.join('') + '</optgroup>').join(''); })();
 $('hull').addEventListener('change', e => {
+  if (!bayOwned(e.target.value)) {   // career: a locked bay. Buy it if you can, otherwise stay where you are
+    const k = e.target.value, n = HULLS[k].n.toLowerCase();
+    if (scrap() >= BAY_PRICE[k] && confirm('Buy the ' + n + ' bay for ' + BAY_PRICE[k] + ' scrap? You have ' + scrap() + '.')) { buyBay(k); renderBays(); e.target.value = k; setMsg('<strong>' + HULLS[k].n + ' bay bought.</strong> ' + scrap() + ' scrap left.'); }
+    else { e.target.value = state.hull; setMsg('<strong>' + HULLS[k].n + ' bay locked.</strong> It costs ' + BAY_PRICE[k] + ' scrap; you have ' + scrap() + '. Scrap banked salvage in Ship details.'); return; }
+  }
   const H = HULLS[e.target.value];
   state.hull = e.target.value; sel.clear();
   state.parts = state.parts.filter(p => p.x + PD(p).w <= H.w && p.y + PD(p).h <= H.h);
