@@ -39,7 +39,7 @@ const NET = (() => {
   </div>
   <div class="net-msg" id="net-msg" aria-live="polite"></div>
   <div id="net-world" hidden>
-    <div class="net-row"><b id="net-where"></b><span class="spacer"></span><span id="net-ship" class="net-dim"></span></div>
+    <div class="net-row"><b id="net-where"></b><span class="spacer"></span><span id="net-ship" class="net-dim"></span><button class="btn launch" id="net-fly" type="button" hidden>Fly here</button></div>
     <small id="net-who"></small>
     <div class="net-places" id="net-places"></div>
     <div class="net-chat" id="net-chat"></div>
@@ -56,6 +56,7 @@ const NET = (() => {
     q('#net-go').addEventListener('click', connect);
     q('#net-off').addEventListener('click', () => { delete mem.token; keep(); if (ws) ws.close(); });
     q('#net-send').addEventListener('click', say);
+    q('#net-fly').addEventListener('click', fly);
     q('#net-say').addEventListener('keydown', e => { if (e.key === 'Enter') say(); });
     q('#net-places').addEventListener('click', e => {
       const b = e.target.closest('button[data-warp], button[data-gate]'); if (!b) return;
@@ -73,7 +74,7 @@ const NET = (() => {
     try {
       const s = analyse(), ready = s.cap > 0 && s.canCarry && s.chargeTicks !== Infinity && s.fuelcap > 0;
       const sel = document.getElementById('preset'), nm = sel && sel.selectedIndex >= 0 && sel.value ? sel.options[sel.selectedIndex].text : 'Custom ship';
-      return { name: nm, mass: Math.round(s.mass * 10) / 10, warpCap: ready ? s.cap : 0 };
+      return { name: nm, mass: Math.round(s.mass * 10) / 10, warpCap: ready ? s.cap : 0, design: { hull: state.hull, parts: state.parts, blocks: blockList() } };
     } catch (_) { return { name: 'Ship', mass: 100, warpCap: 0 }; }
   }
   function sendShip() { send({ t: 'ship', ...shipNow() }); }
@@ -96,13 +97,21 @@ const NET = (() => {
   function onMsg(m) {
     if (m.t === 'welcome') { me = m; mem.token = m.token; keep(); msg(''); sendShip(); }
     else if (m.t === 'room') { room = m; room.players = m.players || []; travel = null; msg((questDone ? 'Quest complete: your first warp. ' : '') + 'Arrived: ' + m.name, true); questDone = false; }
-    else if (m.t === 'join' && room) room.players.push(m.player);
-    else if (m.t === 'leave' && room) room.players = room.players.filter(p => p.id !== m.id);
+    else if (m.t === 'join' && room) { room.players.push(m.player); flying() && netPeer(m.player); }
+    else if (m.t === 'leave' && room) { room.players = room.players.filter(p => p.id !== m.id); flying() && netLeave(m.id); }
+    else if (m.t === 'pos') { if (flying()) netPos(m); return; }
+    else if (m.t === 'ship' && room) { const p = room.players.find(x => x.id === m.id); if (p) { p.ship = m.ship; p.design = m.design; } if (flying()) { netLeave(m.id); netPeer({ id: m.id, name: m.name, design: m.design, pos: m.pos }); } }
     else if (m.t === 'travel') { travel = { ...m, until: Date.now() + m.seconds * 1000 }; msg(''); }
     else if (m.t === 'quest' && m.done) questDone = true;
     else if (m.t === 'chat') { const c = q('#net-chat'); c.insertAdjacentHTML('beforeend', '<div><b>' + esc(m.name) + ':</b> ' + esc(m.text) + '</div>'); c.scrollTop = 1e9; }
     else if (m.t === 'err') { msg(m.err); if (/signed in elsewhere|server full/.test(m.err) && ws) ws.close(); }
     render();
+  }
+  const flying = () => typeof D !== 'undefined' && D && D.net && room && D.net.place === room.place && !document.getElementById('duel').hidden;
+  function fly() {
+    if (!room || travel) return;
+    sendShip(); close();
+    if (!startPlace(room)) { open(); msg('Can’t fly this ship here: see the shipyard message.'); }
   }
   function say() { const i = q('#net-say'); if (i.value.trim()) send({ t: 'chat', text: i.value.trim() }); i.value = ''; }
 
@@ -115,6 +124,7 @@ const NET = (() => {
     if (!on) return;
     const s = shipNow();
     q('#net-ship').textContent = s.name + ' · ' + s.mass + ' t · ' + (s.warpCap ? 'warp ' + s.warpCap + ' t' + (s.mass > s.warpCap ? ' (too heavy)' : '') : 'no warp');
+    q('#net-fly').hidden = true;
     if (travel) {
       const left = Math.max(0, (travel.until - Date.now()) / 1000);
       q('#net-where').textContent = (travel.kind === 'gate' ? 'Jumping to ' : 'Warping to ') + travel.name + ' · ' + left.toFixed(0) + ' s';
@@ -124,6 +134,7 @@ const NET = (() => {
     }
     if (!room) return;
     q('#net-where').textContent = room.name + ' · ' + room.system.name + (room.system.danger ? ' · danger ' + room.system.danger : ' · safe');
+    q('#net-fly').hidden = false;
     q('#net-who').textContent = room.players.length ? 'Here: ' + room.players.map(p => p.name + (p.ship ? ' (' + p.ship + ')' : '')).join(', ') : 'Nobody else here.';
     const kinds = { station: 'Station', ore: 'Ore', wreck: 'Wreck', ruin: 'Ruin', gate: 'Gate', anomaly: 'Anomaly' };
     q('#net-places').innerHTML = room.system.places.map(p => {
@@ -143,5 +154,5 @@ const NET = (() => {
     launch.parentNode.insertBefore(b, launch);
     b.addEventListener('click', open);
   });
-  return { open, close, state: () => ({ me, room, travel }) };
+  return { open, close, sendPos: o => send({ t: 'pos', ...o }), state: () => ({ me, room, travel }) };
 })();

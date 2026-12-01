@@ -2,6 +2,15 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-11-30 — Claude: Fly here (see other players in flight)
+- Online panel → "Fly here" flies the place you're in (startPlace in src/duel.js).
+  - Other players in the room are drawn as their real ships (design sent with `ship`) with name labels and minimap pips. Positions are sent at 10/s and smoothed.
+  - No combat between players yet: peers aren't in D.ships.
+  - Every place has a derelict to salvage. At Taylor's Rest it's the first-quest dead tender (battery + fuel tank, 0.7 km out), and the hangar mouth is home for banking. Away from the Rest there's no station and no home yet, so the hold can't be banked there.
+- Server: `ship` takes the design (≤64 KB) and passes it on in room/join/ship messages.
+- tests/online_fly_test.py: two Chrome players see each other, movement crosses over, salvage the tender, bank both parts. Full suite clean.
+- Next: quest steps 1–6 tracked on the server (bank → fabricate warpS → fit → warp), PvP/co-op fights, hosting.
+
 ## 2026-11-30 — Claude: Online panel (game connects to the server)
 - Taylor approved GTP's system names and the tutorial recipe (banked batt + tank + 7 scrap → warpS).
 - src/net.js (built into index.html): an "Online" button in the shipyard bar.

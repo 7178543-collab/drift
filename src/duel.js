@@ -442,7 +442,7 @@ function startDuel(oppKey) {
   const roster = loadCrew(), hired = hireForSeats(me, roster), seated = seatCrew(me, roster);
   me.crew = seated.crew; me.crewAll = seated.all; me.crewExtra = seated.extra; them.crew = aiCrew(them); them.crewAll = []; them.crewExtra = {};
   for (const sh of [me, them]) { sh.st = shipStats(sh); sh.battery = sh.st.store; sh.shield = sh.st.shieldMax; }
-  D.crewNews = null; D.salv = null; D.career = career(); D.design = state.parts.map(p => p.t); D.lostParts = null; if (dEl('d-leave')) dEl('d-leave').hidden = true; if (dEl('d-hold')) { dEl('d-hold').hidden = true; dEl('d-holdp').hidden = true; }
+  D.crewNews = null; D.salv = null; D.net = null; D.noStation = false; D.career = career(); D.design = state.parts.map(p => p.t); D.lostParts = null; if (dEl('d-leave')) dEl('d-leave').hidden = true; if (dEl('d-hold')) { dEl('d-hold').hidden = true; dEl('d-holdp').hidden = true; }
   bakeSkin(me); bakeSkin(them);
   if (!STATION.canvas) bakeStation();
   recordFrame([]);
@@ -490,7 +490,7 @@ function tractor(w, dt) {
   w.vel.x += dvx * k; w.vel.y += dvy * k; w.spin = (w.spin || 0) * (1 - Math.min(1, 2 * dt));
 }
 function salvageTick() {
-  const me = D.me, w = D.them, S = D.salv, home = Math.hypot(me.pos.x - D.home.x, me.pos.y - D.home.y) < HOME_R;
+  const me = D.me, w = D.them, S = D.salv, home = !!D.home && Math.hypot(me.pos.x - D.home.x, me.pos.y - D.home.y) < HOME_R;
   if (home && S.hold.length) { salvBank(S.hold); S.banked = S.hold.slice(); endDuel('won', 'Home at Taylor’s Rest. Banked: ' + salvList(S.hold) + '.'); return; }
   const left = w.parts.filter(p => p.alive);
   if (!left.length) { if (!S.warned.empty) { S.warned.empty = true; log('Nothing left on the wreck. Fly home to bank your hold.', 'sys'); } return; }
@@ -676,13 +676,13 @@ function combatTick() {
   if (!D.over) {
     if (me.isPod) {   // only the pod is left: fly it home to the station, or don't make it
       if (me.dead) endDuel('lost', 'Your escape pod was destroyed. All hands lost.');
-      else if (Math.hypot(me.pos.x - D.home.x, me.pos.y - D.home.y) < HOME_R) { D.podSafe = true; endDuel('lost', 'Your ship is lost, but you flew the pod back to Taylor’s Rest. Your crew made it. The wreck is still out there.'); }
+      else if (D.home && Math.hypot(me.pos.x - D.home.x, me.pos.y - D.home.y) < HOME_R) { D.podSafe = true; endDuel('lost', 'Your ship is lost, but you flew the pod back to Taylor’s Rest. Your crew made it. The wreck is still out there.'); }
       else if (D.T - D.ejectT >= POD_AIR) endDuel('lost', 'The pod’s air ran out before you reached Taylor’s Rest. All hands lost.');
       else if (D.T - D.ejectT >= POD_AIR - 30 && !D.airWarn) { D.airWarn = true; log('Pod air: 30 seconds left.', 'bad'); }
     }
     else if (me.dead && them.dead) endDuel('draw', 'Both ships destroyed.');
     else if (me.dead) endDuel('lost', helmName(me) + ' was destroyed. Everyone in it was lost.' + (D.salv && D.salv.hold.length ? ' The hold went with it.' : ''));
-    else if (them.dead) { if (!D.salv) { log('Their bridge is gone. ' + them.name + ' is a wreck.', 'good'); startSalvage(); } salvageTick(); }
+    else if (them.dead) { if (!D.salv) { if (!D.net) log('Their bridge is gone. ' + them.name + ' is a wreck.', 'good'); startSalvage(); } salvageTick(); }
     else if (me.fled) endDuel('fled', 'You broke off and escaped.');
     else if (them.fled) endDuel('won', them.name + ' ran.');
     else if (D.T >= 600) endDuel('draw', 'Time limit reached.');   // 10 minutes: tough targets take a while with light guns
@@ -1499,6 +1499,60 @@ function endDuel(kind, why) {
   setTimeout(showResult, 1800);
 }
 
+// ---------- online places (src/net.js) ----------
+// "Fly here" in the Online panel: fly the place you're in. Other players in the room are drawn from their
+// position updates (no combat with them yet). Every place has a derelict to salvage; at Taylor's Rest it's
+// the dead tender from the first quest (a battery and a fuel tank), and the hangar mouth is home for banking.
+function tenderDesign() {
+  const d = classDesign(0), keep = { batt: 1, tank: 1 };
+  d.parts = d.parts.filter(p => { const t = p.t || p[0]; if (keep[t]) { keep[t]--; return true; } return false; });
+  return d;
+}
+function startPlace(room) {
+  const station = room.place === 'rest_station';
+  OPPONENTS._place = { n: station ? 'Dead tender' : 'Derelict', hidden: true, f: tenderDesign };
+  startDuel('_place');
+  if (dEl('duel').hidden || !D || D.oppKey !== '_place') return false;   // career said no
+  const me = D.me, w = D.them;
+  w.dead = true; w.vel = { x: 0, y: 0 }; w.spin = 0;
+  D.net = { place: room.place, name: room.name, peers: {}, sendT: 0 };
+  D.noStation = !station;
+  if (station) { D.home = { x: -50, y: 0 }; me.pos = { x: -50 + me.radius + 12, y: 0 }; w.pos = { x: 110, y: 40 }; }   // tender 640 m out, 160 m over
+  else { D.home = null; me.pos = { x: 0, y: 0 }; w.pos = { x: 160, y: 40 }; }
+  me.head = 0; me.vel = { x: 0, y: 0 };
+  (room.players || []).forEach(netPeer);
+  D.log = [];
+  log(room.name + (station ? '. The dead tender is 0.7 km out: park alongside and cut its battery and fuel tank loose, then bring them back to the hangar.' : '. A derelict drifts nearby.'), 'sys');
+  dEl('d-title').textContent = 'Online · ' + room.name;
+  fitCamera(); renderHud(); renderLog();
+  return true;
+}
+function netPeers() { return D && D.net ? Object.values(D.net.peers) : []; }
+function netPeer(p) {   // someone in the room: build their ship from the design they sent
+  if (!D || !D.net || !p || !p.design) return;
+  try {
+    const sh = buildShip(p.design, p.name, 2), q = p.pos || { x: -20, y: 30, a: 0, vx: 0, vy: 0 };
+    sh.pos = { x: q.x, y: q.y }; sh.head = q.a || 0; sh.tgt = { ...q, at: performance.now() };
+    D.net.peers[p.id] = sh;
+  } catch (e) { /* a design we can't build: skip them */ }
+}
+function netPos(m) { const sh = D && D.net && D.net.peers[m.id]; if (sh) sh.tgt = { x: m.x, y: m.y, a: m.a, vx: m.vx, vy: m.vy, at: performance.now() }; }
+function netLeave(id) { if (D && D.net) delete D.net.peers[id]; }
+function netStep(dt) {
+  const now = performance.now(), k = Math.min(1, dt * 8);
+  for (const sh of netPeers()) {   // chase where they should be now (last report + velocity × age)
+    const t = sh.tgt, age = Math.min(1, (now - t.at) / 1000), tx = t.x + t.vx * age, ty = t.y + t.vy * age;
+    sh.pos.x += (tx - sh.pos.x) * k; sh.pos.y += (ty - sh.pos.y) * k; sh.vel = { x: t.vx, y: t.vy };
+    let da = t.a - sh.head; da = Math.atan2(Math.sin(da), Math.cos(da)); sh.head += da * k;
+    sh.trail = sh.trail || []; sh.trail.push({ x: sh.pos.x, y: sh.pos.y }); if (sh.trail.length > 30) sh.trail.shift();
+  }
+  D.net.sendT -= dt;
+  if (D.net.sendT <= 0 && !D.over && typeof NET !== 'undefined') {
+    D.net.sendT = 0.1;
+    const me = D.me; NET.sendPos({ x: +me.pos.x.toFixed(2), y: +me.pos.y.toFixed(2), a: +me.head.toFixed(3), vx: +me.vel.x.toFixed(2), vy: +me.vel.y.toFixed(2) });
+  }
+}
+
 // ---------- rendering ----------
 const space = () => dEl('space');
 let STARS = null;
@@ -1529,7 +1583,7 @@ function draw() {
   }
   // station
   const st = STATION;
-  if (st.canvas) {
+  if (st.canvas && !D.noStation) {
     const [sx, sy] = S(st.x, st.y);
     c.imageSmoothingEnabled = ppt < 4;
     c.drawImage(st.canvas, sx, sy, st.w * ppt, st.h * ppt);
@@ -1584,6 +1638,7 @@ function draw() {
   drawParticles(c, S, ppt, true);
   for (const sh of D.wrecks) drawShip(c, sh, S, ppt);
   for (const sh of D.ships) drawShip(c, sh, S, ppt);
+  for (const sh of netPeers()) { drawShip(c, sh, S, ppt); const [px, py] = S(sh.pos.x, sh.pos.y); c.font = '600 11px "IBM Plex Mono", monospace'; c.fillStyle = '#5fd3c8'; c.textAlign = 'center'; c.fillText(sh.name, px, py - Math.max(10, sh.radius * ppt) - 6); c.textAlign = 'left'; }
   drawShots(c, S, ppt);
   drawParticles(c, S, ppt, false);
   drawOverlay(c, S, ppt);
@@ -1611,6 +1666,7 @@ function drawMini() {   // the minimap: you in the middle, north up like the mai
   };
   if (D.home) pip(D.home.x, D.home.y, '#5fd39a', 4, true);
   for (const sh of D.wrecks) if (sh !== D.them) pip(sh.pos.x, sh.pos.y, '#8a93a3', 2.5);
+  for (const sh of netPeers()) pip(sh.pos.x, sh.pos.y, '#5fd3c8', 3);
   const tg = D.them; if (tg && !tg.fled) pip(tg.pos.x, tg.pos.y, tg.dead ? '#ffd27a' : '#ff5a4a', 3.5);
   for (const m of D.msl || []) { const dx = (m.x - me.pos.x) * k, dy = (m.y - me.pos.y) * k; if (Math.hypot(dx, dy) < r) { c.fillStyle = m.side === me.side ? '#ffd27a' : '#ff6a5a'; c.fillRect(cx + dx - 1, cy + dy - 1, 2, 2); } }
   c.save(); c.translate(cx, cy); c.rotate(me.head); c.fillStyle = '#e8923a'; c.beginPath(); c.moveTo(6, 0); c.lineTo(-4, -4); c.lineTo(-2, 0); c.lineTo(-4, 4); c.closePath(); c.fill(); c.restore();
@@ -1622,7 +1678,7 @@ function drawShip(c, sh, S, ppt) {
   const [x, y] = S(sh.pos.x, sh.pos.y), k = ppt / ART;
   const size = Math.max(sh.W, sh.H) * ppt;
   if (sh.trail && sh.trail.length > 1 && !D.replay) { // wake: shows motion when the ship is only a few pixels
-    const col = sh === D.me ? '232,146,58' : '255,90,74';
+    const col = sh === D.me ? '232,146,58' : sh.side === 2 ? '95,211,200' : '255,90,74';
     for (let i = 1; i < sh.trail.length; i++) {
       const [ax, ay] = S(sh.trail[i - 1].x, sh.trail[i - 1].y), [bx, by] = S(sh.trail[i].x, sh.trail[i].y);
       c.strokeStyle = 'rgba(' + col + ',' + (0.35 * i / sh.trail.length) + ')'; c.lineWidth = 1; c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.stroke();
@@ -1842,6 +1898,7 @@ function loop(ts) {
       if (D.over) D.acc = 0;
     }
   }
+  if (D.net) netStep(real);
   updateCamera(real);
   draw();
   renderGauge();

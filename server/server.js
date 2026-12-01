@@ -62,7 +62,7 @@ const online = new Map();                 // account id -> {acct, sock}
 function roomOf(placeId) { return [...online.values()].filter(c => c.acct.place === placeId && !c.acct.travel); }
 function send(c, msg) { if (c && c.sock) c.sock.sendJSON(msg); }
 function toRoom(placeId, msg, except) { for (const c of roomOf(placeId)) if (c !== except) send(c, msg); }
-function pub(a) { return { id: a.id, name: a.name, ship: a.ship ? a.ship.name : null, pos: a.pos || null }; }
+function pub(a) { return { id: a.id, name: a.name, ship: a.ship ? a.ship.name : null, design: a.ship ? a.ship.design : null, pos: a.pos || null }; }
 
 function enter(c) {                       // put c into its place's room and tell everyone
   const a = c.acct, P = PLACES[a.place];
@@ -114,8 +114,10 @@ const handlers = {
   ship(c, m) {                            // client reports its fitted ship; checked properly once builds live here
     const mass = +m.mass, cap = +m.warpCap || 0;
     if (!(mass > 0 && mass < 1e6) || cap < 0) return { err: 'bad ship' };
-    c.acct.ship = { name: String(m.name || 'Ship').slice(0, 30), mass, warpCap: cap }; save();
-    toRoom(c.acct.place, { t: 'ship', id: c.acct.id, ship: c.acct.ship.name }, c);
+    let design = null;   // the shipyard design, so others in the room can draw the ship
+    if (m.design && typeof m.design === 'object' && JSON.stringify(m.design).length <= 65536) design = m.design;
+    c.acct.ship = { name: String(m.name || 'Ship').slice(0, 30), mass, warpCap: cap, design }; save();
+    toRoom(c.acct.place, { t: 'ship', id: c.acct.id, ship: c.acct.ship.name, design, name: c.acct.name, pos: c.acct.pos }, c);
   },
   pos(c, m) {
     if (c.acct.travel) return;
