@@ -2046,7 +2046,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1130.2107';
+const DRIFT_BUILD = '1130.2125';
 
 const FEEDBACK = (() => {
   const errors = [];
@@ -2135,6 +2135,153 @@ const FEEDBACK = (() => {
   }
   if (document.readyState === 'loading') addEventListener('DOMContentLoaded', init); else init();
   return { open, close, report, button, errors };
+})();
+// ======================= NET: four-player server connection (server/server.js)
+// "Online" in the shipyard bar opens this panel. It signs in, shows where you are,
+// who's in the room, the system map with Warp buttons, Jump at a gate, and room chat.
+// Your shipyard design is sent as your ship (mass + warp capacity) before each warp.
+const NET = (() => {
+  const KEY = 'drift.net.v1';
+  let questDone = false, ws = null, me = null, room = null, travel = null, tick = null, back = null;
+  const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
+  const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const defaultServer = () => mem.server || (/^https?:$/.test(location.protocol) && !/claude/.test(location.host) ? location.host : '');
+
+  const css = `
+.net-back { position: fixed; inset: 0; background: rgba(5,8,14,0.75); z-index: 190; display: none; align-items: center; justify-content: center; padding: 10px; }
+.net-back.on { display: flex; }
+.net-box { background: var(--panel, #131d2d); border: 1px solid var(--line, #26354e); border-radius: 12px; width: min(620px, 100%); max-height: 100%; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; color: var(--ink, #dde5f0); font-family: var(--sans, sans-serif); }
+.net-box h2 { margin: 0; font-size: 16px; }
+.net-box small, .net-dim { color: var(--dim, #8592a8); }
+.net-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.net-row .spacer { flex: 1; }
+.net-box input { background: var(--bg, #0d1420); color: inherit; border: 1px solid var(--line, #26354e); border-radius: 8px; padding: 6px 8px; font: inherit; min-width: 0; flex: 1; }
+.net-places { display: flex; flex-direction: column; gap: 4px; }
+.net-place { display: flex; gap: 8px; align-items: center; padding: 4px 6px; border: 1px solid var(--line, #26354e); border-radius: 8px; font-size: 14px; }
+.net-place.here { border-color: var(--good, #5fd39a); }
+.net-place b { flex: 1; font-weight: 600; }
+.net-place .btn { padding: 2px 10px; }
+.net-chat { background: var(--bg, #0d1420); border-radius: 8px; padding: 6px 8px; font-size: 13px; max-height: 120px; overflow: auto; min-height: 2em; }
+.net-msg { min-height: 1em; font-size: 14px; color: var(--warn, #ffcf5a); }`;
+
+  function build() {
+    const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+    back = document.createElement('div'); back.className = 'net-back';
+    back.innerHTML = `<div class="net-box" role="dialog" aria-label="Online">
+  <div class="net-row"><h2>Online</h2><span class="spacer"></span><small id="net-state">offline</small></div>
+  <div id="net-login" class="net-row">
+    <input id="net-server" placeholder="server address, e.g. 192.168.1.20:8787" aria-label="Server address">
+    <input id="net-name" placeholder="pilot name" aria-label="Pilot name" maxlength="20">
+    <button class="btn primary" id="net-go" type="button">Connect</button>
+  </div>
+  <div class="net-msg" id="net-msg" aria-live="polite"></div>
+  <div id="net-world" hidden>
+    <div class="net-row"><b id="net-where"></b><span class="spacer"></span><span id="net-ship" class="net-dim"></span></div>
+    <small id="net-who"></small>
+    <div class="net-places" id="net-places"></div>
+    <div class="net-chat" id="net-chat"></div>
+    <div class="net-row"><input id="net-say" placeholder="say something to this room" maxlength="200"><button class="btn" id="net-send" type="button">Send</button></div>
+  </div>
+  <div class="net-row"><span class="spacer"></span><button class="btn" id="net-off" type="button" hidden>Sign out</button><button class="btn" id="net-close" type="button">Close</button></div>
+</div>`;
+    document.body.appendChild(back);
+    const q = s => back.querySelector(s);
+    q('#net-server').value = defaultServer();
+    q('#net-name').value = mem.name || '';
+    back.addEventListener('click', e => { if (e.target === back) close(); });
+    q('#net-close').addEventListener('click', close);
+    q('#net-go').addEventListener('click', connect);
+    q('#net-off').addEventListener('click', () => { delete mem.token; keep(); if (ws) ws.close(); });
+    q('#net-send').addEventListener('click', say);
+    q('#net-say').addEventListener('keydown', e => { if (e.key === 'Enter') say(); });
+    q('#net-places').addEventListener('click', e => {
+      const b = e.target.closest('button[data-warp], button[data-gate]'); if (!b) return;
+      sendShip();
+      if (b.dataset.gate) send({ t: 'gate' }); else send({ t: 'warp', to: b.dataset.warp });
+    });
+  }
+  const q = s => back.querySelector(s);
+  const msg = (t, good) => { const m = q('#net-msg'); m.textContent = t || ''; m.style.color = good ? 'var(--good, #5fd39a)' : ''; };
+  function open() { if (!back) build(); back.classList.add('on'); render(); }
+  function close() { back.classList.remove('on'); }
+  function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
+
+  function shipNow() {                    // the shipyard design, as the server needs it
+    try {
+      const s = analyse(), ready = s.cap > 0 && s.canCarry && s.chargeTicks !== Infinity && s.fuelcap > 0;
+      const sel = document.getElementById('preset'), nm = sel && sel.selectedIndex >= 0 && sel.value ? sel.options[sel.selectedIndex].text : 'Custom ship';
+      return { name: nm, mass: Math.round(s.mass * 10) / 10, warpCap: ready ? s.cap : 0 };
+    } catch (_) { return { name: 'Ship', mass: 100, warpCap: 0 }; }
+  }
+  function sendShip() { send({ t: 'ship', ...shipNow() }); }
+
+  function connect() {
+    const host = q('#net-server').value.trim().replace(/^wss?:\/\//, '').replace(/\/.*$/, '');
+    const name = q('#net-name').value.trim() || 'Pilot';
+    if (!host) return msg('Type the server address Taylor gave you.');
+    mem.server = host; mem.name = name; keep();
+    if (ws) ws.close();
+    const proto = location.protocol === 'https:' && !/^(localhost|127\.|192\.168\.|10\.)/.test(host) ? 'wss' : 'ws';
+    msg('Connecting…', true);
+    try { ws = new WebSocket(proto + '://' + host + '/ws'); } catch (e) { return msg('Bad address.'); }
+    ws.onopen = () => send(mem.token ? { t: 'hello', token: mem.token } : { t: 'hello', name });
+    ws.onmessage = e => onMsg(JSON.parse(e.data));
+    ws.onclose = () => { ws = null; me = null; room = null; travel = null; render(); };
+    ws.onerror = () => msg('Can’t reach ' + host + '.');
+  }
+
+  function onMsg(m) {
+    if (m.t === 'welcome') { me = m; mem.token = m.token; keep(); msg(''); sendShip(); }
+    else if (m.t === 'room') { room = m; room.players = m.players || []; travel = null; msg((questDone ? 'Quest complete: your first warp. ' : '') + 'Arrived: ' + m.name, true); questDone = false; }
+    else if (m.t === 'join' && room) room.players.push(m.player);
+    else if (m.t === 'leave' && room) room.players = room.players.filter(p => p.id !== m.id);
+    else if (m.t === 'travel') { travel = { ...m, until: Date.now() + m.seconds * 1000 }; msg(''); }
+    else if (m.t === 'quest' && m.done) questDone = true;
+    else if (m.t === 'chat') { const c = q('#net-chat'); c.insertAdjacentHTML('beforeend', '<div><b>' + esc(m.name) + ':</b> ' + esc(m.text) + '</div>'); c.scrollTop = 1e9; }
+    else if (m.t === 'err') { msg(m.err); if (/signed in elsewhere|server full/.test(m.err) && ws) ws.close(); }
+    render();
+  }
+  function say() { const i = q('#net-say'); if (i.value.trim()) send({ t: 'chat', text: i.value.trim() }); i.value = ''; }
+
+  function render() {
+    if (!back) return;
+    const on = !!me;
+    q('#net-state').textContent = on ? 'signed in as ' + me.name : ws ? 'connecting' : 'offline';
+    q('#net-login').hidden = on; q('#net-off').hidden = !on; q('#net-world').hidden = !on || (!room && !travel);
+    clearInterval(tick); tick = null;
+    if (!on) return;
+    const s = shipNow();
+    q('#net-ship').textContent = s.name + ' · ' + s.mass + ' t · ' + (s.warpCap ? 'warp ' + s.warpCap + ' t' + (s.mass > s.warpCap ? ' (too heavy)' : '') : 'no warp');
+    if (travel) {
+      const left = Math.max(0, (travel.until - Date.now()) / 1000);
+      q('#net-where').textContent = (travel.kind === 'gate' ? 'Jumping to ' : 'Warping to ') + travel.name + ' · ' + left.toFixed(0) + ' s';
+      q('#net-who').textContent = ''; q('#net-places').innerHTML = '';
+      tick = setInterval(render, 500);
+      return;
+    }
+    if (!room) return;
+    q('#net-where').textContent = room.name + ' · ' + room.system.name + (room.system.danger ? ' · danger ' + room.system.danger : ' · safe');
+    q('#net-who').textContent = room.players.length ? 'Here: ' + room.players.map(p => p.name + (p.ship ? ' (' + p.ship + ')' : '')).join(', ') : 'Nobody else here.';
+    const kinds = { station: 'Station', ore: 'Ore', wreck: 'Wreck', ruin: 'Ruin', gate: 'Gate', anomaly: 'Anomaly' };
+    q('#net-places').innerHTML = room.system.places.map(p => {
+      const here = p.id === room.place;
+      const btn = here ? (p.kind === 'gate' ? `<button class="btn primary" type="button" data-gate="1">Jump to ${esc(p.to)}</button>` : '<small>you are here</small>')
+        : `<button class="btn" type="button" data-warp="${esc(p.id)}"${s.warpCap && s.mass <= s.warpCap ? '' : ' disabled title="Fit a warp drive that can carry this ship"'}>Warp</button>`;
+      return `<div class="net-place${here ? ' here' : ''}"><small>${kinds[p.kind] || p.kind}</small><b>${esc(p.name)}</b>${btn}</div>`;
+    }).join('');
+  }
+
+  addEventListener('DOMContentLoaded', () => {
+    const launch = document.getElementById('launch');
+    if (!launch) return;
+    const b = document.createElement('button');
+    b.className = 'btn'; b.id = 'net-btn'; b.type = 'button'; b.textContent = 'Online';
+    b.title = 'Play with friends on a DRIFT server';
+    launch.parentNode.insertBefore(b, launch);
+    b.addEventListener('click', open);
+  });
+  return { open, close, state: () => ({ me, room, travel }) };
 })();
 </script>
 <script>

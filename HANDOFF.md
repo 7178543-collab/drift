@@ -2,6 +2,16 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-11-30 — Claude: Online panel (game connects to the server)
+- Taylor approved GTP's system names and the tutorial recipe (banked batt + tank + 7 scrap → warpS).
+- src/net.js (built into index.html): an "Online" button in the shipyard bar.
+  - Sign in with a server address and a name; the token is kept in localStorage drift.net.v1.
+  - Shows where you are, who's here, the system's places with Warp buttons (enabled only when the shipyard ship has a warp drive that carries it), Jump at a gate, a travel countdown, and room chat.
+  - Sends the current shipyard design (mass, warp capacity) before each warp.
+- Played from the server's own page (http://host:8787/) the address is prefilled. The published artifact can't reach a home server (https → ws), so friends use the server page.
+- tests/online_test.py: two Chrome players; warp disabled without a drive; Sparrow S + warpS (159 t, 0 errors) warps; quest done; the other player sees them leave; chat; phone size.
+- Next: other players' ships visible in flight (the duel view), then quest steps 1–6, then hosting.
+
 ## 2026-11-30 — Claude: GTP's world + first quest in; four-player server step 1
 - Committed ChatGPT's drafts as written: chatgpt/world/world-layout.txt, chatgpt/world/first-quest.txt, plus the mail.
 - tools/world.py pulls their JSON into server/data/ and checks it: 15 systems, 94 places, 17 links, every gate reciprocal, everything reachable. Rest to Sol Prime is 5 jumps.

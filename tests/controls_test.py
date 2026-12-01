@@ -23,7 +23,7 @@ with sync_playwright() as p:
             return {mode, dMin:Math.round(Math.min(...ds)), dMax:Math.round(Math.max(...ds)), lockR:me.st.lockR, sweep:+sw.toFixed(2), locked, dealt:Math.round(me.dealt), shots:D.shots.filter(s=>s.side===me.side).length}; }""", mode)
         check(mode + ': stays inside lock range and holds the lock', r['dMax'] < r['lockR'] and r['locked'] >= 35, json.dumps(r))
         check(mode + ': the autopilot never fires', r['shots'] == 0)
-        if mode != 'follow': check(mode + ': goes round them', abs(r['sweep']) > 0.5   # Kestrel C strafes slowly: 45-70 degrees in this window)
+        if mode != 'follow': check(mode + ': goes round them', abs(r['sweep']) > 0.5)   # Kestrel C strafes slowly: 45-70 degrees in this window
     # left really is left (anticlockwise on screen, y down)
     sw = pg.evaluate("()=>{ " + STEP + """ const out={}; for(const m of ['circleL','circleR']){ startDuel('tug'); setSpeed(0); const me=D.me, th=D.them; th.orders.helm='hold'; th.vel={x:0,y:0}; me.orders.helm=m; step(15);
         let p=Math.atan2(me.pos.y-th.pos.y, me.pos.x-th.pos.x), s=0; for(let i=0;i<30;i++){ step(0.5); const q=Math.atan2(me.pos.y-th.pos.y, me.pos.x-th.pos.x); s+=angNorm(q-p); p=q; } out[m]=+s.toFixed(2); } return out; }""")

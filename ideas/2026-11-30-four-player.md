@@ -45,3 +45,8 @@ Four players log in, see the same Taylor's Rest and each other's ships, trade th
   - warpM 4×4: 1,500 t.
   - warpH 4×4: 8,000 t.
 - Taylor: "you start without one and the first quest is going through the steps of building your first thing. And that is the warp drive." The first quest teaches the loop (fly out, salvage or mine, bring it home, build the part, fit it, first warp).
+
+## 2026-11-30 decisions (Taylor: "All good")
+- ChatGPT's world draft 1 names are approved. Draft 2 only varies the layout of each system.
+- The first warp drive is built from the salvaged battery + fuel tank + 7 scrap.
+- Built so far: server step 1 (rooms, warp, gates, accounts, saves) and the Online panel in the shipyard.
