@@ -672,7 +672,7 @@ function fireAll(sh, tg, shotsRec) {
   const dx = tg.pos.x - sh.pos.x, dy = tg.pos.y - sh.pos.y, dd = Math.hypot(dx, dy);
   const rel = angNorm(Math.atan2(dy, dx) - sh.head);
   const tgSpeed = Math.hypot(tg.vel.x, tg.vel.y);
-  const pilot = sh === D.me && sh.orders.helm === 'pilot';
+  const pilot = sh === D.me && sh.orders.helm !== 'auto';   // you fire by hand in every helm mode but the internal AI one
   let starved = 0, changed = false;
   if (!pilot) { // the computer flies this ship, so it also aims the rail and the bombs
     for (const p of sh.parts) {
@@ -691,7 +691,7 @@ function fireAll(sh, tg, shotsRec) {
     }
   }
   const locked = sh.lock >= 1;
-  if (!locked && pilot) { sh.starved = starved; sh.battery = Math.min(st.store, pool); return; }
+  if (pilot) { sh.starved = starved; sh.battery = Math.min(st.store, pool); return; }   // Taylor: lock only locks; you fire (autopilot flies, never shoots)
   for (const wt of WEAPON_ORDER) {
     const W = WEAPON[wt];
     for (const p of sh.parts) {
@@ -726,7 +726,7 @@ function hitChance(sh, tg, wt) {
 }
 function lockTime(sh, tg) { let t = 2.5; t *= lockMul(sh); if (sh.st.scanner) t *= 0.8; if (sh.st.firectl) t *= 0.8; if (tg.parts.some(p => p.alive && p.t === 'jammer')) t *= 2; return t; }
 function updateLock(sh, dt) {
-  const tg = other(sh), want = sh === D.me && sh.orders.helm === 'pilot' ? sh.locking : true;
+  const tg = other(sh), want = sh === D.me && sh.orders.helm !== 'auto' ? sh.locking : true;
   const ok = want && !tg.dead && !tg.fled && dist(sh, tg) <= (sh.st.lockR || 0), prev = sh.lock || 0;
   sh.lock = ok ? Math.min(1, prev + dt / lockTime(sh, tg)) : Math.max(0, prev - dt * 0.8);
   if (sh === D.me && prev < 1 && sh.lock >= 1) log('Target locked. Groups set to auto fire on their own.', 'good');
@@ -875,10 +875,11 @@ function launchMissile(sh, tg, p, aim) {
   p.known = true;
   const at = aim || tg.pos, h = Math.atan2(at.y - from.y, at.x - from.x);
   D.msl.push({ side: sh.side, owner: sh, x: from.x, y: from.y, h, aim: aim ? { ...aim } : null, tgt: aim ? null : tg,
-    fuel: W.range / MSL.speed, dmg: PD(p).dps * DMG * (W.every || 1), W, wt: p.t, trail: [] });
+    fuel: W.range / MSL.speed, dmg: PD(p).dps * DMG * (W.every || 1), W, wt: p.t, trail: [], g: p.g, held: !!(aim && sh === D.me && D.aim && D.aim.fired && D.aim.g === p.g) });
 }
 function stepMissiles(dt) {
   if (!D.msl) D.msl = [];
+  steerHeldMissiles();
   for (const m of D.msl) {
     if (m.dead) continue;
     const foe = D.ships.find(sh => sh.side !== m.side && !sh.dead && !sh.fled);
@@ -1000,13 +1001,13 @@ function playerBomb(pt) {
 function groupKinds(g) { return [...new Set(D.me.parts.filter(p => p.g === g && WEAPON[p.t]).map(p => PD(p).n.toLowerCase() + 's'))].join(', '); }
 function setAuto(g) {
   if (!D || !D.me) return;
-  log(D.me.orders.helm !== 'pilot' ? 'Autopilot fires group ' + g + ' (' + groupKinds(g) + ') for you.' : 'Group ' + g + ' fires on its own while you hold a lock. Hold the button and drag to aim it by hand.', 'sys'); renderOrders();
+  log(D.me.orders.helm === 'auto' ? 'Autopilot fires group ' + g + ' (' + groupKinds(g) + ') for you.' : 'Group ' + g + ' fires on its own while you hold a lock. Hold the button and drag to aim it by hand.', 'sys'); renderOrders();
 }
 // One press = the whole group fires, staggered a few hundredths apart. Power for the volley comes out of the battery at once.
 function fireGroup(g, aim) {
   if (!D || D.over || D.replay) return;
   const sh = D.me, tg = D.them; if (sh.dead || sh.fled) return;
-  if (sh.orders.helm !== 'pilot') { setAuto(g); return; }
+  if (sh.orders.helm === 'auto') { setAuto(g); return; }
   if (aim) return fireAimed(g, aim);
   const guns = sh.parts.filter(p => p.alive && p.g === g && WEAPON_ORDER.includes(p.t));
   if (!guns.length) return;
@@ -1051,8 +1052,11 @@ function fireAimed(g, aim) {
 // Held aim: hold a group and steer its circle; it fires once, there, when you let go. No lead: that's on you.
 // (stepHeld is kept for the old fire-while-held mode, now off.)
 const FIRE_WHILE_HELD = false;
+const HELM_MODES = { pilot: 'Pilot: you', follow: 'Auto: follow', circleL: 'Auto: circle left', circleR: 'Auto: circle right', strafeL: 'Auto: strafe left', strafeR: 'Auto: strafe right' };
+const onlyMissiles = g => { const gs = D.me.parts.filter(p => p.alive && p.g === g && WEAPON_ORDER.includes(p.t)); return gs.length && gs.every(p => p.t === 'missile'); };
+function releaseHeld(g) { (D.msl || []).forEach(m => { if (m.owner === D.me && m.g === g) m.held = false; }); }
 function releaseAim(a) {   // a drag (not a tap) on a group just ended: one volley at the circle
-  if (!D || D.over || D.replay || D.me.dead || D.me.fled || D.me.orders.helm !== 'pilot') return;
+  if (!D || D.over || D.replay || D.me.dead || D.me.fled || D.me.orders.helm === 'auto') return;
   const sh = D.me, pt = screenToWorld(a.x, a.y), guns = sh.parts.filter(p => p.alive && p.g === a.g && WEAPON_ORDER.includes(p.t));
   if (!guns.length) return;
   sh.actT = Math.min(sh.actT, D.clock);   // a release always gets its shot
@@ -1080,7 +1084,7 @@ function heldAim() {
 function stepHeld() {
   if (D.over || D.replay) return;
   stepQueued();
-  const sh = D.me; if (sh.dead || sh.fled || sh.orders.helm !== 'pilot') return;
+  const sh = D.me; if (sh.dead || sh.fled || sh.orders.helm === 'auto') return;
   if (!FIRE_WHILE_HELD) return;
   const h = heldAim(); if (!h) return;
   const guns = sh.parts.filter(p => p.alive && p.g === h.g && WEAPON_ORDER.includes(p.t));
@@ -1088,11 +1092,17 @@ function stepHeld() {
   fireAimed(h.g, h.pt);
 }
 // Tap a group: switch its auto-fire on or off. Auto groups fire on their own while you hold a lock.
-function tapGroup(g) {
-  if (D.me.orders.helm !== 'pilot') { setAuto(g); return; }
-  D.auto[g] = !D.auto[g];
-  log('G' + g + ' auto ' + (D.auto[g] ? 'on: it fires on its own while you hold a lock.' : 'off: it only fires when you drag it to aim and let go.'), 'sys');
-  renderOrders();
+function tapGroup(g, at) {
+  if (D.me.orders.helm === 'auto') { setAuto(g); return; }
+  if (D.me.lock >= 1) { fireGroup(g); return; }
+  if (at) { D.me.actT = Math.min(D.me.actT, D.clock); fireAimed(g, screenToWorld(at.x, at.y)); return; }
+  flashGroup(g, 'No lock'); log('No lock. Lock on (T, right-click or tap them), or hold G' + g + ' and drag to aim.', 'sys');
+}
+// missiles you fired by hand follow your aim while you still hold their group
+function steerHeldMissiles() {
+  if (!D.msl || !D.aim || ![1, 2, 3].includes(D.aim.g)) return;
+  const pt = screenToWorld(D.aim.x, D.aim.y);
+  for (const m of D.msl) if (!m.dead && m.owner === D.me && m.g === D.aim.g && m.held) { m.aim = { x: pt.x, y: pt.y }; m.tgt = null; }
 }
 function stepVolley() {
   if (!D.volley || !D.volley.length) return;
@@ -1101,7 +1111,6 @@ function stepVolley() {
   for (const v of due) {
     const sh = v.sh, tg = other(sh);
     if (!v.p.alive || sh.dead || tg.dead || tg.fled) continue;
-    if (v.round && !v.aim && sh === D.me && sh.orders.helm === 'pilot' && !D.auto[v.p.g]) continue;   // auto switched off: the rest of the burst holds
     const dd = dist(sh, tg);
     if (v.aim ? aimedShot(sh, tg, v.p, v.aim, D.pendingShots, v.round) : shoot(sh, tg, v.p, v.p.t, dd, Math.hypot(tg.vel.x, tg.vel.y), D.pendingShots, v.round)) detachLoose(tg);
   }
@@ -1209,6 +1218,19 @@ function detachLoose(sh) {
 // ---------- movement and standing orders ----------
 // Tactical AI, also your autopilot: kites when it outranges you, otherwise works round to your rear
 // (behind your turret arcs and onto your drives), sidesteps a spinal's line of fire, and backs off to recharge.
+// Taylor: autopilot just drives. Follow, circle left/right, strafe left/right, all at your guns' lock range; you lock and fire.
+function helmDecide(sh, tg, st, dd, to) {
+  const R = Math.max(40, Math.min(st.range || 120, st.lockR || 120) * 0.7), m = sh.orders.helm, side = /L$/.test(m) ? 1 : -1;   // screen y points down: left is anticlockwise
+  if (m === 'follow') {
+    if (dd > R + 20) return { des: to, thr: 1, gap: dd - R, rel: true };
+    if (dd < R - 30) return { des: to, course: to + Math.PI, thr: 0.6, gap: R - dd, rel: true };
+    return { des: to, thr: 0, rel: true };
+  }
+  if (dd > R * 1.6) return { des: to, thr: 1, gap: dd - R, rel: true };          // too far for a circle: close in first
+  const c = to + side * (Math.PI / 2 - clamp((dd - R) * 0.02, -0.7, 0.7));   // round them, pulled back to radius R
+  if (m.startsWith('circle')) return { des: c, thr: 0.45, rel: true };            // nose along the circle
+  return { des: to, course: c, thr: 0.35, rel: true };                             // strafe: nose on them, slide round
+}
 function aiDecide(sh, tg, st, dd, to) {
   // guns only fire with a lock, so fight inside lock range too (the Sparrow's small helm locks at 120, its guns reach 360)
   const myR = Math.min(RANGES[sh.orders.range], Math.max(40, st.range * 0.8), Math.max(40, (st.lockR || 0) * 0.9)), thR = Math.min(tg.st.range || 0, tg.st.lockR || Infinity);
@@ -1299,7 +1321,7 @@ function steer(sh, dt) {
     }
   } else {
     // flight computer (AI and autopilot): pick a heading and a velocity, then match it with drives + thrusters
-    let des = sh.head, thr = 0;
+    let des = sh.head, thr = 0, course = null;
     // autopilot after a kill: park by the wreck while there's something to cut and room for it, then fly home and stop there
     const S = D.salv, wreckLeft = S && tg.dead && tg.parts.some(p => p.alive) && (!S.cap || S.used < S.cap);
     const homing = sh === D.me && (sh.isPod || (tg.dead && !wreckLeft && D.home && (S ? S.hold.length : true)));
@@ -1311,8 +1333,8 @@ function steer(sh, dt) {
     if (goal) { const hx2 = goal.x - sh.pos.x, hy2 = goal.y - sh.pos.y; des = Math.atan2(hy2, hx2); sh.homeD = Math.hypot(hx2, hy2); }
     else if (tg.dead) thr = 0;
     else if (fleeing) { des = to + Math.PI; thr = 1; if (dd > (sh.isPod ? podClear(tg) : 900)) { sh.fled = true; log((sh === D.me ? 'You' : sh.name) + ' cleared the area.', sh === D.me ? 'sys' : 'good'); } }
-    else { const d = aiDecide(sh, tg, st, dd, to); des = d.des; thr = d.thr; if (d.gap != null) goal = { gap: d.gap, v: tg.vel, ai: true }; else if (d.rel) goal = { v: tg.vel, ai: true }; }
-    const course = des;   // where we want to go; des may become the way to point the drives
+    else { const d = sh === D.me && HELM_MODES[sh.orders.helm] ? helmDecide(sh, tg, st, dd, to) : aiDecide(sh, tg, st, dd, to); des = d.des; thr = d.thr; if (d.course != null) course = d.course; if (d.gap != null) goal = { gap: d.gap, v: tg.vel, ai: true }; else if (d.rel) goal = { gap: 1e9, v: tg.vel, ai: true }; }
+    if (course == null) course = des;   // where we want to go; des may become the way to point the drives
     const left = goal ? Math.max(0, goal.ai ? goal.gap : sh.homeD - goal.r) : 0;
     const vt = goal && goal.ai ? Math.min(Math.max(0, thr) * vmax * (fm.thrTurns ? 1 : 0.5), Math.sqrt(2 * aStop * left) + 1)
       : goal ? Math.min(sh.isPod ? 30 : vmax, Math.sqrt(2 * aStop * left), left * 0.5 + 0.3) : sh.isPod ? Math.max(Math.hypot(sh.vel.x, sh.vel.y), EJECT_KICK * 1.5) : Math.max(0, thr) * vmax * (fm.thrTurns ? 1 : 0.5);   // no thrusters left to turn with: every turn burns the drives, so cruise slower
@@ -1504,7 +1526,7 @@ function draw() {
   }
   groupFill();
   // rail sight: nose line plus the ~2° gimbal cone; turns bright when the target sits inside it
-  const sights = D.me.dead || D.replay || D.me.orders.helm !== 'pilot' ? [] : D.me.parts.filter(p => p.alive && p.t === 'spinal').filter((p, i, all) => all.findIndex(q => (q.o & 3) === (p.o & 3)) === i);   // one sight per side
+  const sights = D.me.dead || D.replay || D.me.orders.helm === 'auto' ? [] : D.me.parts.filter(p => p.alive && p.t === 'spinal').filter((p, i, all) => all.findIndex(q => (q.o & 3) === (p.o & 3)) === i);   // one sight per side
   for (const mySp of sights) {
     const ray = railRay(D.me, mySp), R = ray.R, inCone = aimRail(D.me, ray), ready = !(mySp.cd > 0);
     const [ax, ay] = S(ray.from.x, ray.from.y);
@@ -1659,7 +1681,7 @@ function drawOverlay(c, S, ppt) {
   }
   // bomb aim at the mouse (PC)
   const hasBomb = me.parts.some(p => p.alive && p.t === 'bomb');
-  if (hasBomb && D.mouse && me.orders.helm === 'pilot') {
+  if (hasBomb && D.mouse && me.orders.helm !== 'auto') {
     const w = screenToWorld(D.mouse.x, D.mouse.y), d = Math.hypot(w.x - me.pos.x, w.y - me.pos.y), ok = d <= WEAPON.bomb.range;
     const [x, y] = S(w.x, w.y), [mx, my] = S(me.pos.x, me.pos.y), r = Math.max(6, BOMB.blast * ppt);
     c.strokeStyle = ok ? 'rgba(255,210,122,0.8)' : 'rgba(255,90,74,0.6)'; c.lineWidth = 1.5;
@@ -1672,7 +1694,7 @@ function screenToWorld(x, y) { const r = space().getBoundingClientRect(); return
 function worldToScreen(p) { const r = space().getBoundingClientRect(); return { x: (p.x - D.cam.x) * D.cam.ppt + r.width / 2 + r.left, y: (p.y - D.cam.y) * D.cam.ppt + r.height / 2 + r.top }; }
 function handleTap(x, y) {
   if (D && !D.over && !D.replay && D.salv && salvPickAt(x, y)) return;
-  if (!D || D.over || D.replay || D.me.dead || D.me.orders.helm !== 'pilot') return;
+  if (!D || D.over || D.replay || D.me.dead || D.me.orders.helm === 'auto') return;
   const tg = D.them, s = worldToScreen(tg.pos), near = !tg.dead && Math.hypot(x - s.x, y - s.y) < Math.max(40, tg.radius * D.cam.ppt + 10);
   if (near && !D.me.locking) { toggleLock(true); return; }
   if (playerBomb(screenToWorld(x, y))) return;
@@ -1798,12 +1820,12 @@ function renderHud() {
   dEl('d-crew').textContent = Object.entries(me.crew || {}).map(([r, c]) => (crewSkill(me, r) ? '' : '✕ ') + c.name.split(' ')[1] + ' (' + r + ' ' + c.skill.toFixed(0) + ')').join(' · ') || 'No crew';
   dEl('d-starved').hidden = !me.starved;
   const fb = dEl('d-fire'), sp = me.parts.filter(p => p.alive && p.t === 'spinal');
-  fb.hidden = !sp.length || me.orders.helm !== 'pilot';
+  fb.hidden = !sp.length || me.orders.helm === 'auto';
   if (sp.length) { const cd = Math.max(0, Math.min(...sp.map(p => p.cd || 0))); fb.textContent = fb.dataset.flash || (cd > 0 ? 'Rail ' + cd : 'Rail'); fb.classList.toggle('ready', !cd && !fb.dataset.flash); }
   const bb = dEl('d-bombst'), bs = me.parts.filter(p => p.alive && p.t === 'bomb');
-  bb.hidden = !bs.length || me.orders.helm !== 'pilot';
+  bb.hidden = !bs.length || me.orders.helm === 'auto';
   if (bs.length) { const cd = Math.max(0, Math.min(...bs.map(p => p.cd || 0))); bb.textContent = cd > 0 ? 'Bomb reloading ' + cd : (matchMedia('(pointer: coarse)').matches ? 'Bomb ready: tap a spot' : 'Bomb ready: click a spot'); bb.classList.toggle('ready', !cd); }
-  const lb = dEl('d-lockbtn'); lb.setAttribute('aria-pressed', !!me.locking); lb.hidden = me.orders.helm !== 'pilot';
+  const lb = dEl('d-lockbtn'); lb.setAttribute('aria-pressed', !!me.locking); lb.hidden = me.orders.helm === 'auto';
   lb.textContent = me.lock >= 1 ? 'Locked' : me.locking ? 'Lock ' + Math.round((me.lock || 0) * 100) + '%' : 'Lock';
   bar('d-lock', me.lock || 0, me.lock >= 1 ? 'locked' : me.locking ? Math.round((me.lock || 0) * 100) + '%' : 'none');
   const kinds = [['lgun', 'Light'], ['hgun', 'Heavy'], ['missile', 'Missile']].filter(([t]) => me.parts.some(p => p.alive && p.t === t));
@@ -1821,14 +1843,13 @@ function renderLog() {
 function renderOrders() {
   const o = D.me.orders;
   document.querySelectorAll('#d-orders [data-o]').forEach(b => b.setAttribute('aria-pressed', String(o[b.dataset.o]) === b.dataset.v));
-  dEl('d-helm').textContent = o.helm === 'pilot' ? 'Pilot: you' : 'Autopilot';
+  dEl('d-helm').textContent = HELM_MODES[o.helm] || 'Autopilot (AI)';
   for (const g of [1, 2, 3]) {
     const n = D.me.parts.filter(p => p.alive && p.g === g && WEAPON[p.t]).length, b = dEl('d-g' + g);
     b.hidden = !D.me.parts.some(p => p.g === g && WEAPON[p.t]);
     const gs = D.me.parts.filter(p => p.alive && p.g === g && WEAPON_ORDER.includes(p.t)), cd = gs.length ? Math.min(...gs.map(p => p.cd || 0)) : 0;
-    const on = o.helm !== 'pilot' || D.auto[g], auto = on && (o.helm !== 'pilot' || D.me.lock >= 1);   // auto group + lock: it fires on its own
-    b.textContent = b.dataset.flash || ('G' + g + ' ×' + n + (on ? ' auto' : '') + (cd > 0 ? ' ' + cd : ''));
-    b.classList.toggle('ready', !cd && n > 0); b.classList.toggle('auto', auto); b.setAttribute('aria-pressed', on);
+    b.textContent = b.dataset.flash || ('G' + g + ' ×' + n + (cd > 0 ? ' ' + cd : ''));
+    b.classList.toggle('ready', !cd && n > 0); b.classList.toggle('auto', false); b.setAttribute('aria-pressed', 'false');
   }
   dEl('d-xray').setAttribute('aria-pressed', D.xray);
   dEl('d-follow').textContent = { both: 'Follow: both', me: 'Follow: you', free: 'Follow: off' }[D.cam.mode];
@@ -1933,7 +1954,7 @@ function initDuelInput() {
       if (e.type === 'pointerup' && podOf(D.me) && D.me === D.ships[0] && !D.over) { const w = screenToWorld(a.x, a.y); ejectPod(D.me, 'You pulled the handle.', Math.atan2(w.y - D.me.pos.y, w.x - D.me.pos.x)); renderHud(); }
       return;
     }
-    if (e.type === 'pointerup' && drag && !drag.moved && !pinch && ptrs.size === 1) { if (e.button === 2) { if (D.me.orders.helm === 'pilot') toggleLock(); } else handleTap(e.clientX, e.clientY); }
+    if (e.type === 'pointerup' && drag && !drag.moved && !pinch && ptrs.size === 1) { if (e.button === 2) { if (D.me.orders.helm !== 'auto') toggleLock(); } else handleTap(e.clientX, e.clientY); }
     ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; if (!ptrs.size) drag = null;
   };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
@@ -1943,13 +1964,13 @@ function initDuelInput() {
   dEl('d-zout').addEventListener('click', () => { D.cam.ppt = clamp(D.cam.ppt / 1.5, 0.03, 48); });
   dEl('d-follow').addEventListener('click', () => { D.cam.mode = { both: 'me', me: 'free', free: 'both' }[D.cam.mode]; renderOrders(); });
   dEl('d-xray').addEventListener('click', () => { D.xray = !D.xray; renderOrders(); });
-  dEl('d-helm').addEventListener('click', () => { const o = D.me.orders; o.helm = o.helm === 'pilot' ? 'auto' : 'pilot'; renderOrders(); renderHud(); });
+  dEl('d-helm').addEventListener('click', () => { const o = D.me.orders, k = Object.keys(HELM_MODES); o.helm = k[(k.indexOf(o.helm) + 1) % k.length]; log(o.helm === 'pilot' ? 'You have the helm.' : 'Autopilot: ' + HELM_MODES[o.helm].slice(6) + '. It flies; you still lock and fire.', 'sys'); renderOrders(); renderHud(); });
   if (matchMedia('(pointer: coarse)').matches) [1, 2, 3].forEach(g => dEl('d-grprow').appendChild(dEl('d-g' + g))); // phone: groups sit by the thumb
   // Group buttons: tap = auto-fire on/off; hold and drag = a circle you steer, it fires there when you let go.
   [1, 2, 3].forEach(g => {
     const b = dEl('d-g' + g);
     b.addEventListener('pointerdown', e => {
-      if (!D || D.over || D.replay || D.me.orders.helm !== 'pilot') return;
+      if (!D || D.over || D.replay || D.me.orders.helm === 'auto') return;
       e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (_) {}
       const start = worldToScreen(D.them.pos), r = space().getBoundingClientRect();
       D.aim = { g, id: e.pointerId, t0: performance.now(), px: e.clientX, py: e.clientY, moved: 0,
@@ -1959,7 +1980,8 @@ function initDuelInput() {
       const a = D && D.aim; if (!a || a.id !== e.pointerId) return;
       const dx = e.clientX - a.px, dy = e.clientY - a.py, r = space().getBoundingClientRect();
       a.px = e.clientX; a.py = e.clientY; a.moved += Math.abs(dx) + Math.abs(dy);
-      a.x = clamp(a.x + dx * AIM_GAIN, r.left, r.right); a.y = clamp(a.y + dy * AIM_GAIN, r.top, r.bottom);
+      if (e.pointerType === 'mouse') { a.x = clamp(e.clientX, r.left, r.right); a.y = clamp(e.clientY, r.top, r.bottom); }   // PC: the circle is the mouse
+      else { a.x = clamp(a.x + dx * AIM_GAIN, r.left, r.right); a.y = clamp(a.y + dy * AIM_GAIN, r.top, r.bottom); }
     });
     const end = (e, cancel) => {
       const a = D && D.aim; if (!a || a.id !== e.pointerId) return;
@@ -2057,10 +2079,11 @@ function initDuelInput() {
     if (dEl('duel').hidden || !D || !D.input) return;
     if (KEYS[e.code]) { held.add(KEYS[e.code]); applyKeys(); e.preventDefault(); }
     else if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) pilotFire(); }
-    else if ((e.code === 'KeyT' || e.code === 'Tab') && !e.repeat) { e.preventDefault(); if (D.me.orders.helm === 'pilot') toggleLock(); }
+    else if ((e.code === 'KeyT' || e.code === 'Tab') && !e.repeat) { e.preventDefault(); if (D.me.orders.helm !== 'auto') toggleLock(); }
     else if (['Digit1', 'Digit2', 'Digit3'].includes(e.code) && !e.repeat) {
       const g = +e.code.slice(5);
-      if (D.me.orders.helm !== 'pilot' || !D.mouse) tapGroup(g);
+      if (D.me.orders.helm === 'auto' || D.me.lock >= 1 || !D.mouse) tapGroup(g);
+      else if (onlyMissiles(g)) { tapGroup(g, D.mouse); D.aim = { g, key: e.code, t0: performance.now(), moved: 99, x: D.mouse.x, y: D.mouse.y, fired: true }; }   // missiles go now and follow the mouse while held
       else D.aim = { g, key: e.code, t0: performance.now(), moved: 0, x: D.mouse.x, y: D.mouse.y, mx: D.mouse.x, my: D.mouse.y };
     }
     else if (e.code === 'KeyB' && !e.repeat && D.mouse) playerBomb(screenToWorld(D.mouse.x, D.mouse.y));
@@ -2070,7 +2093,7 @@ function initDuelInput() {
     if (!D || !D.input) return;
     if (KEYS[e.code]) { held.delete(KEYS[e.code]); applyKeys(); }
     else if (e.key === 'Shift') D.input.boost = false;
-    else if (D.aim && D.aim.key === e.code) { const a = D.aim; D.aim = null; if (a.moved < 8 && performance.now() - a.t0 < 250) tapGroup(a.g); else releaseAim(a); }
+    else if (D.aim && D.aim.key === e.code) { const a = D.aim; D.aim = null; if (a.fired) { releaseHeld(a.g); return; } releaseAim(a); }   // release fires at the mouse (a quick tap too)
   });
   dEl('d-retreat').addEventListener('click', () => { D.me.retreat = !D.me.retreat; dEl('d-retreat').setAttribute('aria-pressed', D.me.retreat); log(D.me.retreat ? 'Breaking off. Get 3.6 km clear to escape.' : 'Retreat cancelled.', 'sys'); });
   dEl('d-open-orders').addEventListener('click', () => { dEl('d-orders').hidden = !dEl('d-orders').hidden; });

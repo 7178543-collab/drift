@@ -1,5 +1,5 @@
 """Two thumbs: left stick moves (screen or car style, grip on/off), right thumb aims; a dragged aim
-fires every reload while held; tap switches auto; eject sits in the top bar; PC: hold a number key + mouse to aim.
+fires every reload while held; lock only locks, a tap fires; eject sits in the top bar; PC: hold a number key + mouse to aim.
 Run: python3 tests/stick_test.py"""
 import os, json
 from playwright.sync_api import sync_playwright
@@ -60,14 +60,14 @@ with sync_playwright() as p:
         D.aim=null; const n1=D.shots.length; step(4); return {fired, after:D.shots.filter((x,i)=>i>=n1&&x.side===me.side).length}; }""")
     check('holding a group fires there every reload', r['fired'] >= 3, json.dumps(r))
     check('let go and it stops (only a volley already in the air lands)', r['after'] <= 1)
-    # tap toggles auto; locked + auto fires on its own; auto off holds fire
+    # Taylor: lock only locks. Locked, nothing fires until you tap a group; a tap fires it
     r = pg.evaluate("()=>{ " + STEP + """ const me=D.me, tg=D.them; me.battery=1e4; me.actT=0; tg.pos={x:me.pos.x+30,y:me.pos.y}; tg.vel={x:0,y:0}; me.head=0;
         const g=me.parts.find(p=>WEAPON_ORDER.includes(p.t)).g; me.locking=true; me.lock=1;
-        D.auto[g]=true; let n0=D.shots.length; step(6); const on=D.shots.length-n0;
-        tapGroup(g); const flipped=D.auto[g]===false; n0=D.shots.length; step(6); const off=D.shots.filter((x,i)=>i>=n0&&x.side===me.side).length;
-        tapGroup(g); return {on, flipped, off, back:D.auto[g]}; }""")
-    check('locked + auto: the group fires on its own', r['on'] >= 2, json.dumps(r))
-    check('tap switches auto off, and it stops firing', r['flipped'] and r['off'] == 0 and r['back'])
+        let n0=D.shots.length; step(6); const idle=D.shots.filter((x,i)=>i>=n0&&x.side===me.side).length;
+        n0=D.shots.length; tapGroup(g); step(2); const tapped=D.shots.filter((x,i)=>i>=n0&&x.side===me.side).length;
+        return {idle, tapped}; }""")
+    check('locked: nothing fires on its own', r['idle'] == 0, json.dumps(r))
+    check('locked: tapping the group fires it', r['tapped'] >= 1)
     pg.screenshot(path=f'{SHOTS}/stick_phone.png')
     ctx.close()
     # PC: hold 1, move the mouse, release = pin
@@ -84,8 +84,9 @@ with sync_playwright() as p:
     pg.keyboard.up('Digit%d' % g); pg.wait_for_timeout(50); pg.evaluate("D.clock+=1; stepVolley(); 0")
     check('PC: holding a number only aims', held == 0, str(held))
     check('PC: letting go of the number fires there', pg.evaluate("D.shots.length") > n0)
-    pg.keyboard.press('Digit%d' % g); pg.wait_for_timeout(50)
-    check('PC: tap a number switches auto', pg.evaluate("D.auto[%d]===false" % g))
+    pg.evaluate("D.clock+=5; D.me.actT=0; D.me.parts.forEach(p=>p.cd=0); 0"); n1 = pg.evaluate("D.shots.length")
+    pg.keyboard.press('Digit%d' % g); pg.wait_for_timeout(50); pg.evaluate("D.clock+=1; stepVolley(); 0")
+    check('PC: a quick tap with no lock fires at the mouse', pg.evaluate("D.shots.length") > n1)
     check('stick hidden on PC', pg.evaluate("dEl('d-stick').offsetParent===null"))
     check('no errors', not errs, str(errs[:3]))
     b.close()

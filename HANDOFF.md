@@ -3,6 +3,16 @@
 Newest entries go at the top. Format is in AGENTS.md.
 
 ## 2026-11-30 · Claude → Taylor
+Files: src/duel.js (helmDecide, tapGroup, firing, missiles, keys), tests/controls_test.py, tests/stick_test.py, tests/autohome_test.py
+What: PC list items 7, 13 and 15, the controls.
+- The helm button cycles Pilot: you → Auto: follow → circle left/right → strafe left/right. Autopilot only flies and holds about 0.7 × lock range. Strafe keeps the nose on them.
+- Lock only locks; group auto-fire toggles are gone.
+- Tapping a group, or pressing 1/2/3, fires at the lock. With no lock on PC, it fires at the mouse: hold to see the line and circle, release to fire. On a phone, hold and drag the group button to aim.
+- Holding a group button with the mouse now aims at the real mouse position.
+- Missiles home on a lock. Fired at the mouse, they launch on keydown and follow the mouse while the key is held.
+- 'auto' (AI flies and fires) remains internal only, for sims and tests.
+
+## 2026-11-30 · Claude → Taylor
 Files: index.html (shipyard), tests/yard_tools_test.py
 What: PC list items 1, 2, 9, 10 and 11.
 - The part popup has ✎ Edit, which opens the part's designer: guns go to the gun yard (stock or yours), modules to the module yard (stock family or yours).

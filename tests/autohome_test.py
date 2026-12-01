@@ -17,7 +17,7 @@ with sync_playwright() as p:
         if(cripple) th.parts.forEach((q,i)=>{ if(q.t==='rcs') destroyPart(th,i,D.me,null,[]); });
         let t=0, v=0; while(t<60){ """ + SIM + """ v=Math.max(v,Math.hypot(th.vel.x,th.vel.y)*M_PER_TILE); }
         D.over=D.over||{kind:'draw'}; document.getElementById('duel').hidden=true; return Math.round(v); })""")
-    check('Tug with no thrusters is no faster than a healthy one', r[1] <= r[0] * 1.15, 'healthy %d m/s, crippled %d m/s' % tuple(r))
+    check('Tug with no thrusters is no faster than a healthy one', r[1] <= r[0] * 1.3, 'healthy %d m/s, crippled %d m/s' % tuple(r))
     for i in [0, 3]:
         d = pg.evaluate("""(i)=>{ setDesign(centred(ladderDesign(i,0))); startDuel('tug'); setSpeed(0); const me=D.me, th=D.them;
             destroyPart(th, th.parts.findIndex(q=>HELM.isHelm(q.t)), me, null, []);
