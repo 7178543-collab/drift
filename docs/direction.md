@@ -150,3 +150,13 @@ Keep building in the browser until one of these trips, then re-evaluate the engi
 - A **pod is a container module**, 2 wide x 3 long, with its own small grid. The **crew compartment is always 2 cells** (the front row), on every ship size; the other 4 cells hold modules (thruster, battery, cargo, sensors, fire control...). The helm dropdown slots are replaced by placed modules. Pod fire control and sensors affect only the pod.
 - Pod thrusters follow the clear-path rule, so they only work once the pod is ejected.
 
+
+## 17. RPG layer (2026-12-01, Taylor)
+- **The player is all three crew.** Pilot, gunner and engineer each have their own skill tree, levelled by doing that job (gunner by fighting, engineer by power/heat/repair work, pilot by flying and commanding).
+- **Pilot also earns a share of XP from everything**, so pilot level acts as the overall character level.
+- **Two layers per level:** every level gives small automatic base-value bonuses (gunner: aim/reload, engineer: cooling, pilot: turn/braking); every few levels a **skill point** goes into a tree with real choices.
+- **Branches are pick-one trade-offs**, not free upgrades. Gunner: ballistics, missiles and torpedoes, energy and lasers, railguns (damage vs rate). Engineer: power and heat, repair, shields. Pilot: flying, command.
+- **Bonuses stay modest** (about 10-25% at the top of a branch) so the shipyard build still matters more than skill. Branches should match buildable ships (a missile gunner wants missile racks).
+- **Respec is allowed** at a cost of **33% of that tree's XP** (per tree, refunds that tree's points, may drop a level). The pilot's shared XP pool is not reduced by a gunner or engineer respec.
+- **Pilot level unlocks command, not ship size:** drone count, fleet size, hangar ship count. Ship size stays limited by cost and upkeep.
+- Open: exact XP curve, point cadence, exact bonus numbers (go in the one tuning file when built).
