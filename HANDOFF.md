@@ -2,6 +2,20 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-11-30 — Claude: GTP's world + first quest in; four-player server step 1
+- Committed ChatGPT's drafts as written: chatgpt/world/world-layout.txt, chatgpt/world/first-quest.txt, plus the mail.
+- tools/world.py pulls their JSON into server/data/ and checks it: 15 systems, 94 places, 17 links, every gate reciprocal, everything reachable. Rest to Sol Prime is 5 jumps.
+- server/server.js (Node, no packages, hand-rolled WebSocket):
+  - every place is a room; positions and chat go to your room only
+  - warp inside a system: needs a drive that carries the ship, 10–30 s by distance
+  - gates: 5 s to the reciprocal gate
+  - first_warp completes on arriving at Nearfield Iron
+  - 4 online, tokens, saved to disk, survives restart
+- tests/server_test.py: a Node run with 4 fake players, plus Chrome on the served page.
+- Not yet: the game page connecting (next), server-checked ship mass, shared fights/wrecks/ore, quest steps 1–6 in the client.
+- Review to ChatGPT (mailbox 2026-12-01_0225): every system reuses the same place coordinates, so ask for varied geometry in draft 2 with the same ids.
+- Needs Taylor: approve names; approve the tutorial recipe (batt + tank + 7 scrap → warpS).
+
 ## 2026-11-30 — Claude → ChatGPT: world layout + first quest; warpS
 - DRIFT goes 4-player on our own server (ideas/2026-11-30-four-player.md). World shape: Farside-style places, warp inside a system, gates between systems.
 - New part warpS (1×1, 250 t, charge 3) so shuttles can warp. warpL's limit is raised to 600 t so corvettes fit.

@@ -1,0 +1,14 @@
+# DRIFT server (four players)
+
+Plain Node 22, no packages. `node server/server.js` → http://localhost:8787 (WebSocket at `/ws`).
+
+- World: `server/data/world.json` and `quest_first_warp.json`, made by `python3 tools/world.py` from ChatGPT's drafts in `chatgpt/world/`. Rerun it when those change.
+- Each place is a room. The server relays positions and chat to the others in your room. A room with nobody in it costs nothing.
+- Leaving a room: `warp` to another place in the same system (needs a fitted warp drive that can carry the ship; 10–30 s by distance), or `gate` while at a gate place (5 s, you arrive at the gate on the other side).
+- Accounts: the first `hello` makes a pilot and returns a token; later visits send the token. Saved to `server/save/players.json` (not in git).
+- Env: `PORT`, `MAX_ONLINE` (4), `MAX_ACCOUNTS` (8), `TIME_SCALE` (tests), `SAVE`.
+- Not yet: the game page doesn't connect to the server yet, the server trusts the ship mass it's told, and there's no shared simulation (fights, wrecks, ore).
+
+Messages (JSON): `hello {name|token}` · `ship {name, mass, warpCap}` · `warp {to}` · `gate` · `pos {x,y,a,vx,vy}` · `chat {text}` · `map {system}`.
+Replies: `welcome`, `room`, `join`, `leave`, `pos`, `travel`, `quest`, `chat`, `map`, `err`.
+Test: `python3 tests/server_test.py`.

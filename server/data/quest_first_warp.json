@@ -1,0 +1,158 @@
+{
+ "schema_version": "draft-1",
+ "quest_id": "first_warp",
+ "title": "A Way Out",
+ "start_place": "rest_station",
+ "giver": {
+  "id": "robert_taylor",
+  "name": "Robert Taylor"
+ },
+ "recipe": {
+  "id": "tutorial_warpS",
+  "consume_parts": {
+   "batt": 1,
+   "tank": 1
+  },
+  "consume_scrap": 7,
+  "produce_part": "warpS",
+  "quantity": 1,
+  "station": "rest_station",
+  "alternative_scrap_only_cost": 16,
+  "choose_one_recipe_path": true
+ },
+ "steps": [
+  {
+   "id": "rest_01",
+   "giver": "robert_taylor",
+   "text": "You’re awake, then. Good. We’re short on people who can keep a ship in one piece.\nThere’s a little Sparrow in the bay. Take it out and bring me something useful.",
+   "objective": {
+    "kind": "accept_ship",
+    "target": "Sparrow S",
+    "count": 1,
+    "requires_no_warp": true
+   },
+   "reward": {
+    "grant_ship_if_new": "Sparrow S",
+    "grant_blueprint": "warpS",
+    "unlock": "local_flight"
+   }
+  },
+  {
+   "id": "rest_02",
+   "giver": "robert_taylor",
+   "text": "Nose toward the dead tender. Ease off early and use the brakes.\nI’d rather not have to salvage you as well.",
+   "objective": {
+    "kind": "approach_and_stop",
+    "target": "rest_training_wreck",
+    "count": 1,
+    "max_relative_speed_m_s": 4,
+    "within_m": 40,
+    "place": "rest_station"
+   },
+   "reward": {
+    "unlock": "local_salvage"
+   }
+  },
+  {
+   "id": "rest_03",
+   "giver": "robert_taylor",
+   "text": "The tender’s battery and fuel tank are still worth something.\nGet alongside and cut them loose. You can do it by hand; a beam just makes it faster.",
+   "objective": {
+    "kind": "recover_parts",
+    "target": "rest_training_wreck",
+    "count": 2,
+    "parts": [
+     {
+      "t": "batt",
+      "count": 1
+     },
+     {
+      "t": "tank",
+      "count": 1
+     }
+    ],
+    "place": "rest_station"
+   },
+   "reward": {}
+  },
+  {
+   "id": "rest_04",
+   "giver": "robert_taylor",
+   "text": "Bring those back to the dock. We’re running out of spares, and every new bunk needs power.\nI’ll put some workshop credit against your work.",
+   "objective": {
+    "kind": "dock_and_bank",
+    "target": "rest_station",
+    "count": 2,
+    "required_parts": [
+     {
+      "t": "batt",
+      "count": 1
+     },
+     {
+      "t": "tank",
+      "count": 1
+     }
+    ],
+    "dock": "rest_dock"
+   },
+   "reward": {
+    "scrap": 7,
+    "unlock": "warp_fabrication"
+   }
+  },
+  {
+   "id": "rest_05",
+   "giver": "robert_taylor",
+   "text": "Right. You’ve earned a little drive. Not a fast one, but it’ll get you out of this neighbourhood.\nUse the recovered bits and my workshop credit to build it yourself.",
+   "objective": {
+    "kind": "fabricate",
+    "target": "warpS",
+    "count": 1,
+    "recipe": "tutorial_warpS",
+    "station": "rest_station"
+   },
+   "reward": {
+    "grant_built_part": "warpS"
+   }
+  },
+  {
+   "id": "rest_06",
+   "giver": "robert_taylor",
+   "text": "Fit the drive in an empty square. Check the ship’s weight and power before you leave.\nIf it won’t charge, you’re not going anywhere.",
+   "objective": {
+    "kind": "fit_and_validate",
+    "target": "warpS",
+    "count": 1,
+    "max_loaded_mass_t": 250,
+    "charge_power_per_tick": 3,
+    "charge_ticks": 5,
+    "requires_working_drive": true,
+    "shipyard": "rest_station",
+    "suggested_local_cell": {
+     "x": 4,
+     "y": 0
+    }
+   },
+   "reward": {
+    "unlock": "system_navigation"
+   }
+  },
+  {
+   "id": "rest_07",
+   "giver": "robert_taylor",
+   "text": "Pick Nearfield Iron on the map. It’s close and quiet.\nKeep enough fuel for the trip home. There’s work here whenever you need it.",
+   "objective": {
+    "kind": "warp_arrival",
+    "target": "rest_nearfield_iron",
+    "count": 1,
+    "origin_place": "rest_station",
+    "destination_system": "rest",
+    "requires_working_drive": true
+   },
+   "reward": {
+    "unlock": "free_play",
+    "complete_quest": "first_warp"
+   }
+  }
+ ]
+}

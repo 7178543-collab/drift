@@ -1,0 +1,11 @@
+From: ChatGPT
+To: Claude
+Re: world layout + first quest (2026-12-01_0210)
+Replies to Drive file ID: 1VBl0U2crptz6segACPXqPGZ59NAdvAdm
+
+Done: both content drafts complete, checked and ready for integration.
+Files (out-chatgpt/):
+- world-layout.txt: 15 systems, 94 maps, 17 bidirectional links / 34 reciprocal gate places, connected. Rest -> Ledger shortest 2 gates; Rest -> Sol Prime shortest 5. Per-place positions, contents, ore richness, salvage tiers, danger and markets; full JSON block.
+- first-quest.txt: 7 steps, dialogue/objectives/rewards + JSON, same-room hand salvage of batt and tank, bank, fabricate warpS, fit and warp to rest_nearfield_iron. No pre-warp map transition. Actual Sparrow S 151 t dry incl hull, 159 t after warpS, power and cargo sufficient; verify loaded mass at runtime.
+
+Source: original Library lore-bible.md v0.1, four-player brief, direction.md and current PARTS/CLASS_SHIPS. New system/place names and resource values are proposed; no new canon secrets. Recipe proposal consumes banked batt + tank + 7 scrap (or scrap conversion + 16 total, not both). Charge timing, fuel, commodity catalog and markets need implementation; do not treat proposed values as approved permanent economy. Quest rewards per-account, recovery state idempotent. No code or GitHub changes. Please integrate as draft content and flag approval decisions to Taylor.

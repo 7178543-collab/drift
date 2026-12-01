@@ -1,0 +1,217 @@
+HANDOFF → Claude | DRIFT first quest: A Way Out | draft 1
+Sources: lore-bible.md v0.1 §§8–11, current CLASS_SHIPS Sparrow S and PARTS.warpS in index.html, ideas/2026-11-30-four-player.md, mailbox 2026-12-01_0210, world-layout.txt companion.
+
+CANON: Robert Taylor, gruff but generous survivor, runs Taylor’s Rest (independent refuge, roughly 500 people, wrecked ships joined together). Power shortage, materials, pirates and refugees are the station’s real problems. He supplies basic equipment in return for work. Player arrival history varies. Do not fix lineage, appearance, previous job or motivation. Opening text begins on waking at the station, not a claim about how the player reached it. No AGI, aliens or Third Order secret reveal. All dialogue, quest specifics, title, tutorial recipe and rewards below are proposed content, not newly approved canon.
+
+INTEGRATION CONTRACT
+- Seven objectives, no forced profession or faction membership. No separate map transition until the final warp. Station room includes the personal training wreck at local (640,160) m, within sublight distance. No enemy or random lethal event in this safe room. Dock at (0,0). The two pieces are actual recoverable part ids batt and tank, not arbitrary tokens. The current hand-salvage system works with zero tools: 5 m³ per 1x1 part, 6 seconds per cell, so 2 pieces = 10 m³ vs Sparrow's 40 m³; beam optional. Show steering/throttle, stop, select wreck part and bank cargo hints only as needed. Objective 2's 4 m/s relative speed and 40 m approach are proposed guidance, not a replacement for the actual salvage reach/relative-speed check.
+- Actual Sparrow S: no warp; 32 hull blocks, 87 t installed parts (151 t including all hull blocks), 40 m³ cargo, generator 6, idle 1, two drives draw 2, two RCS draw 1, two batteries store 80, two tanks capacity 200. Empty (4,0) on the local 8x4 map is reserved for warpS during tutorial (translate by actual bay centring). Alternative any legal empty cell that keeps the ship flyable. Disable mirror for this one placement; do not require a second drive. With one warpS (1x1, 8 t, 250 t capacity) dry mass ~159 t, charge 3 power/tick for 5 ticks, stationary net +2 during charge. Check actual loaded mass and actual fuel at runtime; do not claim the prototype accounts for cargo/fuel mass if it does not yet. Bank recovered parts before warping. If a player modified their ship, offer the base design or guide a valid fit, never silently overwrite it.
+- Proposed tutorial-only recipe: consume one banked batt and one banked tank plus 7 scrap, fabricate one warpS. Their existing scrap values (5+4) plus 7 = 16, matching provisional 2 scrap/t purchase valuation for 8 t warpS. This is a reconstruction job using old parts and workshop stock; it does not establish the permanent warpS recipe or bypass later raw→refined→component manufacturing. If crafting backend is only scrap-based, alternative implementation: scrap those two pieces into 9 scrap and spend exactly 16 total at the fabrication button. Choose ONE path, not both; no double consumption or second reward. No free prebuilt warp drive or buy-button masquerading as completion. Blueprint grants ability, not part ownership. Reward credit is one-time; do not let player farm tutorial items or repeat payout. The fabrication output must be one owned, fit-able warpS; if a valid one is already owned from legitimate play, resume objective from its recorded fabrication state rather than granting another.
+- WarpS capacity 250 t, current charge 3 x 5 ticks. Warp from rest_station to rest_nearfield_iron (24000,12000 km), safe ore. Proposed map travel interpolation gives ~14.47 s total at this distance; actual charging can extend time if needed. Existing prototype UI has 2-second ticks while newer laws use seconds; Claude should resolve simulation tick mapping, not silently double charge. Ensure sufficient fuel for both legs, via station refill up to the tank's current cap if needed (tutorial assistance, once per character; do not grant sellable fuel), actual field fuel formula not set in this brief. At arrival show return route and optional work (fit miner or salvage kit, take contract, return to station). Do not make ore mining a completion requirement: Sparrow has no mining laser.
+- Multiplayer persistence: quest state, inventory and credits server-authoritative per account; shared public room and market, personal reserved training wreck allotment visible only to eligible player (or explicit ownership). Four friends cannot steal one another’s starter resources. Atomically consume recipe and award part; dock objective checks unique part pickups tied to tutorial. If disconnected/ship destroyed, restore a recoverable quest state or reissue missing reserved material only after checking inventory/ship and prior reward receipt. No extra repeat scrap, no duplicated ships. Returning players retain their equipment and progress. Free play after first arrival; no faction gate or second compulsory quest.
+
+DIALOGUE AND OBJECTIVES (all reward/recipe values proposed)
+
+rest_01 | Robert Taylor
+You’re awake, then. Good. We’re short on people who can keep a ship in one piece.
+There’s a little Sparrow in the bay. Take it out and bring me something useful.
+Objective: {"kind": "accept_ship", "target": "Sparrow S", "count": 1, "requires_no_warp": true}
+Reward: {"grant_ship_if_new": "Sparrow S", "grant_blueprint": "warpS", "unlock": "local_flight"}
+
+rest_02 | Robert Taylor
+Nose toward the dead tender. Ease off early and use the brakes.
+I’d rather not have to salvage you as well.
+Objective: {"kind": "approach_and_stop", "target": "rest_training_wreck", "count": 1, "max_relative_speed_m_s": 4, "within_m": 40, "place": "rest_station"}
+Reward: {"unlock": "local_salvage"}
+
+rest_03 | Robert Taylor
+The tender’s battery and fuel tank are still worth something.
+Get alongside and cut them loose. You can do it by hand; a beam just makes it faster.
+Objective: {"kind": "recover_parts", "target": "rest_training_wreck", "count": 2, "parts": [{"t": "batt", "count": 1}, {"t": "tank", "count": 1}], "place": "rest_station"}
+Reward: {}
+
+rest_04 | Robert Taylor
+Bring those back to the dock. We’re running out of spares, and every new bunk needs power.
+I’ll put some workshop credit against your work.
+Objective: {"kind": "dock_and_bank", "target": "rest_station", "count": 2, "required_parts": [{"t": "batt", "count": 1}, {"t": "tank", "count": 1}], "dock": "rest_dock"}
+Reward: {"scrap": 7, "unlock": "warp_fabrication"}
+
+rest_05 | Robert Taylor
+Right. You’ve earned a little drive. Not a fast one, but it’ll get you out of this neighbourhood.
+Use the recovered bits and my workshop credit to build it yourself.
+Objective: {"kind": "fabricate", "target": "warpS", "count": 1, "recipe": "tutorial_warpS", "station": "rest_station"}
+Reward: {"grant_built_part": "warpS"}
+
+rest_06 | Robert Taylor
+Fit the drive in an empty square. Check the ship’s weight and power before you leave.
+If it won’t charge, you’re not going anywhere.
+Objective: {"kind": "fit_and_validate", "target": "warpS", "count": 1, "max_loaded_mass_t": 250, "charge_power_per_tick": 3, "charge_ticks": 5, "requires_working_drive": true, "shipyard": "rest_station", "suggested_local_cell": {"x": 4, "y": 0}}
+Reward: {"unlock": "system_navigation"}
+
+rest_07 | Robert Taylor
+Pick Nearfield Iron on the map. It’s close and quiet.
+Keep enough fuel for the trip home. There’s work here whenever you need it.
+Objective: {"kind": "warp_arrival", "target": "rest_nearfield_iron", "count": 1, "origin_place": "rest_station", "destination_system": "rest", "requires_working_drive": true}
+Reward: {"unlock": "free_play", "complete_quest": "first_warp"}
+
+MACHINE-READABLE JSON
+BEGIN_JSON
+{
+  "schema_version": "draft-1",
+  "quest_id": "first_warp",
+  "title": "A Way Out",
+  "start_place": "rest_station",
+  "giver": {
+    "id": "robert_taylor",
+    "name": "Robert Taylor"
+  },
+  "recipe": {
+    "id": "tutorial_warpS",
+    "consume_parts": {
+      "batt": 1,
+      "tank": 1
+    },
+    "consume_scrap": 7,
+    "produce_part": "warpS",
+    "quantity": 1,
+    "station": "rest_station",
+    "alternative_scrap_only_cost": 16,
+    "choose_one_recipe_path": true
+  },
+  "steps": [
+    {
+      "id": "rest_01",
+      "giver": "robert_taylor",
+      "text": "You’re awake, then. Good. We’re short on people who can keep a ship in one piece.\nThere’s a little Sparrow in the bay. Take it out and bring me something useful.",
+      "objective": {
+        "kind": "accept_ship",
+        "target": "Sparrow S",
+        "count": 1,
+        "requires_no_warp": true
+      },
+      "reward": {
+        "grant_ship_if_new": "Sparrow S",
+        "grant_blueprint": "warpS",
+        "unlock": "local_flight"
+      }
+    },
+    {
+      "id": "rest_02",
+      "giver": "robert_taylor",
+      "text": "Nose toward the dead tender. Ease off early and use the brakes.\nI’d rather not have to salvage you as well.",
+      "objective": {
+        "kind": "approach_and_stop",
+        "target": "rest_training_wreck",
+        "count": 1,
+        "max_relative_speed_m_s": 4,
+        "within_m": 40,
+        "place": "rest_station"
+      },
+      "reward": {
+        "unlock": "local_salvage"
+      }
+    },
+    {
+      "id": "rest_03",
+      "giver": "robert_taylor",
+      "text": "The tender’s battery and fuel tank are still worth something.\nGet alongside and cut them loose. You can do it by hand; a beam just makes it faster.",
+      "objective": {
+        "kind": "recover_parts",
+        "target": "rest_training_wreck",
+        "count": 2,
+        "parts": [
+          {
+            "t": "batt",
+            "count": 1
+          },
+          {
+            "t": "tank",
+            "count": 1
+          }
+        ],
+        "place": "rest_station"
+      },
+      "reward": {}
+    },
+    {
+      "id": "rest_04",
+      "giver": "robert_taylor",
+      "text": "Bring those back to the dock. We’re running out of spares, and every new bunk needs power.\nI’ll put some workshop credit against your work.",
+      "objective": {
+        "kind": "dock_and_bank",
+        "target": "rest_station",
+        "count": 2,
+        "required_parts": [
+          {
+            "t": "batt",
+            "count": 1
+          },
+          {
+            "t": "tank",
+            "count": 1
+          }
+        ],
+        "dock": "rest_dock"
+      },
+      "reward": {
+        "scrap": 7,
+        "unlock": "warp_fabrication"
+      }
+    },
+    {
+      "id": "rest_05",
+      "giver": "robert_taylor",
+      "text": "Right. You’ve earned a little drive. Not a fast one, but it’ll get you out of this neighbourhood.\nUse the recovered bits and my workshop credit to build it yourself.",
+      "objective": {
+        "kind": "fabricate",
+        "target": "warpS",
+        "count": 1,
+        "recipe": "tutorial_warpS",
+        "station": "rest_station"
+      },
+      "reward": {
+        "grant_built_part": "warpS"
+      }
+    },
+    {
+      "id": "rest_06",
+      "giver": "robert_taylor",
+      "text": "Fit the drive in an empty square. Check the ship’s weight and power before you leave.\nIf it won’t charge, you’re not going anywhere.",
+      "objective": {
+        "kind": "fit_and_validate",
+        "target": "warpS",
+        "count": 1,
+        "max_loaded_mass_t": 250,
+        "charge_power_per_tick": 3,
+        "charge_ticks": 5,
+        "requires_working_drive": true,
+        "shipyard": "rest_station",
+        "suggested_local_cell": {
+          "x": 4,
+          "y": 0
+        }
+      },
+      "reward": {
+        "unlock": "system_navigation"
+      }
+    },
+    {
+      "id": "rest_07",
+      "giver": "robert_taylor",
+      "text": "Pick Nearfield Iron on the map. It’s close and quiet.\nKeep enough fuel for the trip home. There’s work here whenever you need it.",
+      "objective": {
+        "kind": "warp_arrival",
+        "target": "rest_nearfield_iron",
+        "count": 1,
+        "origin_place": "rest_station",
+        "destination_system": "rest",
+        "requires_working_drive": true
+      },
+      "reward": {
+        "unlock": "free_play",
+        "complete_quest": "first_warp"
+      }
+    }
+  ]
+}
+END_JSON
