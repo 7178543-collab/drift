@@ -2,6 +2,22 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-01 — Claude: shared pirates (co-op fights)
+- Server ENC: each place has a shared encounter.
+  - "Fly here" sends `fly`; the server answers `enc` {seed, dead, host}. The first pilot flying there is the host, the next in line takes over when they stop (`host`).
+  - The host relays `pstate` 10/s. Guests send `phit` to the host.
+  - A kill keeps the place dead for 5 min, then a new pirate (new seed) moves in.
+- Client (coop* in src/duel.js):
+  - same seed → same pirate/wreck for everyone
+  - host runs the AI and targets the nearest player (switches when someone is 30+ tiles closer)
+  - the pirate's guns fire only in the targeted player's game, so each player takes hits in their own game
+  - guests show a puppet; lowest hit points win both ways
+  - after the kill everyone cuts their own copy of the wreck
+- Online fights have no 10-minute clock and no "no weapons" draw: a friend may still be fighting.
+- Test hooks: START_PLACE env for new pilots.
+- tests/coop_test.py, run 9×: same pirate, hits both ways, closer guest becomes the target, host handover, kill sticks for the next pilot. Soak: two autopilots vs a Shrike killed it with no errors; a Peregrine (danger 3) killed two shuttles.
+- Not yet: PvP, the wreck shared between players, shots fired at a friend drawn on your screen (you only see their ship move), mining.
+
 ## 2026-12-01 — Claude: places come alive
 - Fly here now reads the place's contents from world.json (placeEncounter in src/duel.js):
   - pirates 1–5: a live pirate — Raider, Shrike, Peregrine, Mallet, Mallet U2 — 2 km out; kill it and cut up the wreck

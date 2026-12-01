@@ -457,7 +457,7 @@ function startDuel(oppKey) {
   if (!D.raf) D.raf = requestAnimationFrame(loop);
 }
 const dist = (a, b) => Math.hypot(a.pos.x - b.pos.x, a.pos.y - b.pos.y);
-const other = sh => sh === D.me ? D.them : D.me;
+const other = sh => sh === D.me ? D.them : (D.coop && sh === D.them && D.coop.tgShip) || D.me;   // a shared pirate may be chasing another player
 
 // ---------- escape pod ----------
 // The helm pod is a ship in a ship: eject it and it flies on its own with whatever mods it carries.
@@ -652,7 +652,7 @@ function combatTick() {
   const events = [], shotsRec = D.pendingShots.splice(0);
   D.ships.forEach(sh => { if (!sh.dead && !sh.fled) { sh.st = shipStats(sh); sh.parts.forEach(p => { if (p.cd > 0) p.cd--; }); checkBalance(sh); } });
   D.lost[0][D.T] = 0; D.lost[1][D.T] = 0;
-  for (const sh of (Math.random() < 0.5 ? D.ships : [...D.ships].reverse())) fireAll(sh, other(sh), shotsRec);
+  for (const sh of (Math.random() < 0.5 ? D.ships : [...D.ships].reverse())) if (coopMayFire(sh)) fireAll(sh, other(sh), shotsRec);
   for (const sh of D.ships) {
     if (sh.dead || sh.fled) continue;
     const st = sh.st = shipStats(sh);
@@ -687,8 +687,8 @@ function combatTick() {
     else if (them.dead) { if (!D.salv) { if (!D.net) log('Their bridge is gone. ' + them.name + ' is a wreck.', 'good'); startSalvage(); } salvageTick(); }
     else if (me.fled) endDuel('fled', 'You broke off and escaped.');
     else if (them.fled) endDuel('won', them.name + ' ran.');
-    else if (D.T >= 600) endDuel('draw', 'Time limit reached.');   // 10 minutes: tough targets take a while with light guns
-    else if (!me.st.dps && !them.st.dps) endDuel('draw', 'Neither ship has a working weapon left.');
+    else if (D.T >= 600 && !D.net) endDuel('draw', 'Time limit reached.');   // online: no clock, and a friend may still be fighting it   // 10 minutes: tough targets take a while with light guns
+    else if (!me.st.dps && !them.st.dps && !D.net) endDuel('draw', 'Neither ship has a working weapon left.');
     else if (!them.st.gen && them.battery < 1) { them.dead = true; log(them.name + ' has no power left. Its crew abandons ship: it’s a wreck.', 'good'); startSalvage(); }   // a dead hulk can be salvaged too
     else if (!me.st.gen && me.battery < 1) { if (!ejectPod(me, 'Power is gone.')) endDuel('lost', 'Your power is gone. You drift, helpless.'); }
   }
@@ -1495,6 +1495,7 @@ function settleCrew(kind) {
   saveCrew(roster); D.crewNews = news;
 }
 function endDuel(kind, why) {
+  if (D.net && typeof NET !== 'undefined') NET.flyOff();
   if (D.net && kind === 'lost' && netHold().length) { why += ' The cargo you carried (' + salvList(netHold()) + ') went with the ship.'; netHold([]); }
   D.over = { kind, why, T: D.T }; D.lostParts = careerLosses(kind); if (dEl('d-leave')) dEl('d-leave').hidden = true; if (dEl('d-hold')) { dEl('d-hold').hidden = true; dEl('d-holdp').hidden = true; }
   settleCrew(kind);
@@ -1517,27 +1518,31 @@ function tenderDesign() {
 const PIRATE_SHIPS = [null, () => raider(), () => classDesign(1), () => classDesign(6), () => classDesign(11), () => classDesign(11, 2)];   // Raider, Shrike, Peregrine, Mallet, Mallet U2
 const WRECK_SHIPS = [[2, 3], [2, 3], [5, 7, 8], [10, 12, 13], [10, 11, 12, 13]];   // by salvage tier: shuttles, corvettes, frigates
 const NETHOLD = 'drift.net.hold';
-function wreckDesign(ids, keep) {   // a class ship with some parts stripped or blown off
-  const d = classDesign(ids[Math.floor(Math.random() * ids.length)]);
-  d.parts = d.parts.filter(() => Math.random() < keep);
+function rng32(seed) { let a = seed >>> 0 || 1; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function wreckDesign(ids, keep, R) {   // a class ship with some parts stripped or blown off
+  R = R || Math.random;
+  const d = classDesign(ids[Math.floor(R() * ids.length)]);
+  d.parts = d.parts.filter(() => R() < keep);
   return d;
 }
-function placeEncounter(room) {
+function placeEncounter(room, enc) {
+  const R = enc ? rng32(enc.seed) : Math.random;   // shared places: the server's seed, so everyone gets the same thing
   const c = room.contents || {}, pir = Math.max(0, Math.min(5, c.pirates | 0)), tier = Math.max(0, Math.min(4, c.salvage_tier | 0));
   if (room.place === 'rest_station') return { n: 'Dead tender', f: tenderDesign, dead: true, at: { x: 110, y: 40 },
     say: 'The dead tender is 0.7 km out: park alongside and cut its battery and fuel tank loose, then bring them back to the hangar.' };
-  if (pir) { const f = PIRATE_SHIPS[pir], n = 'Pirate ' + (pir === 1 ? 'Raider' : CLASS_SHIPS[[0, 0, 1, 6, 11, 11][pir]].n);
-    return { n, f, dead: false, at: { x: 520, y: (Math.random() - 0.5) * 240 }, say: n + ' (danger ' + pir + ') is closing from 2 km. Kill it and its wreck is yours to cut up.' }; }
-  if (room.kind === 'wreck' || room.kind === 'ruin') return { n: room.kind === 'ruin' ? 'Old hulk' : 'Wreck', f: () => wreckDesign(WRECK_SHIPS[tier], 0.75), dead: true, at: { x: 200, y: 60 },
+  if (pir) { const f = PIRATE_SHIPS[pir], n = 'Pirate ' + (pir === 1 ? 'Raider' : CLASS_SHIPS[[0, 0, 1, 6, 11, 11][pir]].n), at = { x: 520, y: (R() - 0.5) * 240 };
+    if (enc && enc.dead) return { n: n + ' (wreck)', f, dead: true, at, say: 'Someone killed the ' + n.toLowerCase() + ' here. Its wreck is still worth cutting.' };
+    return { n, f, dead: false, shared: !!enc, at, say: n + ' (danger ' + pir + ') is closing from 2 km. Kill it and its wreck is yours to cut up.' }; }
+  if (room.kind === 'wreck' || room.kind === 'ruin') return { n: room.kind === 'ruin' ? 'Old hulk' : 'Wreck', f: () => wreckDesign(WRECK_SHIPS[tier], 0.75, R), dead: true, at: { x: 200, y: 60 },
     say: 'A ' + (tier >= 3 ? 'big ' : '') + 'wreck drifts 0.8 km out. Cut what you can carry.' };
-  if (room.kind === 'ore') return { n: 'Dead miner', f: () => wreckDesign(WRECK_SHIPS[1], 0.6), dead: true, at: { x: 180, y: -50 },
+  if (room.kind === 'ore') return { n: 'Dead miner', f: () => wreckDesign(WRECK_SHIPS[1], 0.6, R), dead: true, at: { x: 180, y: -50 },
     say: 'Ore field. Mining isn’t in yet, but a dead miner drifts 0.7 km out.' };
   if (room.kind === 'gate') return { n: 'Beacon', f: tenderDesign, dead: true, at: { x: 160, y: 40 }, say: 'The gate. Jump from the Online panel.' };
-  return { n: 'Derelict', f: () => wreckDesign(WRECK_SHIPS[1], 0.6), dead: true, at: { x: 160, y: 40 }, say: 'A derelict drifts nearby.' };
+  return { n: 'Derelict', f: () => wreckDesign(WRECK_SHIPS[1], 0.6, R), dead: true, at: { x: 160, y: 40 }, say: 'A derelict drifts nearby.' };
 }
 function netHold(v) { if (v !== undefined) lsSet(NETHOLD, v); return lsGet(NETHOLD, []) || []; }
-function startPlace(room) {
-  const station = room.kind === 'station', E = placeEncounter(room);
+function startPlace(room, enc, myId) {
+  const station = room.kind === 'station', E = placeEncounter(room, enc);
   OPPONENTS._place = { n: E.n, hidden: true, f: E.f };
   startDuel('_place');
   if (dEl('duel').hidden || !D || D.oppKey !== '_place') return false;   // career said no
@@ -1545,9 +1550,11 @@ function startPlace(room) {
   if (E.dead) { w.dead = true; w.vel = { x: 0, y: 0 }; w.spin = 0; }
   D.net = { place: room.place, name: room.name, station, peers: {}, sendT: 0 };
   D.noStation = !station;
+  D.coop = E.shared ? { me: myId, host: !enc.host || enc.host === myId, tgId: myId, tgShip: null, st: null, sendT: 0, last: w.parts.map(p => p.hp), lastSh: 0 } : null;
   if (station) { D.home = { x: -50, y: 0 }; me.pos = { x: -50 + me.radius + 12, y: 0 }; }
   else { D.home = null; me.pos = { x: 0, y: 0 }; }
   w.pos = { x: E.at.x, y: E.at.y }; if (!E.dead) w.head = Math.PI;
+  if (D.coop) D.coop.lastSh = w.shield;
   me.head = 0; me.vel = { x: 0, y: 0 };
   (room.players || []).forEach(netPeer);
   D.log = [];
@@ -1556,6 +1563,73 @@ function startPlace(room) {
   dEl('d-title').textContent = 'Online · ' + room.name;
   fitCamera(); renderHud(); renderLog();
   return true;
+}
+// ---------- shared pirate (server: ENC) ----------
+// Host: runs the pirate as usual, picks the nearest player as its target and sends its state 10/s.
+// Its guns only fire from the game of the player it's aiming at, so each player takes hits in their own game.
+// Everyone else: the pirate is a puppet that follows the host's state; hits on it go to the host, lowest hit points win.
+// Once it's dead the sharing stops and everyone cuts up their own copy of the wreck.
+const coopPuppet = sh => !!(D.coop && !D.coop.host && sh === D.them && !sh.dead);
+function coopMayFire(sh) {
+  if (!D.coop || sh !== D.them) return true;
+  return D.coop.host ? other(sh) === D.me : D.coop.tgId === D.coop.me;
+}
+function coopMerge(hp, sh) {   // take the lower hit points for every part someone else reports
+  const w = D.them, out = [];
+  (hp || []).forEach((h, i) => {
+    const [k, v] = Array.isArray(h) ? h : [i, h], P = w.parts[k];
+    if (!P || v == null || v >= P.hp) return;
+    P.hp = v; P.known = true;
+    if (v <= 0 && P.alive) destroyPart(w, k, D.me, null, out);
+  });
+  out.forEach(b => boom(b, b.big));
+  if (sh != null && sh < w.shield) w.shield = sh;
+}
+function coopHost(id) { if (D && D.coop) { D.coop.host = id === D.coop.me; if (D.coop.host) log('You’re now running the pirate here.', 'sys'); } }
+function coopState(m) {   // guest: the host's pirate. Host numbers win, except hits we made that the host hasn't heard yet.
+  if (!D || !D.coop || D.coop.host) return;
+  const C = D.coop, w = D.them, pend = new Set(), hp = [];
+  w.parts.forEach((p, i) => { if (p.hp < C.last[i]) { pend.add(i); hp.push([i, Math.max(0, Math.round(p.hp))]); } });
+  if ((hp.length || w.shield < C.lastSh) && typeof NET !== 'undefined') NET.coop({ t: 'phit', hp, sh: Math.round(w.shield) });   // flush them first
+  C.st = { ...m, at: performance.now() }; C.tgId = m.tg;
+  const out = [];
+  (m.hp || []).forEach((v, i) => {
+    const P = w.parts[i]; if (!P || v == null) return;
+    const want = pend.has(i) ? Math.min(P.hp, v) : v;
+    if (!P.alive) return;                 // gone here: the host hears about it from the flush above
+    P.hp = want; if (want < P.max) P.known = true;
+    if (want <= 0) destroyPart(w, i, D.me, null, out);
+  });
+  out.forEach(b => boom(b, b.big));
+  w.shield = m.sh != null ? (w.shield < C.lastSh ? Math.min(w.shield, m.sh) : m.sh) : w.shield;
+  if (m.dead && !w.dead) { w.dead = true; w.vel = { x: m.vx, y: m.vy }; }
+  C.last = w.parts.map((p, i) => m.hp && m.hp[i] != null ? Math.min(m.hp[i], p.hp) : p.hp); C.lastSh = w.shield;
+}
+function coopHit(m) { if (D && D.coop && D.coop.host && !D.them.dead) coopMerge(m.hp, m.sh); }   // host: a guest's hits
+function coopStep(dt, now, k) {
+  const C = D.coop, w = D.them; if (!C) return;
+  if (!C.host && C.st && !w.dead) {   // puppet: chase where the host says it is
+    const t = C.st, age = Math.min(1, (now - t.at) / 1000), tx = t.x + t.vx * age, ty = t.y + t.vy * age;
+    w.pos.x += (tx - w.pos.x) * k; w.pos.y += (ty - w.pos.y) * k; w.vel = { x: t.vx, y: t.vy };
+    let da = t.h - w.head; da = Math.atan2(Math.sin(da), Math.cos(da)); w.head += da * k;
+  }
+  C.sendT -= dt; if (C.sendT > 0 || typeof NET === 'undefined') return;
+  C.sendT = 0.1;
+  if (C.host) {
+    if (C.sentDead) return;
+    const cand = [{ id: C.me, sh: D.me }].concat(Object.entries(D.net.peers).filter(([, p]) => now - p.tgt.at < 3000).map(([id, sh]) => ({ id, sh })))
+      .filter(c => c.sh && !c.sh.dead && !c.sh.fled);
+    let best = cand[0];
+    for (const c of cand) if (dist(c.sh, w) < dist(best.sh, w) - 30) best = c;   // switch only when someone is clearly closer
+    if (best) { C.tgId = best.id; C.tgShip = best.sh === D.me ? null : best.sh; }
+    NET.coop({ t: 'pstate', x: +w.pos.x.toFixed(2), y: +w.pos.y.toFixed(2), h: +w.head.toFixed(3), vx: +w.vel.x.toFixed(2), vy: +w.vel.y.toFixed(2),
+      sh: Math.round(w.shield), hp: w.parts.map(p => Math.max(0, Math.round(p.hp))), tg: C.tgId, dead: !!w.dead });
+    if (w.dead) C.sentDead = true;
+  } else if (!w.dead || C.last.some((h, i) => w.parts[i].hp < h)) {
+    const hp = []; w.parts.forEach((p, i) => { if (p.hp < C.last[i]) hp.push([i, Math.max(0, Math.round(p.hp))]); });
+    if (hp.length || w.shield < C.lastSh) NET.coop({ t: 'phit', hp, sh: Math.round(w.shield) });
+    C.last = w.parts.map(p => p.hp); C.lastSh = w.shield;
+  }
 }
 function netReport(o) { if (D && D.net && typeof NET !== 'undefined') NET.report(o); }   // first-quest progress for the server
 function netPeers() { return D && D.net ? Object.values(D.net.peers) : []; }
@@ -1571,6 +1645,7 @@ function netPos(m) { const sh = D && D.net && D.net.peers[m.id]; if (sh) sh.tgt 
 function netLeave(id) { if (D && D.net) delete D.net.peers[id]; }
 function netStep(dt) {
   const now = performance.now(), k = Math.min(1, dt * 8);
+  coopStep(dt, now, k);
   for (const sh of netPeers()) {   // chase where they should be now (last report + velocity × age)
     const t = sh.tgt, age = Math.min(1, (now - t.at) / 1000), tx = t.x + t.vx * age, ty = t.y + t.vy * age;
     sh.pos.x += (tx - sh.pos.x) * k; sh.pos.y += (ty - sh.pos.y) * k; sh.vel = { x: t.vx, y: t.vy };
@@ -1923,7 +1998,7 @@ function loop(ts) {
     const dt = real * D.speed;
     D.clock += dt;
     if (dt > 0) {
-      D.ships.forEach(sh => steer(sh, dt)); D.wrecks.forEach(sh => steer(sh, dt)); separate(); stepProj(dt); stepMissiles(dt); stepVolley(); stepHeld();
+      D.ships.forEach(sh => { if (!coopPuppet(sh)) steer(sh, dt); }); D.wrecks.forEach(sh => steer(sh, dt)); separate(); stepProj(dt); stepMissiles(dt); stepVolley(); stepHeld();
       D.acc += dt;
       while (D.acc >= TICK && !D.over) { D.acc -= TICK; combatTick(); renderHud(); renderOrders(); }
       if (D.over) D.acc = 0;

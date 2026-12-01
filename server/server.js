@@ -55,7 +55,7 @@ function save() {
 }
 function newAccount(name) {
   const a = { id: crypto.randomBytes(4).toString('hex'), token: crypto.randomBytes(16).toString('hex'),
-    name: String(name || 'Pilot').slice(0, 20), place: WORLD.start.place, travel: null,
+    name: String(name || 'Pilot').slice(0, 20), place: process.env.START_PLACE || WORLD.start.place, travel: null,
     ship: null, quest: { id: 'first_warp', step: 0 }, inv: {}, scrap: 0, created: Date.now() };
   accounts[a.token] = a; save(); return a;
 }
@@ -78,6 +78,7 @@ function leave(c, why) { toRoom(c.acct.place, { t: 'leave', id: c.acct.id, why }
 
 function startTravel(c, to, secs, kind) {
   const a = c.acct;
+  flyOff(c);
   leave(c, kind);
   a.travel = { kind, from: a.place, to, arrive: Date.now() + secs * 1000 * TIME_SCALE };
   save();
@@ -131,8 +132,46 @@ function questShip(c) {                    // a ship report can finish step 0 or
 }
 const canWarp = a => FREE_WARP || questOf(a).step >= 6;
 
+// ---------- shared encounters ----------
+// A place's pirate is shared by everyone flying there. The first pilot to start flying (the host) runs it in their
+// game and sends its state 10 times a second; the others draw that and send their hits back to the host.
+// When the host stops flying, the next pilot in line takes over. A killed pirate stays dead for a while.
+const ENC = {};                           // place -> { seed, deadUntil, flyers: [account ids, host first] }
+const PIRATE_RESPAWN_MS = 5 * 60 * 1000;
+function encOf(place) { return ENC[place] || (ENC[place] = { seed: crypto.randomInt(1, 2 ** 31), deadUntil: 0, flyers: [] }); }
+function encView(place) {
+  const e = encOf(place);
+  if (e.deadUntil && Date.now() >= e.deadUntil * 1) { e.deadUntil = 0; e.seed = crypto.randomInt(1, 2 ** 31); }   // a new pirate moves in
+  return { place, seed: e.seed, dead: e.deadUntil > Date.now(), host: e.flyers[0] || null };
+}
+function toFlyers(place, msg, exceptId) { for (const id of encOf(place).flyers) if (id !== exceptId) send(online.get(id), msg); }
+function flyOff(c) {
+  const id = c.acct.id;
+  for (const [place, e] of Object.entries(ENC)) {
+    const i = e.flyers.indexOf(id); if (i < 0) continue;
+    e.flyers.splice(i, 1);
+    if (i === 0 && e.flyers.length) toFlyers(place, { t: 'host', id: e.flyers[0] });
+  }
+}
+
 // ---------- messages ----------
 const handlers = {
+  fly(c, m) {                             // started or stopped flying the place you're in
+    flyOff(c);
+    if (!m.on || c.acct.travel) return;
+    encOf(c.acct.place).flyers.push(c.acct.id);
+    send(c, { t: 'enc', ...encView(c.acct.place) });
+  },
+  pstate(c, m) {                          // the host's pirate, for everyone else flying here
+    const e = encOf(c.acct.place); if (e.flyers[0] !== c.acct.id) return;
+    if (m.dead && !e.deadUntil) e.deadUntil = Date.now() + PIRATE_RESPAWN_MS * TIME_SCALE;
+    toFlyers(c.acct.place, { t: 'pstate', x: m.x, y: m.y, h: m.h, vx: m.vx, vy: m.vy, sh: m.sh, hp: m.hp, tg: m.tg, dead: !!m.dead }, c.acct.id);
+  },
+  phit(c, m) {                            // someone else's hits on the pirate, for the host to apply
+    const e = encOf(c.acct.place), host = e.flyers[0];
+    if (!host || host === c.acct.id || !e.flyers.includes(c.acct.id) || !Array.isArray(m.hp)) return;
+    send(online.get(host), { t: 'phit', from: c.acct.id, hp: m.hp.slice(0, 400), sh: m.sh });
+  },
   warp(c, m) {
     const a = c.acct, to = m.to;
     if (a.travel) return { err: 'already travelling' };
@@ -240,6 +279,7 @@ function onClose(sock) {
   const c = sock.client;
   if (!c || online.get(c.acct.id) !== c) return;
   online.delete(c.acct.id);
+  flyOff(c);
   if (!c.acct.travel) leave(c, 'offline');
 }
 

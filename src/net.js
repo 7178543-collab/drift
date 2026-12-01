@@ -4,7 +4,7 @@
 // Your shipyard design is sent as your ship (mass + warp capacity) before each warp.
 const NET = (() => {
   const KEY = 'drift.net.v1';
-  let questDone = false, quest = null, ws = null, me = null, room = null, travel = null, tick = null, back = null;
+  let wantFly = null, questDone = false, quest = null, ws = null, me = null, room = null, travel = null, tick = null, back = null;
   // what to do for each step of the first quest (the server keeps the real state; see server.js)
   const HINT = ['Take the Sparrow S out of the bay.',
     'Fly here, then stop alongside the dead tender, 0.7 km out.',
@@ -112,6 +112,15 @@ const NET = (() => {
     else if (m.t === 'room') { room = m; room.players = m.players || []; travel = null; msg((questDone ? 'Quest complete: your first warp. ' : '') + 'Arrived: ' + m.name, true); questDone = false; }
     else if (m.t === 'join' && room) { room.players.push(m.player); flying() && netPeer(m.player); }
     else if (m.t === 'leave' && room) { room.players = room.players.filter(p => p.id !== m.id); flying() && netLeave(m.id); }
+    else if (m.t === 'enc') {
+      if (wantFly !== m.place || !room || room.place !== m.place) return;
+      wantFly = null;
+      if (!startPlace(room, m, me.id)) { send({ t: 'fly', on: false }); open(); msg('Can’t fly this ship here: see the shipyard message.'); }
+      return;
+    }
+    else if (m.t === 'host') { if (flying()) coopHost(m.id); return; }
+    else if (m.t === 'pstate') { if (flying()) coopState(m); return; }
+    else if (m.t === 'phit') { if (flying()) coopHit(m); return; }
     else if (m.t === 'pos') { if (flying()) netPos(m); return; }
     else if (m.t === 'ship' && room) { const p = room.players.find(x => x.id === m.id); if (p) { p.ship = m.ship; p.design = m.design; } if (flying()) { netLeave(m.id); netPeer({ id: m.id, name: m.name, design: m.design, pos: m.pos }); } }
     else if (m.t === 'travel') { travel = { ...m, until: Date.now() + m.seconds * 1000 }; msg(''); }
@@ -132,8 +141,8 @@ const NET = (() => {
   const flying = () => typeof D !== 'undefined' && D && D.net && room && D.net.place === room.place && !document.getElementById('duel').hidden;
   function fly() {
     if (!room || travel) return;
-    sendShip(); close();
-    if (!startPlace(room)) { open(); msg('Can’t fly this ship here: see the shipyard message.'); }
+    sendShip(); close(); wantFly = room.place;
+    send({ t: 'fly', on: true });         // the server answers with the place's shared encounter (enc)
   }
   function say() { const i = q('#net-say'); if (i.value.trim()) send({ t: 'chat', text: i.value.trim() }); i.value = ''; }
 
@@ -190,5 +199,5 @@ const NET = (() => {
     launch.parentNode.insertBefore(b, launch);
     b.addEventListener('click', open);
   });
-  return { open, close, sendPos: o => send({ t: 'pos', ...o }), report: o => send(o), state: () => ({ me, room, travel, quest }) };
+  return { open, close, sendPos: o => send({ t: 'pos', ...o }), coop: o => send(o), flyOff: () => send({ t: 'fly', on: false }), report: o => send(o), state: () => ({ me, room, travel, quest }) };
 })();
