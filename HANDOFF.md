@@ -2,6 +2,13 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-01 — Claude: test list batch 2 (items 1-7)
+- Shipyard: Hull block is the first chip in the parts list (Hull button gone); new Move button; Select (box drag, shift-click) already there.
+- Flight: thrusters now push forward too while drives burn, so they drive and not only steer.
+- Salvage: beam range 80 to 200 tiles, stronger pull, reach 12 to 20; visible tractor beam, cutting beam with sparks and progress ring, "+ part" pop.
+- Tests: yard_modes_test, thrusters_drive_test (new); block_hull_test updated.
+- Needs: nothing. Pod redesign and RPG still to come.
+
 ## 2026-12-01 — Claude: standing rules and fleet target
 - AGENTS.md: new standing rule, rules stay separate from drawing, one tuning table.
 - direction.md sections 15–16: engine tripwires, 1v1 combat gap, first fleet milestone 4v4 with one shared team/drone AI and the same commands for friendly AI, pod and crew rules.

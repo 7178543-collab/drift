@@ -464,7 +464,7 @@ const other = sh => sh === D.me ? D.them : (D.coop && sh === D.them && D.coop.tg
 const EJECT_KICK = 80 / M_PER_TILE, EJECT_BOOST = 200 / M_PER_TILE;   // Taylor: eject with force   // m/s → tiles/s
 // Salvage (Taylor: build, fly, fight, salvage, return, upgrade). After a win the wreck is yours: park alongside and
 // your crew cuts parts loose into the hold. Fly home to Taylor's Rest to bank them. Die or leave first and the hold is lost.
-const SALV = { beam: 80, pull: 1500, reach: 12, relV: 6, m3PerCell: 5, handSecPerCell: 6, toolSecPerCell: 1.5, KEY: 'drift.salvage' };
+const SALV = { beam: 200, pull: 4000, reach: 20, relV: 6, m3PerCell: 5, handSecPerCell: 6, toolSecPerCell: 1.5, KEY: 'drift.salvage' };
 function salvStore() { try { return JSON.parse(localStorage.getItem(SALV.KEY) || '{}') || {}; } catch (_) { return {}; } }
 function salvBank(list) { const st = salvStore(); list.forEach(t => { st[t] = (st[t] || 0) + 1; }); try { localStorage.setItem(SALV.KEY, JSON.stringify(st)); } catch (_) {} return st; }
 const salvList = list => { const n = {}; list.forEach(t => { n[t] = (n[t] || 0) + 1; }); return Object.entries(n).map(([t, k]) => PARTS[t].n.toLowerCase() + (k > 1 ? ' ×' + k : '')).join(', '); };
@@ -512,7 +512,8 @@ function salvageTick() {
   }
   S.cur.prog += TICK;
   if (S.cur.prog >= S.cur.need) {
-    const p = S.cur.p; p.alive = false; p.hp = 0; p.salvaged = true; rebuildGrid(w);
+    const p = S.cur.p, pd0 = PD(p), pc = localToWorld(w, p.x + pd0.w / 2, p.y + pd0.h / 2); (D.fx = D.fx || []).push({ k: 'cut', x: pc.x, y: pc.y, t0: D.clock, txt: pd0.n });
+    p.alive = false; p.hp = 0; p.salvaged = true; rebuildGrid(w);
     S.hold.push(p.t); S.used += S.cur.vol; S.cur = null; netReport({ t: 'salvaged', part: p.t });
     log('In the hold: ' + PD(p).n.toLowerCase() + '. Hold ' + S.used + ' of ' + S.cap + ' m³.', 'good'); renderHold();
   }
@@ -1351,7 +1352,7 @@ function steer(sh, dt) {
       if (Math.cos(diff) > 0.75) { main = I.dir.m; Fx = big * I.dir.m; }   // nose on the stick: drives burn (that also brakes a reverse), grip eats the slide
       else if (along < -0.3 && v > 0.5) { const k = Math.min(big, stopF) / v; Fx = -vl.x * k; Fy = -vl.y * k; braking = true; }   // still swinging round: thrusters brake
     }
-    if (I.thrust > 0) { main = I.thrust; Fx = big * I.thrust; }          // forward: drives (thrusters only steer while drives burn)
+    if (I.thrust > 0) { main = I.thrust; Fx = big * I.thrust; }          // forward: drives, plus any thruster that can push forward
     if (I.thrust < 0) {                                                  // back: brake to a stop, then reverse
       if (vl.x > REV_STOP) { const k = Math.min(big, stopF) / (v || 1); Fx = -vl.x * k; Fy = -vl.y * k; }
       else { Fx = -big; Fy = -Math.sign(vl.y) * Math.min(big, Math.abs(vl.y) / dt * M / K); }
@@ -1410,8 +1411,8 @@ function steer(sh, dt) {
   // Off-centre drives help turn (tank steering) while you're burning; a lost drive is met by easing off the other side.
   const dScale = st.thrust ? driveF / (st.thrust * FLIGHT.DRIVE_MUL) : 0;        // engineer skill and boost on top of the solver's drive force
   const useDrives = main > 0 || !fm.thrTurns;                                      // coasting: thrusters turn the ship; no thrusters: the drives must
-  // while the drives burn, thrusters don't add forward push: drives move the ship, thrusters steer and brake
-  fm.act.forEach((q, i) => { fm.ub[i] = q.drive ? (useDrives && st.thrust ? 1 : 0) : (main > 0 && st.thrust && q.r === 0 ? 0 : 1); if (fm.u[i] > fm.ub[i]) fm.u[i] = fm.ub[i]; });
+  // Taylor 2026-12-01: thrusters drive too. A thruster pushes every way it has a free nozzle, forward included, so its forward push adds to the drives
+  fm.act.forEach((q, i) => { fm.ub[i] = q.drive ? (useDrives && st.thrust ? 1 : 0) : 1; if (fm.u[i] > fm.ub[i]) fm.u[i] = fm.ub[i]; });
   const tqWant = (wantW - sh.omega) * fm.I / (K * 0.12), fxWant = Fx + main * fm.T * FLIGHT.DRIVE_MUL;
   if (!fxWant && !Fy && Math.abs(wantW - sh.omega) < 1e-4) fm.u.fill(0);           // nothing asked: everything off (no leftover trickle)
   else FLIGHT.allocate(fm, fxWant, Fy, tqWant);
@@ -1813,10 +1814,34 @@ function draw() {
     c.setLineDash([3, 6]); c.lineWidth = 1; c.beginPath(); c.moveTo(mx, my); c.lineTo(ax, ay); c.stroke(); c.setLineDash([]);
     c.fillStyle = col; c.font = '12px system-ui'; c.fillText('G' + D.aim.g + (inR ? '' : ' out of range'), ax + 22, ay - 20); c.globalAlpha = 1;
   }
-  if (D.them && D.them.beam && !D.over) {   // tractor beam: you to the wreck
-    const [ax, ay] = S(D.me.pos.x, D.me.pos.y), [bx, by] = S(D.them.pos.x, D.them.pos.y);
-    c.strokeStyle = 'rgba(120,230,255,0.55)'; c.lineWidth = 3; c.setLineDash([6, 4]); c.lineDashOffset = -(D.clock * 30 % 10);
+  if (D.them && D.them.beam && !D.over) {   // tractor beam: you to the wreck, with motes flowing in along it so you can see it pulling
+    const [ax, ay] = S(D.me.pos.x, D.me.pos.y), [bx, by] = S(D.them.pos.x, D.them.pos.y), L = Math.hypot(bx - ax, by - ay) || 1;
+    c.save(); c.lineCap = 'round';
+    c.strokeStyle = 'rgba(120,230,255,0.18)'; c.lineWidth = 9; c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.stroke();
+    c.strokeStyle = 'rgba(120,230,255,0.7)'; c.lineWidth = 2.5; c.setLineDash([8, 6]); c.lineDashOffset = -(D.clock * 40 % 14);
     c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.stroke(); c.setLineDash([]); c.lineDashOffset = 0;
+    c.fillStyle = 'rgba(190,245,255,0.95)';
+    for (let k = 0; k < 6; k++) { const u = 1 - ((D.clock * 0.9 + k / 6) % 1), mx = ax + (bx - ax) * u, my = ay + (by - ay) * u; c.beginPath(); c.arc(mx, my, 2.5, 0, Math.PI * 2); c.fill(); }   // motes drift from the wreck to you
+    c.restore();
+    const gap = Math.round(Math.max(0, dist(D.me, D.them) - D.me.radius - D.them.radius) * M_PER_TILE);
+    if (gap > 40) { c.font = '12px system-ui'; c.fillStyle = 'rgba(160,240,255,0.95)'; c.textAlign = 'center'; c.fillText('TRACTOR ' + gap + ' m', (ax + bx) / 2, (ay + by) / 2 - 10); c.textAlign = 'left'; }   // close in, the beam itself says enough
+  }
+  if (D.salv && D.salv.cur && D.them && !D.over) {   // cutting: a hot beam from your hull to the part, sparks, and a ring that fills as it comes loose
+    const cu = D.salv.cur, pd = PD(cu.p), m = localToWorld(D.them, cu.p.x + pd.w / 2, cu.p.y + pd.h / 2), [px, py] = S(m.x, m.y), [ax, ay] = S(D.me.pos.x, D.me.pos.y), fr = Math.min(1, cu.prog / cu.need), rr = Math.max(10, Math.hypot(pd.w, pd.h) * 0.6 * ppt);
+    c.save(); c.lineCap = 'round';
+    c.strokeStyle = 'rgba(255,170,60,' + (0.55 + 0.35 * Math.sin(D.clock * 30)) + ')'; c.lineWidth = 3; c.beginPath(); c.moveTo(ax, ay); c.lineTo(px, py); c.stroke();
+    c.strokeStyle = 'rgba(255,240,200,0.9)'; c.lineWidth = 1; c.beginPath(); c.moveTo(ax, ay); c.lineTo(px, py); c.stroke();
+    c.strokeStyle = 'rgba(255,255,255,0.18)'; c.lineWidth = 4; c.beginPath(); c.arc(px, py, rr, 0, Math.PI * 2); c.stroke();
+    c.strokeStyle = '#ffd27a'; c.lineWidth = 4; c.beginPath(); c.arc(px, py, rr, -Math.PI / 2, -Math.PI / 2 + fr * Math.PI * 2); c.stroke();
+    c.fillStyle = '#ffe9a8';
+    for (let k = 0; k < 7; k++) { const a = (D.clock * 13 + k * 2.4) % (Math.PI * 2), r = rr * (0.4 + ((D.clock * 7 + k * 0.37) % 1) * 1.1); c.fillRect(px + Math.cos(a) * r - 1, py + Math.sin(a) * r - 1, 2.5, 2.5); }   // sparks
+    c.restore();
+  }
+  if (D.fx && D.fx.length) {   // a part came loose: a ring that opens out and a label that floats up
+    D.fx = D.fx.filter(f => D.clock - f.t0 < 1.4);
+    for (const f of D.fx) { const t = (D.clock - f.t0) / 1.4, [fx, fy] = S(f.x, f.y);
+      c.save(); c.globalAlpha = 1 - t; c.strokeStyle = '#7fe8ff'; c.lineWidth = 3; c.beginPath(); c.arc(fx, fy, 8 + t * 46, 0, Math.PI * 2); c.stroke();
+      c.fillStyle = '#ffe9a8'; c.font = '600 13px system-ui'; c.textAlign = 'center'; c.fillText('+ ' + f.txt, fx, fy - 14 - t * 30); c.restore(); }
   }
   groupFill();
   // rail sight: nose line plus the ~2° gimbal cone; turns bright when the target sits inside it

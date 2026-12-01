@@ -510,9 +510,9 @@ textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px sol
       <div class="pinfo" id="pinfo" hidden aria-live="polite"></div>
       <div class="tools">
         <div class="seg" role="group" aria-label="Mode">
-          <button type="button" id="mode-hull" aria-pressed="false" title="Lay or remove hull blocks: tap or drag">Hull</button>
           <button type="button" id="mode-place" aria-pressed="true">Place</button>
-          <button type="button" id="mode-select" aria-pressed="false">Select</button>
+          <button type="button" id="mode-select" aria-pressed="false" title="Tap parts or drag a box to select several (Shift-click adds). Then drag, rotate or delete them together.">Select</button>
+          <button type="button" id="mode-move" aria-pressed="false" title="Drag a part (or the selected parts) to a new spot">Move</button>
           <button type="button" id="mode-remove" class="danger" aria-pressed="false">Remove</button>
         </div>
         <div class="seg" role="group" aria-label="Undo"><button type="button" id="undo" title="Undo the last change (Ctrl+Z)" disabled>↶ Undo</button></div>
@@ -2047,7 +2047,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1201.1419';
+const DRIFT_BUILD = '1201.1637';
 
 const FEEDBACK = (() => {
   const errors = [];
@@ -3111,7 +3111,7 @@ const other = sh => sh === D.me ? D.them : (D.coop && sh === D.them && D.coop.tg
 const EJECT_KICK = 80 / M_PER_TILE, EJECT_BOOST = 200 / M_PER_TILE;   // Taylor: eject with force   // m/s → tiles/s
 // Salvage (Taylor: build, fly, fight, salvage, return, upgrade). After a win the wreck is yours: park alongside and
 // your crew cuts parts loose into the hold. Fly home to Taylor's Rest to bank them. Die or leave first and the hold is lost.
-const SALV = { beam: 80, pull: 1500, reach: 12, relV: 6, m3PerCell: 5, handSecPerCell: 6, toolSecPerCell: 1.5, KEY: 'drift.salvage' };
+const SALV = { beam: 200, pull: 4000, reach: 20, relV: 6, m3PerCell: 5, handSecPerCell: 6, toolSecPerCell: 1.5, KEY: 'drift.salvage' };
 function salvStore() { try { return JSON.parse(localStorage.getItem(SALV.KEY) || '{}') || {}; } catch (_) { return {}; } }
 function salvBank(list) { const st = salvStore(); list.forEach(t => { st[t] = (st[t] || 0) + 1; }); try { localStorage.setItem(SALV.KEY, JSON.stringify(st)); } catch (_) {} return st; }
 const salvList = list => { const n = {}; list.forEach(t => { n[t] = (n[t] || 0) + 1; }); return Object.entries(n).map(([t, k]) => PARTS[t].n.toLowerCase() + (k > 1 ? ' ×' + k : '')).join(', '); };
@@ -3159,7 +3159,8 @@ function salvageTick() {
   }
   S.cur.prog += TICK;
   if (S.cur.prog >= S.cur.need) {
-    const p = S.cur.p; p.alive = false; p.hp = 0; p.salvaged = true; rebuildGrid(w);
+    const p = S.cur.p, pd0 = PD(p), pc = localToWorld(w, p.x + pd0.w / 2, p.y + pd0.h / 2); (D.fx = D.fx || []).push({ k: 'cut', x: pc.x, y: pc.y, t0: D.clock, txt: pd0.n });
+    p.alive = false; p.hp = 0; p.salvaged = true; rebuildGrid(w);
     S.hold.push(p.t); S.used += S.cur.vol; S.cur = null; netReport({ t: 'salvaged', part: p.t });
     log('In the hold: ' + PD(p).n.toLowerCase() + '. Hold ' + S.used + ' of ' + S.cap + ' m³.', 'good'); renderHold();
   }
@@ -3998,7 +3999,7 @@ function steer(sh, dt) {
       if (Math.cos(diff) > 0.75) { main = I.dir.m; Fx = big * I.dir.m; }   // nose on the stick: drives burn (that also brakes a reverse), grip eats the slide
       else if (along < -0.3 && v > 0.5) { const k = Math.min(big, stopF) / v; Fx = -vl.x * k; Fy = -vl.y * k; braking = true; }   // still swinging round: thrusters brake
     }
-    if (I.thrust > 0) { main = I.thrust; Fx = big * I.thrust; }          // forward: drives (thrusters only steer while drives burn)
+    if (I.thrust > 0) { main = I.thrust; Fx = big * I.thrust; }          // forward: drives, plus any thruster that can push forward
     if (I.thrust < 0) {                                                  // back: brake to a stop, then reverse
       if (vl.x > REV_STOP) { const k = Math.min(big, stopF) / (v || 1); Fx = -vl.x * k; Fy = -vl.y * k; }
       else { Fx = -big; Fy = -Math.sign(vl.y) * Math.min(big, Math.abs(vl.y) / dt * M / K); }
@@ -4057,8 +4058,8 @@ function steer(sh, dt) {
   // Off-centre drives help turn (tank steering) while you're burning; a lost drive is met by easing off the other side.
   const dScale = st.thrust ? driveF / (st.thrust * FLIGHT.DRIVE_MUL) : 0;        // engineer skill and boost on top of the solver's drive force
   const useDrives = main > 0 || !fm.thrTurns;                                      // coasting: thrusters turn the ship; no thrusters: the drives must
-  // while the drives burn, thrusters don't add forward push: drives move the ship, thrusters steer and brake
-  fm.act.forEach((q, i) => { fm.ub[i] = q.drive ? (useDrives && st.thrust ? 1 : 0) : (main > 0 && st.thrust && q.r === 0 ? 0 : 1); if (fm.u[i] > fm.ub[i]) fm.u[i] = fm.ub[i]; });
+  // Taylor 2026-12-01: thrusters drive too. A thruster pushes every way it has a free nozzle, forward included, so its forward push adds to the drives
+  fm.act.forEach((q, i) => { fm.ub[i] = q.drive ? (useDrives && st.thrust ? 1 : 0) : 1; if (fm.u[i] > fm.ub[i]) fm.u[i] = fm.ub[i]; });
   const tqWant = (wantW - sh.omega) * fm.I / (K * 0.12), fxWant = Fx + main * fm.T * FLIGHT.DRIVE_MUL;
   if (!fxWant && !Fy && Math.abs(wantW - sh.omega) < 1e-4) fm.u.fill(0);           // nothing asked: everything off (no leftover trickle)
   else FLIGHT.allocate(fm, fxWant, Fy, tqWant);
@@ -4460,10 +4461,34 @@ function draw() {
     c.setLineDash([3, 6]); c.lineWidth = 1; c.beginPath(); c.moveTo(mx, my); c.lineTo(ax, ay); c.stroke(); c.setLineDash([]);
     c.fillStyle = col; c.font = '12px system-ui'; c.fillText('G' + D.aim.g + (inR ? '' : ' out of range'), ax + 22, ay - 20); c.globalAlpha = 1;
   }
-  if (D.them && D.them.beam && !D.over) {   // tractor beam: you to the wreck
-    const [ax, ay] = S(D.me.pos.x, D.me.pos.y), [bx, by] = S(D.them.pos.x, D.them.pos.y);
-    c.strokeStyle = 'rgba(120,230,255,0.55)'; c.lineWidth = 3; c.setLineDash([6, 4]); c.lineDashOffset = -(D.clock * 30 % 10);
+  if (D.them && D.them.beam && !D.over) {   // tractor beam: you to the wreck, with motes flowing in along it so you can see it pulling
+    const [ax, ay] = S(D.me.pos.x, D.me.pos.y), [bx, by] = S(D.them.pos.x, D.them.pos.y), L = Math.hypot(bx - ax, by - ay) || 1;
+    c.save(); c.lineCap = 'round';
+    c.strokeStyle = 'rgba(120,230,255,0.18)'; c.lineWidth = 9; c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.stroke();
+    c.strokeStyle = 'rgba(120,230,255,0.7)'; c.lineWidth = 2.5; c.setLineDash([8, 6]); c.lineDashOffset = -(D.clock * 40 % 14);
     c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.stroke(); c.setLineDash([]); c.lineDashOffset = 0;
+    c.fillStyle = 'rgba(190,245,255,0.95)';
+    for (let k = 0; k < 6; k++) { const u = 1 - ((D.clock * 0.9 + k / 6) % 1), mx = ax + (bx - ax) * u, my = ay + (by - ay) * u; c.beginPath(); c.arc(mx, my, 2.5, 0, Math.PI * 2); c.fill(); }   // motes drift from the wreck to you
+    c.restore();
+    const gap = Math.round(Math.max(0, dist(D.me, D.them) - D.me.radius - D.them.radius) * M_PER_TILE);
+    if (gap > 40) { c.font = '12px system-ui'; c.fillStyle = 'rgba(160,240,255,0.95)'; c.textAlign = 'center'; c.fillText('TRACTOR ' + gap + ' m', (ax + bx) / 2, (ay + by) / 2 - 10); c.textAlign = 'left'; }   // close in, the beam itself says enough
+  }
+  if (D.salv && D.salv.cur && D.them && !D.over) {   // cutting: a hot beam from your hull to the part, sparks, and a ring that fills as it comes loose
+    const cu = D.salv.cur, pd = PD(cu.p), m = localToWorld(D.them, cu.p.x + pd.w / 2, cu.p.y + pd.h / 2), [px, py] = S(m.x, m.y), [ax, ay] = S(D.me.pos.x, D.me.pos.y), fr = Math.min(1, cu.prog / cu.need), rr = Math.max(10, Math.hypot(pd.w, pd.h) * 0.6 * ppt);
+    c.save(); c.lineCap = 'round';
+    c.strokeStyle = 'rgba(255,170,60,' + (0.55 + 0.35 * Math.sin(D.clock * 30)) + ')'; c.lineWidth = 3; c.beginPath(); c.moveTo(ax, ay); c.lineTo(px, py); c.stroke();
+    c.strokeStyle = 'rgba(255,240,200,0.9)'; c.lineWidth = 1; c.beginPath(); c.moveTo(ax, ay); c.lineTo(px, py); c.stroke();
+    c.strokeStyle = 'rgba(255,255,255,0.18)'; c.lineWidth = 4; c.beginPath(); c.arc(px, py, rr, 0, Math.PI * 2); c.stroke();
+    c.strokeStyle = '#ffd27a'; c.lineWidth = 4; c.beginPath(); c.arc(px, py, rr, -Math.PI / 2, -Math.PI / 2 + fr * Math.PI * 2); c.stroke();
+    c.fillStyle = '#ffe9a8';
+    for (let k = 0; k < 7; k++) { const a = (D.clock * 13 + k * 2.4) % (Math.PI * 2), r = rr * (0.4 + ((D.clock * 7 + k * 0.37) % 1) * 1.1); c.fillRect(px + Math.cos(a) * r - 1, py + Math.sin(a) * r - 1, 2.5, 2.5); }   // sparks
+    c.restore();
+  }
+  if (D.fx && D.fx.length) {   // a part came loose: a ring that opens out and a label that floats up
+    D.fx = D.fx.filter(f => D.clock - f.t0 < 1.4);
+    for (const f of D.fx) { const t = (D.clock - f.t0) / 1.4, [fx, fy] = S(f.x, f.y);
+      c.save(); c.globalAlpha = 1 - t; c.strokeStyle = '#7fe8ff'; c.lineWidth = 3; c.beginPath(); c.arc(fx, fy, 8 + t * 46, 0, Math.PI * 2); c.stroke();
+      c.fillStyle = '#ffe9a8'; c.font = '600 13px system-ui'; c.textAlign = 'center'; c.fillText('+ ' + f.txt, fx, fy - 14 - t * 30); c.restore(); }
   }
   groupFill();
   // rail sight: nose line plus the ~2° gimbal cone; turns bright when the target sits inside it
@@ -5400,7 +5425,8 @@ let mirrorMode = (() => { try { return localStorage.getItem('drift.mirror') !== 
 // the twin of a part across the hull's centre line (top <-> bottom); a part turned down faces up in the mirror
 const mirrorOf = (t, x, y, o) => { const d = PD({ t, o }), H = HULLS[state.hull]; return { x, y: H.h - y - d.h, o: (o & 1) ? (4 - o) & 3 : o }; };
 let selectMode = false;
-let hullMode = false;   // tap / drag lays hull blocks (or clears empty ones)
+let hullMode = false;   // tap / drag lays hull blocks (or clears empty ones); picked as the first chip in the parts list
+let moveMode = false;   // Move button: drag parts around, empty taps place nothing
 let sel = new Set();
 let gdrag = null; // {kind:'move'|'box', start, cur, i, moved}
 let ghost = null;
@@ -5769,8 +5795,9 @@ function renderTray() {
     '<button type="button" role="tab" class="tab" data-tab="' + k + '" aria-selected="' + (k === tab) + '">' + name.replace(' and ', ' & ') + '</button>').join('');
   $('groups').innerHTML = GROUPS.map(([k, name]) =>
     '<div class="group' + (k === tab ? ' on' : '') + '" role="tabpanel"><h3>' + name + '</h3><div class="chips">' +
+    '<button type="button" class="chip" data-hull="1" aria-pressed="' + hullMode + '"><img class="g" alt="" src="' + spriteURL('blk') + '"><span class="t">Hull block<small>1×1 · tap or drag to lay · start on an empty block to clear</small></span></button>' +
     Object.entries(PARTS).filter(([, d]) => d.k === k && !d.retired && !d.hidden).map(([id, d]) =>
-      '<button type="button" class="chip" data-part="' + id + '" aria-pressed="' + (id === selected && !eraseMode && !selectMode) + '">' +
+      '<button type="button" class="chip" data-part="' + id + '" aria-pressed="' + (id === selected && !eraseMode && !selectMode && !hullMode && !moveMode) + '">' +
       '<img class="g" alt="" src="' + spriteURL(id) + '"><span class="t">' + d.n + '<small>' + d.w + '×' + d.h + ' · ' + Math.round(d.m * 10) / 10 + ' t' + (career() && !isFree(id) ? ' · own ' + ownedOf(id) + ' · ' + partPrice(id) + ' scrap' : '') + '</small></span></button>').join('') +
     '</div></div>').join('');
 }
@@ -5947,7 +5974,8 @@ function setMsg(html) {
 }
 function partMsg() { quietMsg = true; try { partMsg0(); } finally { quietMsg = false; } }
 function partMsg0() {
-  if (hullMode) return setMsg('<strong>Hull.</strong> Tap or drag to lay blocks; start on an empty block to clear them instead. Parts sit on blocks.');
+  if (hullMode) return setMsg('<strong>Hull block.</strong> Tap or drag to lay blocks; start on an empty block to clear them instead. Parts sit on blocks.');
+  if (moveMode && !sel.size) return setMsg('<strong>Move.</strong> Drag a part to a new spot. Select several first (Select) to move them together.');
   if (eraseMode) return setMsg('<strong>Remove mode.</strong> Tap a part to take it out; tap an empty hull block to remove the block.');
   if (sel.size === 1) { const p = state.parts[[...sel][0]], d = PD(p); return setMsg('<strong>' + d.n + '</strong> ' + d.w + '×' + d.h + '. Drag to move, R or ⟳ to rotate, arrows to nudge.'); }
   if (sel.size) return setMsg('<strong>' + sel.size + ' parts selected.</strong> Drag to move' + (selectMode ? ', tap more parts to add them' : '') + ', R or ⟳ to rotate each, or use the arrows.');
@@ -5979,7 +6007,7 @@ function render() {
   const s = analyse();
   renderTray(); renderGrid(s); renderStatus(s); renderDetails(s);
   $('hull').value = state.hull;
-  $('mode-place').setAttribute('aria-pressed', !eraseMode && !selectMode && !hullMode); $('mode-hull').setAttribute('aria-pressed', hullMode);
+  $('mode-place').setAttribute('aria-pressed', !eraseMode && !selectMode && !hullMode && !moveMode); $('mode-move').setAttribute('aria-pressed', moveMode);
   $('mode-select').setAttribute('aria-pressed', selectMode);
   $('mode-remove').setAttribute('aria-pressed', eraseMode); $('mode-mirror').setAttribute('aria-pressed', mirrorMode);
   $('seltools').hidden = !(sel.size || selectMode);
@@ -6043,23 +6071,24 @@ function centred(d) {
   return { hull: d.hull, blocks: d.blocks && d.blocks.map(([x, y]) => [x + ox, y + oy]), parts: d.parts.map(([t, x, y, ...rest]) => [t, x + ox, y + oy, ...rest]) };   // keep group and thruster direction
 }
 $('preset').addEventListener('change', e => { if (PRESETS[e.target.value]) setDesign(centred(PRESETS[e.target.value].f())); e.target.value = ''; });
-const clearHull = () => { state.parts = []; state.blocks = {}; sel.clear(); render(); setMsg('Cleared. Tap Hull and lay some blocks to start a new shape.'); };
+const clearHull = () => { state.parts = []; state.blocks = {}; sel.clear(); render(); setMsg('Cleared. Pick Hull block at the top of the parts list and lay some blocks to start a new shape.'); };
 $('clear').addEventListener('click', clearHull);
 $('clear2').addEventListener('click', () => { clearHull(); openDetails(false); });
 $('undo').addEventListener('click', undo);
 document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ' && !e.shiftKey && $('duel').hidden !== false && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) { const g = document.getElementById('gy-sheet'), m = document.getElementById('my-sheet'); if ((g && !g.hidden) || (m && !m.hidden)) return; e.preventDefault(); undo(); } });
-$('mode-place').addEventListener('click', () => { eraseMode = false; selectMode = false; hullMode = false; render(); partMsg(); });
-$('mode-hull').addEventListener('click', () => { eraseMode = false; selectMode = false; hullMode = true; sel.clear(); render(); partMsg(); });
-$('mode-select').addEventListener('click', () => { eraseMode = false; selectMode = true; hullMode = false; render(); partMsg(); });
-$('mode-remove').addEventListener('click', () => { eraseMode = true; selectMode = false; hullMode = false; sel.clear(); render(); partMsg(); });
+$('mode-place').addEventListener('click', () => { eraseMode = false; selectMode = false; hullMode = false; moveMode = false; render(); partMsg(); });
+$('mode-select').addEventListener('click', () => { eraseMode = false; selectMode = true; hullMode = false; moveMode = false; render(); partMsg(); });
+$('mode-move').addEventListener('click', () => { eraseMode = false; selectMode = false; hullMode = false; moveMode = true; render(); partMsg(); });
+$('mode-remove').addEventListener('click', () => { eraseMode = true; selectMode = false; hullMode = false; moveMode = false; sel.clear(); render(); partMsg(); });
 $('mode-mirror').addEventListener('click', () => { mirrorMode = !mirrorMode; try { localStorage.setItem('drift.mirror', mirrorMode ? 'on' : 'off'); } catch (_) {} render(); setMsg(mirrorMode ? '<strong>Mirror on.</strong> Parts go in and come out in pairs, top and bottom, so the ship stays balanced.' : '<strong>Mirror off.</strong> One part per tap.'); });
 $('zoom-in').addEventListener('click', () => { const v = $('viewport').getBoundingClientRect(); zoomAt(zoom * 1.25, v.left + v.width / 2, v.top + v.height / 2); });
 $('zoom-out').addEventListener('click', () => { const v = $('viewport').getBoundingClientRect(); zoomAt(zoom / 1.25, v.left + v.width / 2, v.top + v.height / 2); });
 $('zoom-fit').addEventListener('click', refit);
 $('tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b) return; tab = b.dataset.tab; renderTray(); });
 $('groups').addEventListener('click', e => {
+  if (e.target.closest('[data-hull]')) { eraseMode = false; selectMode = false; moveMode = false; hullMode = true; sel.clear(); render(); partMsg(); return; }
   const b = e.target.closest('[data-part]'); if (!b) return;
-  selected = b.dataset.part; placeRot = 0; eraseMode = false; selectMode = false; hullMode = false; sel.clear(); render(); partMsg();
+  selected = b.dataset.part; placeRot = 0; eraseMode = false; selectMode = false; hullMode = false; moveMode = false; sel.clear(); render(); partMsg();
 });
 const slotAt = e => { const r = $('grid').getBoundingClientRect(); const H = HULLS[state.hull]; const x = Math.floor((e.clientX - r.left) / cellPx), y = Math.floor((e.clientY - r.top) / cellPx); return x >= 0 && y >= 0 && x < H.w && y < H.h ? { x, y } : null; };
 // ---- selection, multi-select and moving ----
@@ -6078,7 +6107,7 @@ function canMove(dx, dy) {
 }
 function moveSel(dx, dy) {
   if (!sel.size || (!dx && !dy)) return false;
-  if (!canMove(dx, dy)) { setMsg('<strong>Blocked.</strong> The selection would overlap another part or leave the hull blocks. Lay blocks there first (Hull).'); renderGrid(analyse()); return false; }
+  if (!canMove(dx, dy)) { setMsg('<strong>Blocked.</strong> The selection would overlap another part or leave the hull blocks. Lay blocks there first (Hull block, top of the parts list).'); renderGrid(analyse()); return false; }
   if (wholeShip()) { const nb = {}; for (const k of Object.keys(state.blocks)) { const [x, y] = k.split(',').map(Number); nb[bkey(x + dx, y + dy)] = 1; } state.blocks = nb; }   // the whole ship moves with its hull
   sel.forEach(i => { state.parts[i].x += dx; state.parts[i].y += dy; });
   render(); partMsg(); return true;
@@ -6140,7 +6169,7 @@ function pickUp() {
   const j = mirrorMode && m.y !== p.y ? state.parts.findIndex(q => q !== p && q.t === p.t && q.x === m.x && q.y === m.y) : -1;
   if (HELM.isHelm(p.t)) moving = { seats: p.seats, mods: p.mods };   // the helm keeps its crew and mods
   state.parts = state.parts.filter((q, k) => k !== i && k !== j);
-  selected = p.t; placeRot = p.o | 0; eraseMode = false; selectMode = false; hullMode = false; sel.clear(); render();
+  selected = p.t; placeRot = p.o | 0; eraseMode = false; selectMode = false; hullMode = false; moveMode = false; sel.clear(); render();
   setMsg('<strong>Picked up ' + PARTS[p.t].n.toLowerCase() + (j >= 0 ? ' and its mirror twin' : '') + '.</strong> Tap where it goes. Undo puts it back.');
 }
 
@@ -6292,6 +6321,7 @@ $('grid').addEventListener('pointerup', e => {
     state.parts.forEach((p, i) => { const d = PD(p); if (p.x <= b.x1 && p.x + d.w - 1 >= b.x0 && p.y <= b.y1 && p.y + d.h - 1 >= b.y0) sel.add(i); });
     render(); partMsg(); return;
   }
+  if (moveMode) { sel.clear(); render(); partMsg(); return; }   // Move: an empty tap places nothing
   // plain tap: place or remove
   const occ = occupancy(), i = occ[g.start.y][g.start.x];
   let { x, y } = g.start;
@@ -6314,7 +6344,7 @@ $('grid').addEventListener('pointerup', e => {
   }
   if (fits(selected, x, y, occ, placeRot)) { const np = placeRot ? { t: selected, x, y, o: placeRot } : { t: selected, x, y }; if (moving && HELM.isHelm(selected)) { Object.assign(np, moving); moving = null; } state.parts.push(HELM.fit(np)); placeTwin(selected, x, y, placeRot); aimThrusters(); render(); partMsg(); if (twinMsg) setMsg(twinMsg); if (selected === 'rcs') { const n = yardFlight().thr.filter(q => q.p === state.parts[state.parts.length - 1] && q.ok).length; setMsg('<strong>Thruster placed: it can push ' + n + ' way' + (n === 1 ? '' : 's') + '.</strong> It pushes away from each open side. A blocked side does nothing.'); } }
   else if (overBudget(selected)) { render(); setMsg('<strong>Out of slots.</strong> This hull allows ' + HULLS[state.hull].slots + ' filled slots; ' + PARTS[selected].n + ' needs ' + PARTS[selected].w * PARTS[selected].h + ' more. Remove something or pick a bigger hull.'); }
-  else if (offHull(selected, x, y, placeRot)) { render(); setMsg('<strong>No hull there.</strong> Parts sit on hull blocks. Tap <b>Hull</b> and lay blocks first.'); }
+  else if (offHull(selected, x, y, placeRot)) { render(); setMsg('<strong>No hull there.</strong> Parts sit on hull blocks. Pick <b>Hull block</b> at the top of the parts list and lay blocks first.'); }
   else { render(); setMsg('<strong>Doesn’t fit there.</strong> ' + PARTS[selected].n + ' needs ' + PARTS[selected].w + '×' + PARTS[selected].h + ' free hull blocks around where you tap.'); }
 });
 $('grid').addEventListener('pointercancel', e => { gEnd(e); gdrag = null; render(); });

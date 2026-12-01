@@ -20,7 +20,7 @@ with sync_playwright() as p:
     d = pg.evaluate("()=>{ startDuel('tug'); setSpeed(0); const n=D.me.parts.length, blk=D.me.parts.filter(p=>p.t==='blk').length; D.over={kind:'draw'}; document.getElementById('duel').hidden=true; return [n,blk,state.parts.length] }")
     check('converted ship flies exactly as before (no extra tiles)', d[1] == 0 and d[0] == d[2], json.dumps(d))
     # hull mode: lay a block (mirror on: twin too), then a part on it
-    pg.evaluate("()=>{ mirrorMode=true; document.getElementById('mode-hull').click(); }")
+    pg.evaluate("()=>{ mirrorMode=true; document.querySelector('[data-hull]').click(); }")
     H = pg.evaluate("HULLS[state.hull].h")
     free = pg.evaluate("()=>{ const occ=occupancy(),H=HULLS[state.hull]; for(let x=H.w-1;x>=0;x--) for(let y=0;y<H.h/2-1;y++) if(!isBlock(x,y)&&!isBlock(x,y+1)&&(isBlock(x-1,y)||isBlock(x,y+1)||isBlock(x-1,y+1))) return [x,y]; return null }")
     x, y = free
@@ -45,8 +45,8 @@ with sync_playwright() as p:
     ex = pg.evaluate("""()=>{ setDesign(centred(FIXTURES.scout.f())); const t0=yardFlight().T||analyse().thrust; const dr=state.parts.find(p=>roleOf(p.t)==='drive');
       state.blocks[bkey(dr.x-1,dr.y)]=1; const fm=yardFlight(); return [dr.x, fm.drives.filter(q=>q.p===dr&&q.ok).length, FLIGHT.model(state.parts, ()=>true, yardMass).drives.filter(q=>q.p===dr&&q.ok).length] }""")
     check('a block right behind a drive blocks its exhaust', ex[1] < ex[2] or ex[0] == 0, json.dumps(ex))
-    pg.evaluate("()=>{ document.getElementById('mode-hull').click(); }")
-    check('Hull button shows as on', pg.get_attribute('#mode-hull', 'aria-pressed') == 'true')
+    pg.evaluate("()=>{ document.querySelector('[data-hull]').click(); }")
+    check('Hull block chip shows as on', pg.evaluate("document.querySelector('.group.on [data-hull]').getAttribute('aria-pressed')") == 'true')
     check('no page errors', not errs, str(errs[:3]))
     b.close()
 print('PASS' if ok else 'FAIL')
