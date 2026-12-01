@@ -2,6 +2,11 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-01 — Claude: online end screen + new-player playthrough
+- Online end screen: titles Done / Destroyed / Left; "Fly again" reflies the place; "Back to Online" opens the panel. Before this, Rematch started an offline duel against the place encounter.
+- Shipyard (top-left) during an online flight now ends it properly: the hold stays aboard and the server hears you stopped flying, so the pirate host hands over.
+- Phone playthrough on a fresh server, all clean, no page errors: sign in, Fly here, tender, bank, build drive, fit, warp, gate to Cinder, Fly here at Cinder Gravel (Pirate Shrike, you as host).
+
 ## 2026-12-01 — Claude: mining
 - Ore places get 4–6 rocks from the shared seed (same for everyone), typed and sized from world.json `ores` and richness.
 - Mining: park within 20 tiles of a rock, slow, with mining lasers and a free hold. Each laser takes 0.15 t/s × richness. Ore costs 1 m³ a tonne.

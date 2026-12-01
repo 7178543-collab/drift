@@ -200,5 +200,5 @@ const NET = (() => {
     launch.parentNode.insertBefore(b, launch);
     b.addEventListener('click', open);
   });
-  return { open, close, sendPos: o => send({ t: 'pos', ...o }), coop: o => send(o), flyOff: () => send({ t: 'fly', on: false }), report: o => send(o), state: () => ({ me, room, travel, quest }) };
+  return { open, close, sendPos: o => send({ t: 'pos', ...o }), coop: o => send(o), flyAgain: () => { open(); if (room && !travel) fly(); }, flyOff: () => send({ t: 'fly', on: false }), report: o => send(o), state: () => ({ me, room, travel, quest }) };
 })();

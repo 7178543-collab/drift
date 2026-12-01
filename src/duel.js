@@ -2188,7 +2188,9 @@ function showResult() {
   const known = them.parts.filter(p => p.known).length;
   let killer = '';
   if (me.killer) killer = 'Killed at T' + me.killer.T + ' by their ' + (me.killer.wt ? WEAPON[me.killer.wt].n : 'reactor blast') + ', which reached your bridge through the hull.';
-  dEl('d-res-title').textContent = title;
+  dEl('d-res-title').textContent = D.net ? ({ won: 'Done', lost: 'Destroyed', fled: 'Left', draw: 'Done' }[o.kind]) : title;
+  dEl('d-res-again').textContent = D.net ? 'Fly again' : 'Rematch';
+  dEl('d-res-yard').textContent = D.net ? 'Back to Online' : 'Edit ship';
   dEl('d-res-title').className = o.kind;
   dEl('d-res-why').textContent = o.why;
   dEl('d-res-stats').innerHTML = [
@@ -2416,12 +2418,13 @@ function initDuelInput() {
   dEl('d-close-orders').addEventListener('click', () => { dEl('d-orders').hidden = true; });
   dEl('d-orders').addEventListener('click', e => { const b = e.target.closest('[data-o]'); if (!b) return; const v = b.dataset.v; D.me.orders[b.dataset.o] = b.dataset.o === 'flee' ? Number(v) : v; renderOrders(); });
   dEl('d-speed').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (b) setSpeed(Number(b.dataset.s)); });
-  dEl('d-back').addEventListener('click', () => { dEl('duel').hidden = true; if (typeof renderTray === 'function') { renderTray(); render(); } });   // store counts may have changed
+  dEl('d-back').addEventListener('click', () => { if (D && D.net && !D.over && !D.replay) { if (D.salv) leaveSalvage(); else endDuel('fled', 'You left ' + D.net.name + '.'); }   // online: leaving the view ends the flight (hold kept aboard)
+    dEl('duel').hidden = true; if (typeof renderTray === 'function') { renderTray(); render(); } });   // store counts may have changed
   dEl('d-leave').addEventListener('click', leaveSalvage);
   dEl('d-hold').addEventListener('click', () => { const pnl = dEl('d-holdp'); pnl.hidden = !pnl.hidden; dEl('d-hold').setAttribute('aria-expanded', String(!pnl.hidden)); renderHold(); });
   dEl('d-holdp').addEventListener('click', e => { const b = e.target.closest('[data-drop]'); if (b) dropHold(b.dataset.drop); });
-  dEl('d-res-yard').addEventListener('click', () => { dEl('duel').hidden = true; });
-  dEl('d-res-again').addEventListener('click', () => startDuel(D.oppKey));
+  dEl('d-res-yard').addEventListener('click', () => { dEl('duel').hidden = true; if (D && D.net && typeof NET !== 'undefined') NET.open(); });
+  dEl('d-res-again').addEventListener('click', () => { if (D && D.net && typeof NET !== 'undefined') { dEl('duel').hidden = true; NET.flyAgain(); } else startDuel(D.oppKey); });
   dEl('d-res-replay').addEventListener('click', startReplay);
   dEl('d-rplay').addEventListener('click', () => { const R = D.replay; if (R.rt >= D.frames.length - 1) { R.rt = 0; R.last = -1; } R.playing = !R.playing; dEl('d-rplay').textContent = R.playing ? 'Pause' : 'Play'; });
   dEl('d-rslider').addEventListener('input', e => { const R = D.replay; R.rt = Number(e.target.value); R.last = -1; R.playing = false; dEl('d-rplay').textContent = 'Play'; D.shots = []; });
