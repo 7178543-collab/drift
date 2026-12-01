@@ -20,8 +20,11 @@ Four friends share one persistent world: the same galaxy, the same Taylor's Rest
 - Claude: all code and tests.
 - ChatGPT: world content (sites, ore fields, NPC stations), market prices, and a review of the netcode plan.
 
-## Open question
-Do the other 3 players have Claude accounts? Yes → route 1. No → route 2.
+## Decided
+- Route 2 (own server): the other three have no Claude accounts.
+- Taylor on map shape: like Farside, every place is its own small map you warp to (each station, each ore site), not one big open world like RuneScape. "I see why farside does it the way they do as they have 10000s of places."
+  - This suits the server: a place is a room. The server only simulates rooms that have players in them, and the rest just sit in the database until someone warps in. The current duel arena is already one such map.
+- Build and test the server here first (no cost). Hosting (~$5–10/month, Taylor's account) is only needed when it's time for the four of them to play.
 
 ## Done when
 Four players log in, see the same Taylor's Rest and each other's ships, trade through one market, and two of them can fight live.
