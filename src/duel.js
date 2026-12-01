@@ -437,7 +437,7 @@ function startDuel(oppKey) {
   const keepOrders = D && D.me ? D.me.orders : null;
   me.orders.range = 'long'; me.orders.helm = 'pilot';
   if (keepOrders) me.orders = Object.assign({}, keepOrders);
-  D = { me, them, ships: [me, them], wrecks: [], ejectT: -1, home: { x: -700, y: (Math.random() - 0.5) * 300 }, oppKey, T: 0, clock: 0, acc: 0, speed: 1, shots: [], parts: [], log: [], frames: [],
+  D = { me, them, ships: [me, them], wrecks: [], ejectT: -1, home: { x: -700, y: (Math.random() - 0.5) * 300 }, oppKey, xp: { sec: 0, blockAt: 0, blockDealt: 0, blocks: 0, gunner: 0, engineer: 0, pilot: 0, done: false }, T: 0, clock: 0, acc: 0, speed: 1, shots: [], parts: [], log: [], frames: [],
     lost: [[], []], pendingShots: [], proj: [], msl: [], volley: [], mouse: null, input: { turn: 0, thrust: 0, strafe: 0, boost: false }, over: null, replay: null, cam: { x: 250, y: 0, ppt: 2, mode: 'me' }, xray: false, pending: [], auto: { 1: true, 2: true, 3: true } };
   me.locking = false; me.lock = 0; them.lock = 0;
   const roster = loadCrew(), hired = hireForSeats(me, roster), seated = seatCrew(me, roster);
@@ -581,6 +581,39 @@ const ECON = { FREE: new Set(['blk', 'pod', 'helmS', 'bridge', 'life', 'drive', 
   CAREER: 'drift.career', SCRAP: 'drift.scrap' };
 const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (_) { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
+// ---------- crew XP (src/rpg.js rules; direction.md section 19) ----------
+// Gunner pays a 300 XP block for every 30 s of fighting that removes at least 40 HP (max 2 a fight), and 200 XP for winning a
+// fight where you dealt at least 20. Targets with no weapons (the tug) are practice and pay nothing. Engineer XP waits for
+// manual systems actions (power tasking, heat): the engineer's automatic patching is passive and pays none.
+const RPG_KEY = 'drift.rpg';
+let RPGS = null;
+function rpgState() {
+  if (RPGS) return RPGS;
+  const st = RPG.fresh(), saved = lsGet(RPG_KEY, null);
+  if (saved && typeof saved === 'object') RPG.TREES.forEach(t => { if (saved[t] && saved[t].xp > 0) st[t].xp = Math.floor(saved[t].xp); if (saved[t] && Array.isArray(saved[t].picks)) st[t].picks = saved[t].picks.filter(id => RPG.NODE[id]); st.shareCarry = saved.shareCarry || 0; });
+  return (RPGS = st);
+}
+function rpgPay(tree, xp, why) {
+  const st = rpgState(), before = RPG.TREES.map(t => RPG.level(st, t)), p0 = st.pilot.xp;
+  RPG.award(st, tree, xp); lsSet(RPG_KEY, st);
+  if (D && D.xp) { D.xp[tree] += xp; D.xp.pilot += st.pilot.xp - p0 - (tree === 'pilot' ? xp : 0); }
+  const L = RPG.level(st, tree); log('+' + xp + ' ' + tree + ' XP: ' + why + ' (level ' + L + ')', 'good');
+  RPG.TREES.forEach((t, i) => { const now = RPG.level(st, t); if (now > before[i]) log('Your ' + t + ' reached level ' + now + '.', 'good'); });
+}
+function rpgTick() {   // once a second
+  const me = D.me, them = D.them; if (!D.xp || D.over || !me || !them || me === them || me.dead || me.fled || them.dead) return;
+  if (!them.parts.some(p => p.alive && WEAPON[p.t])) return;   // no guns: practice target
+  D.xp.sec++;
+  if (D.xp.sec - D.xp.blockAt >= 30) {
+    if (me.dealt - D.xp.blockDealt >= 40 && D.xp.blocks < 2) { D.xp.blocks++; rpgPay('gunner', 300, 'sustained fire'); }
+    D.xp.blockAt = D.xp.sec; D.xp.blockDealt = me.dealt;
+  }
+}
+function rpgFightEnd(kind) {
+  if (!D.xp || D.xp.done) return; D.xp.done = true;
+  const me = D.me, them = D.them; if (!me || !them || me === them || !them.parts.some(p => WEAPON[p.t])) return;   // a target that never had guns is practice
+  if (kind === 'won' && me.dealt >= 20) rpgPay('gunner', 200, 'fight won');
+}
 function career(on) { if (on !== undefined) lsSet(ECON.CAREER, !!on); return !!lsGet(ECON.CAREER, false); }
 function scrap(add) { const n = Math.max(0, (+lsGet(ECON.SCRAP, 0) || 0) + (add || 0)); if (add) lsSet(ECON.SCRAP, n); return n; }
 const partPrice = t => Math.max(1, Math.round((PARTS[t].m || 1) * 2)), scrapValue = t => Math.max(1, Math.round(PARTS[t].m || 1));
@@ -659,6 +692,7 @@ function checkBalance(sh) {
 // ---------- combat tick ----------
 function combatTick() {
   D.T++;
+  rpgTick();
   const events = [], shotsRec = D.pendingShots.splice(0);
   D.ships.forEach(sh => { if (!sh.dead && !sh.fled) { sh.st = shipStats(sh); sh.parts.forEach(p => { if (p.cd > 0) p.cd--; }); checkBalance(sh); } });
   D.lost[0][D.T] = 0; D.lost[1][D.T] = 0;
@@ -694,7 +728,7 @@ function combatTick() {
     }
     else if (me.dead && them.dead) endDuel('draw', 'Both ships destroyed.');
     else if (me.dead) endDuel('lost', helmName(me) + ' was destroyed. Everyone in it was lost.' + (D.salv && D.salv.hold.length ? ' The hold went with it.' : ''));
-    else if (them.dead) { if (!D.salv) { if (!D.net) log('Their bridge is gone. ' + them.name + ' is a wreck.', 'good'); startSalvage(); } salvageTick(); if (!D.over) mineTick(); }
+    else if (them.dead) { rpgFightEnd('won'); if (!D.salv) { if (!D.net) log('Their bridge is gone. ' + them.name + ' is a wreck.', 'good'); startSalvage(); } salvageTick(); if (!D.over) mineTick(); }
     else if (me.fled) endDuel('fled', 'You broke off and escaped.');
     else if (them.fled) endDuel('won', them.name + ' ran.');
     else if (D.T >= 600 && !D.net) endDuel('draw', 'Time limit reached.');   // online: no clock, and a friend may still be fighting it   // 10 minutes: tough targets take a while with light guns
@@ -1507,7 +1541,7 @@ function endDuel(kind, why) {
   if (D.net && typeof NET !== 'undefined') NET.flyOff();
   if (D.net && kind === 'lost' && (netHold().length || oreTons(netOre()) > 0)) { why += ' The cargo you carried (' + [salvList(netHold()), oreList(netOre())].filter(Boolean).join(', ') + ') went with the ship.'; netHold([]); netOre({}); }
   D.over = { kind, why, T: D.T }; D.lostParts = careerLosses(kind); if (dEl('d-leave')) dEl('d-leave').hidden = true; if (dEl('d-hold')) { dEl('d-hold').hidden = true; dEl('d-holdp').hidden = true; }
-  settleCrew(kind);
+  settleCrew(kind); rpgFightEnd(kind);
   log(why, kind === 'won' ? 'good' : kind === 'lost' ? 'bad' : 'sys');
   setTimeout(showResult, 1800);
 }
@@ -2237,6 +2271,7 @@ function showResult() {
     ['You lost', me.lostTiles + ' of ' + me.tiles0 + ' tiles'],
     ['They lost', them.lostTiles + ' of ' + them.tiles0 + ' tiles'],
     ['Damage dealt', 'you ' + Math.round(me.dealt) + ' · them ' + Math.round(them.dealt)],
+    ...(D.xp && (D.xp.gunner || D.xp.engineer) ? [['Crew XP earned', (D.xp.gunner ? 'gunner +' + D.xp.gunner + ' (level ' + RPG.level(rpgState(), 'gunner') + ')' : '') + (D.xp.pilot ? ' · pilot +' + D.xp.pilot + ' (level ' + RPG.level(rpgState(), 'pilot') + ')' : '')]] : []),
     ['Intel on them', known + ' of ' + them.parts.length + ' parts'],
     ...(D.salv ? [['Salvage banked', D.salv.banked ? salvList(D.salv.banked) : 'nothing']] : []),
     ...(D.career ? [['Parts lost from your store', D.lostParts && D.lostParts.length ? salvList(D.lostParts) : 'none']] : []),

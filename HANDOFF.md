@@ -2,6 +2,11 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-01 — Claude: gunner XP paid in fights; tester build
+- Files: src/duel.js (rpgState, rpgPay, rpgTick, rpgFightEnd, result row), tests/rpg_xp_test.py (new), docs/direction.md section 19.
+- What: gunner XP and pilot share are paid and saved. Engineer XP waits for manual systems actions. Full suite run: all pass except known flakes.
+- Needs: nothing.
+
 ## 2026-12-01 — Claude: tuning table + RPG core built (Taylor approved both proposals)
 - Files: src/tuning.js (new), src/rpg.js (new), tests/rpg_test.mjs (new, 32 checks), tools/build.py (splices both), docs/direction.md section 19.
 - What: one tuning table; XP, levels, pilot share, skill picks, cap, respec, command caps as pure rules. Heat stays off until the Sparrow has a radiator. Nothing is wired into play yet.

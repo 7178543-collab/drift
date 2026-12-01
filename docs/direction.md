@@ -176,3 +176,5 @@ Keep building in the browser until one of these trips, then re-evaluate the engi
 - `tests/rpg_test.mjs` runs it in node: 32 checks.
 - **Not wired into the duel yet:** no XP is earned in play, no skill screen, no bonuses applied. Which nodes can work today is waiting on ChatGPT's answer (mailbox 1725).
 - Reading of "keep old progress out of the pilot share": pilot share is paid only from award events, never recomputed from tree totals, so respec, refund and regain cannot change it.
+
+- **XP in play (built 2026-12-01):** the gunner earns 300 XP for every 30 s of fighting that removes 40+ HP (max 2 a fight) and 200 XP when their bridge dies after you dealt 20+. The pilot gets 40% of that. Targets with no guns (the tug) pay nothing. Saved in `drift.rpg` in the browser, shown on the result screen and in the fight log. Engineer XP is not paid: the engineer's patching is automatic, and the spec pays only manual systems work. Local only for now, not server-authoritative. No skill screen yet, so picks and bonuses are not applied.
