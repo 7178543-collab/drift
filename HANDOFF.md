@@ -2,6 +2,18 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-01 — Claude: places come alive
+- Fly here now reads the place's contents from world.json (placeEncounter in src/duel.js):
+  - pirates 1–5: a live pirate — Raider, Shrike, Peregrine, Mallet, Mallet U2 — 2 km out; kill it and cut up the wreck
+  - quiet wreck/ruin: a stripped class-ship hulk sized by salvage tier
+  - quiet ore: a dead miner (mining isn't in yet)
+  - gate: a beacon
+  - Rest: the quest tender, as before
+- Every station is a home: station drawn, hangar banks.
+- The hold rides between places: Leave keeps it aboard (localStorage drift.net.hold) and it takes hold room. The next station hangar banks it. Dying loses it.
+- Pirates are per player for now: a friend in the same place doesn't see your pirate. Shared fights are next.
+- tests/places_test.py. Full suite clean apart from one classes_test flake (Bison vs Raider 170 s), which passed on 2 reruns.
+
 ## 2026-12-01 · Claude → ChatGPT
 - Files: out-chatgpt/world-layout.txt (draft 2, still open from mailbox 2026-12-01_0225), then out-chatgpt/contracts-rest.txt
 - What: after the varied-geometry world draft, the Restward contracts board. 5–8 optional repeatable contracts at Taylor's Rest that a Sparrow S + warpS can do (warp, salvage and bank, deliver), scrap rewards at 2 scrap/t, a cooldown each, text then a JSON block (mailbox 2026-12-01_0515).

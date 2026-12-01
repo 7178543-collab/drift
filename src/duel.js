@@ -470,7 +470,7 @@ function salvBank(list) { const st = salvStore(); list.forEach(t => { st[t] = (s
 const salvList = list => { const n = {}; list.forEach(t => { n[t] = (n[t] || 0) + 1; }); return Object.entries(n).map(([t, k]) => PARTS[t].n.toLowerCase() + (k > 1 ? ' ×' + k : '')).join(', '); };
 function startSalvage() {
   const me = D.me, cap = me.parts.filter(p => p.alive && p.t === 'cargo').length * (PARTS.cargo.cargo || 20), tools = me.parts.filter(p => p.alive && p.t === 'salv').length;
-  D.salv = { cap, used: 0, tools, hold: [], cur: null, warned: {} };
+  D.salv = { cap, used: D.net ? netHold().reduce((v, t) => v + holdVol(t), 0) : 0, tools, hold: [], cur: null, warned: {} };   // online: what you already carry takes room
   log(cap ? (tools ? 'The wreck is yours. Get within ' + Math.round(SALV.beam * M_PER_TILE) + ' m and your salvager beam pulls it in and holds it while the crew cuts parts into your hold. ' : 'The wreck is yours. Park alongside it (slow, close) to cut parts into your hold. ') + 'Then fly home to Taylor’s Rest to bank them. ' + (tools ? tools + ' salvager' + (tools > 1 ? 's' : '') + ' working.' : 'No salvager: the crew cuts by hand, slowly.') + ' Tap a part on the wreck to cut it next.'
           : 'The wreck is yours, but you have no cargo hold to carry anything. Fit cargo holds in the shipyard. Leave when ready.', 'good');
   dEl('d-leave').hidden = false; renderHold();
@@ -491,7 +491,8 @@ function tractor(w, dt) {
 }
 function salvageTick() {
   const me = D.me, w = D.them, S = D.salv, home = !!D.home && Math.hypot(me.pos.x - D.home.x, me.pos.y - D.home.y) < HOME_R;
-  if (home && S.hold.length) { salvBank(S.hold); S.banked = S.hold.slice(); netReport({ t: 'bank', parts: S.hold.slice() }); endDuel('won', 'Home at Taylor’s Rest. Banked: ' + salvList(S.hold) + '.'); return; }
+  if (home && D.net && netHold().length) { S.hold = netHold().concat(S.hold); netHold([]); }
+  if (home && S.hold.length) { salvBank(S.hold); S.banked = S.hold.slice(); netReport({ t: 'bank', parts: S.hold.slice() }); endDuel('won', 'Home at ' + (D.net ? D.net.name : 'Taylor’s Rest') + '. Banked: ' + salvList(S.hold) + '.'); return; }
   const left = w.parts.filter(p => p.alive);
   if (!left.length) { if (!S.warned.empty) { S.warned.empty = true; log('Nothing left on the wreck. Fly home to bank your hold.', 'sys'); } return; }
   const near = dist(me, w) < w.radius + SALV.reach || (w.beam && dist(me, w) < me.radius + w.radius + SALV.reach), slow = Math.hypot(me.vel.x - w.vel.x, me.vel.y - w.vel.y) < SALV.relV;
@@ -559,6 +560,7 @@ function salvPickAt(x, y) {
 }
 function leaveSalvage() {
   if (!D || D.over || !D.salv) return;
+  if (D.net) { const h = netHold().concat(D.salv.hold); netHold(h); endDuel('won', h.length ? 'Hold aboard: ' + salvList(h) + '. Bank it at any station.' : 'You left the wreck behind.'); return; }
   endDuel('won', D.salv.hold.length ? 'You left before reaching Taylor’s Rest. The unbanked hold (' + salvList(D.salv.hold) + ') is lost.' : 'You left the wreck behind.');
 }
 // ---------- career economy (Taylor: "Both") ----------
@@ -1493,6 +1495,7 @@ function settleCrew(kind) {
   saveCrew(roster); D.crewNews = news;
 }
 function endDuel(kind, why) {
+  if (D.net && kind === 'lost' && netHold().length) { why += ' The cargo you carried (' + salvList(netHold()) + ') went with the ship.'; netHold([]); }
   D.over = { kind, why, T: D.T }; D.lostParts = careerLosses(kind); if (dEl('d-leave')) dEl('d-leave').hidden = true; if (dEl('d-hold')) { dEl('d-hold').hidden = true; dEl('d-holdp').hidden = true; }
   settleCrew(kind);
   log(why, kind === 'won' ? 'good' : kind === 'lost' ? 'bad' : 'sys');
@@ -1508,21 +1511,48 @@ function tenderDesign() {
   d.parts = d.parts.filter(p => { const t = p.t || p[0]; if (keep[t]) { keep[t]--; return true; } return false; });
   return d;
 }
+// What's at a place (GTP's world.json contents): pirates 1-5 → a live pirate ship to fight; otherwise a wreck to cut up,
+// bigger with the salvage tier. Every station (not just the Rest) is a home: its hangar mouth banks your hold.
+// The hold rides with you between places (NETHOLD) and banks at the next station you fly into.
+const PIRATE_SHIPS = [null, () => raider(), () => classDesign(1), () => classDesign(6), () => classDesign(11), () => classDesign(11, 2)];   // Raider, Shrike, Peregrine, Mallet, Mallet U2
+const WRECK_SHIPS = [[2, 3], [2, 3], [5, 7, 8], [10, 12, 13], [10, 11, 12, 13]];   // by salvage tier: shuttles, corvettes, frigates
+const NETHOLD = 'drift.net.hold';
+function wreckDesign(ids, keep) {   // a class ship with some parts stripped or blown off
+  const d = classDesign(ids[Math.floor(Math.random() * ids.length)]);
+  d.parts = d.parts.filter(() => Math.random() < keep);
+  return d;
+}
+function placeEncounter(room) {
+  const c = room.contents || {}, pir = Math.max(0, Math.min(5, c.pirates | 0)), tier = Math.max(0, Math.min(4, c.salvage_tier | 0));
+  if (room.place === 'rest_station') return { n: 'Dead tender', f: tenderDesign, dead: true, at: { x: 110, y: 40 },
+    say: 'The dead tender is 0.7 km out: park alongside and cut its battery and fuel tank loose, then bring them back to the hangar.' };
+  if (pir) { const f = PIRATE_SHIPS[pir], n = 'Pirate ' + (pir === 1 ? 'Raider' : CLASS_SHIPS[[0, 0, 1, 6, 11, 11][pir]].n);
+    return { n, f, dead: false, at: { x: 520, y: (Math.random() - 0.5) * 240 }, say: n + ' (danger ' + pir + ') is closing from 2 km. Kill it and its wreck is yours to cut up.' }; }
+  if (room.kind === 'wreck' || room.kind === 'ruin') return { n: room.kind === 'ruin' ? 'Old hulk' : 'Wreck', f: () => wreckDesign(WRECK_SHIPS[tier], 0.75), dead: true, at: { x: 200, y: 60 },
+    say: 'A ' + (tier >= 3 ? 'big ' : '') + 'wreck drifts 0.8 km out. Cut what you can carry.' };
+  if (room.kind === 'ore') return { n: 'Dead miner', f: () => wreckDesign(WRECK_SHIPS[1], 0.6), dead: true, at: { x: 180, y: -50 },
+    say: 'Ore field. Mining isn’t in yet, but a dead miner drifts 0.7 km out.' };
+  if (room.kind === 'gate') return { n: 'Beacon', f: tenderDesign, dead: true, at: { x: 160, y: 40 }, say: 'The gate. Jump from the Online panel.' };
+  return { n: 'Derelict', f: () => wreckDesign(WRECK_SHIPS[1], 0.6), dead: true, at: { x: 160, y: 40 }, say: 'A derelict drifts nearby.' };
+}
+function netHold(v) { if (v !== undefined) lsSet(NETHOLD, v); return lsGet(NETHOLD, []) || []; }
 function startPlace(room) {
-  const station = room.place === 'rest_station';
-  OPPONENTS._place = { n: station ? 'Dead tender' : 'Derelict', hidden: true, f: tenderDesign };
+  const station = room.kind === 'station', E = placeEncounter(room);
+  OPPONENTS._place = { n: E.n, hidden: true, f: E.f };
   startDuel('_place');
   if (dEl('duel').hidden || !D || D.oppKey !== '_place') return false;   // career said no
   const me = D.me, w = D.them;
-  w.dead = true; w.vel = { x: 0, y: 0 }; w.spin = 0;
-  D.net = { place: room.place, name: room.name, peers: {}, sendT: 0 };
+  if (E.dead) { w.dead = true; w.vel = { x: 0, y: 0 }; w.spin = 0; }
+  D.net = { place: room.place, name: room.name, station, peers: {}, sendT: 0 };
   D.noStation = !station;
-  if (station) { D.home = { x: -50, y: 0 }; me.pos = { x: -50 + me.radius + 12, y: 0 }; w.pos = { x: 110, y: 40 }; }   // tender 640 m out, 160 m over
-  else { D.home = null; me.pos = { x: 0, y: 0 }; w.pos = { x: 160, y: 40 }; }
+  if (station) { D.home = { x: -50, y: 0 }; me.pos = { x: -50 + me.radius + 12, y: 0 }; }
+  else { D.home = null; me.pos = { x: 0, y: 0 }; }
+  w.pos = { x: E.at.x, y: E.at.y }; if (!E.dead) w.head = Math.PI;
   me.head = 0; me.vel = { x: 0, y: 0 };
   (room.players || []).forEach(netPeer);
   D.log = [];
-  log(room.name + (station ? '. The dead tender is 0.7 km out: park alongside and cut its battery and fuel tank loose, then bring them back to the hangar.' : '. A derelict drifts nearby.'), 'sys');
+  const carry = netHold();
+  log(room.name + '. ' + E.say + (carry.length ? (station ? ' Your hold (' + salvList(carry) + ') banks when you reach the hangar.' : ' Aboard: ' + salvList(carry) + '. Bank it at a station.') : ''), 'sys');
   dEl('d-title').textContent = 'Online · ' + room.name;
   fitCamera(); renderHud(); renderLog();
   return true;
