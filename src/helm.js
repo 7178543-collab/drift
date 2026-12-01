@@ -39,7 +39,7 @@ const HELM = (() => {
 const PART_TURNED = {};
 // a designed module (PARTS[t].role) acts as the stock part it replaces: drive, rcs, solar, tank, nuke, gen, batt
 const roleOf = t => (typeof PARTS !== 'undefined' && PARTS[t] && PARTS[t].role) || t;
-const FIXED_FACING = { has: t => t === 'drive' || t === 'rcs' || roleOf(t) === 'drive' || roleOf(t) === 'rcs' };
+const FIXED_FACING = { has: t => t === 'rcs' || roleOf(t) === 'rcs' };   // drives turn now (Taylor): facing back they brake, sideways they shove
 function PD(p) {
   const d = PARTS[p.t];
   if (!d || !(p.o & 1) || d.w === d.h) return d;

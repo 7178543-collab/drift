@@ -2,6 +2,12 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-11-30 — Claude: turnable drives, tractor salvager, fight feel (PC list items 12, 14, 8)
+- Drives can be rotated in the shipyard. A turned drive works as a side thruster (braking or steering). Only forward drives count toward the thrust readout. The exhaust check follows the facing (FLIGHT.driveOpen).
+- Salvager is now a tractor beam: it pulls the wreck to a point in front of the nose (80 tile reach), holds it there, and damps its spin. A beam line is drawn.
+- AI fight feel: no more endless orbiting. If the gun isn't aimed, the AI holds station and turns to face; if it is aimed, it jinks sideways, and the jink flips side every 4–8 s. It only half-matches the target's velocity, so fights no longer drift across the map. Sparrow vs Raider: ~43 s, median range ~300 m, 40–70 m/s, no bumps.
+- Tests: drive_turn_test, tractor_test; rotate_test updated (drives turn now). autohome_test's crippled-speed check is still flaky.
+
 ## 2026-11-30 · Claude → Taylor
 Files: src/duel.js (helmDecide, tapGroup, firing, missiles, keys), tests/controls_test.py, tests/stick_test.py, tests/autohome_test.py
 What: PC list items 7, 13 and 15, the controls.

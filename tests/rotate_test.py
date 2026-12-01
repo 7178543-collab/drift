@@ -35,9 +35,9 @@ with sync_playwright() as p:
         # drag it: move still works
         pg.evaluate("sel.clear(); sel.add(state.parts.findIndex(p=>p.t==='helmM')); moveSel(1,0)")
         check(label + ': moving still works', pg.evaluate("state.parts.find(p=>p.t==='helmM').x") == 9)
-        # a drive has a fixed facing
+        # drives turn now (brakes / steering)
         r = pg.evaluate("(()=>{sel.clear(); sel.add(state.parts.findIndex(p=>p.t==='drive')); render(); rotateSel(); return {o:state.parts.find(p=>p.t==='drive').o||0, msg:$('msg').textContent};})()")
-        check(label + ': drives keep their facing', r['o'] == 0 and 'fixed facing' in r['msg'], json.dumps(r))
+        check(label + ': drives can be turned', r['o'] == 1, json.dumps(r))
         # no room: a long part against the hull edge with a neighbour can't turn into it
         r = pg.evaluate("""(()=>{ setDesignF({hull:'shuttle', parts:[{t:'helmM',x:0,y:1},{t:'cargo',x:2,y:1},{t:'cargo',x:2,y:2},{t:'cargo',x:2,y:3},{t:'cargo',x:2,y:4}]});
             sel.add(0); render(); rotateSel(); const q=state.parts[0]; return {o:q.o||0, x:q.x, msg:$('msg').textContent}; })()""")

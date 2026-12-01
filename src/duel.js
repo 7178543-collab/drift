@@ -274,7 +274,7 @@ function shipStats(sh) {
     s.store += d.store || 0; s.shieldMax += d.shield || 0; if (d.shield) s.emitters++; s.idle += d.idle || 0; s.dps += d.dps || 0;
     if (p.t === 'spinal') s.spinalDps += d.dps;
     if (WEAPON[p.t]) s.range = Math.max(s.range, WEAPON[p.t].range);
-    if (roleOf(p.t) === 'drive' && openBehind(sh, p)) { s.thrust += d.thrust; s.burn += d.burn; }
+    if (roleOf(p.t) === 'drive' && !(p.o & 3) && openBehind(sh, p)) { s.thrust += d.thrust; s.burn += d.burn; }   // turned drives brake and steer; only forward ones are the main drive
     if (roleOf(p.t) === 'rcs') { s.rcs += d.rcs; s.rcsBurn += d.burn; }
   });
   s.fm = flightModel(sh);
@@ -459,23 +459,37 @@ const other = sh => sh === D.me ? D.them : D.me;
 const EJECT_KICK = 80 / M_PER_TILE, EJECT_BOOST = 200 / M_PER_TILE;   // Taylor: eject with force   // m/s → tiles/s
 // Salvage (Taylor: build, fly, fight, salvage, return, upgrade). After a win the wreck is yours: park alongside and
 // your crew cuts parts loose into the hold. Fly home to Taylor's Rest to bank them. Die or leave first and the hold is lost.
-const SALV = { reach: 12, relV: 6, m3PerCell: 5, handSecPerCell: 6, toolSecPerCell: 1.5, KEY: 'drift.salvage' };
+const SALV = { beam: 80, pull: 1500, reach: 12, relV: 6, m3PerCell: 5, handSecPerCell: 6, toolSecPerCell: 1.5, KEY: 'drift.salvage' };
 function salvStore() { try { return JSON.parse(localStorage.getItem(SALV.KEY) || '{}') || {}; } catch (_) { return {}; } }
 function salvBank(list) { const st = salvStore(); list.forEach(t => { st[t] = (st[t] || 0) + 1; }); try { localStorage.setItem(SALV.KEY, JSON.stringify(st)); } catch (_) {} return st; }
 const salvList = list => { const n = {}; list.forEach(t => { n[t] = (n[t] || 0) + 1; }); return Object.entries(n).map(([t, k]) => PARTS[t].n.toLowerCase() + (k > 1 ? ' ×' + k : '')).join(', '); };
 function startSalvage() {
   const me = D.me, cap = me.parts.filter(p => p.alive && p.t === 'cargo').length * (PARTS.cargo.cargo || 20), tools = me.parts.filter(p => p.alive && p.t === 'salv').length;
   D.salv = { cap, used: 0, tools, hold: [], cur: null, warned: {} };
-  log(cap ? 'The wreck is yours. Park alongside it (slow, close) to cut parts into your hold, then fly home to Taylor’s Rest to bank them. ' + (tools ? tools + ' salvager' + (tools > 1 ? 's' : '') + ' working.' : 'No salvager: the crew cuts by hand, slowly.') + ' Tap a part on the wreck to cut it next.'
+  log(cap ? (tools ? 'The wreck is yours. Get within ' + Math.round(SALV.beam * M_PER_TILE) + ' m and your salvager beam pulls it in and holds it while the crew cuts parts into your hold. ' : 'The wreck is yours. Park alongside it (slow, close) to cut parts into your hold. ') + 'Then fly home to Taylor’s Rest to bank them. ' + (tools ? tools + ' salvager' + (tools > 1 ? 's' : '') + ' working.' : 'No salvager: the crew cuts by hand, slowly.') + ' Tap a part on the wreck to cut it next.'
           : 'The wreck is yours, but you have no cargo hold to carry anything. Fit cargo holds in the shipyard. Leave when ready.', 'good');
   dEl('d-leave').hidden = false; renderHold();
+}
+// Taylor: the salvager is a beam. In range it pulls the wreck in and holds it just off your nose, matching your speed,
+// so the crew can cut while you move. More salvagers pull harder; a heavy wreck comes slowly.
+function tractor(w, dt) {
+  const me = D.me; w.beam = false; if (me.dead || me.fled || me.isPod) return;
+  const tools = me.parts.filter(p => p.alive && p.t === 'salv').length; if (!tools || !w.parts.some(p => p.alive)) return;
+  if (dist(me, w) > SALV.beam + w.radius + me.radius) return;
+  w.beam = true;
+  const off = me.radius + w.radius + 3, tx = me.pos.x + Math.cos(me.head) * off, ty = me.pos.y + Math.sin(me.head) * off;
+  const wm = w.parts.filter(p => p.alive).reduce((a, p) => a + partMass(p), 0) || 1, a = clamp(tools * SALV.pull / wm, 1, 30);
+  const ex = tx - w.pos.x, ey = ty - w.pos.y, e = Math.hypot(ex, ey), sp = e > 0.01 ? Math.min(25, Math.sqrt(2 * a * e) * 0.7, e * 2) / e : 0;   // reel it in and stop it on the spot, no bounce
+  const wx = me.vel.x + ex * sp, wy = me.vel.y + ey * sp;
+  const dvx = wx - w.vel.x, dvy = wy - w.vel.y, m = Math.hypot(dvx, dvy), k = m > 0 ? Math.min(m, a * dt) / m : 0;
+  w.vel.x += dvx * k; w.vel.y += dvy * k; w.spin = (w.spin || 0) * (1 - Math.min(1, 2 * dt));
 }
 function salvageTick() {
   const me = D.me, w = D.them, S = D.salv, home = Math.hypot(me.pos.x - D.home.x, me.pos.y - D.home.y) < HOME_R;
   if (home && S.hold.length) { salvBank(S.hold); S.banked = S.hold.slice(); endDuel('won', 'Home at Taylor’s Rest. Banked: ' + salvList(S.hold) + '.'); return; }
   const left = w.parts.filter(p => p.alive);
   if (!left.length) { if (!S.warned.empty) { S.warned.empty = true; log('Nothing left on the wreck. Fly home to bank your hold.', 'sys'); } return; }
-  const near = dist(me, w) < w.radius + SALV.reach, slow = Math.hypot(me.vel.x - w.vel.x, me.vel.y - w.vel.y) < SALV.relV;
+  const near = dist(me, w) < w.radius + SALV.reach || (w.beam && dist(me, w) < me.radius + w.radius + SALV.reach), slow = Math.hypot(me.vel.x - w.vel.x, me.vel.y - w.vel.y) < SALV.relV;
   if (near && !S.zoomed) { S.zoomed = true; zoomOnWreck(); }   // first time alongside: zoom in so you can tap parts
   if (!near || !slow) { if (S.cur) { log(near ? 'Salvage paused: match the wreck’s speed.' : 'Salvage paused: get alongside the wreck.', 'sys'); S.cur = null; } return; }
   if (!S.cur) {   // the part you tapped, if it fits; else the best part that still fits: weapons first, then the heaviest
@@ -1264,14 +1278,19 @@ function aiDecide(sh, tg, st, dd, to) {
   const R = kite ? Math.min(myR, thR + 60) : Math.max(50, myR * 0.75);
   if (dd > R + 20) return { des: to, thr: 1, gap: dd - R, rel: true };   // close in, but arrive at fighting range instead of flying through it
   if (dd < R - 30) return { des: to + Math.PI + sh.orbit * 0.6, thr: 0.8, gap: R - dd, rel: true };
-  if (!kite) { const want = angNorm(tg.head + Math.PI - phi); if (Math.abs(want) > 0.3) sh.orbit = want > 0 ? -1 : 1; }
-  return { des: to + sh.orbit * (Math.PI / 2 - clamp((dd - R) * 0.02, -0.7, 0.7)), thr: 0.7 };
+  // Taylor: fights felt like two flies circling a light. At range, stand off nose-on and fight; only when their guns are
+  // on you, sidestep (strafe, still facing them), and pick a side for a few seconds instead of jittering.
+  const aimed = Math.abs(offNose) < 0.35 && (tg.st.dps || tg.st.spinalDps);
+  if (D.clock > (sh.jinkT || 0)) { sh.jink = Math.random() < 0.5 ? -1 : 1; sh.jinkT = D.clock + 4 + Math.random() * 4; }
+  const back = clamp((dd - R) * 0.02, -0.7, 0.7);
+  if (!aimed) return { des: to, course: to + sh.jink * (Math.PI / 2 - back), thr: 0.15, rel: true, relK: 0.5 };   // hold station, a slow drift
+  return { des: to, course: to + sh.jink * (Math.PI / 2 - back), thr: 0.45, rel: true, relK: 0.5 };              // jink sideways while they aim
 }
 
 function steer(sh, dt) {
   if (sh.dead || sh.fled) {
     sh.pos.x += sh.vel.x * dt; sh.pos.y += sh.vel.y * dt; sh.head += sh.spin * dt; sh.throttle = 0;
-    sh.vel.x *= 1 - 0.05 * dt; sh.vel.y *= 1 - 0.05 * dt; return;
+    sh.vel.x *= 1 - 0.05 * dt; sh.vel.y *= 1 - 0.05 * dt; if (sh === D.them && D.salv) tractor(sh, dt); return;
   }
   const st = sh.st, tg = other(sh);
   updateLock(sh, dt);
@@ -1329,11 +1348,11 @@ function steer(sh, dt) {
     const aStop = Math.max(fm.caps.back, fm.caps.fwd * 0.6, 1) / M_PER_TILE * 0.5;   // how hard we can slow down (flip and burn if need be), with margin
     let goal = null;
     if (homing) goal = { x: D.home.x, y: D.home.y, r: HOME_R * 0.4, v: { x: 0, y: 0 } };
-    else if (parking) goal = { x: tg.pos.x, y: tg.pos.y, r: tg.radius + SALV.reach * 0.5, v: tg.vel };
+    else if (parking) goal = { x: tg.pos.x, y: tg.pos.y, r: tg.radius + (sh.parts.some(p => p.alive && p.t === 'salv') ? sh.radius + SALV.beam * 0.5 : SALV.reach * 0.5), v: tg.vel };   // a beam pulls it in from range
     if (goal) { const hx2 = goal.x - sh.pos.x, hy2 = goal.y - sh.pos.y; des = Math.atan2(hy2, hx2); sh.homeD = Math.hypot(hx2, hy2); }
     else if (tg.dead) thr = 0;
     else if (fleeing) { des = to + Math.PI; thr = 1; if (dd > (sh.isPod ? podClear(tg) : 900)) { sh.fled = true; log((sh === D.me ? 'You' : sh.name) + ' cleared the area.', sh === D.me ? 'sys' : 'good'); } }
-    else { const d = sh === D.me && HELM_MODES[sh.orders.helm] ? helmDecide(sh, tg, st, dd, to) : aiDecide(sh, tg, st, dd, to); des = d.des; thr = d.thr; if (d.course != null) course = d.course; if (d.gap != null) goal = { gap: d.gap, v: tg.vel, ai: true }; else if (d.rel) goal = { gap: 1e9, v: tg.vel, ai: true }; }
+    else { const d = sh === D.me && HELM_MODES[sh.orders.helm] ? helmDecide(sh, tg, st, dd, to) : aiDecide(sh, tg, st, dd, to); des = d.des; thr = d.thr; if (d.course != null) course = d.course; const gv = d.relK != null ? { x: tg.vel.x * d.relK, y: tg.vel.y * d.relK } : tg.vel; if (d.gap != null) goal = { gap: d.gap, v: gv, ai: true }; else if (d.rel) goal = { gap: 1e9, v: gv, ai: true }; }   // relK < 1: two ships matching each other don't drag the whole fight off across the map
     if (course == null) course = des;   // where we want to go; des may become the way to point the drives
     const left = goal ? Math.max(0, goal.ai ? goal.gap : sh.homeD - goal.r) : 0;
     const vt = goal && goal.ai ? Math.min(Math.max(0, thr) * vmax * (fm.thrTurns ? 1 : 0.5), Math.sqrt(2 * aStop * left) + 1)
@@ -1373,7 +1392,7 @@ function steer(sh, dt) {
     const u = fm.u[i], k = q.drive ? dScale : 1;
     gfx += q.fx * u * k; gfy += q.fy * u * k; gtq += q.tq * u * k;
     if (q.drive) { dU += u; nD++; } else { use += u; nT++; }
-    if (q.p) { if (q.drive) q.p.fire = u; else { (q.p.fireDirs || (q.p.fireDirs = [0, 0, 0, 0]))[q.r] = u; } }
+    if (q.p) { if (q.drive || q.side) q.p.fire = u; else { (q.p.fireDirs || (q.p.fireDirs = [0, 0, 0, 0]))[q.r] = u; } }
   });
   const got = { fx: gfx, fy: gfy, tq: gtq, use: nT ? use / nT : 0 };
   main = nD ? dU / nD : 0;
@@ -1524,6 +1543,11 @@ function draw() {
     c.setLineDash([3, 6]); c.lineWidth = 1; c.beginPath(); c.moveTo(mx, my); c.lineTo(ax, ay); c.stroke(); c.setLineDash([]);
     c.fillStyle = col; c.font = '12px system-ui'; c.fillText('G' + D.aim.g + (inR ? '' : ' out of range'), ax + 22, ay - 20); c.globalAlpha = 1;
   }
+  if (D.them && D.them.beam && !D.over) {   // tractor beam: you to the wreck
+    const [ax, ay] = S(D.me.pos.x, D.me.pos.y), [bx, by] = S(D.them.pos.x, D.them.pos.y);
+    c.strokeStyle = 'rgba(120,230,255,0.55)'; c.lineWidth = 3; c.setLineDash([6, 4]); c.lineDashOffset = -(D.clock * 30 % 10);
+    c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.stroke(); c.setLineDash([]); c.lineDashOffset = 0;
+  }
   groupFill();
   // rail sight: nose line plus the ~2° gimbal cone; turns bright when the target sits inside it
   const sights = D.me.dead || D.replay || D.me.orders.helm === 'auto' ? [] : D.me.parts.filter(p => p.alive && p.t === 'spinal').filter((p, i, all) => all.findIndex(q => (q.o & 3) === (p.o & 3)) === i);   // one sight per side
@@ -1564,13 +1588,15 @@ function drawShip(c, sh, S, ppt) {
   // engine burn
   if (!sh.dead) {
     sh.parts.forEach(p => {
-      if (!p.alive || roleOf(p.t) !== 'drive' || !openBehind(sh, p)) return;
-      const th = D.replay || p.fire == null ? sh.throttle : p.fire;   // each drive burns at its own throttle
+      const o = (p.o | 0) & 3;
+      if (!p.alive || roleOf(p.t) !== 'drive' || !FLIGHT.driveOpen(p, PD(p), o, (x, y) => cellAt(sh, x, y) === -1)) return;
+      const th = D.replay || p.fire == null ? (o ? 0 : sh.throttle) : p.fire;   // each drive burns at its own throttle
       if (th < 0.02) return;
-      const len = (5 + 16 * th) * (sh.boost ? 1.8 : 1) * (0.85 + Math.random() * 0.3), y0 = p.y * ART;
-      c.fillStyle = '#ff7a2a'; c.fillRect(p.x * ART - len, y0 + 2, len, 4);
-      c.fillStyle = '#ffc06a'; c.fillRect(p.x * ART - len * 0.6, y0 + 3, len * 0.6, 2);
-      c.fillStyle = '#fff1c8'; c.fillRect(p.x * ART - 3, y0 + 3, 3, 2);
+      const d = PD(p), half = (o & 1 ? d.h : d.w) * ART / 2, len = (5 + 16 * th) * (sh.boost && !o ? 1.8 : 1) * (0.85 + Math.random() * 0.3);
+      c.save(); c.translate((p.x + d.w / 2) * ART, (p.y + d.h / 2) * ART); c.rotate(o * Math.PI / 2);   // flame out of the back of the drive, whichever way it faces
+      c.fillStyle = '#ff7a2a'; c.fillRect(-half - len, -2, len, 4);
+      c.fillStyle = '#ffc06a'; c.fillRect(-half - len * 0.6, -1, len * 0.6, 2);
+      c.fillStyle = '#fff1c8'; c.fillRect(-half - 3, -1, 3, 2); c.restore();
     });
   }
   if (!sh.dead) {   // thruster puffs come out of the nozzle, sized by how hard each one fires

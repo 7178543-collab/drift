@@ -33,9 +33,12 @@ const FLIGHT = (() => {
         const rx = p.x + 0.5 - com.x, ry = p.y + 0.5 - com.y;   // designed thrusters (rcsDir) push only where they have ports
         for (let r = 0; r < 4; r++) { const [ux, uy] = DIRS[r], F = (d.rcsDir ? d.rcsDir[EXH[r]] : d.rcs) * RCS_MUL, ok = F > 0 && open(p.x - ux, p.y - uy); thr.push({ p, r, ux, uy, F, ok, rx, ry, fx: ux * F, fy: uy * F, tq: rx * uy * F - ry * ux * F }); }
       } else if (roleOf(p.t) === 'drive') {
-        let ok = true; for (let dy = 0; dy < d.h; dy++) if (!open(p.x - 1, p.y + dy)) ok = false;
-        const ry = p.y + d.h / 2 - com.y, F = d.thrust * DRIVE_MUL;
-        drives.push({ p, ok, F: d.thrust, ry, drive: true, fx: F, fy: 0, tq: -ry * F, rx: p.x + d.w / 2 - com.x });
+        // Taylor: a drive can face any way. Facing forward it's a main drive (the throttle); turned, it pushes that way
+        // under the flight computer like a big thruster: a brake (facing back) or a sideways shove. Its exhaust needs open space.
+        const o = (p.o | 0) & 3, [ux, uy] = DIRS[o], ok = driveOpen(p, d, o, open);
+        const rx = p.x + d.w / 2 - com.x, ry = p.y + d.h / 2 - com.y, F = d.thrust * DRIVE_MUL;
+        if (!o) drives.push({ p, ok, F: d.thrust, ry, drive: true, fx: F, fy: 0, tq: -ry * F, rx });
+        else thr.push({ p, r: o, ux, uy, F, ok, rx, ry, fx: ux * F, fy: uy * F, tq: rx * uy * F - ry * ux * F, side: true });
       }
     });
     const T = drives.filter(q => q.ok).reduce((a, q) => a + q.F, 0);
@@ -54,6 +57,14 @@ const FLIGHT = (() => {
     return m;
   }
 
+  // the cells a drive vents into, for facing o (0 forward: out the left; 1 starboard: out the top; 2 back: out the right; 3 port: out the bottom)
+  function driveOpen(p, d, o, open) {
+    for (let k = 0; k < (o & 1 ? d.w : d.h); k++) {
+      const [x, y] = o === 0 ? [p.x - 1, p.y + k] : o === 2 ? [p.x + d.w, p.y + k] : o === 1 ? [p.x + k, p.y - 1] : [p.x + k, p.y + d.h];
+      if (!open(x, y)) return false;
+    }
+    return true;
+  }
   // throttles u (0..1) that come closest to the wanted force (fx, fy) and twist tq
   function allocate(m, fx, fy, tq, iters) {
     const n = m.act.length, u = m.u, G = m.G, w2 = m.wT * m.wT;
@@ -106,5 +117,5 @@ const FLIGHT = (() => {
     if (alone && podF) for (const [ux, uy] of DIRS) out.push({ fx: ux * podF, fy: uy * podF, F: podF });
     return out;
   }
-  return { DIRS, DIR_NAME, RCS_MUL, DRIVE_TRIM, DRIVE_MUL, K, model, allocate, caps, autoDir, extras };
+  return { DIRS, DIR_NAME, RCS_MUL, DRIVE_TRIM, DRIVE_MUL, K, model, allocate, caps, autoDir, extras, driveOpen };
 })();
