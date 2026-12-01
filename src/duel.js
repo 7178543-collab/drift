@@ -491,7 +491,7 @@ function tractor(w, dt) {
 }
 function salvageTick() {
   const me = D.me, w = D.them, S = D.salv, home = !!D.home && Math.hypot(me.pos.x - D.home.x, me.pos.y - D.home.y) < HOME_R;
-  if (home && S.hold.length) { salvBank(S.hold); S.banked = S.hold.slice(); endDuel('won', 'Home at Taylor’s Rest. Banked: ' + salvList(S.hold) + '.'); return; }
+  if (home && S.hold.length) { salvBank(S.hold); S.banked = S.hold.slice(); netReport({ t: 'bank', parts: S.hold.slice() }); endDuel('won', 'Home at Taylor’s Rest. Banked: ' + salvList(S.hold) + '.'); return; }
   const left = w.parts.filter(p => p.alive);
   if (!left.length) { if (!S.warned.empty) { S.warned.empty = true; log('Nothing left on the wreck. Fly home to bank your hold.', 'sys'); } return; }
   const near = dist(me, w) < w.radius + SALV.reach || (w.beam && dist(me, w) < me.radius + w.radius + SALV.reach), slow = Math.hypot(me.vel.x - w.vel.x, me.vel.y - w.vel.y) < SALV.relV;
@@ -509,7 +509,7 @@ function salvageTick() {
   S.cur.prog += TICK;
   if (S.cur.prog >= S.cur.need) {
     const p = S.cur.p; p.alive = false; p.hp = 0; p.salvaged = true; rebuildGrid(w);
-    S.hold.push(p.t); S.used += S.cur.vol; S.cur = null;
+    S.hold.push(p.t); S.used += S.cur.vol; S.cur = null; netReport({ t: 'salvaged', part: p.t });
     log('In the hold: ' + PD(p).n.toLowerCase() + '. Hold ' + S.used + ' of ' + S.cap + ' m³.', 'good'); renderHold();
   }
 }
@@ -526,7 +526,7 @@ function renderHold() {
 }
 function dropHold(t) {
   const S = D && D.salv, i = S ? S.hold.indexOf(t) : -1; if (i < 0 || D.over) return;
-  S.hold.splice(i, 1); S.used -= holdVol(t); S.warned.full = false;
+  S.hold.splice(i, 1); S.used -= holdVol(t); S.warned.full = false; if (!S.hold.includes(t)) netReport({ t: 'dropped', part: t });
   log('Dropped ' + PARTS[t].n.toLowerCase() + ' overboard. Hold ' + S.used + ' of ' + S.cap + ' m³.', 'sys');
   renderHold();
 }
@@ -1527,6 +1527,7 @@ function startPlace(room) {
   fitCamera(); renderHud(); renderLog();
   return true;
 }
+function netReport(o) { if (D && D.net && typeof NET !== 'undefined') NET.report(o); }   // first-quest progress for the server
 function netPeers() { return D && D.net ? Object.values(D.net.peers) : []; }
 function netPeer(p) {   // someone in the room: build their ship from the design they sent
   if (!D || !D.net || !p || !p.design) return;

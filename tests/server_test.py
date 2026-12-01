@@ -15,7 +15,7 @@ if r.returncode:
 # Chrome: page served by the server, browser WebSocket, warp with a drive.
 port = 19000 + random.randrange(1000)
 save = os.path.join(tempfile.mkdtemp(), 'p.json')
-srv = subprocess.Popen(['node', 'server/server.js'], env={**os.environ, 'PORT': str(port), 'SAVE': save, 'TIME_SCALE': '0.02'},
+srv = subprocess.Popen(['node', 'server/server.js'], env={**os.environ, 'PORT': str(port), 'SAVE': save, 'TIME_SCALE': '0.02', 'FREE_WARP': '1'},
                        stdout=subprocess.PIPE, text=True)
 srv.stdout.readline()
 bad = 0

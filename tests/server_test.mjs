@@ -11,7 +11,7 @@ let bad = 0;
 const ok = (c, msg) => { if (!c) { bad++; console.log('BAD ' + msg); } };
 
 function boot() {
-  const p = spawn(process.execPath, ['server/server.js'], { env: { ...process.env, PORT, SAVE, TIME_SCALE: SCALE }, stdio: ['ignore', 'pipe', 'inherit'] });
+  const p = spawn(process.execPath, ['server/server.js'], { env: { ...process.env, PORT, SAVE, TIME_SCALE: SCALE, FREE_WARP: '1' }, stdio: ['ignore', 'pipe', 'inherit'] });
   return new Promise(r => p.stdout.on('data', d => { if (String(d).includes('DRIFT server')) r(p); }));
 }
 function client(hello) {
@@ -75,8 +75,7 @@ try {
   const tr = await cs[0].wait(T('travel'));
   ok(Math.abs(tr.seconds - 14.47) < 0.1, `Nearfield warp ~14.47 s, got ${tr.seconds}`);
   ok((await cs[1].wait(m => m.t === 'leave' && m.id === cs[0].id)).why === 'warp', 'room sees the warp out');
-  const q = await cs[0].wait(T('quest'));
-  ok(q.id === 'first_warp' && q.done, 'first quest completes on arrival');
+  // (FREE_WARP skips the first quest; tests/quest_test.mjs covers it)
   const r0 = await cs[0].wait(T('room'));
   ok(r0.place === 'rest_nearfield_iron' && r0.players.length === 0, 'arrived alone at Nearfield Iron');
   const took = (Date.now() - t0) / 1000 / SCALE;

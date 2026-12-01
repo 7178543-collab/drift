@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); os.chdir(ROOT)
 port = 20000 + random.randrange(1000)
 save = os.path.join(tempfile.mkdtemp(), 'p.json')
-srv = subprocess.Popen(['node', 'server/server.js'], env={**os.environ, 'PORT': str(port), 'SAVE': save, 'TIME_SCALE': '0.05'}, stdout=subprocess.PIPE, text=True)
+srv = subprocess.Popen(['node', 'server/server.js'], env={**os.environ, 'PORT': str(port), 'SAVE': save, 'TIME_SCALE': '0.05', 'FREE_WARP': '1'}, stdout=subprocess.PIPE, text=True)
 srv.stdout.readline()
 bad = 0
 def ok(c, m):
@@ -45,7 +45,7 @@ try:
         ok('Warping to Nearfield Iron' in a.inner_text('#net-where'), 'shows warp countdown')
         f.wait_for_function("() => !/Taylor/.test(document.querySelector('#net-who').textContent)")
         a.wait_for_function("() => NET.state().room && NET.state().room.place === 'rest_nearfield_iron'", timeout=5000)
-        ok('first warp' in a.inner_text('#net-msg') and 'Nearfield' in a.inner_text('#net-where'), 'arrived at Nearfield Iron, quest done: ' + a.inner_text('#net-msg'))
+        ok('Arrived' in a.inner_text('#net-msg') and 'Nearfield' in a.inner_text('#net-where'), 'arrived at Nearfield Iron (FREE_WARP; quest_test walks the quest): ' + a.inner_text('#net-msg'))
         a.fill('#net-say', 'hello'); a.click('#net-send')
         a.wait_for_function("() => /hello/.test(document.querySelector('#net-chat').textContent)")
         a.screenshot(path='tests/shots/online.png')

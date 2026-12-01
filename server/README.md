@@ -6,7 +6,8 @@ Plain Node 22, no packages. `node server/server.js` → http://localhost:8787 (W
 - Each place is a room. The server relays positions and chat to the others in your room. A room with nobody in it costs nothing.
 - Leaving a room: `warp` to another place in the same system (needs a fitted warp drive that can carry the ship; 10–30 s by distance), or `gate` while at a gate place (5 s, you arrive at the gate on the other side).
 - Accounts: the first `hello` makes a pilot and returns a token; later visits send the token. Saved to `server/save/players.json` (not in git).
-- Env: `PORT`, `MAX_ONLINE` (4), `MAX_ACCOUNTS` (8), `TIME_SCALE` (tests), `SAVE`.
+- Env: `PORT`, `MAX_ONLINE` (4), `MAX_ACCOUNTS` (8), `TIME_SCALE` (tests), `SAVE`, `FREE_WARP` (1 = warp without finishing the first quest; sandbox and older tests).
+- First quest "A Way Out" is tracked here per pilot: step, cut parts, banked parts, workshop scrap, the warpS you built. Warp is locked until your own drive is built and fitted.
 - Not yet: the game page doesn't connect to the server yet, the server trusts the ship mass it's told, and there's no shared simulation (fights, wrecks, ore).
 
 Messages (JSON): `hello {name|token}` · `ship {name, mass, warpCap}` · `warp {to}` · `gate` · `pos {x,y,a,vx,vy}` · `chat {text}` · `map {system}`.

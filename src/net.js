@@ -4,7 +4,15 @@
 // Your shipyard design is sent as your ship (mass + warp capacity) before each warp.
 const NET = (() => {
   const KEY = 'drift.net.v1';
-  let questDone = false, ws = null, me = null, room = null, travel = null, tick = null, back = null;
+  let questDone = false, quest = null, ws = null, me = null, room = null, travel = null, tick = null, back = null;
+  // what to do for each step of the first quest (the server keeps the real state; see server.js)
+  const HINT = ['Take the Sparrow S out of the bay.',
+    'Fly here, then stop alongside the dead tender, 0.7 km out.',
+    'Cut its battery and fuel tank loose into your hold.',
+    'Bring both back to the hangar mouth to bank them.',
+    'Build your warp drive: battery + fuel tank + 7 scrap.',
+    'Fit the warp drive in an empty square in the shipyard, then open Online again.',
+    'Warp to Nearfield Iron.'];
   const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -25,7 +33,10 @@ const NET = (() => {
 .net-place b { flex: 1; font-weight: 600; }
 .net-place .btn { padding: 2px 10px; }
 .net-chat { background: var(--bg, #0d1420); border-radius: 8px; padding: 6px 8px; font-size: 13px; max-height: 120px; overflow: auto; min-height: 2em; }
-.net-msg { min-height: 1em; font-size: 14px; color: var(--warn, #ffcf5a); }`;
+.net-msg { min-height: 1em; font-size: 14px; color: var(--warn, #ffcf5a); }
+.net-quest { border: 1px solid var(--line, #26354e); border-left: 3px solid var(--warn, #ffcf5a); border-radius: 8px; padding: 6px 8px; font-size: 14px; display: flex; flex-direction: column; gap: 4px; }
+.net-quest q { font-style: italic; quotes: none; white-space: pre-line; }
+.net-quest .do { font-weight: 600; }`;
 
   function build() {
     const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
@@ -41,6 +52,7 @@ const NET = (() => {
   <div id="net-world" hidden>
     <div class="net-row"><b id="net-where"></b><span class="spacer"></span><span id="net-ship" class="net-dim"></span><button class="btn launch" id="net-fly" type="button" hidden>Fly here</button></div>
     <small id="net-who"></small>
+    <div class="net-quest" id="net-quest" hidden></div>
     <div class="net-places" id="net-places"></div>
     <div class="net-chat" id="net-chat"></div>
     <div class="net-row"><input id="net-say" placeholder="say something to this room" maxlength="200"><button class="btn" id="net-send" type="button">Send</button></div>
@@ -57,6 +69,7 @@ const NET = (() => {
     q('#net-off').addEventListener('click', () => { delete mem.token; keep(); if (ws) ws.close(); });
     q('#net-send').addEventListener('click', say);
     q('#net-fly').addEventListener('click', fly);
+    q('#net-quest').addEventListener('click', e => { if (e.target.closest('#net-fab')) send({ t: 'fabricate', recipe: 'tutorial_warpS' }); });
     q('#net-say').addEventListener('keydown', e => { if (e.key === 'Enter') say(); });
     q('#net-places').addEventListener('click', e => {
       const b = e.target.closest('button[data-warp], button[data-gate]'); if (!b) return;
@@ -66,7 +79,7 @@ const NET = (() => {
   }
   const q = s => back.querySelector(s);
   const msg = (t, good) => { const m = q('#net-msg'); m.textContent = t || ''; m.style.color = good ? 'var(--good, #5fd39a)' : ''; };
-  function open() { if (!back) build(); back.classList.add('on'); render(); }
+  function open() { if (!back) build(); back.classList.add('on'); if (me) sendShip(); render(); }   // the shipyard may have changed: tell the server
   function close() { back.classList.remove('on'); }
   function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
 
@@ -102,7 +115,16 @@ const NET = (() => {
     else if (m.t === 'pos') { if (flying()) netPos(m); return; }
     else if (m.t === 'ship' && room) { const p = room.players.find(x => x.id === m.id); if (p) { p.ship = m.ship; p.design = m.design; } if (flying()) { netLeave(m.id); netPeer({ id: m.id, name: m.name, design: m.design, pos: m.pos }); } }
     else if (m.t === 'travel') { travel = { ...m, until: Date.now() + m.seconds * 1000 }; msg(''); }
-    else if (m.t === 'quest' && m.done) questDone = true;
+    else if (m.t === 'quest') {
+      if (quest && !quest.done && m.done) questDone = true;
+      const moved = quest && m.step > quest.step;
+      quest = m;
+      if (moved && typeof D !== 'undefined' && D && D.net && typeof log === 'function') log(m.done ? 'Quest complete: ' + m.title + '.' : 'Quest: ' + HINT[m.step], 'good');
+    }
+    else if (m.t === 'built') {           // the drive is yours: career shipyard counts it as owned
+      try { setOwned(m.part, (salvStore()[m.part] || 0) + 1); } catch (_) {}
+      msg('Built: small warp drive. Fit it in the shipyard.', true);
+    }
     else if (m.t === 'chat') { const c = q('#net-chat'); c.insertAdjacentHTML('beforeend', '<div><b>' + esc(m.name) + ':</b> ' + esc(m.text) + '</div>'); c.scrollTop = 1e9; }
     else if (m.t === 'err') { msg(m.err); if (/signed in elsewhere|server full/.test(m.err) && ws) ws.close(); }
     render();
@@ -120,6 +142,7 @@ const NET = (() => {
     const on = !!me;
     q('#net-state').textContent = on ? 'signed in as ' + me.name : ws ? 'connecting' : 'offline';
     q('#net-login').hidden = on; q('#net-off').hidden = !on; q('#net-world').hidden = !on || (!room && !travel);
+    renderQuest();
     clearInterval(tick); tick = null;
     if (!on) return;
     const s = shipNow();
@@ -145,6 +168,19 @@ const NET = (() => {
     }).join('');
   }
 
+  function renderQuest() {
+    const el = q('#net-quest');
+    if (!me || !quest || quest.done) { el.hidden = true; return; }
+    el.hidden = false;
+    const k = quest.step, cut = quest.cut || {}, inv = quest.inv || {};
+    let extra = '';
+    if (k === 2) extra = ' (' + ['batt', 'tank'].map(t => (t === 'batt' ? 'battery ' : 'fuel tank ') + (cut[t] ? '✓' : '—')).join(', ') + ')';
+    if (k === 4) extra = ` <button class="btn primary" id="net-fab" type="button"${room && room.place === 'rest_station' ? '' : ' disabled'}>Build warp drive</button>`;
+    el.innerHTML = `<small>${esc(quest.title)} · step ${k + 1} of ${quest.of} · ${esc(quest.giver)}</small><q>${esc(quest.text)}</q>`
+      + `<div class="do">${esc(HINT[k] || '')}${extra}</div>`
+      + `<small>Workshop: ${quest.scrap} scrap${Object.entries(inv).filter(([, n]) => n > 0).map(([t, n]) => ' · ' + esc(t) + ' ×' + n).join('')}</small>`;
+  }
+
   addEventListener('DOMContentLoaded', () => {
     const launch = document.getElementById('launch');
     if (!launch) return;
@@ -154,5 +190,5 @@ const NET = (() => {
     launch.parentNode.insertBefore(b, launch);
     b.addEventListener('click', open);
   });
-  return { open, close, sendPos: o => send({ t: 'pos', ...o }), state: () => ({ me, room, travel }) };
+  return { open, close, sendPos: o => send({ t: 'pos', ...o }), report: o => send(o), state: () => ({ me, room, travel, quest }) };
 })();

@@ -2,6 +2,17 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-01 — Claude: first quest tracked on the server (A Way Out, steps 1–7)
+- server/server.js keeps each pilot's quest step, the tender parts they cut, parts banked with the workshop, workshop scrap and the warpS they built. Saved with the account.
+  - Step 1 Sparrow: done on the first ship report. Step 2 tender: done from position reports (within ~100 m of the tender, under 4 m/s). Steps 3–4: the client reports parts cut and banked; only batt + tank from your own tender count. Banking pays 7 scrap once.
+  - Step 5 "Build warp drive" (Online panel button): takes batt + tank + 7 scrap in one step and gives one warpS. Only once.
+  - Step 6 fit: a ship report whose design has the warpS you built and can carry the ship. Step 7: arrive at Nearfield Iron.
+  - Warp is locked until step 6, and a design with more warpS than you built is refused. `FREE_WARP=1` turns this off for sandbox and the older tests.
+- Online panel: a quest box shows Robert Taylor's line, what to do now, and workshop stock. While flying, each step shows in the log. The built drive also goes into the local store, so career mode lets you fit it.
+- Tests: tests/quest_test.py (node rules: order, no skipping, no second drive, one payout, other pilots can't bank your parts, survives a restart; then Chrome walks all 7 steps at PC and phone size). server_test, online_test and online_fly_test still pass, plus the salvage, hold, tractor, career and bays tests.
+- Not yet: fuel for the trip home (GTP's brief says to refill once), tick mapping for charge time, quest state when your ship dies mid-quest (the tender comes back on the next Fly here, so you can cut it again).
+- ChatGPT: world draft 2 (varied geometry) is still open; next after that is the Restward contracts board (mailbox 2026-12-01_0515).
+
 ## 2026-11-30 — Claude: Fly here (see other players in flight)
 - Online panel → "Fly here" flies the place you're in (startPlace in src/duel.js).
   - Other players in the room are drawn as their real ships (design sent with `ship`) with name labels and minimap pips. Positions are sent at 10/s and smoothed.

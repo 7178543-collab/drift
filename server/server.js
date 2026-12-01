@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // DRIFT four-player server. Plain Node, no packages.
 //   node server/server.js            -> http://localhost:8787  (ws at /ws)
-// Env: PORT, MAX_ONLINE (4), TIME_SCALE (1; tests use a small value), SAVE (path)
+// Env: PORT, MAX_ONLINE (4), TIME_SCALE (1; tests use a small value), SAVE (path),
+//      FREE_WARP (1 = warp without finishing the first quest; sandbox and old tests)
 //
 // The world is GTP's map (server/data/world.json, made by tools/world.py).
 // Every place is its own room. Inside a room players fly with their own
@@ -17,12 +18,14 @@ const PORT = +process.env.PORT || 8787;
 const MAX_ONLINE = +process.env.MAX_ONLINE || 4;
 const TIME_SCALE = +process.env.TIME_SCALE || 1;
 const SAVE = process.env.SAVE || path.join(__dirname, 'save', 'players.json');
+const FREE_WARP = process.env.FREE_WARP === '1';
 
 // ---------- world ----------
 const WORLD = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'world.json'), 'utf8'));
 const PLACES = {};                       // id -> {sys, place}
 for (const s of WORLD.systems) for (const p of s.places) PLACES[p.id] = { sys: s, place: p };
 const TRAVEL = WORLD.travel;
+const QUEST = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'quest_first_warp.json'), 'utf8'));
 
 function warpSeconds(fromId, toId) {
   const a = PLACES[fromId].place, b = PLACES[toId].place;
@@ -53,7 +56,7 @@ function save() {
 function newAccount(name) {
   const a = { id: crypto.randomBytes(4).toString('hex'), token: crypto.randomBytes(16).toString('hex'),
     name: String(name || 'Pilot').slice(0, 20), place: WORLD.start.place, travel: null,
-    ship: null, quest: { id: 'first_warp', step: 0 }, created: Date.now() };
+    ship: null, quest: { id: 'first_warp', step: 0 }, inv: {}, scrap: 0, created: Date.now() };
   accounts[a.token] = a; save(); return a;
 }
 
@@ -82,15 +85,51 @@ function startTravel(c, to, secs, kind) {
 }
 function arrive(c) {
   const a = c.acct; a.place = a.travel.to; const kind = a.travel.kind; a.travel = null; save();
-  if (kind === 'warp' && a.quest && a.quest.id === 'first_warp' && a.place === 'rest_nearfield_iron') {
-    a.quest.done = true; save(); send(c, { t: 'quest', id: 'first_warp', done: true });
-  }
+  if (kind === 'warp' && a.place === 'rest_nearfield_iron') questDone(c, 6);   // before the room, so the panel can say so on arrival
   enter(c);
 }
 setInterval(() => {                       // travel clock; offline travellers land on next login
   const now = Date.now();
   for (const c of online.values()) if (c.acct.travel && now >= c.acct.travel.arrive) arrive(c);
 }, 50);
+
+// ---------- the first quest: A Way Out (GTP's chatgpt/world/first-quest.txt) ----------
+// The server keeps each pilot's step, their banked quest parts, workshop scrap and the drive they built,
+// so nobody can skip the quest, build two drives or farm the reward. Steps (0-based):
+//   0 accept the Sparrow (first ship report)      4 fabricate warpS (batt + tank + 7 scrap, once)
+//   1 stop alongside the dead tender (pos)         5 fit it: a ship report with warpS that can warp
+//   2 cut its battery + fuel tank loose            6 warp to Nearfield Iron -> done
+//   3 bank both at the hangar (+7 scrap, once)
+// The tender sits at TENDER in Taylor's Rest's local map (tiles, 4 m each; src/duel.js startPlace).
+const TENDER = { x: 110, y: 40 }, NEAR_TILES = 25, STOP_TPS = 1;   // within ~100 m of its centre, under 4 m/s
+const RECIPE = QUEST.recipe;
+function questOf(a) {                      // older saves: fill in what's missing
+  if (!a.quest) a.quest = { id: 'first_warp', step: 0 };
+  if (a.quest.done && a.quest.step < 7) a.quest.step = 7;
+  a.inv = a.inv || {}; a.scrap = a.scrap || 0; a.quest.cut = a.quest.cut || {};
+  return a.quest;
+}
+function questView(a) {
+  const q = questOf(a), st = QUEST.steps[q.step];
+  return { t: 'quest', id: QUEST.quest_id, title: QUEST.title, step: q.step, of: QUEST.steps.length, done: !!q.done,
+    giver: QUEST.giver.name, text: st ? st.text : '', kind: st ? st.objective.kind : null,
+    cut: q.cut, inv: a.inv, scrap: a.scrap, recipe: { parts: RECIPE.consume_parts, scrap: RECIPE.consume_scrap, makes: RECIPE.produce_part } };
+}
+function questDone(c, step) {             // finish `step` if it's the current one; pays its reward once
+  const a = c.acct, q = questOf(a);
+  if (q.done || q.step !== step) return false;
+  if (step === 3 && !q.paid) { a.scrap += 7; q.paid = true; }      // workshop credit, once per pilot
+  q.step++;
+  if (q.step >= QUEST.steps.length) q.done = true;
+  save(); send(c, questView(a));
+  return true;
+}
+function questShip(c) {                    // a ship report can finish step 0 or step 5
+  const a = c.acct, q = questOf(a), s = a.ship;
+  if (q.step === 0) questDone(c, 0);
+  if (q.step === 5 && s && s.warpS > 0 && s.warpS <= (a.inv.warpS || 0) && s.warpCap > 0 && s.mass <= s.warpCap) questDone(c, 5);
+}
+const canWarp = a => FREE_WARP || questOf(a).step >= 6;
 
 // ---------- messages ----------
 const handlers = {
@@ -102,6 +141,8 @@ const handlers = {
     if (PLACES[to].sys.id !== PLACES[a.place].sys.id) return { err: 'other systems need a gate' };
     const s = a.ship;
     if (!s || !s.warpCap) return { err: 'no warp drive fitted' };
+    if (!canWarp(a)) return { err: 'finish A Way Out first: build and fit your own warp drive' };
+    if (!FREE_WARP && s.warpS > (a.inv.warpS || 0)) return { err: 'that ship has a warp drive you haven’t built' };
     if (s.mass > s.warpCap) return { err: `too heavy for this drive (${Math.round(s.mass)} t > ${s.warpCap} t)` };
     startTravel(c, to, warpSeconds(a.place, to), 'warp');
   },
@@ -116,15 +157,49 @@ const handlers = {
     if (!(mass > 0 && mass < 1e6) || cap < 0) return { err: 'bad ship' };
     let design = null;   // the shipyard design, so others in the room can draw the ship
     if (m.design && typeof m.design === 'object' && JSON.stringify(m.design).length <= 65536) design = m.design;
-    c.acct.ship = { name: String(m.name || 'Ship').slice(0, 30), mass, warpCap: cap, design }; save();
+    // how many warpS the design carries: counted from the design itself when there is one
+    const nW = design && Array.isArray(design.parts) ? design.parts.filter(p => p && (p.t || p[0]) === 'warpS').length : Math.max(0, +m.warpS || 0);
+    c.acct.ship = { name: String(m.name || 'Ship').slice(0, 30), mass, warpCap: cap, design, warpS: nW }; save();
     toRoom(c.acct.place, { t: 'ship', id: c.acct.id, ship: c.acct.ship.name, design, name: c.acct.name, pos: c.acct.pos }, c);
+    questShip(c);
   },
   pos(c, m) {
     if (c.acct.travel) return;
     const n = k => (Number.isFinite(+m[k]) ? +m[k] : 0);
     c.acct.pos = { x: n('x'), y: n('y'), a: n('a'), vx: n('vx'), vy: n('vy') };
     toRoom(c.acct.place, { t: 'pos', id: c.acct.id, ...c.acct.pos }, c);
+    const P = c.acct.pos;
+    if (questOf(c.acct).step === 1 && c.acct.place === 'rest_station' && Math.hypot(P.x - TENDER.x, P.y - TENDER.y) < NEAR_TILES && Math.hypot(P.vx, P.vy) < STOP_TPS) questDone(c, 1);
   },
+  salvaged(c, m) {                        // a part from your own dead tender went into the hold
+    const a = c.acct, q = questOf(a), t = m.part;
+    if (a.place !== 'rest_station' || !RECIPE.consume_parts[t]) return;
+    if (q.step < 2 || q.step > 3) return;
+    q.cut[t] = 1; save();
+    if (q.step === 2 && Object.keys(RECIPE.consume_parts).every(k => q.cut[k])) questDone(c, 2); else send(c, questView(a));
+  },
+  dropped(c, m) { const q = questOf(c.acct); if (q.step <= 3 && q.cut[m.part]) { delete q.cut[m.part]; if (q.step === 3) q.step = 2; save(); send(c, questView(c.acct)); } },
+  bank(c, m) {                            // home at the hangar: the tender parts you cut are banked with the workshop
+    const a = c.acct, q = questOf(a), list = Array.isArray(m.parts) ? m.parts : [];
+    if (a.place !== 'rest_station' || q.step !== 3) return;
+    for (const t of Object.keys(RECIPE.consume_parts)) if (q.cut[t] && list.includes(t)) { a.inv[t] = (a.inv[t] || 0) + 1; delete q.cut[t]; }
+    if (Object.entries(RECIPE.consume_parts).every(([t, n]) => (a.inv[t] || 0) >= n)) questDone(c, 3); else { save(); send(c, questView(a)); }
+  },
+  fabricate(c, m) {                       // the tutorial recipe, once: batt + tank + 7 scrap -> one warpS you own
+    const a = c.acct, q = questOf(a);
+    if (m.recipe !== RECIPE.id) return { err: 'no such recipe' };
+    if (q.step !== 4) return { err: q.step < 4 ? 'bring the battery and fuel tank home first' : 'you already built your warp drive' };
+    if (a.place !== 'rest_station') return { err: 'the workshop is at Taylor’s Rest' };
+    const short = Object.entries(RECIPE.consume_parts).filter(([t, n]) => (a.inv[t] || 0) < n).map(([t]) => t);
+    if (short.length || a.scrap < RECIPE.consume_scrap) return { err: 'missing ' + (short.join(' + ') || RECIPE.consume_scrap + ' scrap') };
+    for (const [t, n] of Object.entries(RECIPE.consume_parts)) a.inv[t] -= n;   // all in one step: nothing to half-fail
+    a.scrap -= RECIPE.consume_scrap;
+    a.inv[RECIPE.produce_part] = (a.inv[RECIPE.produce_part] || 0) + RECIPE.quantity;
+    send(c, { t: 'built', part: RECIPE.produce_part });
+    questDone(c, 4);
+    questShip(c);                         // already fitted in the shipyard? then step 5 goes too
+  },
+  quest(c) { send(c, questView(c.acct)); },
   chat(c, m) { toRoom(c.acct.place, { t: 'chat', id: c.acct.id, name: c.acct.name, text: String(m.text || '').slice(0, 200) }); },
   map(c, m) {                             // look at any system you know about (all of them, for now)
     const sid = m.system || PLACES[c.acct.place].sys.id;
@@ -145,7 +220,8 @@ function onHello(sock, m) {
   const c = { acct: a, sock };
   online.set(a.id, c);
   sock.client = c;
-  send(c, { t: 'welcome', id: a.id, token: a.token, name: a.name, quest: a.quest });
+  send(c, { t: 'welcome', id: a.id, token: a.token, name: a.name, quest: questOf(a) });
+  send(c, questView(a));
   if (a.travel && Date.now() >= a.travel.arrive) arrive(c);
   else if (a.travel) send(c, { t: 'travel', kind: a.travel.kind, to: a.travel.to, name: PLACES[a.travel.to].place.name,
     seconds: (a.travel.arrive - Date.now()) / 1000 / TIME_SCALE });
