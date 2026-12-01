@@ -5,7 +5,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ok = True
 def check(name, cond, info=''):
     global ok; ok &= bool(cond); print(('OK  ' if cond else 'BAD ') + name, info)
-SETUP = """const win=(k)=>{ localStorage.removeItem('drift.salvage'); setDesign(centred(PRESETS[k].f())); startDuel('waspnest'); setSpeed(0);
+SETUP = """const win=(k)=>{ localStorage.removeItem('drift.salvage'); setDesign(centred(FIXTURES[k].f())); startDuel('waspnest'); setSpeed(0);
   const me=D.me, w=D.them; me.orders.helm='pilot'; w.dead=true; w.vel={x:0,y:0}; me.vel={x:0,y:0}; me.pos={x:w.pos.x-w.radius-4,y:w.pos.y}; return {me,w}; };"""
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
@@ -31,7 +31,7 @@ with sync_playwright() as p:
     check('home banks the hold and ends with a win', r['over'] == 'won' and r['banked'] == r['hold'], json.dumps(r['store']))
     check('leave loses the unbanked hold', r['leftHad'] > 0 and r['leftStore'] == 0)
     check('no cargo hold: nothing carried', r['noHoldCap'] == 0 and r['noHoldTaken'] == 0)
-    pg.evaluate("localStorage.setItem('drift.salvage', JSON.stringify({lgun:2})); document.getElementById('d-back').click(); setDesign(centred(PRESETS.scout.f()));")
+    pg.evaluate("localStorage.setItem('drift.salvage', JSON.stringify({lgun:2})); document.getElementById('d-back').click(); setDesign(centred(FIXTURES.scout.f()));")
     pg.wait_for_timeout(200)
     check('shipyard shows the salvage store', 'Light gun ×2' in pg.inner_text('#store'), pg.inner_text('#store')[:160])
     check('no page errors', not errs, str(errs[:3]))

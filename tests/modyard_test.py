@@ -17,7 +17,7 @@ with sync_playwright() as p:
       out.same={}; for(const k of K){ const a=PARTS[k], c=PARTS['cm_'+k]; out.same[k]=['thrust','rcs','burn','gen','fuel','store','fuelcap','w','h'].filter(f=>(a[f]||0)!==(c[f]||0)).map(f=>f+':'+a[f]+'/'+c[f]); }
       out.chips=['cm_drive','cm_nuke'].every(id=>document.querySelector('[data-part='+id+']'));
       // swap a scout's stock drives/thrusters for the designed ones: same flight stats
-      setDesign(centred(PRESETS.scout.f())); const s0=analyse();
+      setDesign(centred(FIXTURES.scout.f())); const s0=analyse();
       state.parts.forEach(q=>{ if(['drive','rcs','gen','nuke','batt','tank'].includes(q.t)) q.t='cm_'+q.t; }); const s1=analyse();
       out.ana=[s0.thrust,s1.thrust,s0.gen,s1.gen,s0.mass,s1.mass];
       startDuel('tug'); setSpeed(0); const st=shipStats(D.me); out.duel={thrust:st.thrust, rcs:st.rcs, gen:st.gen};

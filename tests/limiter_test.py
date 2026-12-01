@@ -10,7 +10,7 @@ with sync_playwright() as p:
     pg = b.new_page(viewport={'width': 1280, 'height': 800}); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e))); pg.route('**/fonts.googleapis.com/**', lambda r: r.abort())
     pg.goto('file://' + os.path.join(ROOT, 'index.html')); pg.wait_for_timeout(400)
-    r = pg.evaluate("""()=>{ const run=(lim,boost,start)=>{ setDesign(centred(PRESETS.scout.f())); startDuel('needle'); setSpeed(0);
+    r = pg.evaluate("""()=>{ const run=(lim,boost,start)=>{ setDesign(centred(FIXTURES.scout.f())); startDuel('needle'); setSpeed(0);
         const me=D.me; me.orders.helm='pilot'; D.them.pos={x:1e5,y:1e5}; autoBrake=0; speedLimit=lim; me.battery=1e6;
         me.vel={x:Math.cos(me.head)*start/M_PER_TILE,y:Math.sin(me.head)*start/M_PER_TILE};
         D.input.thrust=1; D.input.boost=boost; let mx=0; for(let i=0;i<300;i++){ steer(me,0.05); me.battery=1e6; mx=Math.max(mx,i>100?Math.hypot(me.vel.x,me.vel.y)*M_PER_TILE:0); }

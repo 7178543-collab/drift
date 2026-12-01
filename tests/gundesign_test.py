@@ -32,7 +32,7 @@ with sync_playwright() as p:
       out.cw={burst:WEAPON.cg_can.burst, dps:PARTS.cg_can.dps};
       out.chip=!!document.querySelector('[data-part=cg_gat]');
       // fit both to a frigate and fight
-      setDesign(centred(PRESETS.warship.f())); state.parts=state.parts.filter(q=>!['lgun','miner','hgun','missile','spinal','bomb'].includes(q.t));   // room for two 4x4 guns
+      setDesign(centred(FIXTURES.warship.f())); state.parts=state.parts.filter(q=>!['lgun','miner','hgun','missile','spinal','bomb'].includes(q.t));   // room for two 4x4 guns
       const occ=occupancy(); const spot=(t)=>{ for(let y=-20;y<40;y++) for(let x=-20;x<40;x++) if(fits(t,x,y,occupancy(),0)) return [x,y]; return null; };
       const s1=spot('cg_gat'); if(s1) state.parts.push({t:'cg_gat',x:s1[0],y:s1[1],g:1}); const s2=spot('cg_can'); if(s2) state.parts.push({t:'cg_can',x:s2[0],y:s2[1],g:2});
       out.fitted=[!!s1,!!s2];

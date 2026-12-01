@@ -13,7 +13,7 @@ with sync_playwright() as p:
     tap = """([sx,sy,dx])=>{ const g=document.getElementById('grid'), r=g.getBoundingClientRect(), x=r.left+(sx+0.5)*cellPx, y=r.top+(sy+0.5)*cellPx;
       const ev=(t,ex)=>g.dispatchEvent(new PointerEvent(t,{bubbles:true,pointerId:9,pointerType:'touch',isPrimary:true,clientX:x+ex,clientY:y,button:0}));
       ev('pointerdown',0); if(dx) ev('pointermove',dx*cellPx); ev('pointerup',dx*cellPx); }"""
-    r = pg.evaluate("""()=>{ setDesign(centred(PRESETS.scout.f())); const s=analyse();
+    r = pg.evaluate("""()=>{ setDesign(centred(FIXTURES.scout.f())); const s=analyse();
       return {blocks:s.blocks, used:s.used, mass:s.mass, issues:s.issues.filter(i=>i[0]==='e').map(i=>i[1])} }""")
     check('an old ship converts: hull = the cells under its parts', r['blocks'] == r['used'] and not r['issues'], json.dumps(r))
     m0 = r['mass']
@@ -42,7 +42,7 @@ with sync_playwright() as p:
     check('a loose block is flagged', any('not joined' in i[1] for i in pg.evaluate("analyse().issues")))
     rt = pg.evaluate("()=>{ const n=Object.keys(state.blocks).length, d=decode(encode()); return [n, d.blocks.length] }")
     check('save code keeps the blocks', rt[0] == rt[1], json.dumps(rt))
-    ex = pg.evaluate("""()=>{ setDesign(centred(PRESETS.scout.f())); const t0=yardFlight().T||analyse().thrust; const dr=state.parts.find(p=>roleOf(p.t)==='drive');
+    ex = pg.evaluate("""()=>{ setDesign(centred(FIXTURES.scout.f())); const t0=yardFlight().T||analyse().thrust; const dr=state.parts.find(p=>roleOf(p.t)==='drive');
       state.blocks[bkey(dr.x-1,dr.y)]=1; const fm=yardFlight(); return [dr.x, fm.drives.filter(q=>q.p===dr&&q.ok).length, FLIGHT.model(state.parts, ()=>true, yardMass).drives.filter(q=>q.p===dr&&q.ok).length] }""")
     check('a block right behind a drive blocks its exhaust', ex[1] < ex[2] or ex[0] == 0, json.dumps(ex))
     pg.evaluate("()=>{ document.getElementById('mode-hull').click(); }")

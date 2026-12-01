@@ -10,7 +10,7 @@ with sync_playwright() as p:
     pg = b.new_page(viewport={'width': 844, 'height': 390}, device_scale_factor=2); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e))); pg.route('**/fonts.googleapis.com/**', lambda r: r.abort())
     pg.goto('file://' + os.path.join(ROOT, 'index.html')); pg.wait_for_timeout(400)
-    r = pg.evaluate("""()=>{ localStorage.removeItem('drift.salvage'); setDesign(centred(PRESETS.hauler.f())); startDuel('waspnest'); setSpeed(0);
+    r = pg.evaluate("""()=>{ localStorage.removeItem('drift.salvage'); setDesign(centred(FIXTURES.hauler.f())); startDuel('waspnest'); setSpeed(0);
       const me=D.me, w=D.them; me.orders.helm='pilot'; w.dead=true; w.vel={x:0,y:0}; me.vel={x:0,y:0}; me.pos={x:w.pos.x-w.radius-4,y:w.pos.y}; combatTick();
       D.cam.x=w.pos.x; D.cam.y=w.pos.y; D.cam.ppt=8; const out={};
       const at = p => { const d=PD(p), m=localToWorld(w,p.x+d.w/2,p.y+d.h/2); return worldToScreen(m); };

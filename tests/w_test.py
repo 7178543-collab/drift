@@ -9,7 +9,7 @@ with sync_playwright() as p:
         ctx=b.new_context(viewport={'width':vp[0],'height':vp[1]},has_touch=touch,is_mobile=touch)
         pg=ctx.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
         pg.route('**/fonts.googleapis.com/**',lambda r:r.abort()); pg.goto(URL); pg.wait_for_timeout(400)
-        pg.evaluate("setDesign(centred(PRESETS.bomber.f()))"); pg.wait_for_timeout(200)
+        pg.evaluate("setDesign(centred(FIXTURES.bomber.f()))"); pg.wait_for_timeout(200)
         print(nm,'yard status',pg.evaluate("$('status').textContent.slice(0,40)"))
         pg.screenshot(path=f'{SHOTS}/w_yard_{nm}.png')
         pg.click('#launch'); pg.wait_for_timeout(300)

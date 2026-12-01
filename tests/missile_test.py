@@ -5,7 +5,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ok = True
 def check(name, cond, info=''):
     global ok; ok &= bool(cond); print(('OK  ' if cond else 'BAD ') + name, info)
-SETUP = """const setup=(tx,ty,vx,vy)=>{ setDesign(centred(PRESETS.scout.f())); startDuel('needle'); setSpeed(0);
+SETUP = """const setup=(tx,ty,vx,vy)=>{ setDesign(centred(FIXTURES.scout.f())); startDuel('needle'); setSpeed(0);
   const me=D.me, tg=D.them; tg.orders.helm='auto'; tg.shield=0; tg.pos={x:me.pos.x+tx,y:me.pos.y+ty}; tg.vel={x:vx,y:vy};
   const p={...me.parts.find(q=>WEAPON_ORDER.includes(q.t)), t:'missile'}; return {me,tg,p}; };
 const fly=(tg,secs)=>{ const hp0=tg.st.hp+tg.shield, d0=tg.parts.reduce((a,q)=>a+q.hp,0); for(let i=0;i<secs*20;i++){ tg.pos.x+=tg.vel.x*0.05; tg.pos.y+=tg.vel.y*0.05; stepMissiles(0.05); }
@@ -30,7 +30,7 @@ with sync_playwright() as p:
     check('hand-aimed near them: seeker picks them up', r['seeker']['hit'], json.dumps(r['seeker']))
     check('hand-aimed away: never finds them, burns out', not r['wild']['hit'] and r['wild']['left'] == 0, json.dumps(r['wild']))
     # a real duel runs with missiles flying and no errors
-    pg.evaluate("()=>{ setDesign(centred(PRESETS.warship.f())); startDuel('needle'); setSpeed(4); }")
+    pg.evaluate("()=>{ setDesign(centred(FIXTURES.warship.f())); startDuel('needle'); setSpeed(4); }")
     pg.wait_for_timeout(6000)
     check('duel runs clean', not errs, str(errs[:3]))
     b.close()

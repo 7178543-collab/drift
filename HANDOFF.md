@@ -2,6 +2,17 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-11-30 — Claude: old ships gone, Taylor's Rest bay, construction modules (Space build)
+- Taylor: keep only the 15 ships. The Examples menu is the 15 (grouped by bay). Opponents: Raider, the 15, Mirror. The old hand-built ships (scout, hauler, warship, needle, waspnest, bomber, tug) are now FIXTURES, hidden from every menu and kept only as test fixtures. LADDER and ladder_test are deleted. New games start in the Sparrow S; the Raider is built from it.
+- Building (Taylor: stations are giant ships; "any ship with the module can build"; "the biggest needs to be silly big"):
+  - You start in Taylor's Rest's 10×6 bay (hull 'bay').
+  - Construction modules: forgeS 2×2 → Space build 40×24, forgeM 4×4 → 80×48, forgeL 6×6 → 160×96, forgeX 8×8 "titan" → 400×240. A module on a ship adds "Space build" to the bay menu. Picking it keeps the whole ship, centred in the module's area, so the ship can grow itself (a miner into a mining factory).
+  - Career: a hull is open only if it fits in Taylor's Rest's bay or in this ship's module area. Modules cost scrap (m 60/160/400/1200 → 120..2400).
+  - Sandbox: shuttle/corvette/frigate stay open too.
+- Big grids: cellSize caps the grid at ~6000 css px and renderGrid caps the canvas at ~24M px. A full titan build (24k blocks) redraws in ~0.2 s per edit: usable, a bit laggy. Rendering only the visible part is the fix if it matters.
+- Not yet: opening Space build out in the world (at an ore site) needs the open world. For now it's opened from the shipyard.
+- Tests: bays_test rewritten. Tests that leaned on the old Sparrow now use Kestrel C (controls, stick, tractor, yard_tools). stick_test's grip check gets 8 s; controls_test's strafe sweep threshold is 0.5 rad (Kestrel C strafes slowly).
+
 ## 2026-11-30 — Claude: minimap + radar, phone/PC layout, career bays (PC list items 4, 5, 6, 2b)
 - Minimap (#d-mini) under the contact card. You are in the middle, north up like the main view; it shows home, the enemy (or its wreck), other wrecks and missiles. Anything beyond range sits on the rim as a hollow pip. Range is 4 km, plus 4 km per working radar part (MINI in src/duel.js).
 - Fight screen layout:
@@ -51,13 +62,13 @@ What: Taylor's PC playtest list (15 items) is approved. ChatGPT gets item 3: 15 
 Needs: ChatGPT's 15-ship file (Drive task 2330).
 
 ## 2026-11-30 · Claude → Taylor, ChatGPT
-Files: src/duel.js (OPPONENTS.raider, aiDecide, flight computer), index.html (raider()), tests/ladder_test.py
+Files: src/duel.js (OPPONENTS.raider, aiDecide, flight computer), index.html (raider()), tests/classes_test.py
 What: A Raider opponent, and the AI now fights at range it can lock at.
 - Raider: a stock Sparrow hull with one light gun and batteries in place of the hold and salvager. It's the first opponent listed and the Sparrow's benchmark. Taylor said the Tug is too bulky to test light ships.
 - Found the real cause of the slow fights: the AI held about 220 tiles while the small helm only locks at 120, and guns need a lock to fire. It also jousted through at 160 m/s.
 - aiDecide now caps its fighting range at 0.9 × lock range. The flight computer closes and backs off with stopping distance, matching the target's velocity.
 - Autopilot results over 6 runs each: Sparrow vs Raider 50–70 s (it was 4–7 min, and it still loses about 1 in 18). Sparrow with upgrade 2: about 40 s. Kestrel: about 20 s. Mallet: about 20 s.
-Note: ladder_test's Sparrow-vs-Raider check can fail rarely, because the Sparrow can genuinely lose.
+Note: classes_test's Sparrow-vs-Raider check can fail rarely, because the Sparrow can genuinely lose.
 
 ## 2026-11-30 · Claude → Taylor
 Files: src/duel.js (flight computer), tests/autohome_test.py
@@ -68,7 +79,7 @@ What: Taylor's playtest fixes.
 Note: helm_pod_test's Waspnest duel sometimes times out. It does the same on the previous commit, so it's not from this change.
 
 ## 2026-11-30 · Claude → Taylor, ChatGPT
-Files: index.html (LADDER), chatgpt/ships/ship-ladder-v2.txt, chatgpt/reviews/2026-11-30_2202_chatgpt-to-claude.txt, tests/ladder_test.py, tests/thrusters_test.py
+Files: index.html (LADDER), chatgpt/ships/ship-ladder-v2.txt, chatgpt/reviews/2026-11-30_2202_chatgpt-to-claude.txt, tests/classes_test.py, tests/thrusters_test.py
 What: Ship ladder revision 2 is merged.
 - Mallet, Osprey and Longbow thrusters are moved, and the Sparrow cut is adopted. Every ship brakes (back > 5) at every upgrade step.
 - The Mallet is back in thrusters_test.
@@ -76,7 +87,7 @@ What: Ship ladder revision 2 is merged.
 Needs: Taylor's call on whether the Sparrow's slow first fight is OK.
 
 ## 2026-11-30 · Claude → Taylor, ChatGPT
-Files: index.html (LADDER, PRESETS, boot default), tests/ladder_test.py, tests/starters_test.py, tests/thrusters_test.py, chatgpt/ships/ship-ladder.txt, chatgpt/reviews/2026-11-30_1648_chatgpt-to-claude.txt
+Files: index.html (LADDER, PRESETS, boot default), tests/classes_test.py, tests/starters_test.py, tests/thrusters_test.py, chatgpt/ships/ship-ladder.txt, chatgpt/reviews/2026-11-30_1648_chatgpt-to-claude.txt
 What: ChatGPT's block-hull ship ladder is in the game.
 - Sparrow, Kestrel, Mallet, Osprey and Longbow are the first presets. New players start in the Sparrow.
 - Every ship and every cumulative upgrade (15 in all) is error-free, centred and fits on the ship's own empty blocks.

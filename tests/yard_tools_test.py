@@ -13,7 +13,7 @@ with sync_playwright() as p:
     tapPart = """(t)=>{ const i=state.parts.findIndex(q=>q.t===t); sel.clear(); sel.add(i); render(); return i; }"""
     check('readout says Blocks filled, not a slot cap', pg.evaluate("document.body.innerText.includes('Blocks filled') && !document.body.innerText.includes('Slots used')"))
     check('Frame is gone from the parts tray', pg.evaluate("!document.querySelector('[data-part=\"frame\"]')"))
-    check('old designs with frames still load', pg.evaluate("setDesign({hull:'corvette',parts:[['helmS',5,3],['frame',7,3]]}); const r=state.parts.some(q=>q.t==='frame'); setDesign(centred(ladderDesign(0))); r"))
+    check('old designs with frames still load', pg.evaluate("setDesign({hull:'corvette',parts:[['helmS',5,3],['frame',7,3]]}); const r=state.parts.some(q=>q.t==='frame'); setDesign(centred(classDesign(0))); r"))
     # Edit: light gun opens the gun yard loaded with the stock light gun; drive opens the module yard on Drive
     pg.evaluate(tapPart, 'lgun'); pg.wait_for_timeout(100)
     check('light gun popup has an Edit button', pg.locator('#pinfo [data-pi="edit"]').count() == 1)
@@ -27,6 +27,7 @@ with sync_playwright() as p:
     pg.evaluate(tapPart, 'cargo'); pg.wait_for_timeout(100)
     check('cargo hold has no Edit (no designer for it)', pg.locator('#pinfo [data-pi="edit"]').count() == 0)
     # Move: pick up the cargo pair, place it elsewhere, undo restores it
+    pg.evaluate("setDesign(centred(classDesign(5))); undoStack.length=0; render()")   # Kestrel C: salvagers and spare blocks
     before = pg.evaluate("encode()")
     n0 = pg.evaluate("state.parts.filter(q=>q.t==='salv').length")
     pg.evaluate(tapPart, 'salv'); pg.click('#pinfo [data-pi="move"]'); pg.wait_for_timeout(100)
@@ -42,9 +43,9 @@ with sync_playwright() as p:
     pg.evaluate("state.parts.pop(); render();"); pg.keyboard.press('Control+z'); pg.wait_for_timeout(100)
     check('Ctrl+Z undoes a change', pg.evaluate("encode()") == before)
     # the helm keeps its crew when moved
-    pg.evaluate("setDesign(centred(ladderDesign(0))); const h=state.parts.find(q=>HELM.isHelm(q.t)); h.mods=['batt','armour',null,null]; render();")
-    pg.evaluate(tapPart, 'helmS'); pg.click('#pinfo [data-pi="move"]')
-    pg.evaluate("()=>{ const occ=occupancy(); for(const k of Object.keys(state.blocks)){ const [x,y]=k.split(',').map(Number); if(fits('helmS',x,y,occ,0)){ state.parts.push(HELM.fit(Object.assign({t:'helmS',x,y}, moving))); moving=null; render(); return; } } }")
+    pg.evaluate("setDesign(centred(classDesign(5))); const h=state.parts.find(q=>HELM.isHelm(q.t)); h.mods=['batt','armour',null,null]; render();")
+    pg.evaluate(tapPart, 'helmM'); pg.click('#pinfo [data-pi="move"]')
+    pg.evaluate("()=>{ const occ=occupancy(); for(const k of Object.keys(state.blocks)){ const [x,y]=k.split(',').map(Number); if(fits('helmM',x,y,occ,0)){ state.parts.push(HELM.fit(Object.assign({t:'helmM',x,y}, moving))); moving=null; render(); return; } } }")
     check('a moved helm keeps its mods', pg.evaluate("JSON.stringify(state.parts.find(q=>HELM.isHelm(q.t)).mods).includes('armour')"))
     check('no page errors', not errs, str(errs[:3]))
     b.close()

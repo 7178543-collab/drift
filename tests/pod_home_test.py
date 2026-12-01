@@ -8,7 +8,7 @@ ok = True
 def check(name, cond, info=''):
     global ok
     ok &= bool(cond); print(('OK  ' if cond else 'BAD ') + name, info)
-SETUP = """localStorage.removeItem(CREW_KEY); setDesign(PRESETS.waspnest.f()); startDuel('needle'); setSpeed(0);
+SETUP = """localStorage.removeItem(CREW_KEY); setDesign(FIXTURES.waspnest.f()); startDuel('needle'); setSpeed(0);
   D.them.pos={x:4000,y:4000}; D.them.vel={x:0,y:0}; D.them.st.range=0; D.them.parts.forEach(p=>{ if (WEAPON[p.t]) p.alive=false; }); rebuildGrid(D.them); D.them.st=shipStats(D.them);"""
 RUN = "const run=s=>{ for(let i=0;i<s*20 && !D.over;i++){ D.ships.forEach(x=>steer(x,0.05)); D.clock+=0.05; if(i%20===19){ D.T++; combatTick(); } } };"
 with sync_playwright() as p:

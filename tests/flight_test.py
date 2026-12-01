@@ -10,9 +10,9 @@ with sync_playwright() as p:
     pg.route('**/fonts.googleapis.com/**',lambda r:r.abort())
     pg.goto(URL); pg.wait_for_timeout(400)
     for k in ['needle','waspnest','bomber']:
-        iss=pg.evaluate(f"(()=>{{setDesign(PRESETS['{k}'].f()); const s=analyse(); return [s.used+'/'+s.slots, (s.issues||[]).map(x=>x[1]).join(' | ')]}})()")
+        iss=pg.evaluate(f"(()=>{{setDesign(FIXTURES['{k}'].f()); const s=analyse(); return [s.used+'/'+s.slots, (s.issues||[]).map(x=>x[1]).join(' | ')]}})()")
         print(k, iss)
-    pg.evaluate("setDesign(PRESETS.waspnest.f())")
+    pg.evaluate("setDesign(FIXTURES.waspnest.f())")
     # group assign: select first two lguns -> group 3
     pg.click('#mode-select')
     pg.evaluate("sel.clear(); state.parts.forEach((p,i)=>{if(p.t==='lgun'&&sel.size<2) sel.add(i)}); render(); $('seltools').hidden=false")
@@ -38,7 +38,7 @@ with sync_playwright() as p:
     pg=ctx.new_page(); e2=[]; pg.on('pageerror',lambda e:e2.append(str(e)))
     pg.route('**/fonts.googleapis.com/**',lambda r:r.abort())
     pg.goto(URL); pg.wait_for_timeout(400)
-    pg.evaluate("setDesign(PRESETS.needle.f())")
+    pg.evaluate("setDesign(FIXTURES.needle.f())")
     pg.evaluate("openLaunch()"); pg.wait_for_timeout(300)
     pg.locator('#d-pick-list button').first.click(); pg.wait_for_timeout(300)
     pg.evaluate("D.me.vel.x=60"); 

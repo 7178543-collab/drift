@@ -16,7 +16,7 @@ with sync_playwright() as p:
     pg.on('pageerror', lambda e: errs.append(str(e))); pg.route('**/fonts.googleapis.com/**', lambda r: r.abort())
     pg.goto('file://' + os.path.join(ROOT, 'index.html')); pg.wait_for_timeout(400)
     pg.evaluate("localStorage.removeItem('drift.stick'); localStorage.removeItem('drift.assist')"); pg.reload(); pg.wait_for_timeout(300)
-    pg.click('#launch'); pg.wait_for_timeout(300); pg.locator('#d-pick-list button').first.click(); pg.wait_for_timeout(300)
+    pg.evaluate('setDesign(centred(classDesign(5)))'); pg.click('#launch'); pg.wait_for_timeout(300); pg.locator('#d-pick-list button').first.click(); pg.wait_for_timeout(300)
     check('stick on screen, helm buttons gone', pg.evaluate("dEl('d-stick').offsetParent!==null && !dEl('d-left') && !dEl('d-fwd')"))
     check('eject sits clear of the screen edges', pg.evaluate("(()=>{const r=dEl('d-eject').getBoundingClientRect(); return r.top>60 && r.right<innerWidth-50 && r.bottom<innerHeight-60;})()"))
     # screen stick: push up the screen -> ship turns to face up (-y) and moves that way
@@ -33,7 +33,7 @@ with sync_playwright() as p:
     check('car stick: sideways turns, up burns', r['turned'] > 0.2 and r['v'] > 1, json.dumps(r))
     # grip: after a hard turn the slide dies with grip on, lingers with it off
     r = pg.evaluate("()=>{ " + STEP + """ const me=D.me, slide=()=>{ const hx=Math.cos(me.head), hy=Math.sin(me.head); return Math.abs(-me.vel.x*hy+me.vel.y*hx); };
-        const run=g=>{ ASSIST=g; me.head=Math.PI/2; me.omega=0; me.vel={x:15,y:0}; D.input.turn=0; D.input.thrust=0; D.input.dir=null; step(3); return slide(); };
+        const run=g=>{ ASSIST=g; me.head=Math.PI/2; me.omega=0; me.vel={x:15,y:0}; D.input.turn=0; D.input.thrust=0; D.input.dir=null; step(8); return slide(); };
         const on=run(true), off=run(false); ASSIST=true; return {on:+on.toFixed(2), off:+off.toFixed(2)}; }""")
     check('grip kills sideways slide; grip off lets you drift', r['on'] < 1 and r['off'] > 10, json.dumps(r))
     # mode buttons toggle and persist
@@ -73,7 +73,7 @@ with sync_playwright() as p:
     # PC: hold 1, move the mouse, release = pin
     pg = b.new_page(viewport={'width': 1280, 'height': 800}); pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.route('**/fonts.googleapis.com/**', lambda r: r.abort()); pg.goto('file://' + os.path.join(ROOT, 'index.html')); pg.wait_for_timeout(300)
-    pg.click('#launch'); pg.wait_for_timeout(300); pg.locator('#d-pick-list button').first.click(); pg.wait_for_timeout(300)
+    pg.evaluate('setDesign(centred(classDesign(5)))'); pg.click('#launch'); pg.wait_for_timeout(300); pg.locator('#d-pick-list button').first.click(); pg.wait_for_timeout(300)
     pg.evaluate("setSpeed(0); D.me.orders.helm='pilot'; D.me.battery=1e4; D.me.actT=0; 0")
     g = pg.evaluate("D.me.parts.find(p=>WEAPON_ORDER.includes(p.t)).g")
     pg.evaluate("D.them.pos={x:D.me.pos.x+40,y:D.me.pos.y}; 0")

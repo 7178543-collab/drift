@@ -44,7 +44,7 @@ with sync_playwright() as p:
     r = pg.evaluate("""()=>{ setDesign({hull:'corvette',parts:[['bridge',5,3],['frame',6,3],['frame',4,3]]}); state.parts.push({t:'rcs',x:9,y:9});
         const fm=yardFlight(); fm.u.fill(0); FLIGHT.allocate(fm, 100, 100, 0, 60); let sum=0; fm.act.forEach((q,i)=>{ if(q.p===state.parts[3]) sum+=fm.u[i]; }); return sum; }""")
     check('diagonal push splits one thruster\'s thrust', r <= 1 + 1e-9, str(r))
-    pg.select_option('#preset', 'needle'); pg.wait_for_timeout(200)
+    pg.evaluate("setDesign(centred(FIXTURES.needle.f()))"); pg.wait_for_timeout(200)
     box = pg.locator('#grid').bounding_box(); cell = pg.evaluate('cellPx')
     tx, ty = pg.evaluate("(()=>{const p=state.parts.find(q=>q.t==='rcs'); return [p.x,p.y]})()")
     def tap():
@@ -82,7 +82,7 @@ with sync_playwright() as p:
     ctx = b.new_context(viewport={'width': 844, 'height': 390}, has_touch=True, is_mobile=True); ph = ctx.new_page()
     ph.on('pageerror', lambda e: errs.append(str(e))); ph.route('**/fonts.googleapis.com/**', lambda r: r.abort())
     ph.goto('file://' + os.path.join(ROOT, 'index.html')); ph.wait_for_timeout(300)
-    ph.select_option('#preset', 'waspnest'); ph.wait_for_timeout(100)
+    ph.evaluate("setDesign(centred(FIXTURES.waspnest.f()))"); ph.wait_for_timeout(100)
     ph.click('#launch'); ph.wait_for_timeout(300); ph.locator('#d-pick-list button').first.click(); ph.wait_for_timeout(1200)
     check('phone: movement stick shown, old helm buttons gone', ph.evaluate("dEl('d-stick').offsetParent!==null && !dEl('d-fwd')"))
     ph.screenshot(path=f'{SHOTS}/thrusters_phone.png')

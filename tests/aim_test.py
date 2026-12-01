@@ -13,12 +13,12 @@ with sync_playwright() as p:
     pg = b.new_page(viewport={'width': 1280, 'height': 800}); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e))); pg.route('**/fonts.googleapis.com/**', lambda r: r.abort())
     pg.goto('file://' + os.path.join(ROOT, 'index.html')); pg.wait_for_timeout(400)
-    r = pg.evaluate("""()=>{ const out={}; for (const k of ['scout','hauler','warship']) { setDesign(centred(PRESETS[k].f())); startDuel('needle'); out[k]=D.me.st.lockR; D.over={kind:'draw'}; } return out; }""")
+    r = pg.evaluate("""()=>{ const out={}; for (const k of ['scout','hauler','warship']) { setDesign(centred(FIXTURES[k].f())); startDuel('needle'); out[k]=D.me.st.lockR; D.over={kind:'draw'}; } return out; }""")
     check('lock range comes from modules', all(120 <= v <= 260 for v in r.values()), json.dumps(r))
     gr = pg.evaluate("Math.min(...WEAPON_ORDER.filter(w=>!PARTS[w].custom).map(w=>WEAPON[w].range))")   # designed guns: range comes from muzzle speed (laws)
     check('every stock group gun outreaches the best lock', gr > 260, str(gr))
     # far apart: no lock, but a dragged shot still goes out
-    r = pg.evaluate("""()=>{ setDesign(centred(PRESETS.scout.f())); startDuel('needle'); setSpeed(0);
+    r = pg.evaluate("""()=>{ setDesign(centred(FIXTURES.scout.f())); startDuel('needle'); setSpeed(0);
         const me=D.me, tg=D.them; me.orders.helm='pilot'; me.locking=true;
         tg.pos={x:me.pos.x+me.st.lockR+30,y:me.pos.y}; tg.vel={x:0,y:0}; me.vel={x:0,y:0};
         updateLock(me,5); const locked=me.lock>=1;
@@ -32,7 +32,7 @@ with sync_playwright() as p:
     check('lock drops when they leave range', r['lockAfter'] < 1)
     check('aimed group fires with no lock and starts reloading', r['shots'] > 0 and all(c > 0 for c in r['cd']))
     # aimed hits land on a sitting target and miss empty space
-    r = pg.evaluate("""()=>{ let hit=0, wide=0; for(let k=0;k<30;k++){ setDesign(centred(PRESETS.scout.f())); startDuel('needle'); setSpeed(0);
+    r = pg.evaluate("""()=>{ let hit=0, wide=0; for(let k=0;k<30;k++){ setDesign(centred(FIXTURES.scout.f())); startDuel('needle'); setSpeed(0);
         const me=D.me, tg=D.them; tg.pos={x:me.pos.x+100,y:me.pos.y}; tg.vel={x:0,y:0}; tg.shield=0;
         const p=me.parts.find(q=>WEAPON_ORDER.includes(q.t));
         if (aimedShot(me,tg,p,{...tg.pos},[]) || D.shots.at(-1).hit) hit++;
@@ -40,7 +40,7 @@ with sync_playwright() as p:
         return {hit, wide}; }""")
     check('aimed on target mostly hits; aimed wide misses', r['hit'] >= 9 and r['wide'] == 0, json.dumps(r))
     # the real button: hold and drag aims, release fires
-    r = pg.evaluate("""()=>{ setDesign(centred(PRESETS.scout.f())); startDuel('needle'); setSpeed(0);
+    r = pg.evaluate("""()=>{ setDesign(centred(FIXTURES.scout.f())); startDuel('needle'); setSpeed(0);
         const me=D.me, tg=D.them; me.orders.helm='pilot'; renderOrders(); me.battery=1e4; me.actT=0; D.clock=5;
         tg.pos={x:me.pos.x+me.st.lockR+40,y:me.pos.y}; tg.vel={x:0,y:0};
         const g=me.parts.find(p=>WEAPON_ORDER.includes(p.t)).g; return g; }""")

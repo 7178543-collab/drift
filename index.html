@@ -2046,7 +2046,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1130.1930';
+const DRIFT_BUILD = '1130.2047';
 
 const FEEDBACK = (() => {
   const errors = [];
@@ -2846,15 +2846,15 @@ function bakeStation() {
 let D = null; // the running duel
 const dEl = id => document.getElementById(id);
 
-const OPPONENTS = {
+const OPPONENTS = {   // hidden: old hand-built ships kept as test fixtures only; the picker shows the Raider, the 15 station-bay ships and Mirror
   raider: { n: 'Raider', d: 'Sparrow-sized pirate with one light gun. Your first real fight.', f: () => raider() },
-  scout: { n: 'Scout', d: 'The starter shuttle. Tiny, quick, one light gun. Hard to pin down, easy to break.', f: () => scout() },
-  hauler: { n: 'Hauler', d: 'Mining frigate with a big hold and two light guns. Steady, and tougher than it looks.', f: () => hauler() },
-  warship: { n: 'Warship', d: 'Capital ship. Heavy turrets, a railgun, missiles, big shields and repair drones. Slow to turn: get behind it.', f: () => warship() },
-  needle: { n: 'Needle', d: 'One spinal railgun, nuclear reactor, armoured flanks, no gunner. Hits like a train, turns like one. Stay off its nose.', f: () => needle() },
-  waspnest: { n: 'Waspnest', d: 'Eleven light guns, shields, generators. Death by a thousand cuts.', f: () => waspnest() },
-  bomber: { n: 'Bomber', d: 'Two bomb launchers, full crew, heavy armour. Watch for the red rings and get clear.', f: () => bomber() },
-  tug: { n: 'Tug', d: 'Warp tug with no guns. Target practice.', f: () => tug() },
+  scout: { n: 'Scout', hidden: true, d: 'The starter shuttle. Tiny, quick, one light gun. Hard to pin down, easy to break.', f: () => scout() },
+  hauler: { n: 'Hauler', hidden: true, d: 'Mining frigate with a big hold and two light guns. Steady, and tougher than it looks.', f: () => hauler() },
+  warship: { n: 'Warship', hidden: true, d: 'Capital ship. Heavy turrets, a railgun, missiles, big shields and repair drones. Slow to turn: get behind it.', f: () => warship() },
+  needle: { n: 'Needle', hidden: true, d: 'One spinal railgun, nuclear reactor, armoured flanks, no gunner. Hits like a train, turns like one. Stay off its nose.', f: () => needle() },
+  waspnest: { n: 'Waspnest', hidden: true, d: 'Eleven light guns, shields, generators. Death by a thousand cuts.', f: () => waspnest() },
+  bomber: { n: 'Bomber', hidden: true, d: 'Two bomb launchers, full crew, heavy armour. Watch for the red rings and get clear.', f: () => bomber() },
+  tug: { n: 'Tug', hidden: true, d: 'Warp tug with no guns. Target practice.', f: () => tug() },
   mirror: { n: 'Mirror', d: 'Your own current design. Find its weak spot before it finds yours.', f: () => ({ hull: state.hull, parts: state.parts.map(p => ({ ...p, seats: p.seats && p.seats.slice(), mods: p.mods && p.mods.slice() })) }) }
 };
 
@@ -2864,9 +2864,9 @@ function startDuel(oppKey) {
     if (typeof setMsg === 'function') setMsg('<strong>Career: parts missing.</strong> You need ' + careerShort(state.parts).map(s => s.need - s.own + ' more ' + PARTS[s.t].n.toLowerCase()).join(', ') + '. Salvage them, buy them with scrap in Ship details, or switch to Sandbox.');
     return;
   }
-  if (!bayOwned(state.hull)) {   // career: you need the bay to build in it
+  if (!bayOwned(state.hull)) {   // career: ships are built in your station's bay
     dEl('duel').hidden = true;
-    if (typeof setMsg === 'function') setMsg('<strong>Career: no ' + HULLS[state.hull].n.toLowerCase() + ' bay.</strong> Buy it for ' + BAY_PRICE[state.hull] + ' scrap from the Yard menu (you have ' + scrap() + '), or switch to Sandbox.');
+    if (typeof setMsg === 'function') setMsg('<strong>Career: build in Taylor’s Rest’s bay</strong>, or fit a construction module and use Space build. Or switch to Sandbox.');
     return;
   }
   const me = buildShip({ parts: state.parts, blocks: blockList() }, 'You', 0);
@@ -3021,12 +3021,19 @@ function careerShort(parts) {   // non-starter parts the design uses beyond what
   const need = {}; parts.forEach(p => { if (!isFree(p.t)) need[p.t] = (need[p.t] || 0) + 1; });
   return Object.entries(need).filter(([t, n]) => n > ownedOf(t)).map(([t, n]) => ({ t, need: n, own: ownedOf(t) }));
 }
-// Bays (Taylor: "limited only by the bays you have; bigger bays harder to get"). Career only: you start with the shuttle and corvette bays;
-// each bigger bay costs a lot more scrap. Sandbox has every bay.
-const BAY_PRICE = { shuttle: 0, corvette: 0, frigate: 150, destroyer: 450, cruiser: 1200, battleship: 3000, capital: 8000 };
-const BAY_KEY = 'drift.bays';
-function bayOwned(h) { return !career() || !BAY_PRICE[h] || (lsGet(BAY_KEY, []) || []).includes(h); }
-function buyBay(h) { if (bayOwned(h)) return true; const c = BAY_PRICE[h]; if (scrap() < c) return false; scrap(-c); lsSet(BAY_KEY, (lsGet(BAY_KEY, []) || []).concat(h)); return true; }
+// Building (Taylor): stations are just giant ships. You start in Taylor's Rest's 10×6 ship bay. A construction module on any
+// ship opens the builder around that ship in space ("Space build"), up to the module's area: the ship can grow itself (a miner
+// into a mining factory) or anything else that fits. Career: modules cost scrap, so they are the way up. Sandbox: classic sizes too.
+const REST_BAY = { w: 10, h: 6 };
+const FORGE = { forgeS: { w: 40, h: 24 }, forgeM: { w: 80, h: 48 }, forgeL: { w: 160, h: 96 }, forgeX: { w: 400, h: 240 } };   // Taylor: the biggest one should be silly big
+function forgeArea(parts) { let best = null; (parts || state.parts).forEach(p => { const f = FORGE[Array.isArray(p) ? p[0] : p.t]; if (f && (!best || f.w * f.h > best.w * best.h)) best = f; }); return best; }
+function syncBay() { HULLS.bay.w = REST_BAY.w; HULLS.bay.h = REST_BAY.h; const f = forgeArea(); if (f) { HULLS.space.w = f.w; HULLS.space.h = f.h; HULLS.space.slots = f.w * f.h; } }
+function buildBays() { const f = forgeArea() || state.hull === 'space'; return (career() ? ['bay'] : ['shuttle', 'corvette', 'frigate', 'bay']).concat(f ? ['space'] : []); }
+function bayOwned(h) {   // career: a hull size is yours if it fits in Taylor's Rest's bay or in this ship's Space build area
+  if (!career() || h === 'bay') return true; const H = HULLS[h], f = forgeArea(), fit = A => A && H.w <= A.w && H.h <= A.h;
+  return h === 'space' ? !!f : fit(REST_BAY) || fit(f);
+}
+function bayLock(h) { return ''; }
 function buyPart(t) { if (isFree(t)) return true; const c = partPrice(t); if (scrap() < c) return false; scrap(-c); setOwned(t, ownedOf(t) + 1); return true; }
 function scrapPart(t) { const n = salvStore()[t] || 0; if (!n) return false; setOwned(t, n - 1); scrap(scrapValue(t)); return true; }
 function careerLosses(kind) {   // what this fight cost you from the store
@@ -4665,7 +4672,7 @@ function openLaunch() {
   const s = analyse();
   if (s.errors) { setMsg('<strong>Not spaceworthy yet.</strong> Fix the ' + s.errors + ' problem' + (s.errors > 1 ? 's' : '') + ' in Details before launching.'); if (window.innerWidth < 1024) openDetails(true); return; }
   if (!s.dps) setMsg('<strong>Heads up:</strong> this design has no weapons. You can still launch.');
-  dEl('d-pick-list').innerHTML = Object.entries(OPPONENTS).map(([k, o]) => '<button type="button" class="opp" data-opp="' + k + '"><b>' + o.n + '</b><span>' + o.d + '</span></button>').join('');
+  dEl('d-pick-list').innerHTML = Object.entries(OPPONENTS).filter(([k, o]) => !o.hidden).map(([k, o]) => '<button type="button" class="opp" data-opp="' + k + '"><b>' + o.n + '</b><span>' + o.d + '</span></button>').join('');
   dEl('duel').hidden = false;
   if (!D) { D = { me: buildShip({ parts: state.parts }, 'You', 0), them: null, ships: [], cam: { x: 0, y: 0, ppt: 14, mode: 'both' }, shots: [], parts: [], clock: 0, frames: [], log: [] }; D.them = D.me; D.ships = []; }
   dEl('d-pick').hidden = false;
@@ -4678,12 +4685,15 @@ const HULLS = {
   shuttle:   { n: 'Shuttle',    slots: 28,   w: 10,  h: 6,  sym: '.' },
   corvette:  { n: 'Corvette',   slots: 80,   w: 20,  h: 8,  sym: '>' },
   frigate:   { n: 'Frigate',    slots: 154,  w: 28,  h: 12, sym: '=>' },
+  bay:       { n: 'Taylor’s Rest bay', slots: 60, w: 10, h: 6, sym: '[]' },  // the bay you start in (REST_BAY)
+  space:     { n: 'Space build', slots: 960, w: 40, h: 24, sym: '<*>' },      // sized by the biggest construction module on the ship (syncBay)
   destroyer: { n: 'Destroyer',  slots: 266,  w: 38,  h: 14, sym: '=>>' },
   cruiser:   { n: 'Cruiser',    slots: 468,  w: 52,  h: 18, sym: '<#>' },
   battleship:{ n: 'Battleship', slots: 864,  w: 72,  h: 24, sym: '<##>' },
   capital:   { n: 'Capital',    slots: 1800, w: 100, h: 36, sym: '<##=>' }
 };
 const HULL_MASS_PER_SLOT = 2;
+
 
 // Placeholder numbers, to be tuned in play. Power units per tick; 1 tick = 2 seconds.
 const PARTS = {
@@ -4723,6 +4733,10 @@ const PARTS = {
   miner:   { g: 'm', n: 'Mining laser', k: 'ind', w: 1, h: 1, m: 5, work: 4, d: 'Mines ore. 4 power while working.' },
   salv:    { g: 'v', n: 'Salvager', k: 'ind', w: 1, h: 1, m: 5, work: 3, d: 'Cuts parts out of wrecks. 3 power while working.' },
   cargo:   { g: 'C', n: 'Cargo hold', k: 'ind', w: 1, h: 1, m: 3, cargo: 20, d: '20 m³ of hold space.' },
+  forgeS:  { g: 'K', n: 'Construction module, small', k: 'ind', w: 2, h: 2, m: 60, idle: 2, d: 'Opens the builder around this ship in space: Space build up to 40×24. Grow this ship, or build another.' },
+  forgeM:  { g: 'K', n: 'Construction module, medium', k: 'ind', w: 4, h: 4, m: 160, idle: 4, d: 'Opens the builder around this ship in space: Space build up to 80×48.' },
+  forgeL:  { g: 'K', n: 'Construction module, large', k: 'ind', w: 6, h: 6, m: 400, idle: 8, d: 'Opens the builder around this ship in space: Space build up to 160×96. Stations are just big ships.' },
+  forgeX:  { g: 'K', n: 'Construction module, titan', k: 'ind', w: 8, h: 8, m: 1200, idle: 20, d: 'Silly big. Space build up to 400×240: a whole station, or a fleet carrier.' },
   hangar:  { g: 'h', n: 'Hangar bay', k: 'ind', w: 6, h: 4, m: 40, idle: 1, d: 'Docks one corvette-size ship (fits a 6×4 hull footprint).' }
 };
 const WEAP_PARTS = new Set(['lgun', 'hgun', 'missile']);
@@ -4761,7 +4775,7 @@ function tug() {   // rows 1-6: centred in the corvette's 8
   return { hull: 'corvette', parts: p };
 }
 function raider() {   // Taylor: the Tug is too bulky to test the light ships. A Sparrow-sized pirate for the first real fight:
-  const d = ladderDesign(0, 0);   // a stock Sparrow hull: one light gun, the hold and salvager swapped for batteries, so it can't outlast you
+  const d = classDesign(0, 0);   // a stock Sparrow S hull: one light gun, the hold and salvager swapped for batteries, so it can't outlast you
   let gun = 0; d.parts = d.parts.filter(p => p[0] !== 'lgun' || !gun++).map(p => p[0] === 'cargo' || p[0] === 'salv' ? ['batt', p[1], p[2]] : p);
   return d;
 }
@@ -4840,20 +4854,10 @@ function warship() {
   return { hull: 'capital', parts: p };
 }
 // Ship ladder (ChatGPT, chatgpt/ships/ship-ladder-v2.txt): block hulls that grow. block hulls that grow. Each has three planned upgrades that fill its empty paired blocks.
-const LADDER = [{"n":"Sparrow","role":"Light salvage scout; cheap starter with an unobstructed nose and room for a power upgrade.","hull":"corvette","rows":["...###....",".#######..","##########","##########",".#######..","...###...."],"parts":[["drive",0,2],["drive",0,3],["gen",1,2],["batt",3,2],["batt",3,3],["tank",4,2],["tank",4,3],["helmS",5,2],["cargo",7,2],["cargo",7,3],["salv",8,2],["salv",8,3],["lgun",9,2],["lgun",9,3],["rcs",2,1],["rcs",2,4],["rcs",7,1],["rcs",7,4],["solar",3,0],["solar",3,5]],"ups":[["Power shoulders",[["gen",4,0],["gen",4,4]]],["Wing guns",[["lgun",6,1],["lgun",6,4]]],["Salvage cargo lockers",[["cargo",1,1],["cargo",1,4]]]]},{"n":"Kestrel","role":"Fast wedge patrol ship; two crew seats and a useful opening combat fit.","hull":"frigate","rows":[".......####...",".....#######..","..###########.","##############","##############","..###########.",".....#######..",".......####..."],"parts":[["drive",0,3],["drive",0,4],["gen",1,3],["batt",3,3],["batt",3,4],["tank",4,3],["tank",4,4],["cargo",5,3],["cargo",5,4],["salv",6,3],["salv",6,4],["batt",7,3],["batt",7,4],["helmM",8,2],["gen",10,3],["armour",12,3],["armour",12,4],["lgun",13,3],["lgun",13,4],["drive",2,2],["drive",2,5],["rcs",3,2],["rcs",3,5],["rcs",12,2],["rcs",12,5],["missile",10,0],["missile",10,7],["lgun",11,1],["lgun",11,6]],"ups":[["Auxiliary generators",[["gen",5,1],["gen",5,5]]],["Shield shoulders",[["shield",7,2],["shield",7,5]]],["Wingtip guns",[["lgun",7,0],["lgun",7,7]]]]},{"n":"Mallet","role":"Hammerhead escort; warp-capable, with broad vacant weapon shoulders.","hull":"frigate","rows":[".............######","...........########","....##############.","..################.","##################.","##################.","..################.","....##############.","...........########",".............######"],"parts":[["drive",0,4],["drive",0,5],["tank",1,4],["tank",1,5],["nuke",2,4],["batt",4,4],["batt",4,5],["batt",5,4],["batt",5,5],["warpM",6,3],["batt",10,4],["batt",10,5],["batt",11,4],["batt",11,5],["helmM",12,3],["cargo",14,4],["cargo",14,5],["salv",15,4],["salv",15,5],["armour",16,4],["armour",16,5],["lgun",17,4],["lgun",17,5],["drive",2,3],["drive",2,6],["rcs",3,3],["rcs",3,6],["shield",4,3],["shield",4,6],["cargo",5,3],["cargo",5,6],["drive",4,2],["drive",4,7],["rcs",5,2],["rcs",5,7],["lgun",12,1],["lgun",12,8],["rcs",18,0],["rcs",18,9],["tank",6,2],["tank",6,7],["batt",7,2],["batt",7,7],["lgun",8,2],["lgun",8,7],["cargo",9,2],["cargo",9,7],["missile",11,1],["missile",11,8],["rcs",18,1],["rcs",18,8]],"ups":[["Backup reactor bays",[["nuke",10,2],["nuke",10,6]]],["Hammerhead heavy turrets",[["hgun",14,0],["hgun",14,6]]],["Salvage lockers",[["cargo",13,2],["cargo",13,7]]]]},{"n":"Osprey","role":"Twin-nacelle industrial escort; centre bridge carries a large pod and warp drive.","hull":"destroyer","rows":["....################....","..#####################.","########################",".#######################",".........########.......",".........########.......",".........########.......",".........########.......",".#######################","########################","..#####################.","....################...."],"parts":[["helmL",9,4],["warpM",13,4],["drive",4,0],["drive",4,11],["drive",2,1],["drive",2,10],["drive",0,2],["drive",0,9],["drive",1,3],["drive",1,8],["rcs",5,0],["rcs",5,11],["rcs",3,1],["rcs",3,10],["rcs",22,1],["rcs",22,10],["rcs",23,2],["rcs",23,9],["hgun",12,0],["hgun",12,8],["nuke",10,0],["nuke",10,10],["tank",10,2],["tank",10,9],["tank",11,2],["tank",11,9],["batt",10,3],["batt",10,8],["batt",11,3],["batt",11,8],["cargo",6,0],["cargo",6,11],["cargo",7,0],["cargo",7,11],["cargo",8,0],["cargo",8,11],["salv",9,0],["salv",9,11],["batt",4,1],["batt",4,10],["batt",5,1],["batt",5,10],["shield",6,1],["shield",6,10],["shield",7,1],["shield",7,10],["cargo",8,1],["cargo",8,10],["cargo",9,1],["cargo",9,10],["lgun",23,3],["lgun",23,8],["batt",2,3],["batt",2,8],["tank",3,3],["tank",3,8],["cargo",4,3],["cargo",4,8],["salv",5,3],["salv",5,8]],"ups":[["Auxiliary power rooms",[["nuke",6,2],["nuke",6,8]]],["Outer heavy weapon bays",[["hgun",16,0],["hgun",16,8]]],["Repair bays",[["drones",8,2],["drones",8,8]]]]},{"n":"Longbow","role":"Fleet cruiser; heavy forward firepower, long-haul warp and substantial salvage capacity.","hull":"cruiser","rows":["..................########....",".............################.","........######################","....##########################","..############################","##############################","##############################","##############################","##############################","..############################","....##########################","........######################",".............################.","..................########...."],"parts":[["helmL",14,5],["warpH",8,5],["spinal",22,6],["nuke",2,6],["nuke",4,6],["nuke",6,6],["drive",0,6],["drive",0,7],["drive",0,5],["drive",0,8],["drive",2,4],["drive",2,9],["drive",4,3],["drive",4,10],["drive",8,2],["drive",8,11],["drive",13,1],["drive",13,12],["rcs",18,0],["rcs",18,13],["rcs",28,1],["rcs",28,12],["rcs",25,0],["rcs",25,13],["rcs",5,3],["rcs",5,10],["rcs",3,4],["rcs",3,9],["rcs",1,5],["rcs",1,8],["hgun",26,2],["hgun",26,8],["tank",1,6],["tank",1,7],["batt",12,6],["batt",12,7],["batt",13,6],["batt",13,7],["cargo",18,6],["cargo",18,7],["salv",19,6],["salv",19,7],["batt",20,6],["batt",20,7],["batt",21,6],["batt",21,7],["shieldL",18,4],["shieldL",18,8],["cargo",6,3],["cargo",6,10],["cargo",7,3],["cargo",7,10],["salv",8,3],["salv",8,10],["cargo",9,3],["cargo",9,10],["tank",8,4],["tank",8,9],["tank",9,4],["tank",9,9],["batt",10,4],["batt",10,9],["batt",11,4],["batt",11,9],["batt",14,3],["batt",14,10],["batt",15,3],["batt",15,10],["cargo",16,3],["cargo",16,10],["cargo",17,3],["cargo",17,10],["cargo",18,3],["cargo",18,10],["salv",19,3],["salv",19,10],["cargo",20,3],["cargo",20,10],["cargo",21,3],["cargo",21,10],["batt",12,5],["batt",12,8],["batt",13,5],["batt",13,8],["cargo",4,5],["cargo",4,8],["cargo",5,5],["cargo",5,8],["cargo",6,5],["cargo",6,8],["salv",7,5],["salv",7,8],["tank",2,5],["tank",2,8],["tank",3,5],["tank",3,8],["batt",14,4],["batt",14,9],["batt",15,4],["batt",15,9],["batt",16,4],["batt",16,9],["batt",17,4],["batt",17,9],["armour",24,5],["armour",24,8],["armour",25,5],["armour",25,8]],"ups":[["Additional power",[["nuke",14,1],["nuke",14,11]]],["Shield reinforcement",[["shieldL",22,4],["shieldL",22,8]]],["Repair bays",[["drones",16,1],["drones",16,11]]]]}];
-function ladderDesign(i, upto) {   // upto: how many of its planned upgrades to include (0 = as delivered)
-  const L = LADDER[i], blocks = []; L.rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === '#') blocks.push([x, y]); }));
-  let parts = L.parts.slice(); for (let k = 0; k < (upto || 0); k++) parts = parts.concat(L.ups[k][1]);
-  return { hull: L.hull, blocks, parts };
-}
 const CLASS_SHIPS = [{"n":"Sparrow S","role":"Compact all-round starter with guns, battery and cargo; add recovery tools.","cls":"general","hull":"shuttle","rows":["########","########","########","########"],"parts":[["drive",0,1],["drive",0,2],["gen",1,1],["helmS",3,1],["rcs",7,0],["rcs",7,3],["tank",5,1],["tank",5,2],["lgun",7,1],["lgun",7,2],["batt",6,1],["batt",6,2],["cargo",5,0],["cargo",5,3]],"ups":[["Solar shoulders",[["solar",3,0],["solar",3,3]]],["Salvage kit",[["salv",4,0],["salv",4,3]]]]},{"n":"Shrike","role":"Reactor-powered pocket fighter with four guns.","cls":"attack","hull":"shuttle","rows":[".#######","########","########",".#######"],"parts":[["drive",0,1],["drive",0,2],["nuke",1,1],["helmS",3,1],["rcs",7,0],["rcs",7,3],["tank",5,1],["tank",5,2],["lgun",7,1],["lgun",7,2],["lgun",5,0],["lgun",5,3]],"ups":[["Burst reserves",[["batt",3,0],["batt",3,3]]],["Missile shoulders",[["missile",6,0],["missile",6,3]]]]},{"n":"Mole","role":"Local recovery craft with paired salvage tools and cargo.","cls":"salvage/mine","hull":"shuttle","rows":["########","########","########","########"],"parts":[["drive",0,1],["drive",0,2],["helmS",3,1],["rcs",7,0],["rcs",7,3],["tank",5,1],["tank",5,2],["cargo",6,1],["cargo",6,2],["salv",7,1],["salv",7,2],["nuke",1,1],["batt",3,0],["batt",3,3]],"ups":[["Mining kit",[["miner",4,0],["miner",4,3]]],["Defensive guns",[["lgun",6,0],["lgun",6,3]]]]},{"n":"Mule","role":"Compact freight shuttle with forward defensive guns.","cls":"cargo","hull":"shuttle","rows":["########","########","########","########"],"parts":[["drive",0,1],["drive",0,2],["helmS",3,1],["rcs",7,0],["rcs",7,3],["tank",5,1],["tank",5,2],["cargo",6,1],["cargo",6,2],["lgun",7,1],["lgun",7,2],["cargo",3,0],["cargo",3,3],["nuke",1,1]],"ups":[["Cargo expansion",[["cargo",4,0],["cargo",4,3],["cargo",5,0],["cargo",5,3]]],["Burst reserves",[["batt",6,0],["batt",6,3]]]]},{"n":"Swift","role":"Radar-equipped fast survey shuttle with fuel reserves.","cls":"explore","hull":"shuttle","rows":["########","########","########","########"],"parts":[["drive",0,1],["drive",0,2],["nuke",1,1],["helmS",3,1],["rcs",7,0],["rcs",7,3],["tank",5,1],["tank",5,2],["radar",6,1],["radar",6,2],["lgun",7,1],["lgun",7,2],["drive",0,0],["drive",0,3]],"ups":[["Extended fuel",[["tank",3,0],["tank",3,3]]],["Survey battery and lockers",[["batt",4,0],["batt",4,3],["cargo",5,0],["cargo",5,3]]]]},{"n":"Kestrel C","role":"Balanced patrol corvette with cargo, salvage and missiles.","cls":"general","hull":"corvette","rows":[".....###########..","..###############.","##################","##################","..###############.",".....###########.."],"parts":[["drive",0,2],["drive",0,3],["drive",2,1],["drive",2,4],["rcs",3,1],["rcs",3,4],["rcs",15,0],["rcs",15,5],["rcs",16,1],["rcs",16,4],["gen",1,2],["helmM",8,1],["lgun",17,2],["lgun",17,3],["batt",3,2],["batt",3,3],["tank",4,2],["tank",4,3],["cargo",5,2],["cargo",5,3],["salv",6,2],["salv",6,3],["batt",7,2],["batt",7,3],["gen",10,2],["batt",12,2],["batt",12,3],["armour",13,2],["armour",13,3],["lgun",11,0],["lgun",11,5],["missile",10,0],["missile",10,5],["cargo",10,1],["cargo",10,4],["cargo",13,1],["cargo",13,4]],"ups":[["Backup generators",[["gen",5,0],["gen",5,4]]],["Shield pair",[["shield",14,1],["shield",14,4]]]]},{"n":"Peregrine","role":"Fast armed escort with a nuclear core and missile wings.","cls":"attack","hull":"corvette","rows":[".....###########..","..###############.","##################","##################","..###############.",".....###########.."],"parts":[["drive",0,2],["drive",0,3],["drive",2,1],["drive",2,4],["rcs",3,1],["rcs",3,4],["rcs",15,0],["rcs",15,5],["rcs",16,1],["rcs",16,4],["nuke",1,2],["helmM",8,1],["lgun",17,2],["lgun",17,3],["batt",3,2],["batt",3,3],["tank",4,2],["tank",4,3],["batt",5,2],["batt",5,3],["armour",6,2],["armour",6,3],["batt",7,2],["batt",7,3],["gen",10,2],["batt",12,2],["batt",12,3],["armour",13,2],["armour",13,3],["lgun",11,0],["lgun",11,5],["missile",10,0],["missile",10,5],["lgun",13,0],["lgun",13,5],["missile",14,0],["missile",14,5]],"ups":[["Battery shoulders",[["batt",6,0],["batt",6,5],["batt",7,0],["batt",7,5]]],["Shield pair",[["shield",14,1],["shield",14,4]]]]},{"n":"Magpie","role":"Recovery corvette carrying both mining and salvage tools.","cls":"salvage/mine","hull":"corvette","rows":[".....###########..","..###############.","##################","##################","..###############.",".....###########.."],"parts":[["drive",0,2],["drive",0,3],["drive",2,1],["drive",2,4],["rcs",3,1],["rcs",3,4],["rcs",15,0],["rcs",15,5],["rcs",16,1],["rcs",16,4],["gen",1,2],["helmM",8,1],["lgun",17,2],["lgun",17,3],["batt",3,2],["batt",3,3],["tank",4,2],["tank",4,3],["cargo",5,2],["cargo",5,3],["salv",6,2],["salv",6,3],["miner",7,2],["miner",7,3],["gen",10,2],["batt",12,2],["batt",12,3],["armour",13,2],["armour",13,3],["cargo",9,0],["cargo",9,5],["cargo",10,0],["cargo",10,5],["cargo",10,1],["cargo",10,4],["salv",11,1],["salv",11,4],["miner",12,1],["miner",12,4]],"ups":[["Hold expansion",[["cargo",5,0],["cargo",5,5],["cargo",6,0],["cargo",6,5]]],["Escort missiles",[["missile",11,0],["missile",11,5]]]]},{"n":"Bison","role":"Freight corvette with a large hold bank and light weapons.","cls":"cargo","hull":"corvette","rows":[".....###########..","..###############.","##################","##################","..###############.",".....###########.."],"parts":[["drive",0,2],["drive",0,3],["drive",2,1],["drive",2,4],["rcs",3,1],["rcs",3,4],["rcs",15,0],["rcs",15,5],["rcs",16,1],["rcs",16,4],["gen",1,2],["helmM",8,1],["lgun",17,2],["lgun",17,3],["tank",3,2],["tank",3,3],["cargo",4,2],["cargo",4,3],["cargo",5,2],["cargo",5,3],["cargo",6,2],["cargo",6,3],["batt",7,2],["batt",7,3],["gen",10,2],["batt",12,2],["batt",12,3],["armour",13,2],["armour",13,3],["cargo",9,0],["cargo",9,5],["cargo",10,0],["cargo",10,5],["cargo",11,0],["cargo",11,5],["cargo",10,1],["cargo",10,4],["cargo",11,1],["cargo",11,4],["cargo",12,1],["cargo",12,4]],"ups":[["Hold expansion",[["cargo",5,0],["cargo",5,5],["cargo",6,0],["cargo",6,5],["cargo",7,0],["cargo",7,5]]],["Missile escort",[["missile",8,0],["missile",8,5]]]]},{"n":"Tern","role":"Fast local radar survey corvette with extended fuel and batteries.","cls":"explore","hull":"corvette","rows":[".....###########..","..###############.","##################","##################","..###############.",".....###########.."],"parts":[["drive",0,2],["drive",0,3],["drive",2,1],["drive",2,4],["rcs",3,1],["rcs",3,4],["rcs",15,0],["rcs",15,5],["rcs",16,1],["rcs",16,4],["nuke",1,2],["helmM",8,1],["lgun",17,2],["lgun",17,3],["tank",3,2],["tank",3,3],["tank",4,2],["tank",4,3],["batt",5,2],["batt",5,3],["cargo",6,2],["cargo",6,3],["radar",7,2],["radar",7,3],["tank",12,2],["tank",12,3],["batt",13,2],["batt",13,3],["solar",10,0],["solar",10,5],["solar",11,0],["solar",11,5],["batt",12,1],["batt",12,4],["tank",10,2],["tank",10,3],["batt",11,2],["batt",11,3],["tank",13,1],["tank",13,4],["cargo",14,1],["cargo",14,4],["drive",5,0],["drive",5,5]],"ups":[["Survey stores",[["cargo",7,0],["cargo",7,5],["tank",6,0],["tank",6,5]]],["Defensive missiles",[["missile",9,0],["missile",9,5]]]]},{"n":"Heron","role":"Balanced warp frigate with cargo, tools, shields and missiles.","cls":"general","hull":"frigate","rows":["........##########.....","......##############...","....#################..","..####################.","#######################","#######################","..####################.","....#################..","......##############...","........##########....."],"parts":[["drive",0,4],["drive",0,5],["drive",2,3],["drive",2,6],["drive",4,2],["drive",4,7],["rcs",3,3],["rcs",3,6],["rcs",5,2],["rcs",5,7],["rcs",17,0],["rcs",17,9],["rcs",19,1],["rcs",19,8],["rcs",20,2],["rcs",20,7],["rcs",21,3],["rcs",21,6],["nuke",1,4],["warpM",7,3],["helmL",13,3],["lgun",22,4],["lgun",22,5],["gen",11,4],["batt",3,4],["batt",3,5],["tank",4,4],["tank",4,5],["cargo",5,4],["cargo",5,5],["salv",6,4],["salv",6,5],["batt",17,4],["batt",17,5],["cargo",18,4],["cargo",18,5],["tank",19,4],["tank",19,5],["batt",20,4],["batt",20,5],["armour",21,4],["armour",21,5],["shield",6,2],["shield",6,7],["missile",18,1],["missile",18,8],["lgun",16,0],["lgun",16,9],["cargo",12,2],["cargo",12,7],["cargo",13,2],["cargo",13,7],["batt",14,2],["batt",14,7],["tank",15,2],["tank",15,7],["armour",17,3],["armour",17,6],["batt",18,3],["batt",18,6],["cargo",19,3],["cargo",19,6],["salv",20,3],["salv",20,6],["cargo",4,3],["cargo",4,6],["batt",5,3],["batt",5,6]],"ups":[["Reserve reactor pair",[["nuke",8,1],["nuke",8,7]]],["Escort missiles",[["missile",10,0],["missile",10,9],["missile",11,0],["missile",11,9]]]]},{"n":"Mallet","role":"Warp-capable hammerhead escort with heavy-turret upgrade shoulders.","cls":"attack","hull":"frigate","rows":[".............######","...........########","....##############.","..################.","##################.","##################.","..################.","....##############.","...........########",".............######"],"parts":[["drive",0,4],["drive",0,5],["tank",1,4],["tank",1,5],["nuke",2,4],["batt",4,4],["batt",4,5],["batt",5,4],["batt",5,5],["warpM",6,3],["batt",10,4],["batt",10,5],["batt",11,4],["batt",11,5],["helmM",12,3],["cargo",14,4],["cargo",14,5],["salv",15,4],["salv",15,5],["armour",16,4],["armour",16,5],["lgun",17,4],["lgun",17,5],["drive",2,3],["drive",2,6],["rcs",3,3],["rcs",3,6],["shield",4,3],["shield",4,6],["cargo",5,3],["cargo",5,6],["drive",4,2],["drive",4,7],["rcs",5,2],["rcs",5,7],["lgun",12,1],["lgun",12,8],["rcs",18,0],["rcs",18,9],["tank",6,2],["tank",6,7],["batt",7,2],["batt",7,7],["lgun",8,2],["lgun",8,7],["cargo",9,2],["cargo",9,7],["missile",11,1],["missile",11,8],["rcs",18,1],["rcs",18,8]],"ups":[["Backup reactor bays",[["nuke",10,2],["nuke",10,6]]],["Hammerhead heavy turrets",[["hgun",14,0],["hgun",14,6]]]]},{"n":"Prospector","role":"Long-range recovery frigate with mining banks and roomy cargo.","cls":"salvage/mine","hull":"frigate","rows":["........##########.....","......##############...","....#################..","..####################.","#######################","#######################","..####################.","....#################..","......##############...","........##########....."],"parts":[["drive",0,4],["drive",0,5],["drive",2,3],["drive",2,6],["drive",4,2],["drive",4,7],["rcs",3,3],["rcs",3,6],["rcs",5,2],["rcs",5,7],["rcs",17,0],["rcs",17,9],["rcs",19,1],["rcs",19,8],["rcs",20,2],["rcs",20,7],["rcs",21,3],["rcs",21,6],["nuke",1,4],["warpM",7,3],["helmL",13,3],["lgun",22,4],["lgun",22,5],["gen",11,4],["tank",3,4],["tank",3,5],["cargo",4,4],["cargo",4,5],["cargo",5,4],["cargo",5,5],["salv",6,4],["salv",6,5],["miner",17,4],["miner",17,5],["cargo",18,4],["cargo",18,5],["cargo",19,4],["cargo",19,5],["batt",20,4],["batt",20,5],["cargo",21,4],["cargo",21,5],["cargo",6,2],["cargo",6,7],["cargo",7,2],["cargo",7,7],["miner",12,2],["miner",12,7],["salv",13,2],["salv",13,7],["cargo",14,2],["cargo",14,7],["cargo",15,2],["cargo",15,7],["cargo",16,2],["cargo",16,7],["cargo",17,2],["cargo",17,7],["cargo",18,3],["cargo",18,6],["salv",19,3],["salv",19,6],["miner",20,3],["miner",20,6],["missile",16,0],["missile",16,9],["cargo",4,3],["cargo",4,6],["tank",5,3],["tank",5,6]],"ups":[["Recovery hold expansion",[["cargo",8,1],["cargo",8,8],["cargo",9,1],["cargo",9,8],["cargo",10,1],["cargo",10,8],["cargo",11,1],["cargo",11,8]]],["Reserve power",[["nuke",12,0],["nuke",12,8]]]]},{"n":"Atlas","role":"Warp freighter with the largest hold bank in the frigate tier.","cls":"cargo","hull":"frigate","rows":["........##########.....","......##############...","....#################..","..####################.","#######################","#######################","..####################.","....#################..","......##############...","........##########....."],"parts":[["drive",0,4],["drive",0,5],["drive",2,3],["drive",2,6],["drive",4,2],["drive",4,7],["rcs",3,3],["rcs",3,6],["rcs",5,2],["rcs",5,7],["rcs",17,0],["rcs",17,9],["rcs",19,1],["rcs",19,8],["rcs",20,2],["rcs",20,7],["rcs",21,3],["rcs",21,6],["nuke",1,4],["warpM",7,3],["helmL",13,3],["lgun",22,4],["lgun",22,5],["gen",11,4],["tank",3,4],["tank",3,5],["cargo",4,4],["cargo",4,5],["cargo",5,4],["cargo",5,5],["cargo",6,4],["cargo",6,5],["cargo",17,4],["cargo",17,5],["cargo",18,4],["cargo",18,5],["cargo",19,4],["cargo",19,5],["cargo",20,4],["cargo",20,5],["cargo",21,4],["cargo",21,5],["cargo",6,2],["cargo",6,7],["cargo",7,2],["cargo",7,7],["cargo",12,2],["cargo",12,7],["cargo",13,2],["cargo",13,7],["cargo",14,2],["cargo",14,7],["cargo",15,2],["cargo",15,7],["cargo",16,2],["cargo",16,7],["cargo",17,2],["cargo",17,7],["cargo",18,3],["cargo",18,6],["cargo",19,3],["cargo",19,6],["cargo",20,3],["cargo",20,6],["cargo",6,3],["cargo",6,6],["cargo",5,3],["cargo",5,6],["missile",16,0],["missile",16,9],["cargo",4,3],["cargo",4,6]],"ups":[["Forward freight lockers",[["cargo",8,1],["cargo",8,8],["cargo",9,1],["cargo",9,8],["cargo",10,1],["cargo",10,8],["cargo",11,1],["cargo",11,8]]],["Power backup",[["nuke",12,0],["nuke",12,8]]]]},{"n":"Albatross","role":"Long-range warp survey frigate with radar, redundant power and fuel.","cls":"explore","hull":"frigate","rows":["........##########.....","......##############...","....#################..","..####################.","#######################","#######################","..####################.","....#################..","......##############...","........##########....."],"parts":[["drive",0,4],["drive",0,5],["drive",2,3],["drive",2,6],["drive",4,2],["drive",4,7],["rcs",3,3],["rcs",3,6],["rcs",5,2],["rcs",5,7],["rcs",17,0],["rcs",17,9],["rcs",19,1],["rcs",19,8],["rcs",20,2],["rcs",20,7],["rcs",21,3],["rcs",21,6],["nuke",1,4],["warpM",7,3],["helmL",13,3],["lgun",22,4],["lgun",22,5],["gen",11,4],["tank",3,4],["tank",3,5],["tank",4,4],["tank",4,5],["batt",5,4],["batt",5,5],["cargo",6,4],["cargo",6,5],["radar",17,4],["radar",17,5],["tank",18,4],["tank",18,5],["tank",19,4],["tank",19,5],["batt",20,4],["batt",20,5],["armour",21,4],["armour",21,5],["tank",6,2],["tank",6,7],["tank",7,2],["tank",7,7],["solar",10,0],["solar",10,9],["solar",11,0],["solar",11,9],["tank",13,2],["tank",13,7],["tank",14,2],["tank",14,7],["missile",16,0],["missile",16,9],["cargo",18,3],["cargo",18,6],["salv",19,3],["salv",19,6],["batt",20,3],["batt",20,6],["radar",18,1],["radar",18,8],["cargo",4,3],["cargo",4,6],["batt",5,3],["batt",5,6],["drive",6,1],["drive",6,8],["drive",8,0],["drive",8,9]],"ups":[["Reserve reactor pair",[["nuke",8,1],["nuke",8,7]]],["Expedition stores",[["cargo",12,0],["cargo",12,9],["cargo",13,0],["cargo",13,9],["tank",14,0],["tank",14,9],["tank",15,0],["tank",15,9]]]]}];   // chatgpt/ships/ship-classes.txt: 3 bays x 5 roles
 function classDesign(i, upto) { const L = CLASS_SHIPS[i], blocks = []; L.rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === '#') blocks.push([x, y]); })); let parts = L.parts.slice(); for (let k = 0; k < (upto || 0); k++) parts = parts.concat(L.ups[k][1]); return { hull: L.hull, blocks, parts }; }
-const PRESETS = {
-  sparrow: { n: 'Sparrow (Light salvage scout)', f: () => ladderDesign(0) },
-  kestrel: { n: 'Kestrel (Fast wedge patrol ship)', f: () => ladderDesign(1) },
-  mallet: { n: 'Mallet (Hammerhead escort)', f: () => ladderDesign(2) },
-  osprey: { n: 'Osprey (Twin-nacelle industrial escort)', f: () => ladderDesign(3) },
-  longbow: { n: 'Longbow (Fleet cruiser)', f: () => ladderDesign(4) },
+// Old hand-built ships: not in any menu. Kept only as test fixtures (railgun, bombs, drones, big hulls).
+const FIXTURES = {
   scout: { n: 'Scout (shuttle, the starter: quick, one light gun)', f: scout },
   hauler: { n: 'Hauler (frigate: miner and cargo)', f: hauler },
   warship: { n: 'Warship (capital: slow, heavy, armoured)', f: warship },
@@ -4863,6 +4867,8 @@ const PRESETS = {
   tug: { n: 'Old: Tug (corvette, warp and little else)', f: tug },
   empty: { n: 'Empty corvette', f: () => ({ hull: 'corvette', parts: [] }) }
 };
+const PRESETS = {};   // the Examples menu: the station-bay ships below
+{ const m = OPPONENTS.mirror; delete OPPONENTS.mirror; CLASS_SHIPS.forEach((c, i) => { OPPONENTS['cls' + i] = { n: c.n, d: HULLS[c.hull].n + ' · ' + c.cls + '. ' + c.role, f: () => classDesign(i) }; }); OPPONENTS.mirror = m; }   // fight any station-bay ship
 CLASS_SHIPS.forEach((c, i) => { PRESETS['cls' + i] = { n: c.n + ' (' + HULLS[c.hull].n + ', ' + c.cls + ')', grp: HULLS[c.hull].n + ' bay', f: () => classDesign(i) }; });
 
 let state = { hull: 'corvette', parts: [], blocks: {} }; // parts: [{t, x, y}]; blocks: {'x,y': 1} = the hull's shape (parts sit on blocks)
@@ -5228,6 +5234,10 @@ function makeSprite(id) {
       for (let i = 2; i < 14; i++) { r(i, i, 1, 1, 'brown2'); r(15 - i, i, 1, 1, 'brown2'); }
       r(2, 2, 12, 1, '#c99460'); r(2, 2, 1, 12, '#c99460');
       break;
+    case 'forgeS': case 'forgeM': case 'forgeL': case 'forgeX':
+      r(0, 0, W, H, 'out'); r(1, 1, W - 2, H - 2, 'steel'); r(3, 3, W - 6, H - 6, '#1b2331');
+      r(4, H / 2 - 1, W - 8, 2, 'yellow'); r(W / 2 - 1, 4, 2, H - 8, 'yellow'); r(W / 2 - 3, H / 2 - 3, 6, 6, 'cyan');
+      break;
     case 'hangar':
       r(0, 0, W, H, 'out'); r(1, 1, W - 2, H - 2, 'hull'); r(3, 3, W - 6, H - 6, '#1b2331');
       for (let x = 4; x < W - 4; x += 6) { r(x, 3, 3, 2, 'yellow'); r(x, H - 5, 3, 2, 'yellow'); }
@@ -5258,7 +5268,8 @@ function cellSize() {
   const b = fitBox || { x0: 0, y0: 0, x1: H.w, y1: H.h };
   const w = v.clientWidth - 28, h = v.clientHeight - 44;
   const fit = Math.floor(Math.min(w / (b.x1 - b.x0), h / (b.y1 - b.y0)));
-  return Math.max(6, Math.min(96, Math.round(Math.max(fit, 14) * zoom)));
+  const big = Math.floor(6000 / Math.max(H.w, H.h));   // silly-big Space builds: keep the canvas a size browsers (and phones) can draw
+  return Math.max(Math.min(6, big), Math.min(96, big, Math.round(Math.max(fit, Math.min(14, big)) * zoom)));
 }
 function centreView() {
   const b = fitBox, v = $('viewport'), g = $('grid');
@@ -5289,8 +5300,8 @@ function drawSprite(c, t, o, X, Y, W, H) {
   c.save(); c.translate(X + W / 2, Y + H / 2); c.rotate(o * Math.PI / 2); c.drawImage(SPRITES[t], -w / 2, -h / 2, w, h); c.restore();
 }
 function renderGrid(s) {
-  const H = HULLS[state.hull], occ = occupancy(), cv = $('grid'), dpr = window.devicePixelRatio || 1;
-  const cell = cellPx = cellSize();
+  const H = HULLS[state.hull], occ = occupancy(), cv = $('grid');
+  const cell = cellPx = cellSize(), dpr = Math.min(window.devicePixelRatio || 1, Math.sqrt(24e6 / (H.w * H.h * cell * cell)));   // cap the canvas at ~24M pixels
   cv.style.width = H.w * cell + 'px'; cv.style.height = H.h * cell + 'px';
   cv.width = Math.round(H.w * cell * dpr); cv.height = Math.round(H.h * cell * dpr);
   const c = cv.getContext('2d');
@@ -5470,7 +5481,7 @@ function renderStore() {
   const short = on ? careerShort(state.parts) : [];
   el.innerHTML = '<div class="row"><button type="button" class="btn" id="career-toggle" aria-pressed="' + on + '">' + (on ? 'Mode: Career' : 'Mode: Sandbox') + '</button><span>Scrap: <b id="scrap-n">' + scrap() + '</b></span></div>' +
     '<p class="note">' + (on ? 'Starter parts are free. Other parts need a copy here, or scrap to buy one (placing one buys it if you have the scrap). Parts lost with your ship leave the store.' : 'Sandbox: build anything. Salvage still banks here. Switch to Career to play for parts.') + '</p>' +
-    (on ? '<p class="note">Bays: ' + Object.keys(HULLS).map(k => bayOwned(k) ? '<b>' + HULLS[k].n + '</b>' : HULLS[k].n + ' 🔒' + BAY_PRICE[k]).join(' · ') + '. Buy a bay from the Yard menu.</p>' : '') +
+    (on ? '<p class="note">Bays: ' + buildBays().map(k => bayOwned(k) ? '<b>' + HULLS[k].n + '</b>' : HULLS[k].n + ' 🔒 ' + bayLock(k)).join(' · ') + '.</p>' : '') +
     (short.length ? '<p class="note warn">Missing for this design: ' + short.map(s => (s.need - s.own) + ' × ' + PARTS[s.t].n.toLowerCase()).join(', ') + '</p>' : '') +
     (rows.length ? '<table class="stats">' + rows.map(([t, k]) => { const used = state.parts.filter(q => q.t === t).length;
       return '<tr><td>' + PARTS[t].n + ' ×' + k + (on && used && !isFree(t) ? ' <small>(' + Math.min(used, k) + ' fitted)</small>' : '') + '</td><td><button type="button" class="btn small" data-scrap="' + t + '">Scrap +' + scrapValue(t) + '</button></td></tr>'; }).join('') + '</table>'
@@ -5518,14 +5529,17 @@ function aimThrusters() {   // thrusters with no direction yet (older designs, f
 }
 
 // Controls
-function renderBays() { $('hull').innerHTML = Object.entries(HULLS).map(([k, h]) => '<option value="' + k + '">Yard ' + h.w + '×' + h.h + ' (' + h.n + ')' + (bayOwned(k) ? '' : ' 🔒 ' + BAY_PRICE[k] + ' scrap') + '</option>').join(''); $('hull').value = state.hull; }
+function renderBays() { syncBay(); $('hull').innerHTML = buildBays().map(k => [k, HULLS[k]]).map(([k, h]) => '<option value="' + k + '">' + (k === 'space' ? 'Space build ' + h.w + '×' + h.h + ' (module)' : k === 'bay' ? 'Taylor’s Rest bay ' + h.w + '×' + h.h : h.n + ' ' + h.w + '×' + h.h) + '</option>').join(''); $('hull').value = state.hull; }
 renderBays();
 $('preset').innerHTML = '<option value="">Examples…</option>' + (() => { const g = {}; Object.entries(PRESETS).forEach(([k, p]) => (g[p.grp || 'Other ships'] = g[p.grp || 'Other ships'] || []).push('<option value="' + k + '">' + p.n + '</option>')); return Object.entries(g).map(([n, o]) => '<optgroup label="' + n + '">' + o.join('') + '</optgroup>').join(''); })();
 $('hull').addEventListener('change', e => {
+  if (e.target.value === 'space' && state.hull !== 'space') {   // grow this ship in space: keep it, centred in the module's area
+    syncBay(); const d = decode(encode()); d.hull = 'space'; setDesign(centredBlocks(d)); renderBays(); setMsg('<strong>Space build ' + HULLS.space.w + '×' + HULLS.space.h + '.</strong> Your ship stays as it is: add on around it.'); return;
+  }
   if (!bayOwned(e.target.value)) {   // career: a locked bay. Buy it if you can, otherwise stay where you are
     const k = e.target.value, n = HULLS[k].n.toLowerCase();
-    if (scrap() >= BAY_PRICE[k] && confirm('Buy the ' + n + ' bay for ' + BAY_PRICE[k] + ' scrap? You have ' + scrap() + '.')) { buyBay(k); renderBays(); e.target.value = k; setMsg('<strong>' + HULLS[k].n + ' bay bought.</strong> ' + scrap() + ' scrap left.'); }
-    else { e.target.value = state.hull; setMsg('<strong>' + HULLS[k].n + ' bay locked.</strong> It costs ' + BAY_PRICE[k] + ' scrap; you have ' + scrap() + '. Scrap banked salvage in Ship details.'); return; }
+    if (BAY_PRICE[k] && scrap() >= BAY_PRICE[k] && confirm('Buy the ' + n + ' bay for ' + BAY_PRICE[k] + ' scrap? You have ' + scrap() + '.')) { buyBay(k); renderBays(); e.target.value = k; setMsg('<strong>' + HULLS[k].n + ' bay bought.</strong> ' + scrap() + ' scrap left.'); }
+    else { e.target.value = state.hull; setMsg('<strong>' + HULLS[k].n + ' bay locked.</strong> ' + (BAY_PRICE[k] ? 'It costs ' + BAY_PRICE[k] + ' scrap; you have ' + scrap() + '. Scrap banked salvage in Ship details.' : 'Build a station with a ' + HULLS[k].n.toLowerCase() + ' bay part in the Station bay, and commission it.')); return; }
   }
   const H = HULLS[e.target.value];
   state.hull = e.target.value; sel.clear();
@@ -5533,6 +5547,12 @@ $('hull').addEventListener('change', e => {
   for (const k of Object.keys(state.blocks)) { const [x, y] = k.split(',').map(Number); if (x >= H.w || y >= H.h) delete state.blocks[k]; }
   render(); refit();
 });
+function centredBlocks(d) {   // a decoded design (object parts + blocks) moved to the middle of its hull
+  const H = HULLS[d.hull], pts = (d.blocks || []).concat(d.parts.flatMap(p => { const q = PD(p); return [[p.x, p.y], [p.x + q.w - 1, p.y + q.h - 1]]; })); if (!pts.length) return d;
+  const x0 = Math.min(...pts.map(p => p[0])), x1 = Math.max(...pts.map(p => p[0])) + 1, y0 = Math.min(...pts.map(p => p[1])), y1 = Math.max(...pts.map(p => p[1])) + 1;
+  const ox = Math.floor((H.w - (x1 - x0)) / 2) - x0, oy = Math.floor((H.h - (y1 - y0)) / 2) - y0;
+  return { ...d, blocks: d.blocks && d.blocks.map(([x, y]) => [x + ox, y + oy]), parts: d.parts.map(p => ({ ...p, x: p.x + ox, y: p.y + oy })) };
+}
 function centred(d) {
   const H = HULLS[d.hull]; if (!d.parts.length) return d;
   let x0 = 1e9, y0 = 1e9, x1 = 0, y1 = 0;
@@ -5858,7 +5878,7 @@ $('guns-btn').addEventListener('click', () => openGuns());
 $('mods-btn').addEventListener('click', () => openMods());
 let start = null;
 try { const saved = localStorage.getItem('drift-shipyard'); if (saved) start = decode(saved); } catch (e) {}
-setDesign(start || centred(ladderDesign(0)));   // new players start in the Sparrow (ship ladder)
+setDesign(start || centred(classDesign(0)));   // new players start in the Sparrow S
 partMsg();
 </script>
 </body>

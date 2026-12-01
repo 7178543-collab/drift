@@ -11,7 +11,7 @@ with sync_playwright() as p:
     pg = b.new_page(viewport={'width': 1280, 'height': 800}); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e))); pg.route('**/fonts.googleapis.com/**', lambda r: r.abort())
     pg.goto('file://' + os.path.join(ROOT, 'index.html')); pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(400)
-    r = pg.evaluate("()=>{ " + STEP + """ setDesign(centred(ladderDesign(0))); startDuel('tug'); setSpeed(0); const me=D.me, w=D.them;
+    r = pg.evaluate("()=>{ " + STEP + """ setDesign(centred(classDesign(5))); startDuel('tug'); setSpeed(0); const me=D.me, w=D.them;
         destroyPart(w, w.parts.findIndex(q=>HELM.isHelm(q.t)), me, null, []); step(0.2);
         me.orders.helm='pilot'; me.vel={x:0,y:0}; me.head=0; w.pos={x:me.pos.x+me.radius+w.radius+60, y:me.pos.y+25}; w.vel={x:4,y:-3};
         const d0=dist(me,w); step(10); const held=w.beam, d1=dist(me,w), rel=Math.hypot(w.vel.x-me.vel.x,w.vel.y-me.vel.y);
@@ -23,7 +23,7 @@ with sync_playwright() as p:
     check('it holds it in front of you, matching speed', r['ahead'] > 0 and r['rel'] < 2)
     check('it keeps hold while you fly, and the crew cuts', r['keeps'] and r['cut'])
     check('out of range, the beam lets go', r['lost'])
-    r = pg.evaluate("()=>{ " + STEP + """ setDesign(centred(ladderDesign(0))); state.parts=state.parts.filter(q=>q.t!=='salv'); startDuel('tug'); setSpeed(0); const me=D.me, w=D.them;
+    r = pg.evaluate("()=>{ " + STEP + """ setDesign(centred(classDesign(5))); state.parts=state.parts.filter(q=>q.t!=='salv'); startDuel('tug'); setSpeed(0); const me=D.me, w=D.them;
         destroyPart(w, w.parts.findIndex(q=>HELM.isHelm(q.t)), me, null, []); me.vel={x:0,y:0}; w.pos={x:me.pos.x+me.radius+w.radius+40,y:me.pos.y}; w.vel={x:0,y:0}; step(3); return {beam:!!w.beam, moved:Math.round(Math.hypot(w.vel.x,w.vel.y)*100)}; }""")
     check('no salvager, no beam', not r['beam'] and r['moved'] == 0, json.dumps(r))
     check('no page errors', not errs, str(errs[:3]))

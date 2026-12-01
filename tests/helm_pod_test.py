@@ -17,7 +17,7 @@ with sync_playwright() as p:
     pg.goto('file://' + os.path.join(ROOT, 'index.html')); pg.wait_for_timeout(400)
     pg.evaluate("window.RUN=" + RUN + "; 0")
     # 1. shipyard
-    r = pg.evaluate("""()=>{ setDesign(PRESETS.waspnest.f()); const h=state.parts.find(p=>p.t==='helmL');
+    r = pg.evaluate("""()=>{ setDesign(FIXTURES.waspnest.f()); const h=state.parts.find(p=>p.t==='helmL');
         const back=decode(encode()).parts.find(p=>p.t==='helmL');
         return {seats:h.seats, mods:h.mods, bseats:back.seats, bmods:back.mods, tray:[...document.querySelectorAll('[data-part]')].map(e=>e.dataset.part)}; }""")
     check('large pod has 4 seats, 6 mods', len(r['seats']) == 4 and len(r['mods']) == 6, json.dumps(r['seats']))
@@ -31,7 +31,7 @@ with sync_playwright() as p:
     pg.screenshot(path=os.path.join(SHOTS, 'pod_panel.png'))
     pg.evaluate("openDetails(false)")
     # 2. crew from seats, mods in the fight
-    r = pg.evaluate("""()=>{ localStorage.removeItem(CREW_KEY); setDesign(PRESETS.waspnest.f()); startDuel('needle'); setSpeed(0);
+    r = pg.evaluate("""()=>{ localStorage.removeItem(CREW_KEY); setDesign(FIXTURES.waspnest.f()); startDuel('needle'); setSpeed(0);
         const me=D.me; const lockNo=(()=>{ const f=me.st.firectl; me.st.firectl=false; const a=lockTime(me,D.them); me.st.firectl=f; return a; })();
         return {all:me.crewAll.length, roles:me.crewAll.map(c=>c.role), extra:me.crewExtra, scanner:me.st.scanner, firectl:me.st.firectl,
           lock:+lockTime(me,D.them).toFixed(2), lockNo:+lockNo.toFixed(2), hp:me.parts.find(p=>p.t==='helmL').max, eject:!dEl('d-eject').hidden,
@@ -64,23 +64,23 @@ with sync_playwright() as p:
     check('replay swaps hull for pod at the eject', rr[0] == 0 and rr[1] == 0 and rr[-2] == 1 and rr[-1] == 1, str(rr))
     pg.evaluate("D.replay=null")
     # 4. pod destroyed kills all aboard
-    r = pg.evaluate("""()=>{ localStorage.removeItem(CREW_KEY); setDesign(PRESETS.bomber.f()); startDuel('needle'); setSpeed(0);
+    r = pg.evaluate("""()=>{ localStorage.removeItem(CREW_KEY); setDesign(FIXTURES.bomber.f()); startDuel('needle'); setSpeed(0);
         const pod=ejectPod(D.me,'test.'); destroyPart(pod, 0, D.them, 'spinal', []); combatTick();
         return {kind:D.over&&D.over.kind, why:D.over&&D.over.why, mem:loadCrew().memorial.map(m=>m.role)}; }""")
     check('pod destroyed: lost, all hands', r['kind'] == 'lost' and len(r['mem']) == 2, json.dumps(r))
     # 5. power gone: auto-eject
-    r = pg.evaluate("""()=>{ setDesign(PRESETS.tug.f()); startDuel('needle'); setSpeed(0);
+    r = pg.evaluate("""()=>{ setDesign(FIXTURES.tug.f()); startDuel('needle'); setSpeed(0);
         D.me.parts.forEach(p=>{ if(['nuke','gen','solar','batt'].includes(p.t)) {p.alive=false;p.hp=0;} }); rebuildGrid(D.me); D.me.battery=0; combatTick();
         return {pod:!!D.me.isPod, over:!!D.over, booster:+Math.hypot(D.me.vel.x-D.wrecks[0].vel.x, D.me.vel.y-D.wrecks[0].vel.y).toFixed(1)}; }""")
     check('power gone: the pod ejects by itself', r['pod'] and not r['over'], json.dumps(r))
     check('eject booster gives 200 m/s', abs(r['booster'] - 50) < 0.5)
     # 6. cockpit ship: no eject
-    r = pg.evaluate("""()=>{ setDesign(PRESETS.needle.f()); startDuel('needle'); renderHud(); return {btn:dEl('d-eject').hidden, ej:!!ejectPod(D.me)}; }""")
+    r = pg.evaluate("""()=>{ setDesign(FIXTURES.needle.f()); startDuel('needle'); renderHud(); return {btn:dEl('d-eject').hidden, ej:!!ejectPod(D.me)}; }""")
     check('cockpit ship has no eject', r['btn'] and not r['ej'])
     # 7. AI duels still finish (a win now opens salvage, so a dead enemy counts as finished)
     res = []
     for opp in ['needle', 'waspnest', 'bomber', 'tug']:
-        r = pg.evaluate("""(opp)=>{ setDesign(PRESETS.waspnest.f()); startDuel(opp); setSpeed(0); D.me.orders.helm='auto'; const t=RUN(300); return {opp, t:Math.round(t), over:D.over ? D.over.kind : D.them.dead ? 'won (salvage)' : null, pod:!!D.me.isPod}; }""", opp)
+        r = pg.evaluate("""(opp)=>{ setDesign(FIXTURES.waspnest.f()); startDuel(opp); setSpeed(0); D.me.orders.helm='auto'; const t=RUN(300); return {opp, t:Math.round(t), over:D.over ? D.over.kind : D.them.dead ? 'won (salvage)' : null, pod:!!D.me.isPod}; }""", opp)
         res.append(r)
     check('AI duels finish', all(r['over'] for r in res), json.dumps(res))
     check('no errors', not errs, str(errs[:3]))

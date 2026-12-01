@@ -22,7 +22,7 @@ with sync_playwright() as p:
         const id='cg_'+d.id;
         let spot=null;
         for (const ship of ['hauler','warship','empty']) {   // the Lance is long: it needs a big hull or an empty grid
-          setDesignF(centred(PRESETS[ship].f())); state.parts=state.parts.filter(q=>!['lgun','miner','hgun','missile','spinal'].includes(q.t));
+          setDesignF(centred(FIXTURES[ship].f())); state.parts=state.parts.filter(q=>!['lgun','miner','hgun','missile','spinal'].includes(q.t));
           for(let y=-20;y<40&&!spot;y++) for(let x=-20;x<40&&!spot;x++) if(fits(id,x,y,occupancy(),0)) spot=[x,y];
           if (spot) { out.guns[d.id].ship=ship; break; }
         }

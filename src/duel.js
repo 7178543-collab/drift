@@ -404,15 +404,15 @@ function bakeStation() {
 let D = null; // the running duel
 const dEl = id => document.getElementById(id);
 
-const OPPONENTS = {
+const OPPONENTS = {   // hidden: old hand-built ships kept as test fixtures only; the picker shows the Raider, the 15 station-bay ships and Mirror
   raider: { n: 'Raider', d: 'Sparrow-sized pirate with one light gun. Your first real fight.', f: () => raider() },
-  scout: { n: 'Scout', d: 'The starter shuttle. Tiny, quick, one light gun. Hard to pin down, easy to break.', f: () => scout() },
-  hauler: { n: 'Hauler', d: 'Mining frigate with a big hold and two light guns. Steady, and tougher than it looks.', f: () => hauler() },
-  warship: { n: 'Warship', d: 'Capital ship. Heavy turrets, a railgun, missiles, big shields and repair drones. Slow to turn: get behind it.', f: () => warship() },
-  needle: { n: 'Needle', d: 'One spinal railgun, nuclear reactor, armoured flanks, no gunner. Hits like a train, turns like one. Stay off its nose.', f: () => needle() },
-  waspnest: { n: 'Waspnest', d: 'Eleven light guns, shields, generators. Death by a thousand cuts.', f: () => waspnest() },
-  bomber: { n: 'Bomber', d: 'Two bomb launchers, full crew, heavy armour. Watch for the red rings and get clear.', f: () => bomber() },
-  tug: { n: 'Tug', d: 'Warp tug with no guns. Target practice.', f: () => tug() },
+  scout: { n: 'Scout', hidden: true, d: 'The starter shuttle. Tiny, quick, one light gun. Hard to pin down, easy to break.', f: () => scout() },
+  hauler: { n: 'Hauler', hidden: true, d: 'Mining frigate with a big hold and two light guns. Steady, and tougher than it looks.', f: () => hauler() },
+  warship: { n: 'Warship', hidden: true, d: 'Capital ship. Heavy turrets, a railgun, missiles, big shields and repair drones. Slow to turn: get behind it.', f: () => warship() },
+  needle: { n: 'Needle', hidden: true, d: 'One spinal railgun, nuclear reactor, armoured flanks, no gunner. Hits like a train, turns like one. Stay off its nose.', f: () => needle() },
+  waspnest: { n: 'Waspnest', hidden: true, d: 'Eleven light guns, shields, generators. Death by a thousand cuts.', f: () => waspnest() },
+  bomber: { n: 'Bomber', hidden: true, d: 'Two bomb launchers, full crew, heavy armour. Watch for the red rings and get clear.', f: () => bomber() },
+  tug: { n: 'Tug', hidden: true, d: 'Warp tug with no guns. Target practice.', f: () => tug() },
   mirror: { n: 'Mirror', d: 'Your own current design. Find its weak spot before it finds yours.', f: () => ({ hull: state.hull, parts: state.parts.map(p => ({ ...p, seats: p.seats && p.seats.slice(), mods: p.mods && p.mods.slice() })) }) }
 };
 
@@ -422,9 +422,9 @@ function startDuel(oppKey) {
     if (typeof setMsg === 'function') setMsg('<strong>Career: parts missing.</strong> You need ' + careerShort(state.parts).map(s => s.need - s.own + ' more ' + PARTS[s.t].n.toLowerCase()).join(', ') + '. Salvage them, buy them with scrap in Ship details, or switch to Sandbox.');
     return;
   }
-  if (!bayOwned(state.hull)) {   // career: you need the bay to build in it
+  if (!bayOwned(state.hull)) {   // career: ships are built in your station's bay
     dEl('duel').hidden = true;
-    if (typeof setMsg === 'function') setMsg('<strong>Career: no ' + HULLS[state.hull].n.toLowerCase() + ' bay.</strong> Buy it for ' + BAY_PRICE[state.hull] + ' scrap from the Yard menu (you have ' + scrap() + '), or switch to Sandbox.');
+    if (typeof setMsg === 'function') setMsg('<strong>Career: build in Taylor’s Rest’s bay</strong>, or fit a construction module and use Space build. Or switch to Sandbox.');
     return;
   }
   const me = buildShip({ parts: state.parts, blocks: blockList() }, 'You', 0);
@@ -579,12 +579,19 @@ function careerShort(parts) {   // non-starter parts the design uses beyond what
   const need = {}; parts.forEach(p => { if (!isFree(p.t)) need[p.t] = (need[p.t] || 0) + 1; });
   return Object.entries(need).filter(([t, n]) => n > ownedOf(t)).map(([t, n]) => ({ t, need: n, own: ownedOf(t) }));
 }
-// Bays (Taylor: "limited only by the bays you have; bigger bays harder to get"). Career only: you start with the shuttle and corvette bays;
-// each bigger bay costs a lot more scrap. Sandbox has every bay.
-const BAY_PRICE = { shuttle: 0, corvette: 0, frigate: 150, destroyer: 450, cruiser: 1200, battleship: 3000, capital: 8000 };
-const BAY_KEY = 'drift.bays';
-function bayOwned(h) { return !career() || !BAY_PRICE[h] || (lsGet(BAY_KEY, []) || []).includes(h); }
-function buyBay(h) { if (bayOwned(h)) return true; const c = BAY_PRICE[h]; if (scrap() < c) return false; scrap(-c); lsSet(BAY_KEY, (lsGet(BAY_KEY, []) || []).concat(h)); return true; }
+// Building (Taylor): stations are just giant ships. You start in Taylor's Rest's 10×6 ship bay. A construction module on any
+// ship opens the builder around that ship in space ("Space build"), up to the module's area: the ship can grow itself (a miner
+// into a mining factory) or anything else that fits. Career: modules cost scrap, so they are the way up. Sandbox: classic sizes too.
+const REST_BAY = { w: 10, h: 6 };
+const FORGE = { forgeS: { w: 40, h: 24 }, forgeM: { w: 80, h: 48 }, forgeL: { w: 160, h: 96 }, forgeX: { w: 400, h: 240 } };   // Taylor: the biggest one should be silly big
+function forgeArea(parts) { let best = null; (parts || state.parts).forEach(p => { const f = FORGE[Array.isArray(p) ? p[0] : p.t]; if (f && (!best || f.w * f.h > best.w * best.h)) best = f; }); return best; }
+function syncBay() { HULLS.bay.w = REST_BAY.w; HULLS.bay.h = REST_BAY.h; const f = forgeArea(); if (f) { HULLS.space.w = f.w; HULLS.space.h = f.h; HULLS.space.slots = f.w * f.h; } }
+function buildBays() { const f = forgeArea() || state.hull === 'space'; return (career() ? ['bay'] : ['shuttle', 'corvette', 'frigate', 'bay']).concat(f ? ['space'] : []); }
+function bayOwned(h) {   // career: a hull size is yours if it fits in Taylor's Rest's bay or in this ship's Space build area
+  if (!career() || h === 'bay') return true; const H = HULLS[h], f = forgeArea(), fit = A => A && H.w <= A.w && H.h <= A.h;
+  return h === 'space' ? !!f : fit(REST_BAY) || fit(f);
+}
+function bayLock(h) { return ''; }
 function buyPart(t) { if (isFree(t)) return true; const c = partPrice(t); if (scrap() < c) return false; scrap(-c); setOwned(t, ownedOf(t) + 1); return true; }
 function scrapPart(t) { const n = salvStore()[t] || 0; if (!n) return false; setOwned(t, n - 1); scrap(scrapValue(t)); return true; }
 function careerLosses(kind) {   // what this fight cost you from the store
@@ -2223,7 +2230,7 @@ function openLaunch() {
   const s = analyse();
   if (s.errors) { setMsg('<strong>Not spaceworthy yet.</strong> Fix the ' + s.errors + ' problem' + (s.errors > 1 ? 's' : '') + ' in Details before launching.'); if (window.innerWidth < 1024) openDetails(true); return; }
   if (!s.dps) setMsg('<strong>Heads up:</strong> this design has no weapons. You can still launch.');
-  dEl('d-pick-list').innerHTML = Object.entries(OPPONENTS).map(([k, o]) => '<button type="button" class="opp" data-opp="' + k + '"><b>' + o.n + '</b><span>' + o.d + '</span></button>').join('');
+  dEl('d-pick-list').innerHTML = Object.entries(OPPONENTS).filter(([k, o]) => !o.hidden).map(([k, o]) => '<button type="button" class="opp" data-opp="' + k + '"><b>' + o.n + '</b><span>' + o.d + '</span></button>').join('');
   dEl('duel').hidden = false;
   if (!D) { D = { me: buildShip({ parts: state.parts }, 'You', 0), them: null, ships: [], cam: { x: 0, y: 0, ppt: 14, mode: 'both' }, shots: [], parts: [], clock: 0, frames: [], log: [] }; D.them = D.me; D.ships = []; }
   dEl('d-pick').hidden = false;

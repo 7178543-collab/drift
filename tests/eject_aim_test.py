@@ -13,7 +13,7 @@ with sync_playwright() as p:
     pg.on('pageerror', lambda e: errs.append(str(e))); pg.route('**/fonts.googleapis.com/**', lambda r: r.abort())
     pg.goto('file://' + os.path.join(ROOT, 'index.html')); pg.wait_for_timeout(400)
     pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(400)
-    pg.evaluate("setDesign(centred(PRESETS.scout.f())); startDuel('tug'); setSpeed(0); renderHud();")
+    pg.evaluate("setDesign(centred(FIXTURES.scout.f())); startDuel('tug'); setSpeed(0); renderHud();")
     pg.wait_for_timeout(300)
     # quick tap on Eject arms it, doesn't launch
     bx = pg.evaluate("(()=>{const r=dEl('d-eject').getBoundingClientRect(); return {x:r.left+r.width/2, y:r.top+r.height/2};})()")
@@ -38,11 +38,11 @@ with sync_playwright() as p:
     check('while aiming, nothing launches yet', mid['aim'] == 'eject' and not mid['isPod'], json.dumps(mid))
     check('touching above the ship launches the pod upward', r['isPod'] and abs(r['ang'] + math.pi / 2) < 0.15 and not r['arm'] and not r['bar'], json.dumps(r))
     # Launch away from enemy button
-    pg.evaluate("setDesign(centred(PRESETS.scout.f())); startDuel('tug'); setSpeed(0); renderHud();"); pg.wait_for_timeout(200)
+    pg.evaluate("setDesign(centred(FIXTURES.scout.f())); startDuel('tug'); setSpeed(0); renderHud();"); pg.wait_for_timeout(200)
     pg.touchscreen.tap(bx['x'], bx['y']); pg.wait_for_timeout(100); pg.click('#d-eject-away'); pg.wait_for_timeout(100)
     check('launch-away button ejects', pg.evaluate("!!D.me.isPod && dEl('d-ejectbar').hidden"))
     # the button itself: drag straight up from it (it has room) and let go -> pod goes up, hard
-    pg.evaluate("setDesign(centred(PRESETS.scout.f())); startDuel('tug'); setSpeed(0); renderHud();"); pg.wait_for_timeout(200)
+    pg.evaluate("setDesign(centred(FIXTURES.scout.f())); startDuel('tug'); setSpeed(0); renderHud();"); pg.wait_for_timeout(200)
     bx = pg.evaluate("(()=>{const r=dEl('d-eject').getBoundingClientRect(); return {x:r.left+r.width/2, y:r.top+r.height/2, top:r.top, right:innerWidth-r.right};})()")
     cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': pt(bx['x'], bx['y'])})
     for k in range(1, 6): cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': pt(bx['x'], bx['y'] - 8 * k)})

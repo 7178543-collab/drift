@@ -10,7 +10,7 @@ with sync_playwright() as p:
     pg = b.new_page(viewport={'width': 844, 'height': 390}, device_scale_factor=2, has_touch=True); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e))); pg.route('**/fonts.googleapis.com/**', lambda r: r.abort())
     pg.goto('file://' + os.path.join(ROOT, 'index.html')); pg.wait_for_timeout(400)
-    r = pg.evaluate("""()=>{ localStorage.removeItem('drift.salvage'); setDesign(centred(PRESETS.hauler.f())); startDuel('waspnest'); setSpeed(0);
+    r = pg.evaluate("""()=>{ localStorage.removeItem('drift.salvage'); setDesign(centred(FIXTURES.hauler.f())); startDuel('waspnest'); setSpeed(0);
       const me=D.me, w=D.them; const out={hiddenBefore:document.getElementById('d-hold').hidden};
       me.orders.helm='pilot'; w.dead=true; w.vel={x:0,y:0}; me.vel={x:0,y:0}; me.pos={x:w.pos.x-w.radius-4,y:w.pos.y};
       for(let i=0;i<40;i++) combatTick();

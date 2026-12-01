@@ -15,7 +15,7 @@ async def main():
           for opp in ['needle','waspnest','bomber']:
             res=[]
             for k in range(6):
-                r = await pg.evaluate("""([me,opp])=>{ setDesign(centred(PRESETS[me].f())); startDuel(opp); D.me.orders.helm="auto"; D.speed=0;
+                r = await pg.evaluate("""([me,opp])=>{ setDesign(centred(FIXTURES[me].f())); startDuel(opp); D.me.orders.helm="auto"; D.speed=0;
                    for(let i=0;i<4000 && !D.over;i++){ const dt=0.05; D.clock+=dt; D.ships.forEach(s=>steer(s,dt)); separate(); stepProj(dt); D.acc+=dt; while(D.acc>=TICK&&!D.over){D.acc-=TICK; combatTick();} }
                    return [D.over?D.over.kind:'none', D.T]; }""", [me,opp])
                 res.append(r)

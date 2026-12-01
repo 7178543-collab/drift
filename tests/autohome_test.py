@@ -18,13 +18,13 @@ with sync_playwright() as p:
         let t=0, v=0; while(t<60){ """ + SIM + """ v=Math.max(v,Math.hypot(th.vel.x,th.vel.y)*M_PER_TILE); }
         D.over=D.over||{kind:'draw'}; document.getElementById('duel').hidden=true; return Math.round(v); })""")
     check('Tug with no thrusters is no faster than a healthy one', r[1] <= r[0] * 1.3, 'healthy %d m/s, crippled %d m/s' % tuple(r))
-    for i in [0, 3]:
-        d = pg.evaluate("""(i)=>{ setDesign(centred(ladderDesign(i,0))); startDuel('tug'); setSpeed(0); const me=D.me, th=D.them;
+    for i in [0, 12]:   # Sparrow S, Prospector
+        d = pg.evaluate("""(i)=>{ setDesign(centred(classDesign(i,0))); startDuel('tug'); setSpeed(0); const me=D.me, th=D.them;
             destroyPart(th, th.parts.findIndex(q=>HELM.isHelm(q.t)), me, null, []);
             const far=10000/M_PER_TILE; th.pos={x:D.home.x+far, y:D.home.y+far*0.3}; th.vel={x:15,y:-10};
             me.pos={x:th.pos.x+300,y:th.pos.y}; me.vel={x:20,y:0}; me.orders.helm='auto';
             let t=0, peak=0; while(!D.over && t<1500){ """ + SIM + """ }
-            const r={ship:LADDER[i].n, t:Math.round(t), over:D.over&&D.over.kind, banked:D.salv?D.salv.banked:null};
+            const r={ship:CLASS_SHIPS[i].n, t:Math.round(t), over:D.over&&D.over.kind, banked:D.salv?D.salv.banked:null};
             D.over=D.over||{kind:'draw'}; document.getElementById('duel').hidden=true; return r; }""", i)
         check(d['ship'] + ': Auto helm salvages the wreck and banks it at home from 10 km', d['over'] == 'won' and d['banked'], json.dumps(d))
     check('no page errors', not errs, str(errs[:3]))

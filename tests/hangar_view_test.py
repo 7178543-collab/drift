@@ -21,7 +21,7 @@ with sync_playwright() as p:
         empty_ok = pg.locator('#hangar-empty').is_visible()
         pg.click('#hangar-close')
         # a real design
-        pg.evaluate("setDesign(centred(PRESETS.bomber.f()))")
+        pg.evaluate("setDesign(centred(FIXTURES.bomber.f()))")
         btn.click(); pg.wait_for_timeout(700)
         pg.screenshot(path=f'{SHOTS}/hangarview_{name}.png')
         bb = pg.locator('#hangar-cv').bounding_box()

@@ -11,14 +11,14 @@ with sync_playwright() as p:
     pg.on('pageerror', lambda e: errs.append(str(e))); pg.route('**/fonts.googleapis.com/**', lambda r: r.abort())
     pg.goto('file://' + os.path.join(ROOT, 'index.html')); pg.wait_for_timeout(400)
     r = pg.evaluate("""()=>{ const out={}; ['drift.salvage','drift.scrap','drift.career'].forEach(k=>localStorage.removeItem(k));
-      out.defaultSandbox=!career(); setDesign(centred(PRESETS.warship.f())); out.sandboxShort=careerShort(state.parts).length;
-      career(true); setDesign(centred(PRESETS.scout.f())); out.scoutOk=careerShort(state.parts).length===0;
-      setDesign(centred(PRESETS.warship.f())); out.warShort=careerShort(state.parts).length>0;
+      out.defaultSandbox=!career(); setDesign(centred(FIXTURES.warship.f())); out.sandboxShort=careerShort(state.parts).length;
+      career(true); setDesign(centred(FIXTURES.scout.f())); out.scoutOk=careerShort(state.parts).length===0;
+      setDesign(centred(FIXTURES.warship.f())); out.warShort=careerShort(state.parts).length>0;
       startDuel('needle'); out.blocked=document.getElementById('duel').hidden && /parts missing/.test(document.getElementById('msg').innerHTML);
       out.buyBroke=buyPart('hgun'); salvBank(['hgun','hgun']); out.own=ownedOf('hgun'); out.scrapOk=scrapPart('hgun'); out.scrap=scrap(); out.own2=ownedOf('hgun');
       out.price=partPrice('hgun'); scrap(100); out.buyOk=buyPart('hgun'); out.own3=ownedOf('hgun'); out.scrapAfter=scrap();
       // a fight in career: a destroyed heavy gun leaves the store, a surviving one stays
-      setDesign(centred(PRESETS.scout.f())); state.parts.push({t:'hgun',x:0,y:0}); state.parts.push({t:'hgun',x:0,y:0});
+      setDesign(centred(FIXTURES.scout.f())); state.parts.push({t:'hgun',x:0,y:0}); state.parts.push({t:'hgun',x:0,y:0});
       startDuel('needle'); out.started=!!D && !D.over && D.career; const hg=D.me.parts.filter(q=>q.t==='hgun'); hg[0].alive=false; D.them.dead=true;
       endDuel('won','test'); out.lost=D.lostParts; out.ownAfterWin=ownedOf('hgun');
       startDuel('needle'); endDuel('lost','test'); out.ownAfterLoss=ownedOf('hgun');
