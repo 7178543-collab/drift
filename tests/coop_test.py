@@ -43,6 +43,10 @@ try:
         j = A.evaluate("""() => { const w = D.them, j = w.parts.findIndex((p, k) => p.alive && !HELM.isHelm(p.t) && p.t !== 'blk'); w.parts[j].hp = 0; destroyPart(w, j, D.me, 'lgun', []); return j; }""")
         B.wait_for_function(f"() => !D.them.parts[{j}].alive", timeout=3000)
         ok(True, f'host destroys part {j}: gone on the guest too')
+        # shots in one game are drawn in the other
+        A.evaluate("D.shots.push({ wt: 'lgun', from: { x: 1, y: 2 }, to: { x: 300, y: 2 }, hit: 'hull', side: 0, t0: D.clock, dur: 0.5, destroyed: [] })")
+        B.wait_for_function("() => D.shots.some(s => s.net && s.side === 2 && s.to.x === 300)", timeout=3000)
+        ok(True, 'host’s shot shows on the guest’s screen, in friend colours')
         # it chases whoever is closer
         gid = B.evaluate("NET.state().me.id")
         A.evaluate("() => { D.me.pos = { x: D.them.pos.x - 900, y: D.them.pos.y }; D.me.vel = {x:0,y:0}; }")

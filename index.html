@@ -2046,7 +2046,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1201.0652';
+const DRIFT_BUILD = '1201.0657';
 
 const FEEDBACK = (() => {
   const errors = [];
@@ -2258,6 +2258,7 @@ const NET = (() => {
     }
     else if (m.t === 'host') { if (flying()) coopHost(m.id); return; }
     else if (m.t === 'pstate') { if (flying()) coopState(m); return; }
+    else if (m.t === 'fx') { if (flying()) netShotsIn(m); return; }
     else if (m.t === 'phit') { if (flying()) coopHit(m); return; }
     else if (m.t === 'pos') { if (flying()) netPos(m); return; }
     else if (m.t === 'ship' && room) { const p = room.players.find(x => x.id === m.id); if (p) { p.ship = m.ship; p.design = m.design; } if (flying()) { netLeave(m.id); netPeer({ id: m.id, name: m.name, design: m.design, pos: m.pos }); } }
@@ -4276,6 +4277,25 @@ function coopStep(dt, now, k) {
     C.last = w.parts.map(p => p.hp); C.lastSh = w.shield;
   }
 }
+// Shots seen on a friend's screen: every new shot in my game (mine, or the pirate firing at me) goes out with the
+// position updates; theirs come back and are drawn only (teal for a friend's guns). No damage rides on these.
+function netShotsOut() {
+  const out = [];
+  for (const s of D.shots) {
+    if (s.sent || s.net || out.length >= 40) continue;
+    s.sent = true;
+    out.push([s.wt, +s.from.x.toFixed(1), +s.from.y.toFixed(1), +s.to.x.toFixed(1), +s.to.y.toFixed(1), +s.dur.toFixed(2), s.hit === 'shield' ? 2 : s.hit ? 1 : 0, s.side === 0 ? 2 : 1]);
+  }
+  if (out.length && typeof NET !== 'undefined') NET.coop({ t: 'fx', s: out });
+}
+function netShotsIn(m) {
+  if (!D || !D.net || !Array.isArray(m.s)) return;
+  for (const a of m.s.slice(0, 40)) {
+    const [wt, fx, fy, tx, ty, dur, hit, side] = a;
+    if (!WEAPON[wt] && wt !== 'bomb') continue;
+    D.shots.push({ wt, from: { x: +fx, y: +fy }, to: { x: +tx, y: +ty }, dur: Math.min(3, +dur || 0.3), hit: hit === 2 ? 'shield' : hit ? 'hull' : false, side: side === 1 ? 1 : 2, t0: D.clock, destroyed: [], net: true });
+  }
+}
 function netReport(o) { if (D && D.net && typeof NET !== 'undefined') NET.report(o); }   // first-quest progress for the server
 function netPeers() { return D && D.net ? Object.values(D.net.peers) : []; }
 function netPeer(p) {   // someone in the room: build their ship from the design they sent
@@ -4300,6 +4320,7 @@ function netStep(dt) {
   D.net.sendT -= dt;
   if (D.net.sendT <= 0 && !D.over && typeof NET !== 'undefined') {
     D.net.sendT = 0.1;
+    netShotsOut();
     const me = D.me; NET.sendPos({ x: +me.pos.x.toFixed(2), y: +me.pos.y.toFixed(2), a: +me.head.toFixed(3), vx: +me.vel.x.toFixed(2), vy: +me.vel.y.toFixed(2) });
   }
 }
@@ -4603,14 +4624,14 @@ function drawShots(c, S, ppt) {
         c.fillStyle = 'rgba(200,200,210,0.25)'; c.fillRect(mx - 4, my - 1, 3, 2);
       } else {
         const len = s.wt === 'hgun' ? 16 : 9, dx = x1 - x0, dy = y1 - y0, dl = Math.hypot(dx, dy) || 1;
-        c.strokeStyle = s.side === 0 ? '#ffd27a' : '#ff8a6a'; c.lineWidth = s.wt === 'hgun' ? 3 : 1.5;
+        c.strokeStyle = s.side === 0 ? '#ffd27a' : s.side === 2 ? '#5fd3c8' : '#ff8a6a'; c.lineWidth = s.wt === 'hgun' ? 3 : 1.5;
         c.beginPath(); c.moveTo(px - dx / dl * len, py - dy / dl * len); c.lineTo(px, py); c.stroke();
       }
     }
     if (f >= 1 && !s.landed) {
       s.landed = true;
       if (s.hit && s.wt !== 'bomb') spark(s.impact || s.to, s.hit === 'shield' ? '#40e0c8' : '#ffb35c', s.wt === 'spinal' ? 14 : s.wt === 'hgun' ? 9 : 4);
-      for (const d of s.destroyed || []) { const tg = D.ships[d.ship !== undefined ? d.ship : 1 - s.side]; const w = localToWorld(tg, d.x, d.y); boom(w, d.big); }
+      for (const d of s.net ? [] : s.destroyed || []) { const tg = D.ships[d.ship !== undefined ? d.ship : 1 - s.side]; const w = localToWorld(tg, d.x, d.y); boom(w, d.big); }
     }
   }
 }

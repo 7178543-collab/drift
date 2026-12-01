@@ -16,7 +16,8 @@ Newest entries go at the top. Format is in AGENTS.md.
 - Online fights have no 10-minute clock and no "no weapons" draw: a friend may still be fighting.
 - Test hooks: START_PLACE env for new pilots.
 - tests/coop_test.py, run 9×: same pirate, hits both ways, closer guest becomes the target, host handover, kill sticks for the next pilot. Soak: two autopilots vs a Shrike killed it with no errors; a Peregrine (danger 3) killed two shuttles.
-- Not yet: PvP, the wreck shared between players, shots fired at a friend drawn on your screen (you only see their ship move), mining.
+- Shots now relay too (`fx`, sent with the position updates): your friend's guns show teal on your screen and the pirate's shots at them show red. Drawn only, no damage.
+- Not yet: PvP, the wreck shared between players, mining.
 
 ## 2026-12-01 — Claude: places come alive
 - Fly here now reads the place's contents from world.json (placeEncounter in src/duel.js):

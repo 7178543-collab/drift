@@ -120,6 +120,7 @@ const NET = (() => {
     }
     else if (m.t === 'host') { if (flying()) coopHost(m.id); return; }
     else if (m.t === 'pstate') { if (flying()) coopState(m); return; }
+    else if (m.t === 'fx') { if (flying()) netShotsIn(m); return; }
     else if (m.t === 'phit') { if (flying()) coopHit(m); return; }
     else if (m.t === 'pos') { if (flying()) netPos(m); return; }
     else if (m.t === 'ship' && room) { const p = room.players.find(x => x.id === m.id); if (p) { p.ship = m.ship; p.design = m.design; } if (flying()) { netLeave(m.id); netPeer({ id: m.id, name: m.name, design: m.design, pos: m.pos }); } }

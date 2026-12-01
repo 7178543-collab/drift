@@ -167,6 +167,10 @@ const handlers = {
     if (m.dead && !e.deadUntil) e.deadUntil = Date.now() + PIRATE_RESPAWN_MS * TIME_SCALE;
     toFlyers(c.acct.place, { t: 'pstate', x: m.x, y: m.y, h: m.h, vx: m.vx, vy: m.vy, sh: m.sh, hp: m.hp, tg: m.tg, dead: !!m.dead }, c.acct.id);
   },
+  fx(c, m) {                              // shots in someone's game, drawn on the others' screens
+    if (!encOf(c.acct.place).flyers.includes(c.acct.id) || !Array.isArray(m.s)) return;
+    toFlyers(c.acct.place, { t: 'fx', id: c.acct.id, s: m.s.slice(0, 40) }, c.acct.id);
+  },
   phit(c, m) {                            // someone else's hits on the pirate, for the host to apply
     const e = encOf(c.acct.place), host = e.flyers[0];
     if (!host || host === c.acct.id || !e.flyers.includes(c.acct.id) || !Array.isArray(m.hp)) return;
