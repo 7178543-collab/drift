@@ -116,3 +116,18 @@ These come from Taylor's Dec 1 dictation and the review that followed. Where the
 
 ## 13. Still open
 - Repair drones' tool (beam on the drone vs rebuild), station upkeep numbers, all *tune* values above.
+
+# Multiplayer target, 2026-12-01 (Taylor)
+
+## 14. World copies, shared economy
+- **Target: about 100 players per world copy.** More players = more copies of the same universe, each its own server process (RuneScape-style worlds). 1000+ players is "run ten copies", not a rewrite.
+- **Small, hub-heavy map.** A few stations, rich ore fields and pirate sites that pull players together, so a copy never feels barren. Spread places through each zone so crossing it means something (section 12).
+- **Shared across all copies (central):** accounts, banks, ships in storage, station stock, prices, and the NPC economy loop (miners, haulers, pirates, manufacturers), simulated once centrally. Bank and market are shared together; otherwise players could earn by hopping copies.
+- **Local to each copy:** player positions, fights, wrecks, ore left in a field, pirate camps. Stations are the same places in every copy; a hauler delivering in one copy changes that station's stock for everyone.
+- **Players pick a copy** (world picker) and can join a friend's.
+- **Server is authoritative.** The server runs movement, damage, loot and the economy; clients draw and send input. Zones are separate rooms. Clients only receive what their sensors can see (the sensor rules double as the network filter).
+- **Hosting:** a rented server (about $10–40 a month covers 100). The home-PC server is a temporary test for 4 friends only.
+- **Needed before real players:** accounts, backups with rollback for the central economy, a ban/moderation path.
+- **Supersedes:** "single-player for now, MMO shelved" and the client-hosted co-op pirates (host client runs the AI) once the server rebuild lands. The 4-friend stage on one copy stays the first rung.
+- **Rules must run headless** (same rule code on the server, no screen reads), which is why rules stay separate from drawing.
+- **Open problem:** the combat code is 1v1; fleet battles need a redesign (measured: drawing is fine to about 25 ships on a phone, about 30 fps at 50).
