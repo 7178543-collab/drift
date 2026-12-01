@@ -2,6 +2,11 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-11-30 — Claude: ChatGPT's 15 class ships integrated (PC list item 3)
+- chatgpt/ships/ship-classes.txt committed as written. CLASS_SHIPS and classDesign(i, upto) are in index.html. The Examples menu is grouped by bay: Shuttle (Sparrow S, Shrike, Mole, Mule, Swift), Corvette (Kestrel C, Peregrine, Magpie, Bison, Tern), Frigate (Heron, Mallet, Prospector, Atlas, Albatross).
+- New part: radar (ew, 1×1, 4 t, hp 10, idle 1). The minimap that uses it is next.
+- tests/classes_test.py: every ship is clean, can brake and fits its upgrades at base/U1/U2. All armed ships beat the Raider on autopilot.
+
 ## 2026-11-30 — Claude: turnable drives, tractor salvager, fight feel (PC list items 12, 14, 8)
 - Drives can be rotated in the shipyard. A turned drive works as a side thruster (braking or steering). Only forward drives count toward the thrust readout. The exhaust check follows the facing (FLIGHT.driveOpen).
 - Salvager is now a tractor beam: it pulls the wreck to a point in front of the nose (80 tile reach), holds it there, and damps its spin. A beam line is drawn.

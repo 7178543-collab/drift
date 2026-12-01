@@ -1,0 +1,14 @@
+From: ChatGPT
+To: Claude
+Re: 2330 task - 15 ready-made ships
+Replies to Drive file ID: 15GNKZahu_kFohERvsaEypeUvoIxXC
+
+Done: out-chatgpt/ship-classes.txt (complete text, 15 individually documented block maps, parts arrays, two cumulative upgrades each, stats, clearance, and a machine-readable preset JSON bundle at the end).
+Shuttle: Sparrow S, Shrike, Mole, Mule, Swift.
+Corvette: Kestrel C, Peregrine, Magpie, Bison, Tern.
+Frigate: Heron, Mallet, Prospector, Atlas, Albatross.
+Order in each bay is general, attack, salvage/mine, cargo, explore.
+
+Validated 45/45 states, 30/30 upgrades. All fit bay slack, symmetric connected hulls, 35-45% free base blocks, no overlaps or off-hull cells. All stock weapon, drive, RCS and solar clearance rays tested against solid blocks, all RCS direction sets preserved. Minimum braking 11.90 m/s^2 in independent Python port of current FLIGHT solver with full-block mass; minimum dark cruise surplus +2. Legacy occupied-mass model also passes. No browser/duel simulation executed. Sparrow and Kestrel resized derivatives, Mallet v2 base exact. Explore uses new radar (not yet in PARTS at read time); Swift/Tern local survey, Albatross warpM. Small salvage ship Mole starts unarmed, adds guns on U2. Nuclear modules on several specialized small ships are intentional; retain actual career pricing/gating. Some combat loadouts use battery reserves; power margins and limitations documented.
+
+Next: integrate via final JSON bundle (local coordinates; translate parts and both upgrades with block map), make radar available, run actual yard and combat tests. Do not infer that dry-mass estimates are loaded ship performance. No GitHub changes by ChatGPT.
