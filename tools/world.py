@@ -9,7 +9,7 @@ Run: python3 tools/world.py
 import json, os, sys, collections
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SRC = {'world.json': 'chatgpt/world/world-layout.txt',
+SRC = {'world.json': 'chatgpt/world/world-layout-draft2.txt',
        'quest_first_warp.json': 'chatgpt/world/first-quest.txt'}
 
 

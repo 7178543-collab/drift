@@ -1,5 +1,5 @@
 {
- "schema_version": "draft-1",
+ "schema_version": "draft-2",
  "status": "proposed_content",
  "units": {
   "system_position": "km",
@@ -35,8 +35,8 @@
      "id": "sol_station_1",
      "name": "Sol Prime Occupied Sector",
      "kind": "station",
-     "x": 0,
-     "y": 0,
+     "x": 3000,
+     "y": -5000,
      "contents": {
       "faction": "third_order",
       "buys": [
@@ -59,8 +59,8 @@
      "id": "sol_ore_2",
      "name": "Disassembly Tailings",
      "kind": "ore",
-     "x": 24000,
-     "y": 12000,
+     "x": 11000,
+     "y": 13000,
      "contents": {
       "ores": [
        {
@@ -80,8 +80,8 @@
      "id": "sol_ruin_3",
      "name": "Unlit Transit Decks",
      "kind": "ruin",
-     "x": -48000,
-     "y": 20000,
+     "x": -17000,
+     "y": 6000,
      "contents": {
       "salvage_tier": 3,
       "pirates": 4,
@@ -93,8 +93,8 @@
      "id": "sol_ruin_4",
      "name": "Manufacturing Vaults",
      "kind": "ruin",
-     "x": 18000,
-     "y": -65000,
+     "x": -11000,
+     "y": -18000,
      "contents": {
       "salvage_tier": 3,
       "pirates": 5,
@@ -106,8 +106,8 @@
      "id": "sol_gate_contested",
      "name": "Gate to Broken Crown",
      "kind": "gate",
-     "x": 95000,
-     "y": 30000,
+     "x": 101000,
+     "y": -27000,
      "contents": {
       "destination_system": "contested",
       "destination_place": "contested_gate_sol",
@@ -134,8 +134,8 @@
      "id": "ledger_station_1",
      "name": "Ledger Exchange",
      "kind": "station",
-     "x": 0,
-     "y": 0,
+     "x": -12000,
+     "y": 6000,
      "contents": {
       "faction": "ledger",
       "buys": [
@@ -173,7 +173,7 @@
      "id": "ledger_ore_2",
      "name": "Freight Ballast Field",
      "kind": "ore",
-     "x": 24000,
+     "x": -30000,
      "y": 12000,
      "contents": {
       "ores": [
@@ -194,8 +194,8 @@
      "id": "ledger_wreck_3",
      "name": "Convoy Remnants",
      "kind": "wreck",
-     "x": -48000,
-     "y": 20000,
+     "x": 6000,
+     "y": -16000,
      "contents": {
       "salvage_tier": 1,
       "pirates": 1,
@@ -207,8 +207,8 @@
      "id": "ledger_ruin_4",
      "name": "Abandoned Clearinghouse",
      "kind": "ruin",
-     "x": 18000,
-     "y": -65000,
+     "x": 25000,
+     "y": -9000,
      "contents": {
       "salvage_tier": 2,
       "pirates": 1,
@@ -220,8 +220,8 @@
      "id": "ledger_gate_bedrock",
      "name": "Gate to Basalt Reach",
      "kind": "gate",
-     "x": 95000,
-     "y": 30000,
+     "x": 48000,
+     "y": 67000,
      "contents": {
       "destination_system": "bedrock",
       "destination_place": "bedrock_gate_ledger",
@@ -233,8 +233,8 @@
      "id": "ledger_gate_cinder",
      "name": "Gate to Cinder Transit",
      "kind": "gate",
-     "x": -88000,
-     "y": -35000,
+     "x": -79000,
+     "y": 22000,
      "contents": {
       "destination_system": "cinder",
       "destination_place": "cinder_gate_ledger",
@@ -246,8 +246,8 @@
      "id": "ledger_gate_forge",
      "name": "Gate to Anvil Reach",
      "kind": "gate",
-     "x": 20000,
-     "y": 112000,
+     "x": 77000,
+     "y": -57000,
      "contents": {
       "destination_system": "forge",
       "destination_place": "forge_gate_ledger",
@@ -274,8 +274,8 @@
      "id": "bedrock_station_1",
      "name": "Bedrock Family Yards",
      "kind": "station",
-     "x": 0,
-     "y": 0,
+     "x": 27000,
+     "y": 20000,
      "contents": {
       "faction": "bedrock",
       "buys": [
@@ -301,8 +301,8 @@
      "id": "bedrock_ore_2",
      "name": "Deep Cut",
      "kind": "ore",
-     "x": 24000,
-     "y": 12000,
+     "x": 40000,
+     "y": 36000,
      "contents": {
       "ores": [
        {
@@ -322,8 +322,8 @@
      "id": "bedrock_ore_3",
      "name": "Copper Shelf",
      "kind": "ore",
-     "x": -48000,
-     "y": 20000,
+     "x": 64000,
+     "y": 46000,
      "contents": {
       "ores": [
        {
@@ -343,8 +343,8 @@
      "id": "bedrock_wreck_4",
      "name": "Collapsed Hauler Line",
      "kind": "wreck",
-     "x": 18000,
-     "y": -65000,
+     "x": 70000,
+     "y": 29000,
      "contents": {
       "salvage_tier": 1,
       "pirates": 1,
@@ -356,8 +356,8 @@
      "id": "bedrock_gate_cairn",
      "name": "Gate to Cairn Reach",
      "kind": "gate",
-     "x": 95000,
-     "y": 30000,
+     "x": 5000,
+     "y": 91000,
      "contents": {
       "destination_system": "cairn",
       "destination_place": "cairn_gate_bedrock",
@@ -369,8 +369,8 @@
      "id": "bedrock_gate_contested",
      "name": "Gate to Broken Crown",
      "kind": "gate",
-     "x": -88000,
-     "y": -35000,
+     "x": -96000,
+     "y": 9000,
      "contents": {
       "destination_system": "contested",
       "destination_place": "contested_gate_bedrock",
@@ -382,8 +382,8 @@
      "id": "bedrock_gate_ledger",
      "name": "Gate to Mercantile Reach",
      "kind": "gate",
-     "x": 20000,
-     "y": 112000,
+     "x": -38000,
+     "y": -43000,
      "contents": {
       "destination_system": "ledger",
       "destination_place": "ledger_gate_bedrock",
@@ -409,8 +409,8 @@
      "id": "forge_station_1",
      "name": "Forge Assembly Hall",
      "kind": "station",
-     "x": 0,
-     "y": 0,
+     "x": -25000,
+     "y": -19000,
      "contents": {
       "faction": "forge",
       "buys": [
@@ -445,8 +445,8 @@
      "id": "forge_ore_2",
      "name": "Foundry Feedstock",
      "kind": "ore",
-     "x": 24000,
-     "y": 12000,
+     "x": -9000,
+     "y": -43000,
      "contents": {
       "ores": [
        {
@@ -466,8 +466,8 @@
      "id": "forge_ruin_3",
      "name": "Cold Fabricator District",
      "kind": "ruin",
-     "x": -48000,
-     "y": 20000,
+     "x": -44000,
+     "y": -38000,
      "contents": {
       "salvage_tier": 2,
       "pirates": 1,
@@ -479,8 +479,8 @@
      "id": "forge_wreck_4",
      "name": "Tooling Convoy",
      "kind": "wreck",
-     "x": 18000,
-     "y": -65000,
+     "x": -3000,
+     "y": -5000,
      "contents": {
       "salvage_tier": 1,
       "pirates": 1,
@@ -492,8 +492,8 @@
      "id": "forge_gate_contested",
      "name": "Gate to Broken Crown",
      "kind": "gate",
-     "x": 95000,
-     "y": 30000,
+     "x": -87000,
+     "y": 57000,
      "contents": {
       "destination_system": "contested",
       "destination_place": "contested_gate_forge",
@@ -505,8 +505,8 @@
      "id": "forge_gate_ledger",
      "name": "Gate to Mercantile Reach",
      "kind": "gate",
-     "x": -88000,
-     "y": -35000,
+     "x": 72000,
+     "y": -29000,
      "contents": {
       "destination_system": "ledger",
       "destination_place": "ledger_gate_forge",
@@ -533,8 +533,8 @@
      "id": "contested_ore_1",
      "name": "Crown Fragments",
      "kind": "ore",
-     "x": 0,
-     "y": 0,
+     "x": -40000,
+     "y": 25000,
      "contents": {
       "ores": [
        {
@@ -554,8 +554,8 @@
      "id": "contested_ore_2",
      "name": "Spent Core Debris",
      "kind": "ore",
-     "x": 24000,
-     "y": 12000,
+     "x": -32000,
+     "y": 45000,
      "contents": {
       "ores": [
        {
@@ -575,8 +575,8 @@
      "id": "contested_ruin_3",
      "name": "Broken Crown Exchange",
      "kind": "ruin",
-     "x": -48000,
-     "y": 20000,
+     "x": 27000,
+     "y": 23000,
      "contents": {
       "salvage_tier": 3,
       "pirates": 4,
@@ -588,8 +588,8 @@
      "id": "contested_wreck_4",
      "name": "Claimant Flotilla",
      "kind": "wreck",
-     "x": 18000,
-     "y": -65000,
+     "x": 37000,
+     "y": 0,
      "contents": {
       "salvage_tier": 2,
       "pirates": 4,
@@ -601,8 +601,8 @@
      "id": "contested_gate_bedrock",
      "name": "Gate to Basalt Reach",
      "kind": "gate",
-     "x": 95000,
-     "y": 30000,
+     "x": -105000,
+     "y": 1000,
      "contents": {
       "destination_system": "bedrock",
       "destination_place": "bedrock_gate_contested",
@@ -614,8 +614,8 @@
      "id": "contested_gate_forge",
      "name": "Gate to Anvil Reach",
      "kind": "gate",
-     "x": -88000,
-     "y": -35000,
+     "x": -7000,
+     "y": -103000,
      "contents": {
       "destination_system": "forge",
       "destination_place": "forge_gate_contested",
@@ -627,8 +627,8 @@
      "id": "contested_gate_sol",
      "name": "Gate to Sol Prime",
      "kind": "gate",
-     "x": 20000,
-     "y": 112000,
+     "x": 97000,
+     "y": 43000,
      "contents": {
       "destination_system": "sol",
       "destination_place": "sol_gate_contested",
@@ -730,8 +730,8 @@
      "id": "rest_quiet_copper",
      "name": "Quiet Copper",
      "kind": "ore",
-     "x": -48000,
-     "y": 20000,
+     "x": -38000,
+     "y": 17000,
      "contents": {
       "ores": [
        {
@@ -751,8 +751,8 @@
      "id": "rest_tender",
      "name": "Abandoned Tender",
      "kind": "wreck",
-     "x": 18000,
-     "y": -65000,
+     "x": 29000,
+     "y": -31000,
      "contents": {
       "salvage_tier": 1,
       "pirates": 0,
@@ -764,8 +764,8 @@
      "id": "rest_gate_cinder",
      "name": "Gate to Cinder Transit",
      "kind": "gate",
-     "x": 95000,
-     "y": 30000,
+     "x": 76000,
+     "y": 24000,
      "contents": {
       "destination_system": "cinder",
       "destination_place": "cinder_gate_rest",
@@ -777,8 +777,8 @@
      "id": "rest_gate_pathfinder",
      "name": "Gate to Far Lantern",
      "kind": "gate",
-     "x": -88000,
-     "y": -35000,
+     "x": -79000,
+     "y": -43000,
      "contents": {
       "destination_system": "pathfinder",
       "destination_place": "pathfinder_gate_rest",
@@ -790,8 +790,8 @@
      "id": "rest_gate_spindle",
      "name": "Gate to Spindle",
      "kind": "gate",
-     "x": 20000,
-     "y": 112000,
+     "x": 12000,
+     "y": 101000,
      "contents": {
       "destination_system": "spindle",
       "destination_place": "spindle_gate_rest",
@@ -817,8 +817,8 @@
      "id": "cinder_ore_1",
      "name": "Cinder Gravel",
      "kind": "ore",
-     "x": 0,
-     "y": 0,
+     "x": -19000,
+     "y": -12000,
      "contents": {
       "ores": [
        {
@@ -838,8 +838,8 @@
      "id": "cinder_ore_2",
      "name": "Copper Scatter",
      "kind": "ore",
-     "x": 24000,
-     "y": 12000,
+     "x": 18000,
+     "y": 17000,
      "contents": {
       "ores": [
        {
@@ -859,8 +859,8 @@
      "id": "cinder_wreck_3",
      "name": "Burnt Freight Train",
      "kind": "wreck",
-     "x": -48000,
-     "y": 20000,
+     "x": 40000,
+     "y": 32000,
      "contents": {
       "salvage_tier": 1,
       "pirates": 2,
@@ -872,8 +872,8 @@
      "id": "cinder_ruin_4",
      "name": "Cinder Transfer Yard",
      "kind": "ruin",
-     "x": 18000,
-     "y": -65000,
+     "x": 58000,
+     "y": 50000,
      "contents": {
       "salvage_tier": 2,
       "pirates": 2,
@@ -885,8 +885,8 @@
      "id": "cinder_gate_ledger",
      "name": "Gate to Mercantile Reach",
      "kind": "gate",
-     "x": 95000,
-     "y": 30000,
+     "x": 94000,
+     "y": 59000,
      "contents": {
       "destination_system": "ledger",
       "destination_place": "ledger_gate_cinder",
@@ -898,8 +898,8 @@
      "id": "cinder_gate_rest",
      "name": "Gate to Restward",
      "kind": "gate",
-     "x": -88000,
-     "y": -35000,
+     "x": -68000,
+     "y": -50000,
      "contents": {
       "destination_system": "rest",
       "destination_place": "rest_gate_cinder",
@@ -925,8 +925,8 @@
      "id": "spindle_ore_1",
      "name": "Spindle Tailings",
      "kind": "ore",
-     "x": 0,
-     "y": 0,
+     "x": 5000,
+     "y": 40000,
      "contents": {
       "ores": [
        {
@@ -946,8 +946,8 @@
      "id": "spindle_ore_2",
      "name": "Carbon Vein",
      "kind": "ore",
-     "x": 24000,
-     "y": 12000,
+     "x": -20000,
+     "y": 19000,
      "contents": {
       "ores": [
        {
@@ -967,8 +967,8 @@
      "id": "spindle_wreck_3",
      "name": "Broken Conveyor",
      "kind": "wreck",
-     "x": -48000,
-     "y": 20000,
+     "x": -35000,
+     "y": -10000,
      "contents": {
       "salvage_tier": 1,
       "pirates": 1,
@@ -980,8 +980,8 @@
      "id": "spindle_ruin_4",
      "name": "Spindle Mill",
      "kind": "ruin",
-     "x": 18000,
-     "y": -65000,
+     "x": -7000,
+     "y": -34000,
      "contents": {
       "salvage_tier": 2,
       "pirates": 2,
@@ -993,8 +993,8 @@
      "id": "spindle_gate_driftworks",
      "name": "Gate to Driftworks",
      "kind": "gate",
-     "x": 95000,
-     "y": 30000,
+     "x": 59000,
+     "y": -87000,
      "contents": {
       "destination_system": "driftworks",
       "destination_place": "driftworks_gate_spindle",
@@ -1006,8 +1006,8 @@
      "id": "spindle_gate_rest",
      "name": "Gate to Restward",
      "kind": "gate",
-     "x": -88000,
-     "y": -35000,
+     "x": 67000,
+     "y": 42000,
      "contents": {
       "destination_system": "rest",
       "destination_place": "rest_gate_spindle",
@@ -1033,8 +1033,8 @@
      "id": "driftworks_ore_1",
      "name": "Works Slag",
      "kind": "ore",
-     "x": 0,
-     "y": 0,
+     "x": 10000,
+     "y": 58000,
      "contents": {
       "ores": [
        {
@@ -1054,8 +1054,8 @@
      "id": "driftworks_ore_2",
      "name": "Glass Belt",
      "kind": "ore",
-     "x": 24000,
-     "y": 12000,
+     "x": 52000,
+     "y": 22000,
      "contents": {
       "ores": [
        {
@@ -1075,8 +1075,8 @@
      "id": "driftworks_ruin_3",
      "name": "Silent Assembly Lines",
      "kind": "ruin",
-     "x": -48000,
-     "y": 20000,
+     "x": 13000,
+     "y": 12000,
      "contents": {
       "salvage_tier": 2,
       "pirates": 2,
@@ -1088,8 +1088,8 @@
      "id": "driftworks_wreck_4",
      "name": "Maintenance Fleet",
      "kind": "wreck",
-     "x": 18000,
-     "y": -65000,
+     "x": -45000,
+     "y": -27000,
      "contents": {
       "salvage_tier": 2,
       "pirates": 3,
@@ -1101,8 +1101,8 @@
      "id": "driftworks_gate_shoal",
      "name": "Gate to Iron Shoal",
      "kind": "gate",
-     "x": 95000,
-     "y": 30000,
+     "x": 91000,
+     "y": -19000,
      "contents": {
       "destination_system": "shoal",
       "destination_place": "shoal_gate_driftworks",
@@ -1114,8 +1114,8 @@
      "id": "driftworks_gate_spindle",
      "name": "Gate to Spindle",
      "kind": "gate",
-     "x": -88000,
-     "y": -35000,
+     "x": -63000,
+     "y": 65000,
      "contents": {
       "destination_system": "spindle",
       "destination_place": "spindle_gate_driftworks",
@@ -1141,8 +1141,8 @@
      "id": "shoal_ore_1",
      "name": "Shoal Iron",
      "kind": "ore",
-     "x": 0,
-     "y": 0,
+     "x": -17000,
+     "y": 20000,
      "contents": {
       "ores": [
        {
@@ -1162,8 +1162,8 @@
      "id": "shoal_ore_2",
      "name": "Dense Fragments",
      "kind": "ore",
-     "x": 24000,
-     "y": 12000,
+     "x": -49000,
+     "y": 44000,
      "contents": {
       "ores": [
        {
@@ -1183,8 +1183,8 @@
      "id": "shoal_wreck_3",
      "name": "Lost Ore Convoy",
      "kind": "wreck",
-     "x": -48000,
-     "y": 20000,
+     "x": 28000,
+     "y": 38000,
      "contents": {
       "salvage_tier": 2,
       "pirates": 3,
@@ -1196,8 +1196,8 @@
      "id": "shoal_ruin_4",
      "name": "Shoal Loading Arms",
      "kind": "ruin",
-     "x": 18000,
-     "y": -65000,
+     "x": 2000,
+     "y": 22000,
      "contents": {
       "salvage_tier": 2,
       "pirates": 3,
@@ -1209,8 +1209,8 @@
      "id": "shoal_gate_cairn",
      "name": "Gate to Cairn Reach",
      "kind": "gate",
-     "x": 95000,
-     "y": 30000,
+     "x": 89000,
+     "y": 2000,
      "contents": {
       "destination_system": "cairn",
       "destination_place": "cairn_gate_shoal",
@@ -1222,8 +1222,8 @@
      "id": "shoal_gate_driftworks",
      "name": "Gate to Driftworks",
      "kind": "gate",
-     "x": -88000,
-     "y": -35000,
+     "x": -56000,
+     "y": -67000,
      "contents": {
       "destination_system": "driftworks",
       "destination_place": "driftworks_gate_shoal",
@@ -1250,8 +1250,8 @@
      "id": "cairn_ore_1",
      "name": "Cairn Seams",
      "kind": "ore",
-     "x": 0,
-     "y": 0,
+     "x": 40000,
+     "y": -13000,
      "contents": {
       "ores": [
        {
@@ -1271,8 +1271,8 @@
      "id": "cairn_ore_2",
      "name": "Heavy Tailings",
      "kind": "ore",
-     "x": 24000,
-     "y": 12000,
+     "x": 66000,
+     "y": 7000,
      "contents": {
       "ores": [
        {
@@ -1292,8 +1292,8 @@
      "id": "cairn_wreck_3",
      "name": "Supply Cache Wrecks",
      "kind": "wreck",
-     "x": -48000,
-     "y": 20000,
+     "x": -29000,
+     "y": -55000,
      "contents": {
       "salvage_tier": 2,
       "pirates": 3,
@@ -1305,8 +1305,8 @@
      "id": "cairn_ruin_4",
      "name": "Cairn Depot",
      "kind": "ruin",
-     "x": 18000,
-     "y": -65000,
+     "x": -21000,
+     "y": -31000,
      "contents": {
       "salvage_tier": 2,
       "pirates": 3,
@@ -1318,8 +1318,8 @@
      "id": "cairn_gate_bedrock",
      "name": "Gate to Basalt Reach",
      "kind": "gate",
-     "x": 95000,
-     "y": 30000,
+     "x": -91000,
+     "y": 22000,
      "contents": {
       "destination_system": "bedrock",
       "destination_place": "bedrock_gate_cairn",
@@ -1331,8 +1331,8 @@
      "id": "cairn_gate_deep3",
      "name": "Gate to Hollow Archive",
      "kind": "gate",
-     "x": -88000,
-     "y": -35000,
+     "x": 34000,
+     "y": 103000,
      "contents": {
       "destination_system": "deep3",
       "destination_place": "deep3_gate_cairn",
@@ -1344,8 +1344,8 @@
      "id": "cairn_gate_shoal",
      "name": "Gate to Iron Shoal",
      "kind": "gate",
-     "x": 20000,
-     "y": 112000,
+     "x": 84000,
+     "y": -54000,
      "contents": {
       "destination_system": "shoal",
       "destination_place": "shoal_gate_cairn",
@@ -1371,8 +1371,8 @@
      "id": "pathfinder_station_1",
      "name": "Pathfinder Lantern",
      "kind": "station",
-     "x": 0,
-     "y": 0,
+     "x": 9000,
+     "y": 16000,
      "contents": {
       "faction": "pathfinder",
       "buys": [
@@ -1396,8 +1396,8 @@
      "id": "pathfinder_ore_2",
      "name": "Surveyor Field",
      "kind": "ore",
-     "x": 24000,
-     "y": 12000,
+     "x": -19000,
+     "y": 5000,
      "contents": {
       "ores": [
        {
@@ -1417,8 +1417,8 @@
      "id": "pathfinder_wreck_3",
      "name": "Lost Survey Cutter",
      "kind": "wreck",
-     "x": -48000,
-     "y": 20000,
+     "x": -30000,
+     "y": -9000,
      "contents": {
       "salvage_tier": 1,
       "pirates": 1,
@@ -1430,8 +1430,8 @@
      "id": "pathfinder_anomaly_4",
      "name": "Uncatalogued Signal",
      "kind": "anomaly",
-     "x": 18000,
-     "y": -65000,
+     "x": 47000,
+     "y": -34000,
      "contents": {
       "pirates": 0,
       "automated_defence": 1,
@@ -1442,8 +1442,8 @@
      "id": "pathfinder_gate_deep1",
      "name": "Gate to Quiet Array",
      "kind": "gate",
-     "x": 95000,
-     "y": 30000,
+     "x": 58000,
+     "y": 75000,
      "contents": {
       "destination_system": "deep1",
       "destination_place": "deep1_gate_pathfinder",
@@ -1455,8 +1455,8 @@
      "id": "pathfinder_gate_rest",
      "name": "Gate to Restward",
      "kind": "gate",
-     "x": -88000,
-     "y": -35000,
+     "x": -65000,
+     "y": 29000,
      "contents": {
       "destination_system": "rest",
       "destination_place": "rest_gate_pathfinder",
@@ -1482,8 +1482,8 @@
      "id": "deep1_ore_1",
      "name": "Array Glass",
      "kind": "ore",
-     "x": 0,
-     "y": 0,
+     "x": 3000,
+     "y": 45000,
      "contents": {
       "ores": [
        {
@@ -1503,8 +1503,8 @@
      "id": "deep1_ore_2",
      "name": "Carbon Debris",
      "kind": "ore",
-     "x": 24000,
-     "y": 12000,
+     "x": 22000,
+     "y": 33000,
      "contents": {
       "ores": [
        {
@@ -1524,8 +1524,8 @@
      "id": "deep1_ruin_3",
      "name": "Silent Instrument Array",
      "kind": "ruin",
-     "x": -48000,
-     "y": 20000,
+     "x": 31000,
+     "y": 53000,
      "contents": {
       "salvage_tier": 3,
       "pirates": 2,
@@ -1537,8 +1537,8 @@
      "id": "deep1_wreck_4",
      "name": "Survey Yard Wrecks",
      "kind": "wreck",
-     "x": 18000,
-     "y": -65000,
+     "x": -57000,
+     "y": -29000,
      "contents": {
       "salvage_tier": 2,
       "pirates": 3,
@@ -1550,8 +1550,8 @@
      "id": "deep1_gate_deep2",
      "name": "Gate to Last Meridian",
      "kind": "gate",
-     "x": 95000,
-     "y": 30000,
+     "x": 81000,
+     "y": -25000,
      "contents": {
       "destination_system": "deep2",
       "destination_place": "deep2_gate_deep1",
@@ -1563,8 +1563,8 @@
      "id": "deep1_gate_pathfinder",
      "name": "Gate to Far Lantern",
      "kind": "gate",
-     "x": -88000,
-     "y": -35000,
+     "x": -70000,
+     "y": 54000,
      "contents": {
       "destination_system": "pathfinder",
       "destination_place": "pathfinder_gate_deep1",
@@ -1590,8 +1590,8 @@
      "id": "deep2_ore_1",
      "name": "Meridian Dense Rock",
      "kind": "ore",
-     "x": 0,
-     "y": 0,
+     "x": -23000,
+     "y": -9000,
      "contents": {
       "ores": [
        {
@@ -1611,8 +1611,8 @@
      "id": "deep2_ore_2",
      "name": "Meridian Copper",
      "kind": "ore",
-     "x": 24000,
-     "y": 12000,
+     "x": 53000,
+     "y": -34000,
      "contents": {
       "ores": [
        {
@@ -1632,8 +1632,8 @@
      "id": "deep2_ruin_3",
      "name": "Last Meridian Shipworks",
      "kind": "ruin",
-     "x": -48000,
-     "y": 20000,
+     "x": 2000,
+     "y": -25000,
      "contents": {
       "salvage_tier": 3,
       "pirates": 4,
@@ -1645,8 +1645,8 @@
      "id": "deep2_anomaly_4",
      "name": "Intermittent Pulse",
      "kind": "anomaly",
-     "x": 18000,
-     "y": -65000,
+     "x": -5000,
+     "y": 57000,
      "contents": {
       "pirates": 3,
       "automated_defence": 3,
@@ -1657,8 +1657,8 @@
      "id": "deep2_gate_deep1",
      "name": "Gate to Quiet Array",
      "kind": "gate",
-     "x": 95000,
-     "y": 30000,
+     "x": -72000,
+     "y": -62000,
      "contents": {
       "destination_system": "deep1",
       "destination_place": "deep1_gate_deep2",
@@ -1670,8 +1670,8 @@
      "id": "deep2_gate_deep3",
      "name": "Gate to Hollow Archive",
      "kind": "gate",
-     "x": -88000,
-     "y": -35000,
+     "x": 88000,
+     "y": 28000,
      "contents": {
       "destination_system": "deep3",
       "destination_place": "deep3_gate_deep2",
@@ -1697,8 +1697,8 @@
      "id": "deep3_ore_1",
      "name": "Archive Tailings",
      "kind": "ore",
-     "x": 0,
-     "y": 0,
+     "x": -30000,
+     "y": 6000,
      "contents": {
       "ores": [
        {
@@ -1718,8 +1718,8 @@
      "id": "deep3_ore_2",
      "name": "Archive Metal Field",
      "kind": "ore",
-     "x": 24000,
-     "y": 12000,
+     "x": 23000,
+     "y": 20000,
      "contents": {
       "ores": [
        {
@@ -1739,8 +1739,8 @@
      "id": "deep3_ruin_3",
      "name": "Hollow Archive Vaults",
      "kind": "ruin",
-     "x": -48000,
-     "y": 20000,
+     "x": 9000,
+     "y": -8000,
      "contents": {
       "salvage_tier": 3,
       "pirates": 4,
@@ -1752,8 +1752,8 @@
      "id": "deep3_ruin_4",
      "name": "Sealed Utility Ring",
      "kind": "ruin",
-     "x": 18000,
-     "y": -65000,
+     "x": 28000,
+     "y": -19000,
      "contents": {
       "salvage_tier": 3,
       "pirates": 5,
@@ -1765,8 +1765,8 @@
      "id": "deep3_gate_cairn",
      "name": "Gate to Cairn Reach",
      "kind": "gate",
-     "x": 95000,
-     "y": 30000,
+     "x": -48000,
+     "y": 84000,
      "contents": {
       "destination_system": "cairn",
       "destination_place": "cairn_gate_deep3",
@@ -1778,8 +1778,8 @@
      "id": "deep3_gate_deep2",
      "name": "Gate to Last Meridian",
      "kind": "gate",
-     "x": -88000,
-     "y": -35000,
+     "x": 11000,
+     "y": -105000,
      "contents": {
       "destination_system": "deep2",
       "destination_place": "deep2_gate_deep3",
