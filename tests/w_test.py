@@ -13,7 +13,7 @@ with sync_playwright() as p:
         print(nm,'yard status',pg.evaluate("$('status').textContent.slice(0,40)"))
         pg.screenshot(path=f'{SHOTS}/w_yard_{nm}.png')
         pg.click('#launch'); pg.wait_for_timeout(300)
-        pg.locator('#d-pick-list [data-opp=needle]').click(); pg.wait_for_timeout(1500)
+        pg.locator('#d-pick-list [data-opp=raider]').click(); pg.wait_for_timeout(1500)
         # tap enemy to lock
         s=pg.evaluate("worldToScreen(D.them.pos)")
         if touch: pg.touchscreen.tap(s['x'],s['y'])

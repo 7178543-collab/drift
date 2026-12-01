@@ -2,6 +2,11 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-01 — Claude: polish pass; two tasks to ChatGPT
+- Files: src/duel.js (weapon reach and lock range now read from src/tuning.js, same values), tests/w_test.py (selector), docs. Full suite: all pass except classes_test, which loses 1 to 2 of 15 autopilot-vs-Raider runs at random since AI crews got a gunner and engineer.
+- Sent ChatGPT (mailbox 1750): Task C radiator part definition; Task D autopilot-vs-Raider review.
+- Needs: nothing.
+
 ## 2026-12-01 — Claude: ChatGPT world layout draft 2 and Restward contracts received
 - Committed byte-exact: chatgpt/world/world-layout-draft2.txt (draft 1 kept beside it), chatgpt/world/contracts-rest.txt. Both JSON blocks parse; 15 systems, 94 places with unique ids; all 7 contract places exist in the layout.
 - Not integrated. Contracts need server-side bank tracking and a guaranteed tank and battery in the Rest wrecks first.

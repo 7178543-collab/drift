@@ -79,6 +79,7 @@ const WEAPON = {
   missile: { range: 600, acc: 0.9,  sig: 14,  pen: false, kind: 'missile', n: 'missile rack', every: 3 },
   lgun:    { range: 360, acc: 0.85, sig: 8,   pen: false, kind: 'turret',  n: 'light gun', len: 9, bw: 2, every: 2, burst: 10 }   // Taylor: rapid fire, 10 rounds a volley (300 rpm)
 };
+for (const k of Object.keys(WEAPON)) if (TUNING.rangeProfiles[k]) WEAPON[k].range = TUNING.rangeProfiles[k].reach;   // reach lives in the one tuning table
 const WEAPON_ORDER = ['hgun', 'missile', 'lgun']; // group weapons: need a lock; fire in volleys, then reload (each shot hits for `every` ticks' worth)
 const ACT_LOCK = 0.5; // seconds between your trigger presses (a whole volley is one press)
 const AIM_GAIN = 2.5; // the aim circle moves this much faster than your thumb
@@ -181,7 +182,7 @@ function gunSprite(id) {
 const volleyCost = wt => PARTS[wt].fire * (WEAPON[wt].every || 1);
 const BOMB = { speed: 90, blast: 4.5, dmg: 70 };
 // How far your sensors can hold a lock (tiles). Every gun reaches further than any lock: past lock range you aim by hand.
-const LOCK_RANGE = { cockpit: 120, sensors: 180, firectl: 220, scanner: 260 };   // Taylor: lock range larger
+const LOCK_RANGE = TUNING.sensors.lockRange;   // Taylor: lock range larger (values in src/tuning.js)
 const SHOT_SPEED = { turret: 180, missile: 110 };
 // Homing missiles are real objects in flight: they turn at a set rate, burn out, and can be outrun or out-turned.
 const MSL = { speed: 110, turn: 2.2, seek: 70, cone: 0.9 };   // tiles/s, rad/s, seeker reach (tiles), seeker half-angle (rad)   // tiles/s: an aimed round takes time to arrive, so lead the target
