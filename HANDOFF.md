@@ -2,6 +2,12 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-01 — Claude: ChatGPT radiator part + autopilot review received; Raider crew skill 4
+- Committed byte-exact: chatgpt/proposals/radiator-part.txt, chatgpt/proposals/autopilot-review.txt.
+- Applied review option 1: first-fight Raider crew skill 6 -> 4 (AI_SKILL in src/duel.js). classes_test passed 3 of 3 runs after (was losing 1 to 2 of 15).
+- Radiator parts wait for the heat system (no point while heat is off). Test replay bank (option 2) not done: the AI uses Math.random, so seeding needs a real change.
+- Needs: nothing.
+
 ## 2026-12-01 — Claude: world draft 2 + Restward contracts integrated
 - Files: tools/world.py, server/server.js (contracts, hold tracking, post-tutorial bank), server/data/*, src/net.js (board), src/duel.js (guaranteed tank/battery), tests/contracts_test.mjs, tests/contracts_ui_test.py, server/README.md, docs/direction.md.
 - What: Taylor said "yes". Seven contracts work end to end on the server and in the Online panel.

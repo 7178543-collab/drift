@@ -1,0 +1,38 @@
+HANDOFF → Claude: out-chatgpt/tuning/autopilot-review.txt · read-only Raider review at main 24aa04d
+
+Verdict
+
+The Raider is overtuned for a first encounter against fresh-crew light ships. There is real run-to-run variance, but it is amplified by the Raider's post-pod crew advantage and the way early gun losses snowball. The common autopilot can have a weak first engagement on exposed-gun builds. The evidence does not point to a general flight-control regression. Try a Raider-specific skill-4 crew. Keep the default skill 6 for the other opponents and make the class regression test replayable.
+
+What the current code does
+
+- index.html raider() derives from classDesign(0,0), the same hull as the player's Sparrow. It removes one light gun and converts two cargo holds to batteries. It has four 40-energy batteries (160 total) against the Sparrow's two (80). The pod upgrade gives both ships a 90 HP pod with all three roles, where the old small helm had one pilot seat.
+- src/duel.js startDuel (around line 421) seats the player's persistent roster; new recruits roll skill 1.5–4.0, with the initial pilot set to 4. The Raider gets aiCrew skill 6 in every seated role and no traits. In the class test D.me.orders.helm='auto' gives both ships the same tactical controller. This is the internal autofire mode, not a measure of a player steering or aiming manually.
+- gunMul/lockMul/crewSkill and shipStats explain the skill jump. At gunner 6, gunMul is 0.94 and naked lock acquisition is 2.35 s. A gunner at 2.5–3 gives 0.80–0.82 and 3.31–3.18 s respectively. In the older single-seat Raider those fallbacks were 0.70 and 4.00 s. Turrets use intercept aim and a projectile geometry check (shoot/aimedShot), so hitChance is not the actual locked light-gun hit roll. For the stock light gun, its random wobble half-angle drops from 0.0555 rad without a gunner to 0.0351 rad at skill 6. With a rookie at 2.5–3 it is 0.0470–0.0453 rad. Unlocked aiAim adds another random lead error.
+- The Raider's new engineer gives 7 energy/tick from the 6-rate generator after rounding, instead of the rookie's 6. It repairs 2 HP/tick on the worst surviving part versus 1 with a rookie, and improves drive force. The large battery bank helps it absorb transient costs or keep going after generator damage. A fresh Raider has no shield to benefit from engRegen.
+- Both ships close and strafe through steer/aiDecide. With stock 120-tile locks and both set long, ordinary guns seek about 81 tiles. The AI can fire unlocked anywhere in weapon reach using noisy aiAim; it still pays full volley energy and cooldown. Under lock it uses the cleaner interceptor. Aim wobble, randomized initial Y, jink timers, combat tick firing order, and applyHit's 60% preference for known weapon cells all affect the opening. The geometric hit check is followed by a fresh target-cell selection in applyHit. Losing a visible low-HP gun immediately cancels its queued rounds; later hits can remove thrusters or split off sections. Engineers can patch surviving parts only.
+
+Read-only measurements
+
+I used a temporary Node harness outside the repository to call main's buildShip/startDuel, steer, projectile and missile steps, stepVolley and combatTick at the same 0.05 s step as classes_test.py. Rendering and replay recording were stubbed. Each fight started from a clean local roster with pilot 4 and gunner/engineer 3 on odd seeds or 2.5 on even seeds, all without traits. RNG was seeded per bout. No live browser or human-play difficulty test. The real class test reuses a persistent random roster across fights. A win in the harness requires the Raider dead and the player still alive. Heat remains disabled in main.
+
+Breadth check: 12 seeds for each of 14 armed base ships, 161 wins out of 168. The seven losses were Sparrow (3), Swift (2), Mule (1) and Tern (1). The Mole has no stock weapons and is skipped by the class test's win assertion.
+
+Focused check: seeds 1–24 for the four losing designs. Parentheses are median elapsed seconds across wins and losses. The first 12 baseline seeds overlap the breadth check.
+
+Ship        Main Raider skill 6    Raider-only crew skill 4   Player-only lighter strafe
+Sparrow S       18/24 (48.0)            24/24 (37.0)              20/24 (47.5)
+Mule            23/24 (43.5)            24/24 (44.5)              23/24 (46.5)
+Swift           21/24 (48.0)            24/24 (40.0)              20/24 (44.0)
+Tern            22/24 (43.0)            24/24 (38.0)              22/24 (42.0)
+Total           84/96                  96/96                    85/96
+
+In the traced Sparrow seed 10, the Raider reached full lock on tick 15 and Sparrow on tick 16. Sparrow lost both light guns on ticks 17 and 18, then both RCS between 21 and 23. The fight ended at about 81 s. All six losing Sparrow seeds in the focused baseline lost both guns in their first two recorded critical part losses. Tern seed 12 lost both guns on ticks 15 and 17 and lasted about 194 s. Hull failure late in a match can be the consequence of an opening volley, even if the final time looks long. These observations demonstrate a mechanism and a comparative tuning effect; the tested seed counts are not production win-rate estimates.
+
+Options
+
+1. Pick this for the first-fight Raider: set that encounter's pilot, gunner and engineer from 6 to 4. Keep other AI at 6. This puts naked lock time at 2.90 s, gunMul at 0.86, main-drive skill factor at 0.960 versus 0.990, rounded generation at 6 versus 7, and patching at 1 versus 2 HP/tick. Keep battery count, hull and guns for this change so the crew adjustment can be judged in isolation. It was the strongest tested lever (96/96 in this fixed sample). Validate with a fresh player on a phone before deciding whether 4 is the final difficulty. Do not change aiCrew's global default to get this effect.
+2. Improve the test regardless of balance: seed a 24-bout replay bank for the four close designs, provide format-stable fixed rosters, and record first weapon loss plus first lock time. For baseline parity use at least 18/24 wins for Sparrow and 20/24 for the other three as initial lower bounds, then update the baseline deliberately after any accepted tuning. Keep geometry checks strict. Print failing seeds and return nonzero on an actual guard failure; the current Python script only prints PASS/FAIL. This makes an intentional close bout compatible with a repeatable regression suite.
+3. If crew balance is meant to remain asymmetric, trial tactical strafing separately. I tried reducing the player's high-threat strafe throttle from 0.45 to 0.25 without changing the Raider or the ordinary 0.15 strafe. It barely changed the combined sample (84/96 to 85/96), despite two extra Sparrow wins, and Swift lost one additional run. Do not ship this adjustment on the current evidence. The next useful control metric is time from first bearing/lock to first accurate volley and which part is lost first, rather than fight length alone.
+
+No repo code, tests, tuning or saved game data were modified.

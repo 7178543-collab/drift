@@ -2278,7 +2278,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1201.1756';
+const DRIFT_BUILD = '1201.1801';
 
 const FEEDBACK = (() => {
   const errors = [];
@@ -2953,7 +2953,8 @@ function hireForSeats(sh, roster) {
   if (hired.length) saveCrew(roster);
   return hired;
 }
-function aiCrew(sh) { const out = {}; seatRoles(sh).forEach(role => { if (!out[role]) out[role] = { name: 'enemy ' + role, role, skill: 6, traits: [] }; }); return out; }
+const AI_SKILL = { raider: 4 };   // the first-fight Raider gets a skill-4 crew (ChatGPT's autopilot review); every other enemy crew is skill 6
+function aiCrew(sh, skill) { const out = {}; seatRoles(sh).forEach(role => { if (!out[role]) out[role] = { name: 'enemy ' + role, role, skill: skill || 6, traits: [] }; }); return out; }
 const helmAlive = sh => sh.parts.some(p => p.alive && HELM.isHelm(p.t));
 // skill at a job right now: 0 if the helm is gone or nobody sits in that role
 function crewSkill(sh, role) {
@@ -3345,7 +3346,7 @@ function startDuel(oppKey) {
     lost: [[], []], pendingShots: [], proj: [], msl: [], volley: [], mouse: null, input: { turn: 0, thrust: 0, strafe: 0, boost: false }, over: null, replay: null, cam: { x: 250, y: 0, ppt: 2, mode: 'me' }, xray: false, pending: [], auto: { 1: true, 2: true, 3: true } };
   me.locking = false; me.lock = 0; them.lock = 0;
   const roster = loadCrew(), hired = hireForSeats(me, roster), seated = seatCrew(me, roster);
-  me.crew = seated.crew; me.crewAll = seated.all; me.crewExtra = seated.extra; them.crew = aiCrew(them); them.crewAll = []; them.crewExtra = {};
+  me.crew = seated.crew; me.crewAll = seated.all; me.crewExtra = seated.extra; them.crew = aiCrew(them, AI_SKILL[oppKey]); them.crewAll = []; them.crewExtra = {};
   for (const sh of [me, them]) { sh.st = shipStats(sh); sh.battery = sh.st.store; sh.shield = sh.st.shieldMax; }
   D.crewNews = null; D.salv = null; D.net = null; D.noStation = false; D.career = career(); D.design = state.parts.map(p => p.t); D.lostParts = null; if (dEl('d-leave')) dEl('d-leave').hidden = true; if (dEl('d-hold')) { dEl('d-hold').hidden = true; dEl('d-holdp').hidden = true; }
   bakeSkin(me); bakeSkin(them);

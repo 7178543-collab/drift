@@ -1,0 +1,33 @@
+HANDOFF → Claude: out-chatgpt/tuning/radiator-part.txt · stock radiators and Sparrow warp check
+
+Reference: direction.md §§5–6, approved tuning review, main at 24aa04d. Module masses exclude the 2 t per hull block already counted by the yard.
+
+ID    Name              Kind / tray group       Footprint  Mass (t)  HP  Build/buy (scrap)  Heat/s fully exposed
+rad   Radiator          power / Power and fuel  1×1             2    20          4                         3
+radL  Large radiator    power / Power and fuel  2×2             7    20         14                        14
+
+The small radiator weighs the same as a solar panel. The larger frame saves 1 t versus four small units and sheds more heat per tile. Both use 20 HP under the equal-HP rule, placing them between a normal 1×1 part and armour. Prices match partPrice at 2 scrap/t. In career, grant the factory copies with the starter fit so careerShort accepts the ship, then charge the normal price for replacements. Sandbox keeps its existing free-build behaviour.
+
+PARTS rows, with nominal rates kept in TUNING.heat
+
+rad:  { g: 'R', n: 'Radiator', k: 'power', w: 1, h: 1, m: 2, hp: 20, d: 'Sheds up to 3 heat/s. Leave three sides open to space for full cooling.' },
+radL: { g: 'R', n: 'Large radiator', k: 'power', w: 2, h: 2, m: 7, hp: 20, d: 'Sheds up to 14 heat/s. Leave three sides open to space for full cooling.' },
+
+Exposure and custom footprints
+
+- Count a side when at least one perimeter cell in that direction touches outside-connected empty space. Own hull blocks and modules occupy cells. Sealed cavities do not count. Recompute after hull damage. Enemy hulls and other moving objects do not block exposure.
+- 0 open = 0%, 1 = 33%, 2 = 66%, 3 or 4 = 100%. A detached or destroyed radiator contributes nothing. The part still needs hull support. Warn in the yard when exposure is zero.
+- For A occupied tiles, Q(A) = A × (13A + 32) / (3A + 12) heat/s. Q(1)=3, Q(4)=14, Q(6)=22, Q(9)≈34.385, Q(16)=64. Multiply by exposure, then by current heat efficiency. Actual heat shed cannot exceed the heat in the pool. Keep coefficients and exposure steps in TUNING.heat. Derive the stock rates from the same rule.
+
+Sprite brief · ART = 8 px per hull tile
+
+- 1×1 (8×8): OUT (#07090c) outlines a recessed square. Use the PLATES dark steel backing and the existing steel rim (#5a6474) for two straight fins. Mark pipe ends in KIND_COL.power amber (#ffb547), with KIND_COL.def steel (#9aa8bb) for one-pixel fin highlights.
+- 2×2 (16×16): one continuous border, a shared amber manifold, and fins continuing across tile joins. Use the same palette. Distinguish the fins from the blue solar grid and use the existing damage overlay. Register both part IDs for exterior visibility if the flight skin draws them.
+- Use the Power colour chip in the yard. Put output and exposure in the part readout so the sprite stays legible at 1×.
+
+Sparrow S · warpS mass check
+
+- Base pod-upgraded Sparrow: 93 t installed hardware + 32 × 2 t hull = 157 t.
+- At bay anchors (2,0) and (2,5), two small radiators add 2 × 2 t hardware and 2 × 2 t hull support = 8 t. Each has three open sides and the pair sheds 6 heat/s at full efficiency.
+- warpS adds 8 t on the existing (5,1) hull tile. Mass is 157 + 8 + 8 = 173 t, leaving 77 t under the 250 t limit. This uses the current yard mass rule, which excludes cargo/fuel payload mass.
+- Verified the pod-upgraded factory layout with these exact radiator masses in the 24aa04d yard's fits/analyse functions. Both radiators and warpS fit with zero errors and canCarry = true. The game still needs the new parts and enabled heat.
