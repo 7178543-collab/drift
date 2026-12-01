@@ -1,0 +1,1953 @@
+HANDOFF → Claude | DRIFT world layout | content draft 2
+Sources: DRIFT lore-bible.md v0.1 §§3–10 (Library original); ideas/2026-11-30-four-player.md; docs/direction.md; mailbox 2026-12-01_0210.
+
+CANON / APPROVAL BOUNDARY
+Approved: Sol Prime is a ruined artificial capital, Third Order occupies a tiny fraction; Ledger commercial hub; Bedrock miners, Forge engineers, Pathfinder explorers; Taylor’s Rest is independent, ~500 survivors, founded by Robert Taylor from wrecked ships. IGW-I destroyed both AGIs and all copies. Ordinary automated defenses remain. Humanity only known intelligent species. Tier 1 manufacturing only at start. Four-player own-server world, one local map per place, warp within system, gates between systems. Ring counts and route targets from approved brief.
+Proposed here: system/site names except Sol Prime and Taylor’s Rest, precise geometry, site contents, resource vocabulary, danger values, trade catalogues, salvage tiers, tutorial debris, distance scale. Tier 2/3 salvage means candidate recovered equipment/blueprint fragments, NOT manufacturing unlock or guaranteed drop. No new faction leaders or secret reveals. No market prices, stock amounts, resource yields or respawn intervals are canon yet.
+
+WORLD RULES (integration notes, not code)
+15 systems, 17 bidirectional gate links, 34 reciprocal gate places, 60 other places = 94 maps. Connected; shortest Restward -> Cinder Transit -> Mercantile Reach = 2 jumps; Restward -> Cinder Transit -> Mercantile Reach -> Basalt Reach (or Anvil Reach) -> Broken Crown -> Sol Prime = 5 jumps. Far Lantern is one gate away from Restward. Other lanes form a frontier loop. No gate shortcuts to Sol Prime.
+System km positions are navigation coordinates, NOT the physics room coordinates. Every room has its own local metre coordinates, 4 m/tile. Warp between different places in same system requires working drive within mass and power limits. Proposed travel time = 10 + 20*min(1,distance_km/120000) seconds, inclusive of the 5-tick field charge where feasible; ensure charge actually completes, no arbitrary added delay. Gate target ~5 seconds, traverse only at gate map, arrive at reciprocal gate; no remote teleport. No warp means no exit from current room. Safe local tutorial object is explicitly inside rest_station, not a separate warp map. Home system safe (danger 0); pirates/defences in other rooms warning per direction.md. Danger is contextual, not a numeric faction reputation.
+Station market lists indicate intended buy/sell categories, not actual infinite inventory. Server-owned finite stock, shared across four players, no free buy/sell arbitrage; prices and recipes pending. Bedrock raw -> Forge refined/components -> Ledger distribution; Taylor’s Rest trades in scrap/ore and basic supplies; Pathfinder brings recovered knowledge. Third Order trades conditionally, not an automatic safe harbor. No station in unclaimed systems; player-founded stations can emerge. NPC supply/transport and depletion/regen remain implementation decisions. Use existing scrap/part economy until commodity IDs are implemented; resource IDs in JSON are proposed semantic categories, not existing PARTS ids.
+
+GEOMETRY REVISION
+Sol Prime’s occupied sector and wreckage cluster around the old capital. Mercantile Reach has three freight approaches around an off-centre Exchange. Basalt Reach spreads its extraction sites along a diagonal shelf. Anvil Reach clusters its working sites around the foundry. Broken Crown has two separated debris groups around an open middle. Restward keeps its first hop short and puts the three exits on distinct bearings. Cinder Transit follows a long diagonal freight corridor. Spindle bends around its former mill. Driftworks has a broad industrial corridor. Iron Shoal keeps two ore groups north of its gate line. Cairn Reach has a separated mining shelf and depot. Far Lantern’s survey sites fan out from its station. Quiet Array has a tight instrument cluster and a remote survey wreck. Last Meridian stretches between widely spaced resource and signal sites. Hollow Archive places its vaults close together with two distant exits.
+Every place lies within 120,000 km of its system origin. The existing 30 s cap still applies to longer intra-system legs.
+
+SYSTEM AND PLACE INDEX (all positions km; all danger ratings 0–5)
+
+sol | Sol Prime | centre | third_order | danger 5 | gates: contested
+  The damaged artificial capital; only a tiny fraction is occupied.
+  sol_station_1 | Sol Prime Occupied Sector | station | (3000, -5000) | {"faction":"third_order","buys":["scrap","recovered_components","recovered_blueprints","fuel"],"sells":["tier1_components","fuel","repair_supplies"],"pirates":0,"automated_defence":2,"detail":"Restricted Third Order trading berth, not universal safe access; no leader reveal."}
+  sol_ore_2 | Disassembly Tailings | ore | (11000, 13000) | {"ores":[{"type":"iron_ore","richness":4},{"type":"copper_ore","richness":3}],"pirates":3,"automated_defence":3}
+  sol_ruin_3 | Unlit Transit Decks | ruin | (-17000, 6000) | {"salvage_tier":3,"pirates":4,"automated_defence":5,"detail":"Sealed sections of the original megastructure; no functioning AGI."}
+  sol_ruin_4 | Manufacturing Vaults | ruin | (-11000, -18000) | {"salvage_tier":3,"pirates":5,"automated_defence":5,"detail":"Rare recoverable machinery and blueprint fragments; no Tier 3 manufacturing at launch."}
+  sol_gate_contested | Gate to Broken Crown | gate | (101000, -27000) | {"destination_system":"contested","destination_place":"contested_gate_sol","pirates":0,"automated_defence":0}
+
+ledger | Mercantile Reach | inner | ledger | danger 1 | gates: bedrock, cinder, forge
+  Commercial hub; contracts and exchange between rival factions.
+  ledger_station_1 | Ledger Exchange | station | (-12000, 6000) | {"faction":"ledger","buys":["iron_ore","copper_ore","silicate_ore","carbon_ore","uranium_ore","steel","copper","glass","carbon","refined_uranium","scrap","tier1_components","recovered_blueprints"],"sells":["steel","copper","glass","carbon","refined_uranium","tier1_components","warpS","fuel","repair_supplies"],"pirates":0,"automated_defence":0,"detail":"Market hub; faction-neutral commerce is transactional, not guaranteed political protection."}
+  ledger_ore_2 | Freight Ballast Field | ore | (-30000, 12000) | {"ores":[{"type":"iron_ore","richness":2},{"type":"silicate_ore","richness":2}],"pirates":1,"automated_defence":0}
+  ledger_wreck_3 | Convoy Remnants | wreck | (6000, -16000) | {"salvage_tier":1,"pirates":1,"automated_defence":0,"detail":"Recoverable cargo frames and spent containers."}
+  ledger_ruin_4 | Abandoned Clearinghouse | ruin | (25000, -9000) | {"salvage_tier":2,"pirates":1,"automated_defence":1,"detail":"Old logistics hardware and records."}
+  ledger_gate_bedrock | Gate to Basalt Reach | gate | (48000, 67000) | {"destination_system":"bedrock","destination_place":"bedrock_gate_ledger","pirates":0,"automated_defence":0}
+  ledger_gate_cinder | Gate to Cinder Transit | gate | (-79000, 22000) | {"destination_system":"cinder","destination_place":"cinder_gate_ledger","pirates":0,"automated_defence":0}
+  ledger_gate_forge | Gate to Anvil Reach | gate | (77000, -57000) | {"destination_system":"forge","destination_place":"forge_gate_ledger","pirates":0,"automated_defence":0}
+
+bedrock | Basalt Reach | inner | bedrock | danger 1 | gates: cairn, contested, ledger
+  Family-operated extraction communities reclaim industrial rock.
+  bedrock_station_1 | Bedrock Family Yards | station | (27000, 20000) | {"faction":"bedrock","buys":["fuel","tier1_components","repair_supplies","scrap"],"sells":["iron_ore","copper_ore","silicate_ore","carbon_ore","uranium_ore","fuel"],"pirates":0,"automated_defence":0,"detail":"Mining families sell extraction output and purchase consumables."}
+  bedrock_ore_2 | Deep Cut | ore | (40000, 36000) | {"ores":[{"type":"iron_ore","richness":5},{"type":"carbon_ore","richness":4}],"pirates":1,"automated_defence":0}
+  bedrock_ore_3 | Copper Shelf | ore | (64000, 46000) | {"ores":[{"type":"copper_ore","richness":5},{"type":"silicate_ore","richness":3}],"pirates":1,"automated_defence":0}
+  bedrock_wreck_4 | Collapsed Hauler Line | wreck | (70000, 29000) | {"salvage_tier":1,"pirates":1,"automated_defence":1,"detail":"Old mining equipment; family claims apply at the station only."}
+  bedrock_gate_cairn | Gate to Cairn Reach | gate | (5000, 91000) | {"destination_system":"cairn","destination_place":"cairn_gate_bedrock","pirates":0,"automated_defence":0}
+  bedrock_gate_contested | Gate to Broken Crown | gate | (-96000, 9000) | {"destination_system":"contested","destination_place":"contested_gate_bedrock","pirates":0,"automated_defence":0}
+  bedrock_gate_ledger | Gate to Mercantile Reach | gate | (-38000, -43000) | {"destination_system":"ledger","destination_place":"ledger_gate_bedrock","pirates":0,"automated_defence":0}
+
+forge | Anvil Reach | inner | forge | danger 1 | gates: contested, ledger
+  Guild workshops rebuild accessible Tier 1 manufacturing.
+  forge_station_1 | Forge Assembly Hall | station | (-25000, -19000) | {"faction":"forge","buys":["iron_ore","copper_ore","silicate_ore","carbon_ore","uranium_ore","steel","copper","glass","carbon","refined_uranium","scrap","recovered_components","recovered_blueprints"],"sells":["tier1_components","warpS","fuel","repair_supplies","steel","copper"],"pirates":0,"automated_defence":0,"detail":"Guild council workshop; accessible Tier 1 manufacturing."}
+  forge_ore_2 | Foundry Feedstock | ore | (-9000, -43000) | {"ores":[{"type":"iron_ore","richness":3},{"type":"carbon_ore","richness":4}],"pirates":1,"automated_defence":0}
+  forge_ruin_3 | Cold Fabricator District | ruin | (-44000, -38000) | {"salvage_tier":2,"pirates":1,"automated_defence":2,"detail":"Inactive production lines and non-AGI controllers."}
+  forge_wreck_4 | Tooling Convoy | wreck | (-3000, -5000) | {"salvage_tier":1,"pirates":1,"automated_defence":0,"detail":"Recoverable mechanical parts."}
+  forge_gate_contested | Gate to Broken Crown | gate | (-87000, 57000) | {"destination_system":"contested","destination_place":"contested_gate_forge","pirates":0,"automated_defence":0}
+  forge_gate_ledger | Gate to Mercantile Reach | gate | (72000, -29000) | {"destination_system":"ledger","destination_place":"ledger_gate_forge","pirates":0,"automated_defence":0}
+
+contested | Broken Crown | inner | unclaimed | danger 4 | gates: bedrock, forge, sol
+  Rival salvage claims around former distribution infrastructure.
+  contested_ore_1 | Crown Fragments | ore | (-40000, 25000) | {"ores":[{"type":"iron_ore","richness":4},{"type":"copper_ore","richness":4}],"pirates":3,"automated_defence":2}
+  contested_ore_2 | Spent Core Debris | ore | (-32000, 45000) | {"ores":[{"type":"uranium_ore","richness":3},{"type":"silicate_ore","richness":3}],"pirates":3,"automated_defence":2}
+  contested_ruin_3 | Broken Crown Exchange | ruin | (27000, 23000) | {"salvage_tier":3,"pirates":4,"automated_defence":4,"detail":"Competing claims, no sovereign station."}
+  contested_wreck_4 | Claimant Flotilla | wreck | (37000, 0) | {"salvage_tier":2,"pirates":4,"automated_defence":1,"detail":"Remains of rival recovery ships."}
+  contested_gate_bedrock | Gate to Basalt Reach | gate | (-105000, 1000) | {"destination_system":"bedrock","destination_place":"bedrock_gate_contested","pirates":0,"automated_defence":0}
+  contested_gate_forge | Gate to Anvil Reach | gate | (-7000, -103000) | {"destination_system":"forge","destination_place":"forge_gate_contested","pirates":0,"automated_defence":0}
+  contested_gate_sol | Gate to Sol Prime | gate | (97000, 43000) | {"destination_system":"sol","destination_place":"sol_gate_contested","pirates":0,"automated_defence":0}
+
+rest | Restward | middle | independent | danger 0 | gates: cinder, pathfinder, spindle
+  Independent refuge centred on Taylor’s Rest.
+  rest_station | Taylor’s Rest | station | (0, 0) | {"faction":"independent","buys":["scrap","iron_ore","copper_ore","recovered_components"],"sells":["fuel","repair_supplies","tier1_components"],"pirates":0,"automated_defence":0,"detail":"Refuge of roughly 500 people, assembled from wrecked ships. Local tutorial debris is inside this map.","local_objects":[{"id":"rest_training_wreck","kind":"wreck","name":"Dead service tender","local_x_m":640,"local_y_m":160,"salvage_tier":1,"pirates":0,"automated_defence":0,"quest_only":true,"parts":[{"t":"batt","count":1},{"t":"tank","count":1}],"note":"Inside station room, per-character reserved tutorial allotment. Hand salvage works without salvager."},{"id":"rest_dock","kind":"dock","local_x_m":0,"local_y_m":0}]}
+  rest_nearfield_iron | Nearfield Iron | ore | (24000, 12000) | {"ores":[{"type":"iron_ore","richness":3},{"type":"silicate_ore","richness":2}],"pirates":0,"automated_defence":0}
+  rest_quiet_copper | Quiet Copper | ore | (-38000, 17000) | {"ores":[{"type":"copper_ore","richness":3},{"type":"carbon_ore","richness":2}],"pirates":0,"automated_defence":0}
+  rest_tender | Abandoned Tender | wreck | (29000, -31000) | {"salvage_tier":1,"pirates":0,"automated_defence":0,"detail":"Separate safe warp destination; not the tutorial wreck."}
+  rest_gate_cinder | Gate to Cinder Transit | gate | (76000, 24000) | {"destination_system":"cinder","destination_place":"cinder_gate_rest","pirates":0,"automated_defence":0}
+  rest_gate_pathfinder | Gate to Far Lantern | gate | (-79000, -43000) | {"destination_system":"pathfinder","destination_place":"pathfinder_gate_rest","pirates":0,"automated_defence":0}
+  rest_gate_spindle | Gate to Spindle | gate | (12000, 101000) | {"destination_system":"spindle","destination_place":"spindle_gate_rest","pirates":0,"automated_defence":0}
+
+cinder | Cinder Transit | middle | unclaimed | danger 2 | gates: ledger, rest
+  Damaged freight corridor between the refuge and the Ledger.
+  cinder_ore_1 | Cinder Gravel | ore | (-19000, -12000) | {"ores":[{"type":"iron_ore","richness":3},{"type":"carbon_ore","richness":3}],"pirates":2,"automated_defence":0}
+  cinder_ore_2 | Copper Scatter | ore | (18000, 17000) | {"ores":[{"type":"copper_ore","richness":3},{"type":"silicate_ore","richness":3}],"pirates":1,"automated_defence":0}
+  cinder_wreck_3 | Burnt Freight Train | wreck | (40000, 32000) | {"salvage_tier":1,"pirates":2,"automated_defence":0,"detail":"Traders risk interception on this corridor."}
+  cinder_ruin_4 | Cinder Transfer Yard | ruin | (58000, 50000) | {"salvage_tier":2,"pirates":2,"automated_defence":1,"detail":"Former transshipment machinery."}
+  cinder_gate_ledger | Gate to Mercantile Reach | gate | (94000, 59000) | {"destination_system":"ledger","destination_place":"ledger_gate_cinder","pirates":0,"automated_defence":0}
+  cinder_gate_rest | Gate to Restward | gate | (-68000, -50000) | {"destination_system":"rest","destination_place":"rest_gate_cinder","pirates":0,"automated_defence":0}
+
+spindle | Spindle | middle | unclaimed | danger 2 | gates: driftworks, rest
+  Abandoned processing infrastructure and accessible ore.
+  spindle_ore_1 | Spindle Tailings | ore | (5000, 40000) | {"ores":[{"type":"iron_ore","richness":4},{"type":"silicate_ore","richness":3}],"pirates":1,"automated_defence":0}
+  spindle_ore_2 | Carbon Vein | ore | (-20000, 19000) | {"ores":[{"type":"carbon_ore","richness":4},{"type":"copper_ore","richness":2}],"pirates":2,"automated_defence":0}
+  spindle_wreck_3 | Broken Conveyor | wreck | (-35000, -10000) | {"salvage_tier":1,"pirates":1,"automated_defence":1,"detail":"Scattered industrial components."}
+  spindle_ruin_4 | Spindle Mill | ruin | (-7000, -34000) | {"salvage_tier":2,"pirates":2,"automated_defence":2,"detail":"Partially intact processing plant."}
+  spindle_gate_driftworks | Gate to Driftworks | gate | (59000, -87000) | {"destination_system":"driftworks","destination_place":"driftworks_gate_spindle","pirates":0,"automated_defence":0}
+  spindle_gate_rest | Gate to Restward | gate | (67000, 42000) | {"destination_system":"rest","destination_place":"rest_gate_spindle","pirates":0,"automated_defence":0}
+
+driftworks | Driftworks | middle | unclaimed | danger 3 | gates: shoal, spindle
+  Industrial wrecks with surviving mechanical defences.
+  driftworks_ore_1 | Works Slag | ore | (10000, 58000) | {"ores":[{"type":"iron_ore","richness":4},{"type":"copper_ore","richness":3}],"pirates":2,"automated_defence":1}
+  driftworks_ore_2 | Glass Belt | ore | (52000, 22000) | {"ores":[{"type":"silicate_ore","richness":4},{"type":"carbon_ore","richness":3}],"pirates":2,"automated_defence":1}
+  driftworks_ruin_3 | Silent Assembly Lines | ruin | (13000, 12000) | {"salvage_tier":2,"pirates":2,"automated_defence":3,"detail":"Malfunctioning ordinary machinery; no AGI."}
+  driftworks_wreck_4 | Maintenance Fleet | wreck | (-45000, -27000) | {"salvage_tier":2,"pirates":3,"automated_defence":1,"detail":"Industrial craft and repairs."}
+  driftworks_gate_shoal | Gate to Iron Shoal | gate | (91000, -19000) | {"destination_system":"shoal","destination_place":"shoal_gate_driftworks","pirates":0,"automated_defence":0}
+  driftworks_gate_spindle | Gate to Spindle | gate | (-63000, 65000) | {"destination_system":"spindle","destination_place":"spindle_gate_driftworks","pirates":0,"automated_defence":0}
+
+shoal | Iron Shoal | middle | unclaimed | danger 3 | gates: cairn, driftworks
+  Scattered extraction debris and contested shipping lanes.
+  shoal_ore_1 | Shoal Iron | ore | (-17000, 20000) | {"ores":[{"type":"iron_ore","richness":5},{"type":"carbon_ore","richness":3}],"pirates":3,"automated_defence":0}
+  shoal_ore_2 | Dense Fragments | ore | (-49000, 44000) | {"ores":[{"type":"uranium_ore","richness":3},{"type":"copper_ore","richness":4}],"pirates":2,"automated_defence":1}
+  shoal_wreck_3 | Lost Ore Convoy | wreck | (28000, 38000) | {"salvage_tier":2,"pirates":3,"automated_defence":1,"detail":"High-value cargo mixed with damaged machinery."}
+  shoal_ruin_4 | Shoal Loading Arms | ruin | (2000, 22000) | {"salvage_tier":2,"pirates":3,"automated_defence":2,"detail":"Unclaimed extraction terminal."}
+  shoal_gate_cairn | Gate to Cairn Reach | gate | (89000, 2000) | {"destination_system":"cairn","destination_place":"cairn_gate_shoal","pirates":0,"automated_defence":0}
+  shoal_gate_driftworks | Gate to Driftworks | gate | (-56000, -67000) | {"destination_system":"driftworks","destination_place":"driftworks_gate_shoal","pirates":0,"automated_defence":0}
+
+cairn | Cairn Reach | middle | unclaimed | danger 3 | gates: bedrock, deep3, shoal
+  Remote supply depots and ruined mining facilities.
+  cairn_ore_1 | Cairn Seams | ore | (40000, -13000) | {"ores":[{"type":"iron_ore","richness":4},{"type":"copper_ore","richness":3}],"pirates":2,"automated_defence":1}
+  cairn_ore_2 | Heavy Tailings | ore | (66000, 7000) | {"ores":[{"type":"uranium_ore","richness":4},{"type":"silicate_ore","richness":3}],"pirates":3,"automated_defence":1}
+  cairn_wreck_3 | Supply Cache Wrecks | wreck | (-29000, -55000) | {"salvage_tier":2,"pirates":3,"automated_defence":1,"detail":"Mixed supplies and recovery hardware."}
+  cairn_ruin_4 | Cairn Depot | ruin | (-21000, -31000) | {"salvage_tier":2,"pirates":3,"automated_defence":3,"detail":"Automated doors and guards still operate intermittently."}
+  cairn_gate_bedrock | Gate to Basalt Reach | gate | (-91000, 22000) | {"destination_system":"bedrock","destination_place":"bedrock_gate_cairn","pirates":0,"automated_defence":0}
+  cairn_gate_deep3 | Gate to Hollow Archive | gate | (34000, 103000) | {"destination_system":"deep3","destination_place":"deep3_gate_cairn","pirates":0,"automated_defence":0}
+  cairn_gate_shoal | Gate to Iron Shoal | gate | (84000, -54000) | {"destination_system":"shoal","destination_place":"shoal_gate_cairn","pirates":0,"automated_defence":0}
+
+pathfinder | Far Lantern | outer | pathfinder | danger 1 | gates: deep1, rest
+  Expedition staging and survey exchanges at the outer edge.
+  pathfinder_station_1 | Pathfinder Lantern | station | (9000, 16000) | {"faction":"pathfinder","buys":["recovered_blueprints","recovered_components","scrap","fuel","repair_supplies"],"sells":["fuel","repair_supplies","tier1_components"],"pirates":0,"automated_defence":0,"detail":"Veteran expedition captains commission surveys and recovered technology."}
+  pathfinder_ore_2 | Surveyor Field | ore | (-19000, 5000) | {"ores":[{"type":"silicate_ore","richness":3},{"type":"copper_ore","richness":3}],"pirates":1,"automated_defence":0}
+  pathfinder_wreck_3 | Lost Survey Cutter | wreck | (-30000, -9000) | {"salvage_tier":1,"pirates":1,"automated_defence":0,"detail":"Recoverable sensor equipment."}
+  pathfinder_anomaly_4 | Uncatalogued Signal | anomaly | (47000, -34000) | {"pirates":0,"automated_defence":1,"detail":"Repeating non-intelligent beacon; survey contract, not alien contact."}
+  pathfinder_gate_deep1 | Gate to Quiet Array | gate | (58000, 75000) | {"destination_system":"deep1","destination_place":"deep1_gate_pathfinder","pirates":0,"automated_defence":0}
+  pathfinder_gate_rest | Gate to Restward | gate | (-65000, 29000) | {"destination_system":"rest","destination_place":"rest_gate_pathfinder","pirates":0,"automated_defence":0}
+
+deep1 | Quiet Array | outer | unclaimed | danger 3 | gates: deep2, pathfinder
+  Abandoned instrument arrays and fractured supply yards.
+  deep1_ore_1 | Array Glass | ore | (3000, 45000) | {"ores":[{"type":"silicate_ore","richness":5},{"type":"copper_ore","richness":3}],"pirates":2,"automated_defence":1}
+  deep1_ore_2 | Carbon Debris | ore | (22000, 33000) | {"ores":[{"type":"carbon_ore","richness":4},{"type":"iron_ore","richness":3}],"pirates":2,"automated_defence":1}
+  deep1_ruin_3 | Silent Instrument Array | ruin | (31000, 53000) | {"salvage_tier":3,"pirates":2,"automated_defence":3,"detail":"Research instruments and records."}
+  deep1_wreck_4 | Survey Yard Wrecks | wreck | (-57000, -29000) | {"salvage_tier":2,"pirates":3,"automated_defence":2,"detail":"Lost expedition hardware."}
+  deep1_gate_deep2 | Gate to Last Meridian | gate | (81000, -25000) | {"destination_system":"deep2","destination_place":"deep2_gate_deep1","pirates":0,"automated_defence":0}
+  deep1_gate_pathfinder | Gate to Far Lantern | gate | (-70000, 54000) | {"destination_system":"pathfinder","destination_place":"pathfinder_gate_deep1","pirates":0,"automated_defence":0}
+
+deep2 | Last Meridian | outer | unclaimed | danger 4 | gates: deep1, deep3
+  Remote high-value industrial ruin clusters.
+  deep2_ore_1 | Meridian Dense Rock | ore | (-23000, -9000) | {"ores":[{"type":"uranium_ore","richness":5},{"type":"iron_ore","richness":4}],"pirates":3,"automated_defence":2}
+  deep2_ore_2 | Meridian Copper | ore | (53000, -34000) | {"ores":[{"type":"copper_ore","richness":4},{"type":"silicate_ore","richness":4}],"pirates":3,"automated_defence":2}
+  deep2_ruin_3 | Last Meridian Shipworks | ruin | (2000, -25000) | {"salvage_tier":3,"pirates":4,"automated_defence":4,"detail":"Recoverable advanced machinery under automated protection."}
+  deep2_anomaly_4 | Intermittent Pulse | anomaly | (-5000, 57000) | {"pirates":3,"automated_defence":3,"detail":"Hazardous electrical discharge from old equipment."}
+  deep2_gate_deep1 | Gate to Quiet Array | gate | (-72000, -62000) | {"destination_system":"deep1","destination_place":"deep1_gate_deep2","pirates":0,"automated_defence":0}
+  deep2_gate_deep3 | Gate to Hollow Archive | gate | (88000, 28000) | {"destination_system":"deep3","destination_place":"deep3_gate_deep2","pirates":0,"automated_defence":0}
+
+deep3 | Hollow Archive | outer | unclaimed | danger 5 | gates: cairn, deep2
+  Hazardous pre-war infrastructure at the limits of charted space.
+  deep3_ore_1 | Archive Tailings | ore | (-30000, 6000) | {"ores":[{"type":"uranium_ore","richness":5},{"type":"carbon_ore","richness":4}],"pirates":4,"automated_defence":3}
+  deep3_ore_2 | Archive Metal Field | ore | (23000, 20000) | {"ores":[{"type":"iron_ore","richness":5},{"type":"copper_ore","richness":4}],"pirates":4,"automated_defence":3}
+  deep3_ruin_3 | Hollow Archive Vaults | ruin | (9000, -8000) | {"salvage_tier":3,"pirates":4,"automated_defence":5,"detail":"Records and components; original corporate AGIs are destroyed."}
+  deep3_ruin_4 | Sealed Utility Ring | ruin | (28000, -19000) | {"salvage_tier":3,"pirates":5,"automated_defence":5,"detail":"Highest-risk salvage with conventional automated defences."}
+  deep3_gate_cairn | Gate to Cairn Reach | gate | (-48000, 84000) | {"destination_system":"cairn","destination_place":"cairn_gate_deep3","pirates":0,"automated_defence":0}
+  deep3_gate_deep2 | Gate to Last Meridian | gate | (11000, -105000) | {"destination_system":"deep2","destination_place":"deep2_gate_deep3","pirates":0,"automated_defence":0}
+
+MACHINE-READABLE JSON (single object; authoritative layout for this draft)
+BEGIN_JSON
+{
+  "schema_version": "draft-2",
+  "status": "proposed_content",
+  "units": {
+    "system_position": "km",
+    "local_position": "m",
+    "local_tile_m": 4
+  },
+  "travel": {
+    "warp_seconds_min": 10,
+    "warp_seconds_max": 30,
+    "gate_seconds": 5,
+    "proposed_distance_scale_km": 120000,
+    "warp_requires_fitted_working_drive": true
+  },
+  "start": {
+    "system": "rest",
+    "place": "rest_station",
+    "ship": "Sparrow S",
+    "warp": false
+  },
+  "systems": [
+    {
+      "id": "sol",
+      "name": "Sol Prime",
+      "ring": "centre",
+      "owner": "third_order",
+      "danger": 5,
+      "description": "The damaged artificial capital; only a tiny fraction is occupied.",
+      "gates": [
+        "contested"
+      ],
+      "places": [
+        {
+          "id": "sol_station_1",
+          "name": "Sol Prime Occupied Sector",
+          "kind": "station",
+          "x": 3000,
+          "y": -5000,
+          "contents": {
+            "faction": "third_order",
+            "buys": [
+              "scrap",
+              "recovered_components",
+              "recovered_blueprints",
+              "fuel"
+            ],
+            "sells": [
+              "tier1_components",
+              "fuel",
+              "repair_supplies"
+            ],
+            "pirates": 0,
+            "automated_defence": 2,
+            "detail": "Restricted Third Order trading berth, not universal safe access; no leader reveal."
+          }
+        },
+        {
+          "id": "sol_ore_2",
+          "name": "Disassembly Tailings",
+          "kind": "ore",
+          "x": 11000,
+          "y": 13000,
+          "contents": {
+            "ores": [
+              {
+                "type": "iron_ore",
+                "richness": 4
+              },
+              {
+                "type": "copper_ore",
+                "richness": 3
+              }
+            ],
+            "pirates": 3,
+            "automated_defence": 3
+          }
+        },
+        {
+          "id": "sol_ruin_3",
+          "name": "Unlit Transit Decks",
+          "kind": "ruin",
+          "x": -17000,
+          "y": 6000,
+          "contents": {
+            "salvage_tier": 3,
+            "pirates": 4,
+            "automated_defence": 5,
+            "detail": "Sealed sections of the original megastructure; no functioning AGI."
+          }
+        },
+        {
+          "id": "sol_ruin_4",
+          "name": "Manufacturing Vaults",
+          "kind": "ruin",
+          "x": -11000,
+          "y": -18000,
+          "contents": {
+            "salvage_tier": 3,
+            "pirates": 5,
+            "automated_defence": 5,
+            "detail": "Rare recoverable machinery and blueprint fragments; no Tier 3 manufacturing at launch."
+          }
+        },
+        {
+          "id": "sol_gate_contested",
+          "name": "Gate to Broken Crown",
+          "kind": "gate",
+          "x": 101000,
+          "y": -27000,
+          "contents": {
+            "destination_system": "contested",
+            "destination_place": "contested_gate_sol",
+            "pirates": 0,
+            "automated_defence": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "ledger",
+      "name": "Mercantile Reach",
+      "ring": "inner",
+      "owner": "ledger",
+      "danger": 1,
+      "description": "Commercial hub; contracts and exchange between rival factions.",
+      "gates": [
+        "bedrock",
+        "cinder",
+        "forge"
+      ],
+      "places": [
+        {
+          "id": "ledger_station_1",
+          "name": "Ledger Exchange",
+          "kind": "station",
+          "x": -12000,
+          "y": 6000,
+          "contents": {
+            "faction": "ledger",
+            "buys": [
+              "iron_ore",
+              "copper_ore",
+              "silicate_ore",
+              "carbon_ore",
+              "uranium_ore",
+              "steel",
+              "copper",
+              "glass",
+              "carbon",
+              "refined_uranium",
+              "scrap",
+              "tier1_components",
+              "recovered_blueprints"
+            ],
+            "sells": [
+              "steel",
+              "copper",
+              "glass",
+              "carbon",
+              "refined_uranium",
+              "tier1_components",
+              "warpS",
+              "fuel",
+              "repair_supplies"
+            ],
+            "pirates": 0,
+            "automated_defence": 0,
+            "detail": "Market hub; faction-neutral commerce is transactional, not guaranteed political protection."
+          }
+        },
+        {
+          "id": "ledger_ore_2",
+          "name": "Freight Ballast Field",
+          "kind": "ore",
+          "x": -30000,
+          "y": 12000,
+          "contents": {
+            "ores": [
+              {
+                "type": "iron_ore",
+                "richness": 2
+              },
+              {
+                "type": "silicate_ore",
+                "richness": 2
+              }
+            ],
+            "pirates": 1,
+            "automated_defence": 0
+          }
+        },
+        {
+          "id": "ledger_wreck_3",
+          "name": "Convoy Remnants",
+          "kind": "wreck",
+          "x": 6000,
+          "y": -16000,
+          "contents": {
+            "salvage_tier": 1,
+            "pirates": 1,
+            "automated_defence": 0,
+            "detail": "Recoverable cargo frames and spent containers."
+          }
+        },
+        {
+          "id": "ledger_ruin_4",
+          "name": "Abandoned Clearinghouse",
+          "kind": "ruin",
+          "x": 25000,
+          "y": -9000,
+          "contents": {
+            "salvage_tier": 2,
+            "pirates": 1,
+            "automated_defence": 1,
+            "detail": "Old logistics hardware and records."
+          }
+        },
+        {
+          "id": "ledger_gate_bedrock",
+          "name": "Gate to Basalt Reach",
+          "kind": "gate",
+          "x": 48000,
+          "y": 67000,
+          "contents": {
+            "destination_system": "bedrock",
+            "destination_place": "bedrock_gate_ledger",
+            "pirates": 0,
+            "automated_defence": 0
+          }
+        },
+        {
+          "id": "ledger_gate_cinder",
+          "name": "Gate to Cinder Transit",
+          "kind": "gate",
+          "x": -79000,
+          "y": 22000,
+          "contents": {
+            "destination_system": "cinder",
+            "destination_place": "cinder_gate_ledger",
+            "pirates": 0,
+            "automated_defence": 0
+          }
+        },
+        {
+          "id": "ledger_gate_forge",
+          "name": "Gate to Anvil Reach",
+          "kind": "gate",
+          "x": 77000,
+          "y": -57000,
+          "contents": {
+            "destination_system": "forge",
+            "destination_place": "forge_gate_ledger",
+            "pirates": 0,
+            "automated_defence": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "bedrock",
+      "name": "Basalt Reach",
+      "ring": "inner",
+      "owner": "bedrock",
+      "danger": 1,
+      "description": "Family-operated extraction communities reclaim industrial rock.",
+      "gates": [
+        "cairn",
+        "contested",
+        "ledger"
+      ],
+      "places": [
+        {
+          "id": "bedrock_station_1",
+          "name": "Bedrock Family Yards",
+          "kind": "station",
+          "x": 27000,
+          "y": 20000,
+          "contents": {
+            "faction": "bedrock",
+            "buys": [
+              "fuel",
+              "tier1_components",
+              "repair_supplies",
+              "scrap"
+            ],
+            "sells": [
+              "iron_ore",
+              "copper_ore",
+              "silicate_ore",
+              "carbon_ore",
+              "uranium_ore",
+              "fuel"
+            ],
+            "pirates": 0,
+            "automated_defence": 0,
+            "detail": "Mining families sell extraction output and purchase consumables."
+          }
+        },
+        {
+          "id": "bedrock_ore_2",
+          "name": "Deep Cut",
+          "kind": "ore",
+          "x": 40000,
+          "y": 36000,
+          "contents": {
+            "ores": [
+              {
+                "type": "iron_ore",
+                "richness": 5
+              },
+              {
+                "type": "carbon_ore",
+                "richness": 4
+              }
+            ],
+            "pirates": 1,
+            "automated_defence": 0
+          }
+        },
+        {
+          "id": "bedrock_ore_3",
+          "name": "Copper Shelf",
+          "kind": "ore",
+          "x": 64000,
+          "y": 46000,
+          "contents": {
+            "ores": [
+              {
+                "type": "copper_ore",
+                "richness": 5
+              },
+              {
+                "type": "silicate_ore",
+                "richness": 3
+              }
+            ],
+            "pirates": 1,
+            "automated_defence": 0
+          }
+        },
+        {
+          "id": "bedrock_wreck_4",
+          "name": "Collapsed Hauler Line",
+          "kind": "wreck",
+          "x": 70000,
+          "y": 29000,
+          "contents": {
+            "salvage_tier": 1,
+            "pirates": 1,
+            "automated_defence": 1,
+            "detail": "Old mining equipment; family claims apply at the station only."
+          }
+        },
+        {
+          "id": "bedrock_gate_cairn",
+          "name": "Gate to Cairn Reach",
+          "kind": "gate",
+          "x": 5000,
+          "y": 91000,
+          "contents": {
+            "destination_system": "cairn",
+            "destination_place": "cairn_gate_bedrock",
+            "pirates": 0,
+            "automated_defence": 0
+          }
+        },
+        {
+          "id": "bedrock_gate_contested",
+          "name": "Gate to Broken Crown",
+          "kind": "gate",
+          "x": -96000,
+          "y": 9000,
+          "contents": {
+            "destination_system": "contested",
+            "destination_place": "contested_gate_bedrock",
+            "pirates": 0,
+            "automated_defence": 0
+          }
+        },
+        {
+          "id": "bedrock_gate_ledger",
+          "name": "Gate to Mercantile Reach",
+          "kind": "gate",
+          "x": -38000,
+          "y": -43000,
+          "contents": {
+            "destination_system": "ledger",
+            "destination_place": "ledger_gate_bedrock",
+            "pirates": 0,
+            "automated_defence": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "forge",
+      "name": "Anvil Reach",
+      "ring": "inner",
+      "owner": "forge",
+      "danger": 1,
+      "description": "Guild workshops rebuild accessible Tier 1 manufacturing.",
+      "gates": [
+        "contested",
+        "ledger"
+      ],
+      "places": [
+        {
+          "id": "forge_station_1",
+          "name": "Forge Assembly Hall",
+          "kind": "station",
+          "x": -25000,
+          "y": -19000,
+          "contents": {
+            "faction": "forge",
+            "buys": [
+              "iron_ore",
+              "copper_ore",
+              "silicate_ore",
+              "carbon_ore",
+              "uranium_ore",
+              "steel",
+              "copper",
+              "glass",
+              "carbon",
+              "refined_uranium",
+              "scrap",
+              "recovered_components",
+              "recovered_blueprints"
+            ],
+            "sells": [
+              "tier1_components",
+              "warpS",
+              "fuel",
+              "repair_supplies",
+              "steel",
+              "copper"
+            ],
+            "pirates": 0,
+            "automated_defence": 0,
+            "detail": "Guild council workshop; accessible Tier 1 manufacturing."
+          }
+        },
+        {
+          "id": "forge_ore_2",
+          "name": "Foundry Feedstock",
+          "kind": "ore",
+          "x": -9000,
+          "y": -43000,
+          "contents": {
+            "ores": [
+              {
+                "type": "iron_ore",
+                "richness": 3
+              },
+              {
+                "type": "carbon_ore",
+                "richness": 4
+              }
+            ],
+            "pirates": 1,
+            "automated_defence": 0
+          }
+        },
+        {
+          "id": "forge_ruin_3",
+          "name": "Cold Fabricator District",
+          "kind": "ruin",
+          "x": -44000,
+          "y": -38000,
+          "contents": {
+            "salvage_tier": 2,
+            "pirates": 1,
+            "automated_defence": 2,
+            "detail": "Inactive production lines and non-AGI controllers."
+          }
+        },
+        {
+          "id": "forge_wreck_4",
+          "name": "Tooling Convoy",
+          "kind": "wreck",
+          "x": -3000,
+          "y": -5000,
+          "contents": {
+            "salvage_tier": 1,
+            "pirates": 1,
+            "automated_defence": 0,
+            "detail": "Recoverable mechanical parts."
+          }
+        },
+        {
+          "id": "forge_gate_contested",
+          "name": "Gate to Broken Crown",
+          "kind": "gate",
+          "x": -87000,
+          "y": 57000,
+          "contents": {
+            "destination_system": "contested",
+            "destination_place": "contested_gate_forge",
+            "pirates": 0,
+            "automated_defence": 0
+          }
+        },
+        {
+          "id": "forge_gate_ledger",
+          "name": "Gate to Mercantile Reach",
+          "kind": "gate",
+          "x": 72000,
+          "y": -29000,
+          "contents": {
+            "destination_system": "ledger",
+            "destination_place": "ledger_gate_forge",
+            "pirates": 0,
+            "automated_defence": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "contested",
+      "name": "Broken Crown",
+      "ring": "inner",
+      "owner": "unclaimed",
+      "danger": 4,
+      "description": "Rival salvage claims around former distribution infrastructure.",
+      "gates": [
+        "bedrock",
+        "forge",
+        "sol"
+      ],
+      "places": [
+        {
+          "id": "contested_ore_1",
+          "name": "Crown Fragments",
+          "kind": "ore",
+          "x": -40000,
+          "y": 25000,
+          "contents": {
+            "ores": [
+              {
+                "type": "iron_ore",
+                "richness": 4
+              },
+              {
+                "type": "copper_ore",
+                "richness": 4
+              }
+            ],
+            "pirates": 3,
+            "automated_defence": 2
+          }
+        },
+        {
+          "id": "contested_ore_2",
+          "name": "Spent Core Debris",
+          "kind": "ore",
+          "x": -32000,
+          "y": 45000,
+          "contents": {
+            "ores": [
+              {
+                "type": "uranium_ore",
+                "richness": 3
+              },
+              {
+                "type": "silicate_ore",
+                "richness": 3
+              }
+            ],
+            "pirates": 3,
+            "automated_defence": 2
+          }
+        },
+        {
+          "id": "contested_ruin_3",
+          "name": "Broken Crown Exchange",
+          "kind": "ruin",
+          "x": 27000,
+          "y": 23000,
+          "contents": {
+            "salvage_tier": 3,
+            "pirates": 4,
+            "automated_defence": 4,
+            "detail": "Competing claims, no sovereign station."
+          }
+        },
+        {
+          "id": "contested_wreck_4",
+          "name": "Claimant Flotilla",
+          "kind": "wreck",
+          "x": 37000,
+          "y": 0,
+          "contents": {
+            "salvage_tier": 2,
+            "pirates": 4,
+            "automated_defence": 1,
+            "detail": "Remains of rival recovery ships."
+          }
+        },
+        {
+          "id": "contested_gate_bedrock",
+          "name": "Gate to Basalt Reach",
+          "kind": "gate",
+          "x": -105000,
+          "y": 1000,
+          "contents": {
+            "destination_system": "bedrock",
+            "destination_place": "bedrock_gate_contested",
+            "pirates": 0,
+            "automated_defence": 0
+          }
+        },
+        {
+          "id": "contested_gate_forge",
+          "name": "Gate to Anvil Reach",
+          "kind": "gate",
+          "x": -7000,
+          "y": -103000,
+          "contents": {
+            "destination_system": "forge",
+            "destination_place": "forge_gate_contested",
+            "pirates": 0,
+            "automated_defence": 0
+          }
+        },
+        {
+          "id": "contested_gate_sol",
+          "name": "Gate to Sol Prime",
+          "kind": "gate",
+          "x": 97000,
+          "y": 43000,
+          "contents": {
+            "destination_system": "sol",
+            "destination_place": "sol_gate_contested",
+            "pirates": 0,
+            "automated_defence": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "rest",
+      "name": "Restward",
+      "ring": "middle",
+      "owner": "independent",
+      "danger": 0,
+      "description": "Independent refuge centred on Taylor’s Rest.",
+      "gates": [
+        "cinder",
+        "pathfinder",
+        "spindle"
+      ],
+      "places": [
+        {
+          "id": "rest_station",
+          "name": "Taylor’s Rest",
+          "kind": "station",
+          "x": 0,
+          "y": 0,
+          "contents": {
+            "faction": "independent",
+            "buys": [
+              "scrap",
+              "iron_ore",
+              "copper_ore",
+              "recovered_components"
+            ],
+            "sells": [
+              "fuel",
+              "repair_supplies",
+              "tier1_components"
+            ],
+            "pirates": 0,
+            "automated_defence": 0,
+            "detail": "Refuge of roughly 500 people, assembled from wrecked ships. Local tutorial debris is inside this map.",
+            "local_objects": [
+              {
+                "id": "rest_training_wreck",
+                "kind": "wreck",
+                "name": "Dead service tender",
+                "local_x_m": 640,
+                "local_y_m": 160,
+                "salvage_tier": 1,
+                "pirates": 0,
+                "automated_defence": 0,
+                "quest_only": true,
+                "parts": [
+                  {
+                    "t": "batt",
+                    "count": 1
+                  },
+                  {
+                    "t": "tank",
+                    "count": 1
+                  }
+                ],
+                "note": "Inside station room, per-character reserved tutorial allotment. Hand salvage works without salvager."
+              },
+              {
+                "id": "rest_dock",
+                "kind": "dock",
+                "local_x_m": 0,
+                "local_y_m": 0
+              }
+            ]
+          }
+        },
+        {
+          "id": "rest_nearfield_iron",
+          "name": "Nearfield Iron",
+          "kind": "ore",
+          "x": 24000,
+          "y": 12000,
+          "contents": {
+            "ores": [
+              {
+                "type": "iron_ore",
+                "richness": 3
+              },
+              {
+                "type": "silicate_ore",
+                "richness": 2
+              }
+            ],
+            "pirates": 0,
+            "automated_defence": 0
+          }
+        },
+        {
+          "id": "rest_quiet_copper",
+          "name": "Quiet Copper",
+          "kind": "ore",
+          "x": -38000,
+          "y": 17000,
+          "contents": {
+            "ores": [
+              {
+                "type": "copper_ore",
+                "richness": 3
+              },
+              {
+                "type": "carbon_ore",
+                "richness": 2
+              }
+            ],
+            "pirates": 0,
+            "automated_defence": 0
+          }
+        },
+        {
+          "id": "rest_tender",
+          "name": "Abandoned Tender",
+          "kind": "wreck",
+          "x": 29000,
+          "y": -31000,
+          "contents": {
+            "salvage_tier": 1,
+            "pirates": 0,
+            "automated_defence": 0,
+            "detail": "Separate safe warp destination; not the tutorial wreck."
+          }
+        },
+        {
+          "id": "rest_gate_cinder",
+          "name": "Gate to Cinder Transit",
+          "kind": "gate",
+          "x": 76000,
+          "y": 24000,
+          "contents": {
+            "destination_system": "cinder",
+            "destination_place": "cinder_gate_rest",
+            "pirates": 0,
+            "automated_defence": 0
+          }
+        },
+        {
+          "id": "rest_gate_pathfinder",
+          "name": "Gate to Far Lantern",
+          "kind": "gate",
+          "x": -79000,
+          "y": -43000,
+          "contents": {
+            "destination_system": "pathfinder",
+            "destination_place": "pathfinder_gate_rest",
+            "pirates": 0,
+            "automated_defence": 0
+          }
+        },
+        {
+          "id": "rest_gate_spindle",
+          "name": "Gate to Spindle",
+          "kind": "gate",
+          "x": 12000,
+          "y": 101000,
+          "contents": {
+            "destination_system": "spindle",
+            "destination_place": "spindle_gate_rest",
+            "pirates": 0,
+            "automated_defence": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "cinder",
+      "name": "Cinder Transit",
+      "ring": "middle",
+      "owner": "unclaimed",
+      "danger": 2,
+      "description": "Damaged freight corridor between the refuge and the Ledger.",
+      "gates": [
+        "ledger",
+        "rest"
+      ],
+      "places": [
+        {
+          "id": "cinder_ore_1",
+          "name": "Cinder Gravel",
+          "kind": "ore",
+          "x": -19000,
+          "y": -12000,
+          "contents": {
+            "ores": [
+              {
+                "type": "iron_ore",
+                "richness": 3
+              },
+              {
+                "type": "carbon_ore",
+                "richness": 3
+              }
+            ],
+            "pirates": 2,
+            "automated_defence": 0
+          }
+        },
+        {
+          "id": "cinder_ore_2",
+          "name": "Copper Scatter",
+          "kind": "ore",
+          "x": 18000,
+          "y": 17000,
+          "contents": {
+            "ores": [
+              {
+                "type": "copper_ore",
+                "richness": 3
+              },
+              {
+                "type": "silicate_ore",
+                "richness": 3
+              }
+            ],
+            "pirates": 1,
+            "automated_defence": 0
+          }
+        },
+        {
+          "id": "cinder_wreck_3",
+          "name": "Burnt Freight Train",
+          "kind": "wreck",
+          "x": 40000,
+          "y": 32000,
+          "contents": {
+            "salvage_tier": 1,
+            "pirates": 2,
+            "automated_defence": 0,
+            "detail": "Traders risk interception on this corridor."
+          }
+        },
+        {
+          "id": "cinder_ruin_4",
+          "name": "Cinder Transfer Yard",
+          "kind": "ruin",
+          "x": 58000,
+          "y": 50000,
+          "contents": {
+            "salvage_tier": 2,
+            "pirates": 2,
+            "automated_defence": 1,
+            "detail": "Former transshipment machinery."
+          }
+        },
+        {
+          "id": "cinder_gate_ledger",
+          "name": "Gate to Mercantile Reach",
+          "kind": "gate",
+          "x": 94000,
+          "y": 59000,
+          "contents": {
+            "destination_system": "ledger",
+            "destination_place": "ledger_gate_cinder",
+            "pirates": 0,
+            "automated_defence": 0
+          }
+        },
+        {
+          "id": "cinder_gate_rest",
+          "name": "Gate to Restward",
+          "kind": "gate",
+          "x": -68000,
+          "y": -50000,
+          "contents": {
+            "destination_system": "rest",
+            "destination_place": "rest_gate_cinder",
+            "pirates": 0,
+            "automated_defence": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "spindle",
+      "name": "Spindle",
+      "ring": "middle",
+      "owner": "unclaimed",
+      "danger": 2,
+      "description": "Abandoned processing infrastructure and accessible ore.",
+      "gates": [
+        "driftworks",
+        "rest"
+      ],
+      "places": [
+        {
+          "id": "spindle_ore_1",
+          "name": "Spindle Tailings",
+          "kind": "ore",
+          "x": 5000,
+          "y": 40000,
+          "contents": {
+            "ores": [
+              {
+                "type": "iron_ore",
+                "richness": 4
+              },
+              {
+                "type": "silicate_ore",
+                "richness": 3
+              }
+            ],
+            "pirates": 1,
+            "automated_defence": 0
+          }
+        },
+        {
+          "id": "spindle_ore_2",
+          "name": "Carbon Vein",
+          "kind": "ore",
+          "x": -20000,
+          "y": 19000,
+          "contents": {
+            "ores": [
+              {
+                "type": "carbon_ore",
+                "richness": 4
+              },
+              {
+                "type": "copper_ore",
+                "richness": 2
+              }
+            ],
+            "pirates": 2,
+            "automated_defence": 0
+          }
+        },
+        {
+          "id": "spindle_wreck_3",
+          "name": "Broken Conveyor",
+          "kind": "wreck",
+          "x": -35000,
+          "y": -10000,
+          "contents": {
+            "salvage_tier": 1,
+            "pirates": 1,
+            "automated_defence": 1,
+            "detail": "Scattered industrial components."
+          }
+        },
+        {
+          "id": "spindle_ruin_4",
+          "name": "Spindle Mill",
+          "kind": "ruin",
+          "x": -7000,
+          "y": -34000,
+          "contents": {
+            "salvage_tier": 2,
+            "pirates": 2,
+            "automated_defence": 2,
+            "detail": "Partially intact processing plant."
+          }
+        },
+        {
+          "id": "spindle_gate_driftworks",
+          "name": "Gate to Driftworks",
+          "kind": "gate",
+          "x": 59000,
+          "y": -87000,
+          "contents": {
+            "destination_system": "driftworks",
+            "destination_place": "driftworks_gate_spindle",
+            "pirates": 0,
+            "automated_defence": 0
+          }
+        },
+        {
+          "id": "spindle_gate_rest",
+          "name": "Gate to Restward",
+          "kind": "gate",
+          "x": 67000,
+          "y": 42000,
+          "contents": {
+            "destination_system": "rest",
+            "destination_place": "rest_gate_spindle",
+            "pirates": 0,
+            "automated_defence": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "driftworks",
+      "name": "Driftworks",
+      "ring": "middle",
+      "owner": "unclaimed",
+      "danger": 3,
+      "description": "Industrial wrecks with surviving mechanical defences.",
+      "gates": [
+        "shoal",
+        "spindle"
+      ],
+      "places": [
+        {
+          "id": "driftworks_ore_1",
+          "name": "Works Slag",
+          "kind": "ore",
+          "x": 10000,
+          "y": 58000,
+          "contents": {
+            "ores": [
+              {
+                "type": "iron_ore",
+                "richness": 4
+              },
+              {
+                "type": "copper_ore",
+                "richness": 3
+              }
+            ],
+            "pirates": 2,
+            "automated_defence": 1
+          }
+        },
+        {
+          "id": "driftworks_ore_2",
+          "name": "Glass Belt",
+          "kind": "ore",
+          "x": 52000,
+          "y": 22000,
+          "contents": {
+            "ores": [
+              {
+                "type": "silicate_ore",
+                "richness": 4
+              },
+              {
+                "type": "carbon_ore",
+                "richness": 3
+              }
+            ],
+            "pirates": 2,
+            "automated_defence": 1
+          }
+        },
+        {
+          "id": "driftworks_ruin_3",
+          "name": "Silent Assembly Lines",
+          "kind": "ruin",
+          "x": 13000,
+          "y": 12000,
+          "contents": {
+            "salvage_tier": 2,
+            "pirates": 2,
+            "automated_defence": 3,
+            "detail": "Malfunctioning ordinary machinery; no AGI."
+          }
+        },
+        {
+          "id": "driftworks_wreck_4",
+          "name": "Maintenance Fleet",
+          "kind": "wreck",
+          "x": -45000,
+          "y": -27000,
+          "contents": {
+            "salvage_tier": 2,
+            "pirates": 3,
+            "automated_defence": 1,
+            "detail": "Industrial craft and repairs."
+          }
+        },
+        {
+          "id": "driftworks_gate_shoal",
+          "name": "Gate to Iron Shoal",
+          "kind": "gate",
+          "x": 91000,
+          "y": -19000,
+          "contents": {
+            "destination_system": "shoal",
+            "destination_place": "shoal_gate_driftworks",
+            "pirates": 0,
+            "automated_defence": 0
+          }
+        },
+        {
+          "id": "driftworks_gate_spindle",
+          "name": "Gate to Spindle",
+          "kind": "gate",
+          "x": -63000,
+          "y": 65000,
+          "contents": {
+            "destination_system": "spindle",
+            "destination_place": "spindle_gate_driftworks",
+            "pirates": 0,
+            "automated_defence": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "shoal",
+      "name": "Iron Shoal",
+      "ring": "middle",
+      "owner": "unclaimed",
+      "danger": 3,
+      "description": "Scattered extraction debris and contested shipping lanes.",
+      "gates": [
+        "cairn",
+        "driftworks"
+      ],
+      "places": [
+        {
+          "id": "shoal_ore_1",
+          "name": "Shoal Iron",
+          "kind": "ore",
+          "x": -17000,
+          "y": 20000,
+          "contents": {
+            "ores": [
+              {
+                "type": "iron_ore",
+                "richness": 5
+              },
+              {
+                "type": "carbon_ore",
+                "richness": 3
+              }
+            ],
+            "pirates": 3,
+            "automated_defence": 0
+          }
+        },
+        {
+          "id": "shoal_ore_2",
+          "name": "Dense Fragments",
+          "kind": "ore",
+          "x": -49000,
+          "y": 44000,
+          "contents": {
+            "ores": [
+              {
+                "type": "uranium_ore",
+                "richness": 3
+              },
+              {
+                "type": "copper_ore",
+                "richness": 4
+              }
+            ],
+            "pirates": 2,
+            "automated_defence": 1
+          }
+        },
+        {
+          "id": "shoal_wreck_3",
+          "name": "Lost Ore Convoy",
+          "kind": "wreck",
+          "x": 28000,
+          "y": 38000,
+          "contents": {
+            "salvage_tier": 2,
+            "pirates": 3,
+            "automated_defence": 1,
+            "detail": "High-value cargo mixed with damaged machinery."
+          }
+        },
+        {
+          "id": "shoal_ruin_4",
+          "name": "Shoal Loading Arms",
+          "kind": "ruin",
+          "x": 2000,
+          "y": 22000,
+          "contents": {
+            "salvage_tier": 2,
+            "pirates": 3,
+            "automated_defence": 2,
+            "detail": "Unclaimed extraction terminal."
+          }
+        },
+        {
+          "id": "shoal_gate_cairn",
+          "name": "Gate to Cairn Reach",
+          "kind": "gate",
+          "x": 89000,
+          "y": 2000,
+          "contents": {
+            "destination_system": "cairn",
+            "destination_place": "cairn_gate_shoal",
+            "pirates": 0,
+            "automated_defence": 0
+          }
+        },
+        {
+          "id": "shoal_gate_driftworks",
+          "name": "Gate to Driftworks",
+          "kind": "gate",
+          "x": -56000,
+          "y": -67000,
+          "contents": {
+            "destination_system": "driftworks",
+            "destination_place": "driftworks_gate_shoal",
+            "pirates": 0,
+            "automated_defence": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "cairn",
+      "name": "Cairn Reach",
+      "ring": "middle",
+      "owner": "unclaimed",
+      "danger": 3,
+      "description": "Remote supply depots and ruined mining facilities.",
+      "gates": [
+        "bedrock",
+        "deep3",
+        "shoal"
+      ],
+      "places": [
+        {
+          "id": "cairn_ore_1",
+          "name": "Cairn Seams",
+          "kind": "ore",
+          "x": 40000,
+          "y": -13000,
+          "contents": {
+            "ores": [
+              {
+                "type": "iron_ore",
+                "richness": 4
+              },
+              {
+                "type": "copper_ore",
+                "richness": 3
+              }
+            ],
+            "pirates": 2,
+            "automated_defence": 1
+          }
+        },
+        {
+          "id": "cairn_ore_2",
+          "name": "Heavy Tailings",
+          "kind": "ore",
+          "x": 66000,
+          "y": 7000,
+          "contents": {
+            "ores": [
+              {
+                "type": "uranium_ore",
+                "richness": 4
+              },
+              {
+                "type": "silicate_ore",
+                "richness": 3
+              }
+            ],
+            "pirates": 3,
+            "automated_defence": 1
+          }
+        },
+        {
+          "id": "cairn_wreck_3",
+          "name": "Supply Cache Wrecks",
+          "kind": "wreck",
+          "x": -29000,
+          "y": -55000,
+          "contents": {
+            "salvage_tier": 2,
+            "pirates": 3,
+            "automated_defence": 1,
+            "detail": "Mixed supplies and recovery hardware."
+          }
+        },
+        {
+          "id": "cairn_ruin_4",
+          "name": "Cairn Depot",
+          "kind": "ruin",
+          "x": -21000,
+          "y": -31000,
+          "contents": {
+            "salvage_tier": 2,
+            "pirates": 3,
+            "automated_defence": 3,
+            "detail": "Automated doors and guards still operate intermittently."
+          }
+        },
+        {
+          "id": "cairn_gate_bedrock",
+          "name": "Gate to Basalt Reach",
+          "kind": "gate",
+          "x": -91000,
+          "y": 22000,
+          "contents": {
+            "destination_system": "bedrock",
+            "destination_place": "bedrock_gate_cairn",
+            "pirates": 0,
+            "automated_defence": 0
+          }
+        },
+        {
+          "id": "cairn_gate_deep3",
+          "name": "Gate to Hollow Archive",
+          "kind": "gate",
+          "x": 34000,
+          "y": 103000,
+          "contents": {
+            "destination_system": "deep3",
+            "destination_place": "deep3_gate_cairn",
+            "pirates": 0,
+            "automated_defence": 0
+          }
+        },
+        {
+          "id": "cairn_gate_shoal",
+          "name": "Gate to Iron Shoal",
+          "kind": "gate",
+          "x": 84000,
+          "y": -54000,
+          "contents": {
+            "destination_system": "shoal",
+            "destination_place": "shoal_gate_cairn",
+            "pirates": 0,
+            "automated_defence": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "pathfinder",
+      "name": "Far Lantern",
+      "ring": "outer",
+      "owner": "pathfinder",
+      "danger": 1,
+      "description": "Expedition staging and survey exchanges at the outer edge.",
+      "gates": [
+        "deep1",
+        "rest"
+      ],
+      "places": [
+        {
+          "id": "pathfinder_station_1",
+          "name": "Pathfinder Lantern",
+          "kind": "station",
+          "x": 9000,
+          "y": 16000,
+          "contents": {
+            "faction": "pathfinder",
+            "buys": [
+              "recovered_blueprints",
+              "recovered_components",
+              "scrap",
+              "fuel",
+              "repair_supplies"
+            ],
+            "sells": [
+              "fuel",
+              "repair_supplies",
+              "tier1_components"
+            ],
+            "pirates": 0,
+            "automated_defence": 0,
+            "detail": "Veteran expedition captains commission surveys and recovered technology."
+          }
+        },
+        {
+          "id": "pathfinder_ore_2",
+          "name": "Surveyor Field",
+          "kind": "ore",
+          "x": -19000,
+          "y": 5000,
+          "contents": {
+            "ores": [
+              {
+                "type": "silicate_ore",
+                "richness": 3
+              },
+              {
+                "type": "copper_ore",
+                "richness": 3
+              }
+            ],
+            "pirates": 1,
+            "automated_defence": 0
+          }
+        },
+        {
+          "id": "pathfinder_wreck_3",
+          "name": "Lost Survey Cutter",
+          "kind": "wreck",
+          "x": -30000,
+          "y": -9000,
+          "contents": {
+            "salvage_tier": 1,
+            "pirates": 1,
+            "automated_defence": 0,
+            "detail": "Recoverable sensor equipment."
+          }
+        },
+        {
+          "id": "pathfinder_anomaly_4",
+          "name": "Uncatalogued Signal",
+          "kind": "anomaly",
+          "x": 47000,
+          "y": -34000,
+          "contents": {
+            "pirates": 0,
+            "automated_defence": 1,
+            "detail": "Repeating non-intelligent beacon; survey contract, not alien contact."
+          }
+        },
+        {
+          "id": "pathfinder_gate_deep1",
+          "name": "Gate to Quiet Array",
+          "kind": "gate",
+          "x": 58000,
+          "y": 75000,
+          "contents": {
+            "destination_system": "deep1",
+            "destination_place": "deep1_gate_pathfinder",
+            "pirates": 0,
+            "automated_defence": 0
+          }
+        },
+        {
+          "id": "pathfinder_gate_rest",
+          "name": "Gate to Restward",
+          "kind": "gate",
+          "x": -65000,
+          "y": 29000,
+          "contents": {
+            "destination_system": "rest",
+            "destination_place": "rest_gate_pathfinder",
+            "pirates": 0,
+            "automated_defence": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "deep1",
+      "name": "Quiet Array",
+      "ring": "outer",
+      "owner": "unclaimed",
+      "danger": 3,
+      "description": "Abandoned instrument arrays and fractured supply yards.",
+      "gates": [
+        "deep2",
+        "pathfinder"
+      ],
+      "places": [
+        {
+          "id": "deep1_ore_1",
+          "name": "Array Glass",
+          "kind": "ore",
+          "x": 3000,
+          "y": 45000,
+          "contents": {
+            "ores": [
+              {
+                "type": "silicate_ore",
+                "richness": 5
+              },
+              {
+                "type": "copper_ore",
+                "richness": 3
+              }
+            ],
+            "pirates": 2,
+            "automated_defence": 1
+          }
+        },
+        {
+          "id": "deep1_ore_2",
+          "name": "Carbon Debris",
+          "kind": "ore",
+          "x": 22000,
+          "y": 33000,
+          "contents": {
+            "ores": [
+              {
+                "type": "carbon_ore",
+                "richness": 4
+              },
+              {
+                "type": "iron_ore",
+                "richness": 3
+              }
+            ],
+            "pirates": 2,
+            "automated_defence": 1
+          }
+        },
+        {
+          "id": "deep1_ruin_3",
+          "name": "Silent Instrument Array",
+          "kind": "ruin",
+          "x": 31000,
+          "y": 53000,
+          "contents": {
+            "salvage_tier": 3,
+            "pirates": 2,
+            "automated_defence": 3,
+            "detail": "Research instruments and records."
+          }
+        },
+        {
+          "id": "deep1_wreck_4",
+          "name": "Survey Yard Wrecks",
+          "kind": "wreck",
+          "x": -57000,
+          "y": -29000,
+          "contents": {
+            "salvage_tier": 2,
+            "pirates": 3,
+            "automated_defence": 2,
+            "detail": "Lost expedition hardware."
+          }
+        },
+        {
+          "id": "deep1_gate_deep2",
+          "name": "Gate to Last Meridian",
+          "kind": "gate",
+          "x": 81000,
+          "y": -25000,
+          "contents": {
+            "destination_system": "deep2",
+            "destination_place": "deep2_gate_deep1",
+            "pirates": 0,
+            "automated_defence": 0
+          }
+        },
+        {
+          "id": "deep1_gate_pathfinder",
+          "name": "Gate to Far Lantern",
+          "kind": "gate",
+          "x": -70000,
+          "y": 54000,
+          "contents": {
+            "destination_system": "pathfinder",
+            "destination_place": "pathfinder_gate_deep1",
+            "pirates": 0,
+            "automated_defence": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "deep2",
+      "name": "Last Meridian",
+      "ring": "outer",
+      "owner": "unclaimed",
+      "danger": 4,
+      "description": "Remote high-value industrial ruin clusters.",
+      "gates": [
+        "deep1",
+        "deep3"
+      ],
+      "places": [
+        {
+          "id": "deep2_ore_1",
+          "name": "Meridian Dense Rock",
+          "kind": "ore",
+          "x": -23000,
+          "y": -9000,
+          "contents": {
+            "ores": [
+              {
+                "type": "uranium_ore",
+                "richness": 5
+              },
+              {
+                "type": "iron_ore",
+                "richness": 4
+              }
+            ],
+            "pirates": 3,
+            "automated_defence": 2
+          }
+        },
+        {
+          "id": "deep2_ore_2",
+          "name": "Meridian Copper",
+          "kind": "ore",
+          "x": 53000,
+          "y": -34000,
+          "contents": {
+            "ores": [
+              {
+                "type": "copper_ore",
+                "richness": 4
+              },
+              {
+                "type": "silicate_ore",
+                "richness": 4
+              }
+            ],
+            "pirates": 3,
+            "automated_defence": 2
+          }
+        },
+        {
+          "id": "deep2_ruin_3",
+          "name": "Last Meridian Shipworks",
+          "kind": "ruin",
+          "x": 2000,
+          "y": -25000,
+          "contents": {
+            "salvage_tier": 3,
+            "pirates": 4,
+            "automated_defence": 4,
+            "detail": "Recoverable advanced machinery under automated protection."
+          }
+        },
+        {
+          "id": "deep2_anomaly_4",
+          "name": "Intermittent Pulse",
+          "kind": "anomaly",
+          "x": -5000,
+          "y": 57000,
+          "contents": {
+            "pirates": 3,
+            "automated_defence": 3,
+            "detail": "Hazardous electrical discharge from old equipment."
+          }
+        },
+        {
+          "id": "deep2_gate_deep1",
+          "name": "Gate to Quiet Array",
+          "kind": "gate",
+          "x": -72000,
+          "y": -62000,
+          "contents": {
+            "destination_system": "deep1",
+            "destination_place": "deep1_gate_deep2",
+            "pirates": 0,
+            "automated_defence": 0
+          }
+        },
+        {
+          "id": "deep2_gate_deep3",
+          "name": "Gate to Hollow Archive",
+          "kind": "gate",
+          "x": 88000,
+          "y": 28000,
+          "contents": {
+            "destination_system": "deep3",
+            "destination_place": "deep3_gate_deep2",
+            "pirates": 0,
+            "automated_defence": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "deep3",
+      "name": "Hollow Archive",
+      "ring": "outer",
+      "owner": "unclaimed",
+      "danger": 5,
+      "description": "Hazardous pre-war infrastructure at the limits of charted space.",
+      "gates": [
+        "cairn",
+        "deep2"
+      ],
+      "places": [
+        {
+          "id": "deep3_ore_1",
+          "name": "Archive Tailings",
+          "kind": "ore",
+          "x": -30000,
+          "y": 6000,
+          "contents": {
+            "ores": [
+              {
+                "type": "uranium_ore",
+                "richness": 5
+              },
+              {
+                "type": "carbon_ore",
+                "richness": 4
+              }
+            ],
+            "pirates": 4,
+            "automated_defence": 3
+          }
+        },
+        {
+          "id": "deep3_ore_2",
+          "name": "Archive Metal Field",
+          "kind": "ore",
+          "x": 23000,
+          "y": 20000,
+          "contents": {
+            "ores": [
+              {
+                "type": "iron_ore",
+                "richness": 5
+              },
+              {
+                "type": "copper_ore",
+                "richness": 4
+              }
+            ],
+            "pirates": 4,
+            "automated_defence": 3
+          }
+        },
+        {
+          "id": "deep3_ruin_3",
+          "name": "Hollow Archive Vaults",
+          "kind": "ruin",
+          "x": 9000,
+          "y": -8000,
+          "contents": {
+            "salvage_tier": 3,
+            "pirates": 4,
+            "automated_defence": 5,
+            "detail": "Records and components; original corporate AGIs are destroyed."
+          }
+        },
+        {
+          "id": "deep3_ruin_4",
+          "name": "Sealed Utility Ring",
+          "kind": "ruin",
+          "x": 28000,
+          "y": -19000,
+          "contents": {
+            "salvage_tier": 3,
+            "pirates": 5,
+            "automated_defence": 5,
+            "detail": "Highest-risk salvage with conventional automated defences."
+          }
+        },
+        {
+          "id": "deep3_gate_cairn",
+          "name": "Gate to Cairn Reach",
+          "kind": "gate",
+          "x": -48000,
+          "y": 84000,
+          "contents": {
+            "destination_system": "cairn",
+            "destination_place": "cairn_gate_deep3",
+            "pirates": 0,
+            "automated_defence": 0
+          }
+        },
+        {
+          "id": "deep3_gate_deep2",
+          "name": "Gate to Last Meridian",
+          "kind": "gate",
+          "x": 11000,
+          "y": -105000,
+          "contents": {
+            "destination_system": "deep2",
+            "destination_place": "deep2_gate_deep3",
+            "pirates": 0,
+            "automated_defence": 0
+          }
+        }
+      ]
+    }
+  ]
+}
+END_JSON

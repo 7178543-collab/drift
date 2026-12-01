@@ -1,0 +1,160 @@
+HANDOFF → Claude: out-chatgpt/contracts-rest.txt · seven repeatable starter jobs · server integration notes below
+
+RESTWARD CONTRACTS BOARD
+Offer at Taylor’s Rest after A Way Out is complete. Every job fits the starter Sparrow S with warpS and its stock 40 m³ hold. No required additional parts. One hand-cut 1×1 tank or battery uses 5 m³ and takes six seconds alongside; a salvager is optional. The jobs stay within Restward, and the three gate checks credit the warp arrival on this side of the gate.
+
+INTEGRATION
+- Accept at rest_station before departure. Credit a fresh, matching server warp arrival only. The tutorial arrival, merely opening a room, jumping through a gate, or already standing at the destination do not pay. Allow one active contract per pilot so one trip cannot immediately clear the whole board. Start cooldown on payout, persist it per pilot and contract, and apply the payout once.
+- For salvage_and_bank, objective.place is the source. Track a tank cut after acceptance at rest_tender and bank that tank at rest_station. Clearing a cut after drop or loss prevents stale credit. The tank remains in the pilot’s bank. Do not award again for withdrawing or re-banking it. The distinct quest-only tender at rest_station never counts.
+- For deliver_banked_parts, objective.place is the delivery station. An explicit workshop turn-in consumes one batt from the pilot’s bank and pays 8 scrap atomically. A legitimate banked battery from any source is eligible. Within Restward, the Quiet Copper dead miner is an intended source and fits a separate starter sortie. The tutorial battery has already been consumed by warpS fabrication.
+- The live wreck templates randomly strip components, and Mule has no battery. Guarantee one tank in the seeded Abandoned Tender salvage layout and one battery at Quiet Copper when needed for these contracts. For the battery, use the Mole template and exempt one of its existing battery slots from stripping. For the tank, either stock salvage template already has two tanks, so retain one. Tie this guarantee to the normal recoverable-wreck lifecycle. Do not run it per re-entry or create a second wreck. Keep the world-layout contents intact.
+- The existing server bank handler records the tutorial parts only. Extend it for post-tutorial banked inventory and track the accepted job’s source and cargo provenance. Keep this separate from the tutorial payout.
+- Rewards are proposed scrap amounts. The 2 scrap/t reference values a 4 t tank at 8 and a 5 t battery at 10. The tank’s 3 scrap is a recovery fee and the pilot keeps the part. The battery buyback pays 8 for a consumed part. Survey runs pay 1–2 scrap with cooldowns of 15–20 minutes. Travel times below are one-way from Taylor’s Rest using world draft 2.
+
+CONTRACTS
+
+Check the Iron Lane | Robert Taylor
+Run out to Nearfield Iron and log the arrival. I need a fresh run since we moved the departure marker.
+warp_arrival | rest_nearfield_iron · 14.5 s warp | 1 scrap | 15 min cooldown
+
+Quiet Copper Check | Mara Holt, berth watch
+Warp to Quiet Copper and send your arrival mark. The ore can wait.
+warp_arrival | rest_quiet_copper · 16.9 s warp | 1 scrap | 15 min cooldown
+
+Freight Gate Check | Mara Holt, berth watch
+Tag the Cinder gate from our side. The freight crews can check the far end themselves.
+warp_arrival | rest_gate_cinder · 23.3 s warp | 2 scrap | 20 min cooldown
+
+Lantern Approach | Mara Holt, berth watch
+Make a run to the Far Lantern gate and let us know when you’re there. Leave the jump to the survey crews.
+warp_arrival | rest_gate_pathfinder · 25.0 s warp | 2 scrap | 20 min cooldown
+
+Spindle Approach | Mara Holt, berth watch
+The Spindle report on my desk is a week old. Warp to the gate and give me an arrival time.
+warp_arrival | rest_gate_spindle · 27.0 s warp | 2 scrap | 20 min cooldown
+
+Tank from the Tender | Robert Taylor
+There’s a fuel tank worth cutting at the Abandoned Tender. Bring it back and bank it at the Rest.
+salvage_and_bank | rest_tender | 1 × tank · 17.1 s warp | 3 scrap | 25 min cooldown
+
+A Battery for the Workshop | Ellis Venn, workshop
+I’m short one battery for the berth winch. I’ll buy one from your bank when you hand it over at the workshop.
+deliver_banked_parts | rest_station | 1 × batt | 8 scrap | 30 min cooldown
+
+BEGIN_JSON
+{
+  "schema_version": "draft-1",
+  "contracts": [
+    {
+      "id": "rest_nearfield_check",
+      "giver": "Robert Taylor",
+      "text": "Run out to Nearfield Iron and log the arrival. I need a fresh run since we moved the departure marker.",
+      "objective": {
+        "kind": "warp_arrival",
+        "place": "rest_nearfield_iron",
+        "count": 1
+      },
+      "reward": {
+        "scrap": 1
+      },
+      "cooldown_min": 15
+    },
+    {
+      "id": "rest_copper_check",
+      "giver": "Mara Holt, berth watch",
+      "text": "Warp to Quiet Copper and send your arrival mark. The ore can wait.",
+      "objective": {
+        "kind": "warp_arrival",
+        "place": "rest_quiet_copper",
+        "count": 1
+      },
+      "reward": {
+        "scrap": 1
+      },
+      "cooldown_min": 15
+    },
+    {
+      "id": "rest_cinder_check",
+      "giver": "Mara Holt, berth watch",
+      "text": "Tag the Cinder gate from our side. The freight crews can check the far end themselves.",
+      "objective": {
+        "kind": "warp_arrival",
+        "place": "rest_gate_cinder",
+        "count": 1
+      },
+      "reward": {
+        "scrap": 2
+      },
+      "cooldown_min": 20
+    },
+    {
+      "id": "rest_lantern_check",
+      "giver": "Mara Holt, berth watch",
+      "text": "Make a run to the Far Lantern gate and let us know when you’re there. Leave the jump to the survey crews.",
+      "objective": {
+        "kind": "warp_arrival",
+        "place": "rest_gate_pathfinder",
+        "count": 1
+      },
+      "reward": {
+        "scrap": 2
+      },
+      "cooldown_min": 20
+    },
+    {
+      "id": "rest_spindle_check",
+      "giver": "Mara Holt, berth watch",
+      "text": "The Spindle report on my desk is a week old. Warp to the gate and give me an arrival time.",
+      "objective": {
+        "kind": "warp_arrival",
+        "place": "rest_gate_spindle",
+        "count": 1
+      },
+      "reward": {
+        "scrap": 2
+      },
+      "cooldown_min": 20
+    },
+    {
+      "id": "rest_tender_tank",
+      "giver": "Robert Taylor",
+      "text": "There’s a fuel tank worth cutting at the Abandoned Tender. Bring it back and bank it at the Rest.",
+      "objective": {
+        "kind": "salvage_and_bank",
+        "place": "rest_tender",
+        "count": 1,
+        "parts": [
+          {
+            "t": "tank",
+            "count": 1
+          }
+        ]
+      },
+      "reward": {
+        "scrap": 3
+      },
+      "cooldown_min": 25
+    },
+    {
+      "id": "rest_workshop_battery",
+      "giver": "Ellis Venn, workshop",
+      "text": "I’m short one battery for the berth winch. I’ll buy one from your bank when you hand it over at the workshop.",
+      "objective": {
+        "kind": "deliver_banked_parts",
+        "place": "rest_station",
+        "count": 1,
+        "parts": [
+          {
+            "t": "batt",
+            "count": 1
+          }
+        ]
+      },
+      "reward": {
+        "scrap": 8
+      },
+      "cooldown_min": 30
+    }
+  ]
+}
+END_JSON

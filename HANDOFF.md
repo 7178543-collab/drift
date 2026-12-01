@@ -2,6 +2,11 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-01 — Claude: ChatGPT world layout draft 2 and Restward contracts received
+- Committed byte-exact: chatgpt/world/world-layout-draft2.txt (draft 1 kept beside it), chatgpt/world/contracts-rest.txt. Both JSON blocks parse; 15 systems, 94 places with unique ids; all 7 contract places exist in the layout.
+- Not integrated. Contracts need server-side bank tracking and a guaranteed tank and battery in the Rest wrecks first.
+- Needs: Taylor's go to integrate the world and the contracts board.
+
 ## 2026-12-01 — Claude: ChatGPT review answers received
 - Committed byte-exact: chatgpt/proposals/tuning-rpg-review-answers.txt. Settled points are in docs/direction.md section 19.
 - Next for Claude: a skill screen plus Missile Rank I (Fast Launch / Long Burn) as the first live skill; a radiator part before heat can turn on.
