@@ -50,3 +50,69 @@ These decisions came out of design talks between Taylor and Claude. They change 
 The current prototype is **refactored, not restarted**. The shipyard grid, flight, crew, rendering and tests all carry over.
 - 2026-11-30 (Taylor): painting cells is tedious on a phone. Gun and module design is done with sliders by default; cell painting is an Advanced option.
 - 2026-11-30 (Taylor): block hulls. A ship is hull blocks in any shape; parts sit on blocks; empty blocks are hull. No slot budget; the yard size only bounds the build area. Mirror placing is on by default. One-way thrusters at 24.75 vs 22 all ways: approved.
+
+# Design decisions, 2026-12-01 (Taylor, by voice and chat)
+
+These come from Taylor's Dec 1 dictation and the review that followed. Where they clash with anything above or in older notes, **these win**. Numbers marked *tune* live in one tuning table and get set in testing.
+
+## 5. Power and heat
+- **One heat pool per ship.** Engines, reactors, weapons and batteries all add heat to it. Radiators are the only way out.
+- Heat curve: cool and efficient → warning zone where **every** efficiency drops → meltdown line where modules take damage, **hottest modules first**.
+- **Nuclear:** constant output; whatever isn't used becomes heat. **Spool-up 10 s** to full output on power-up or undock, then it stays hot until shut down (so going dark costs a slow restart).
+- **Fuel generators:** ramp with demand. Fuel burn is **linear** with power.
+- **Batteries are capacitors:** no rate limit of their own (generators put in what they make, weapons pull what they pull). Capacity scales linearly with size. Every watt moved through a battery makes heat; bigger batteries make less heat per watt.
+- **Radiators:** flat cooling (fixed heat/s, scaled by exposure and size; no extra cooling when hotter). A destroyed radiator just loses its cooling.
+- **Solar panels and radiators need exposed sides:** 1 open side = 33%, 2 = 66%, 3 = 100% (one side is always attached). Buried = 0. Generators can sit anywhere inside.
+
+## 6. Building rules
+- **Size rule, nearly everywhere:** bigger parts are more efficient per cell, smaller parts are more flexible. Scaling is non-linear and tuned per module type (a 4×4 must beat sixteen 1×1s at something).
+- **Same hit points at any size** for every module type. A big reactor or radiator is just a bigger target. This is what stops "biggest ship wins".
+- **Armour is a placed module** with its own hit points, protecting by position. Shots chew through plating before reaching what's behind.
+- **No stacking. No moving parts** (no folding arms, swinging radiators): rigid builds only.
+- **Top size:** no hard cap; upkeep is what limits size.
+
+## 7. Thrusters
+- Any thruster can face **any direction**. Its role comes from its facing (back = drive, front = brake, side = strafe).
+- **Direction groups:** thrusters facing opposite ways never fire together.
+- **Every thruster needs a fully clear straight path to the ship's edge** in the direction it faces. Hard rule, no partial thrust, no exception for brakes (a "brake" exception would be abused by flying backwards). Only the ship's own parts block a lane.
+- Three set sizes (small, medium, large), any size on any ship. Bigger = more thrust per cell.
+- **Turning:** a rotate control fires the right thrusters, and off-centre thrust also creates spin, so the real layout decides how well a ship turns.
+- *Supersedes the 2026-11-29 rule "steering thrusters work in all directions, blocked sides disabled".*
+
+## 8. Collision
+- **Hulls never collide.** Ships, wrecks and stations pass through each other. Docking is an action, not a bump.
+- **Bullets still hit everything** (including stations and wrecks).
+- **Bullets don't push.** No recoil either (already decided).
+- *Supersedes the Dec 1 collision draft (anchor module, solid-when-anchored, impact self-damage, wreck drag).*
+
+## 9. Weapons
+- **Progression:** a huge list of weapon systems exists as buildable possibilities (76-item brainstorm, to be culled). Players start with the simplest (light and heavy cannon, maybe a laser); progression unlocks parts like rails and plasma chambers.
+- **Clear path:** every weapon needs a clear straight lane from muzzle to the ship's edge. Fixed guns have one lane (spinal railgun, broadsides: point the ship). **Turret arc = the open angle around it.** A gun can't fire through its own hull: left guns shoot left. This ends "every gun fires every way".
+- **Damage through armour:**
+  - **Bullet/cannon:** stopped by the first plate; leftover damage is lost (100 dmg on a 50 hp plate → the other 50 vanishes).
+  - **Railgun:** an instant laser. Spends damage plate by plate down its line; each plate absorbs its hit points; any cell the line touches (even a corner) counts.
+  - **Laser:** damage per second on the first thing hit; once it breaks, the beam reaches what's behind.
+  - Nothing else penetrates.
+- **Range:** every weapon has an **ideal range** with steep falloff either side (Farside-style; for lasers it's the focal point). **Width trade-off:** a wider focus or bigger blast = less damage; tight = more. Applies to lasers, missiles, torpedoes, anything AoE.
+- **Bullets fly until they hit something** (long lifetime as a safety net only). Spread is **fixed and visible, never random**. Misses come from aim and target movement.
+- **Lock range ≈ ⅓ of weapon range.** Past that you aim by hand, including blind volleys at a direction (musket lines).
+- **Missiles:** own guidance, separate from ship lock. Home on **heat inside a forward cone**; fly straight for a short arming delay first. They can hit allies. Turn rate and delay: *tune*.
+- **Torpedoes and bombs are one family:** slow, straight, area blast at a chosen spot. Builder sets speed, blast size, fuse.
+- **Ballistic size:** bigger calibre = more damage per shot, slower fire. **Energy weapon size:** more power and range, more heat.
+
+## 10. Drones
+- A drone is **a tiny ship** (receiver + tool or gun + thruster), built at any construction module.
+- The **drone bay** stores, launches and recovers drones; it doesn't make them. The **transmitter** controls them. Lost drones are rebuilt at a construction module.
+
+## 11. Law
+- Stray damage to neutrals/stations: **fine first** (small damage, about $1–100: repair cost + penalty, no reputation loss) → **reputation loss** by damage dollars above that → **hostile** past a set total damage, regardless of standing (so high reputation can't buy a free station kill). Thresholds: *tune*.
+
+## 12. World, zoom and sensors
+- **Zones:** open areas you fly across with no loading (RuneScape-style); warp between zones/places. **Zone size: the starter ship crosses one in about 2–3 minutes.** Spread places (ore, wrecks, ruins, camps, stations) through a zone so moving matters. No speed cap: faster ships pay in brakes, fuel, heat.
+- **Zoom is unlimited.** What you see is limited by **sensors**, not zoom.
+- **Signature (one number per ship):** size + heat radiated per second + active emissions (sensors, jammers, shields, drive flare). Radiators make you *more* visible. Size is a floor: a big hull is never invisible.
+- Detection distance = their sensor strength × your signature.
+- **Bands:** too far → nothing. Contact band (about 2× sensor range, *tune*) → an **unknown fuzzy circle**, rough area only, every blip looks the same, circle shrinks as it nears. Inside sensor range → identified.
+
+## 13. Still open
+- Repair drones' tool (beam on the drone vs rebuild), station upkeep numbers, all *tune* values above.
