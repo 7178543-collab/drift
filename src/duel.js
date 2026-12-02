@@ -365,7 +365,7 @@ function radiatorsOf(sh) {   // living radiators with their open sides; recomput
   if (sh._radGrid === sh.grid && sh._rads) return sh._rads;
   const out = HEAT.outsideSpace(sh.W, sh.H, (x, y) => sh.grid[y][x] >= 0);
   const list = [];
-  sh.parts.forEach(p => { if (!p.alive) return; const d = PD(p); if (d.rad) list.push({ cells: d.rad, sides: HEAT.openSides(p.x, p.y, d.w, d.h, out) }); });
+  sh.parts.forEach(p => { if (!p.alive) return; const d = PD(p); if (d.cool) list.push({ cells: d.cool, internal: true }); if (d.rad) list.push({ cells: d.rad, sides: HEAT.openSides(p.x, p.y, d.w, d.h, out) }); });
   sh._radGrid = sh.grid; sh._rads = list; return list;
 }
 function heatTick(sh) {
@@ -676,7 +676,7 @@ function leaveSalvage() {
 // Career mode: starter parts are free. Any other part needs a banked copy in the store, or scrap to buy one.
 // Scrap comes from melting banked parts. Parts lost with your ship (destroyed, or the whole hull) leave the store.
 // Sandbox (the default): build anything, as before. Salvage still banks.
-const ECON = { FREE: new Set(['blk', 'pod', 'helmS', 'bridge', 'life', 'drive', 'rcs', 'solar', 'gen', 'batt', 'tank', 'lgun', 'frame', 'armour', 'cargo', 'salv']),
+const ECON = { FREE: new Set(['blk', 'pod', 'helmS', 'bridge', 'life', 'drive', 'rcs', 'solar', 'rad', 'radL', 'ic', 'icL', 'gen', 'batt', 'tank', 'lgun', 'frame', 'armour', 'cargo', 'salv']),
   CAREER: 'drift.career', SCRAP: 'drift.scrap' };
 const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (_) { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };

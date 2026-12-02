@@ -6,6 +6,7 @@ const TUNING = (() => {
   const heat = {
     enabled: true,    // Heat is ON (Taylor, Dec 1). ?heat=0 turns it off in one browser for comparing.
     radiatorRateByCells: { 1: 3.0, 4: 14.0, 16: 64.0 },        // heat shed per second at full exposure and full efficiency
+    internalRateByCells: { 1: 0.5, 4: 2.0 },                    // internal coolers: placeholder numbers (Taylor Dec 1: far weaker than a radiator, but safe inside the hull). ChatGPT to size.
     radiatorExposure: [0.0, 0.33, 0.66, 1.0],                  // by open sides (0 to 3+)
     batteryHeatPerEnergyByCells: { 1: 0.04, 4: 0.025, 16: 0.015 },
     batteryCapacityPerCell: 40.0,

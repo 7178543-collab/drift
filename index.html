@@ -739,6 +739,7 @@ const TUNING = (() => {
   const heat = {
     enabled: true,    // Heat is ON (Taylor, Dec 1). ?heat=0 turns it off in one browser for comparing.
     radiatorRateByCells: { 1: 3.0, 4: 14.0, 16: 64.0 },        // heat shed per second at full exposure and full efficiency
+    internalRateByCells: { 1: 0.5, 4: 2.0 },                    // internal coolers: placeholder numbers (Taylor Dec 1: far weaker than a radiator, but safe inside the hull). ChatGPT to size.
     radiatorExposure: [0.0, 0.33, 0.66, 1.0],                  // by open sides (0 to 3+)
     batteryHeatPerEnergyByCells: { 1: 0.04, 4: 0.025, 16: 0.015 },
     batteryCapacityPerCell: 40.0,
@@ -905,7 +906,8 @@ const HEAT = (() => {
   }
   const exposureOf = sides => T().radiatorExposure[clamp(sides, 0, T().radiatorExposure.length - 1)];
   const radiatorRate = (cells, sides) => (T().radiatorRateByCells[cells] || 0) * exposureOf(sides);
-  const coolingOf = rads => rads.reduce((a, r) => a + radiatorRate(r.cells, r.sides), 0);   // heat shed per second at full efficiency
+  const internalRate = cells => T().internalRateByCells[cells] || 0;   // needs no open side
+  const coolingOf = rads => rads.reduce((a, r) => a + (r.internal ? internalRate(r.cells) : radiatorRate(r.cells, r.sides)), 0);   // heat shed per second at full efficiency
   // 1.0 up to the warning level, falling straight to efficiencyAtMeltdown at the meltdown level, flat after
   function efficiency(h) {
     const t = T(); if (h <= t.warning) return 1;
@@ -920,7 +922,7 @@ const HEAT = (() => {
   const shotHeat = type => ({ lgun: T().lightVolleyHeat, hgun: T().heavyShotHeat, spinal: T().railShotHeat })[type] || 0;
   function step(h, made, cooling, dt) { return Math.max(0, h + (made - cooling) * dt); }
   const meltdownDamage = (h, dt) => h >= T().meltdown ? T().meltdownHpPerSecond * dt : 0;
-  return { nuclearUnused, outsideSpace, openSides, exposureOf, radiatorRate, coolingOf, efficiency, status, sourceRate, shotHeat, step, meltdownDamage };
+  return { internalRate, nuclearUnused, outsideSpace, openSides, exposureOf, radiatorRate, coolingOf, efficiency, status, sourceRate, shotHeat, step, meltdownDamage };
 })();
 // ======================= HELM: helm pods (crew seats + mod slots; the pod is also the escape pod)
 // A ship has exactly one helm: the pod (one 3x2 container: 2-cell crew compartment, 4 module cells; the old helmS/M/L are upgraded to it) or the old one-seat cockpit ('bridge', no pod).
@@ -2319,7 +2321,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1201.1940';
+const DRIFT_BUILD = '1201.1952';
 
 const FEEDBACK = (() => {
   const errors = [];
@@ -3319,7 +3321,7 @@ function radiatorsOf(sh) {   // living radiators with their open sides; recomput
   if (sh._radGrid === sh.grid && sh._rads) return sh._rads;
   const out = HEAT.outsideSpace(sh.W, sh.H, (x, y) => sh.grid[y][x] >= 0);
   const list = [];
-  sh.parts.forEach(p => { if (!p.alive) return; const d = PD(p); if (d.rad) list.push({ cells: d.rad, sides: HEAT.openSides(p.x, p.y, d.w, d.h, out) }); });
+  sh.parts.forEach(p => { if (!p.alive) return; const d = PD(p); if (d.cool) list.push({ cells: d.cool, internal: true }); if (d.rad) list.push({ cells: d.rad, sides: HEAT.openSides(p.x, p.y, d.w, d.h, out) }); });
   sh._radGrid = sh.grid; sh._rads = list; return list;
 }
 function heatTick(sh) {
@@ -3630,7 +3632,7 @@ function leaveSalvage() {
 // Career mode: starter parts are free. Any other part needs a banked copy in the store, or scrap to buy one.
 // Scrap comes from melting banked parts. Parts lost with your ship (destroyed, or the whole hull) leave the store.
 // Sandbox (the default): build anything, as before. Salvage still banks.
-const ECON = { FREE: new Set(['blk', 'pod', 'helmS', 'bridge', 'life', 'drive', 'rcs', 'solar', 'gen', 'batt', 'tank', 'lgun', 'frame', 'armour', 'cargo', 'salv']),
+const ECON = { FREE: new Set(['blk', 'pod', 'helmS', 'bridge', 'life', 'drive', 'rcs', 'solar', 'rad', 'radL', 'ic', 'icL', 'gen', 'batt', 'tank', 'lgun', 'frame', 'armour', 'cargo', 'salv']),
   CAREER: 'drift.career', SCRAP: 'drift.scrap' };
 const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (_) { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
@@ -5687,6 +5689,8 @@ const PARTS = {
   solar:   { g: '*', n: 'Solar panel', k: 'power', w: 1, h: 1, m: 2, gen: 1, d: '+1 power, no fuel. Outer edge of the hull only. Weaker far from a star.' },
   rad:     { g: 'R', n: 'Radiator', k: 'power', w: 1, h: 1, m: 2, hp: 20, rad: 1, d: 'Sheds up to 3 heat/s. Leave three sides open to space for full cooling.' },
   radL:    { g: 'R', n: 'Large radiator', k: 'power', w: 2, h: 2, m: 7, hp: 20, rad: 4, d: 'Sheds up to 14 heat/s. Leave three sides open to space for full cooling.' },
+  ic:      { g: 'C', n: 'Internal cooler', k: 'power', w: 1, h: 1, m: 3, hp: 30, cool: 1, d: 'Sheds about 0.5 heat/s from inside the hull. Needs no open side and is hard to shoot, but a radiator does far more.' },
+  icL:     { g: 'C', n: 'Large internal cooler', k: 'power', w: 2, h: 2, m: 10, hp: 30, cool: 4, d: 'Sheds about 2 heat/s from inside the hull. Needs no open side and is hard to shoot, but a radiator does far more.' },
   gen:     { g: 'G', n: 'Fuel generator', k: 'power', w: 2, h: 2, m: 15, gen: 6, fuel: 0.1, d: '+6 power. Burns 0.1 fuel a tick.' },
   nuke:    { g: 'N', n: 'Nuclear reactor', k: 'power', w: 2, h: 2, m: 50, gen: 25, fuel: 0.02, d: '+25 power. Burns 0.02 fuel a tick. Blows up when destroyed.' },
   batt:    { g: 'B', n: 'Battery', k: 'power', w: 1, h: 1, m: 5, store: 40, d: 'Stores 40 power for bursts above generation.' },
@@ -6016,6 +6020,7 @@ function analyse() {
   if (TUNING.heat.enabled && state.parts.length) {   // heat: radiators must reach open space and out-cool the generators
     const out = HEAT.outsideSpace(H.w, H.h, (x, y) => occ[y][x] !== -1 || isBlock(x, y)); let cool = 0, gen = 0, nuke = 0, buried = 0;
     state.parts.forEach((p, i) => { const d = PD(p); if (d.fuel) { gen += d.gen; if (p.t === 'nuke') nuke += d.gen; } if (!d.rad) return; const sd = HEAT.openSides(p.x, p.y, d.w, d.h, out); cool += HEAT.radiatorRate(d.rad, sd); if (!sd) { buried++; flag(i); } });
+    state.parts.forEach(p => { const d = PD(p); if (d.cool) cool += HEAT.internalRate(d.cool); });
     s.heatMade = HEAT.sourceRate(gen - nuke, 0, Math.min(nuke, Math.max(0, s.cruise))); s.heatCool = cool;   // cold ship, full batteries, cruising: the reactor output nobody uses is heat
     if (buried) issues.push(['w', buried + ' radiator' + (buried > 1 ? 's have' : ' has') + ' no side open to space, so ' + (buried > 1 ? 'they shed' : 'it sheds') + ' no heat.']);
     if (gen && !cool) issues.push(['w', 'No radiators. The generators will cook the ship. Add radiators with open sides.']);
@@ -6147,6 +6152,10 @@ function makeSprite(id) {
     case 'solar':
       r(0, 0, W, H, 'out'); r(1, 1, 14, 14, 'blue2');
       for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) { r(2 + x * 4 + x, 2 + y * 4 + y, 4, 4, 'blue'); r(2 + x * 5, 2 + y * 5, 2, 1, 'cyan'); }
+      break;
+    case 'ic': case 'icL':
+      r(0, 0, W, H, 'out'); r(1, 1, W - 2, H - 2, 'plate'); r(2, 2, W - 4, H - 4, 'plate2'); r(3, 3, W - 6, H - 6, 'blue2');
+      for (let x = 4; x < W - 3; x += 3) r(x, 3, 1, H - 6, 'cyan'); r(2, 2, W - 4, 1, 'hi');
       break;
     case 'rad': case 'radL':
       r(0, 0, W, H, 'out'); r(1, 1, W - 2, H - 2, 'plate2'); r(2, 2, 2, H - 4, 'amber2'); r(2, 3, 1, H - 6, 'amber');

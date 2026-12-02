@@ -21,7 +21,8 @@ const HEAT = (() => {
   }
   const exposureOf = sides => T().radiatorExposure[clamp(sides, 0, T().radiatorExposure.length - 1)];
   const radiatorRate = (cells, sides) => (T().radiatorRateByCells[cells] || 0) * exposureOf(sides);
-  const coolingOf = rads => rads.reduce((a, r) => a + radiatorRate(r.cells, r.sides), 0);   // heat shed per second at full efficiency
+  const internalRate = cells => T().internalRateByCells[cells] || 0;   // needs no open side
+  const coolingOf = rads => rads.reduce((a, r) => a + (r.internal ? internalRate(r.cells) : radiatorRate(r.cells, r.sides)), 0);   // heat shed per second at full efficiency
   // 1.0 up to the warning level, falling straight to efficiencyAtMeltdown at the meltdown level, flat after
   function efficiency(h) {
     const t = T(); if (h <= t.warning) return 1;
@@ -36,5 +37,5 @@ const HEAT = (() => {
   const shotHeat = type => ({ lgun: T().lightVolleyHeat, hgun: T().heavyShotHeat, spinal: T().railShotHeat })[type] || 0;
   function step(h, made, cooling, dt) { return Math.max(0, h + (made - cooling) * dt); }
   const meltdownDamage = (h, dt) => h >= T().meltdown ? T().meltdownHpPerSecond * dt : 0;
-  return { nuclearUnused, outsideSpace, openSides, exposureOf, radiatorRate, coolingOf, efficiency, status, sourceRate, shotHeat, step, meltdownDamage };
+  return { internalRate, nuclearUnused, outsideSpace, openSides, exposureOf, radiatorRate, coolingOf, efficiency, status, sourceRate, shotHeat, step, meltdownDamage };
 })();

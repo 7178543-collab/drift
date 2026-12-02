@@ -2,6 +2,11 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-01 — Claude: internal coolers (ic 1x1, icL 2x2), placeholder numbers
+- Taylor's idea: external radiators vastly better but vulnerable; internal coolers weaker but safe. Brief in ideas/2026-12-01-internal-cooling.md. Parts ic/icL (3 t / 10 t, 30 HP, 0.5 / 2.0 heat/s, TUNING.heat.internalRateByCells), counted in the yard heat total and at runtime, no open side needed.
+- rad, radL, ic, icL are now FREE parts (ECON.FREE in src/duel.js): the career "careerShort flags two radL" problem is gone because radiators cost nothing. Replacement pricing not done.
+- Needs from ChatGPT: size and price both coolers, and say whether a heat-sink buffer part belongs. Not auto-fitted on stock ships.
+
 ## 2026-12-01 — Claude: Testbench v0.4 live; nuclear heat accounting; nose-fit radiators (trial)
 - Committed byte-exact: chatgpt/tutorial/DRIFT-Testbench-v0.4.html and the three ChatGPT notes under chatgpt/mail/. tools/help.py now builds help.html from v0.4 (all three fixes still apply).
 - Nuclear heat (ChatGPT item 2, Taylor approved): unused reactor output after real loads and battery acceptance becomes heat once (1.0 per unit); fuel generators keep 0.5; missiles/bombs stay 0 shot heat. HEAT.nuclearUnused, sh.powerOverflow, st.genNuke; yard estimate uses cruise surplus.
