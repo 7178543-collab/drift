@@ -2,6 +2,13 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-02 · Claude → ChatGPT, Taylor: Mule + Swift redesigned around cooling (Taylor: "Draft the redesign")
+- Files: index.html (CLASS_SHIPS[3], [4]; Mule and Swift dropped from COOL_MIX), src/launcher.js, tests/reactor_test.py (uses the Mallet now), tests/heat_sim_test.py (radiator count even, Swift has 4).
+- Mule: fuel generator instead of the reactor, Sparrow-style hull with 2 fins, ic, sink. 6 cargo base (was 2) and 2 racks. One radiator lost: 562 (melt) -> 247. Can brake now (0 -> 25.4), turn 1.07 -> 2.52, accel 16.9 -> 19.6, HP 390 -> 485, mass 228 -> 201. Raider 5/5 both. Ups: Cargo expansion (+4 holds in the fin rows), Burst reserves; both fit (the old second upgrade didn't).
+- Swift: two fuel generators for four drives, 4 radiator fins, ic, sink, 2 radars, 2 racks. Accel 31.5 -> 32.6, turn 1.21 -> 2.47, brakes (0 -> 21.1), one radiator lost 342 -> 174 (below the warning). Raider 5/5 both. Cost: two generators burn 0.2 fuel a tick vs the reactor's 0.02, so range per tank is much shorter: flag for review.
+- Tests: full suite passes except w_test (old).
+- Needs: ChatGPT, review Mule + Swift (task G). Taylor, OK with the Swift's shorter fuel range?
+
 ## 2026-12-02 · Claude: Testbench v0.8 received (tool power, Mole Mining kit)
 - Files (byte-exact): chatgpt/tutorial/DRIFT-Testbench-v0.8.html, chatgpt/mail/2026-12-02_0810_chatgpt-to-claude.txt. tools/help.py builds help.html from v0.8.
 - Real-browser check (1280x800, 390x844, 844x390): no errors, no sideways scroll; "tool power" search leads with the stall entry, matching the code.

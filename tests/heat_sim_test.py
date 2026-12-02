@@ -15,7 +15,7 @@ with sync_playwright() as p:
       const sp = CLASS_SHIPS.length; out.classes = CLASS_SHIPS.map((c,i)=>{ const d=heatFit(classDesign(i,0)); return d.parts.filter(p=>PARTS[p.t||p[0]].rad).length; }); return out; }""")
     check('needle (nuke) gets two large radiators', len(r['needle']) == 2 and all(x.startswith('radL') for x in r['needle']), str(r['needle']))
     check('fit is idempotent', r['needleAgain'] and r['waspnestAgain'])
-    check('every class ship with a fuel generator gets 0 or 2 radiators', all(n in (0, 2) for n in r['classes']), str(r['classes']))
+    check('every class ship with a fuel generator gets an even number of radiators (mirrored; Swift carries 4)', all(n % 2 == 0 for n in r['classes']), str(r['classes']))
     r = pg.evaluate("""()=>{ setDesign(centred(classDesign(5,0))); startDuel('tug'); setSpeed(0); const me=D.me; const rads=radiatorsOf(me).length; const cool=HEAT.coolingOf(radiatorsOf(me));
       let warm=0; for (let i=0;i<120;i++) { me.throttle=1; me.rcsFire=1; me.st=shipStats(me); heatTick(me); warm=Math.max(warm,me.heat); } me.throttle=0; me.rcsFire=0; me.heat=0;
       me.parts.forEach((p,i)=>{ if(PD(p).rad||PD(p).cool) p.alive=false; }); rebuildGrid(me); const rads2=radiatorsOf(me).length;
