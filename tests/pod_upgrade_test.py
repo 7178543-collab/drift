@@ -1,5 +1,5 @@
 # Taylor 2026-12-01 (direction.md section 16): one 3x2 pod. Old helmS/M/L designs upgrade on load without losing parts or flying worse,
-# and every stock design (fixtures, presets, the 15 class ships) still loads clean.
+# and every stock design (fixtures, presets, the 18 class ships) still loads clean.
 import os, json
 from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

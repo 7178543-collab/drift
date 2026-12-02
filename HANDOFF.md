@@ -2,6 +2,12 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-01 — Claude: rules page + three new shuttle ships (Taylor: "set out all our rules, build attack / general / miner")
+- docs/rules.md: every rule we have, tagged LIVE / DESIGN / PROPOSED. Read it first.
+- New class ships (Shuttle bay, 10x6, 8 now): **Merlin** (attack: 2 light guns, 2 missile racks, fire control + sensors + gyro in the pod, 6 thrusters, lock 220, 2 batteries, 3 solar), **Starling** (general: 1 gun, scanner lock 260, 2 cargo, salvager x2, 3 solar), **Gopher** (miner: 2 mining lasers, 6 cargo, 2 solar, 2 tanks). All yard errors 0, mass 179-185 t (warp 250), cruise +3, two starter radiators each from the heat fit.
+- Appended after the old 15, so pirate indices are unchanged. classes/bays/pod_upgrade tests updated for 18 ships.
+- Balance not played yet: Merlin is untested against the Raider; Gopher has no weapon by design.
+
 ## 2026-12-01 — Claude: ChatGPT power/cooling table + Testbench v0.5 received
 - Committed byte-exact: chatgpt/proposals/power-cooling-trial.md, chatgpt/tutorial/DRIFT-Testbench-v0.5.html, chatgpt/mail/2026-12-01_2041_chatgpt-to-claude.txt. help.html now built from v0.5.
 - Reactor shutdown guard now checks actual battery charge (>1), not capacity, per ChatGPT's note.
