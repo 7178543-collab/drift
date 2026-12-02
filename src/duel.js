@@ -636,7 +636,7 @@ function startSalvage() {
 // Taylor: the salvager is a beam. In range it pulls the wreck in and holds it just off your nose, matching your speed,
 // so the crew can cut while you move. More salvagers pull harder; a heavy wreck comes slowly.
 function tractor(w, dt) {
-  const me = D.me; w.beam = false; if (me.dead || me.fled || me.isPod) return;
+  const me = D.me; w.beam = false; if (me.dead || me.fled || me.isPod || me.brown) return;
   const tools = me.parts.filter(p => p.alive && p.t === 'salv' && SWITCH.ready(p)).length; if (!tools || !w.parts.some(p => p.alive)) return;
   if (dist(me, w) > SALV.beam + w.radius + me.radius) return;
   w.beam = true;
@@ -648,6 +648,7 @@ function tractor(w, dt) {
   w.vel.x += dvx * k; w.vel.y += dvy * k; w.spin = (w.spin || 0) * (1 - Math.min(1, 2 * dt));
 }
 function salvageTick() {
+  if (D.salv) D.salv.working = false;
   const me = D.me, w = D.them, S = D.salv, home = !!D.home && Math.hypot(me.pos.x - D.home.x, me.pos.y - D.home.y) < HOME_R;
   if (home && D.net && netHold().length) { S.hold = netHold().concat(S.hold); netHold([]); }
   if (home && D.net && oreTons(netOre()) > 0) { const o = netOre(); S.ore = S.ore || {}; for (const k in o) S.ore[k] = (S.ore[k] || 0) + o[k]; netOre({}); }
@@ -668,7 +669,8 @@ function salvageTick() {
     S.cur = { p, prog: 0, need: cells * (S.tools ? SALV.toolSecPerCell / S.tools : SALV.handSecPerCell), vol: vol(p) };
     log('Cutting loose their ' + PD(p).n.toLowerCase() + ' (' + Math.ceil(S.cur.need) + ' s).', 'me');
   }
-  S.cur.prog += TICK;
+  if (S.tools && toolsStalled(me)) return;
+  S.cur.prog += TICK; if (S.tools) S.working = true;
   if (S.cur.prog >= S.cur.need) {
     const p = S.cur.p, pd0 = PD(p), pc = localToWorld(w, p.x + pd0.w / 2, p.y + pd0.h / 2); (D.fx = D.fx || []).push({ k: 'cut', x: pc.x, y: pc.y, t0: D.clock, txt: pd0.n });
     p.alive = false; p.hp = 0; p.salvaged = true; rebuildGrid(w);
@@ -896,11 +898,24 @@ function combatTick() {
   recordFrame(shotsRec);
 }
 
+// Tools cost power while they work (Taylor Dec 2: yes). Salvagers draw PARTS.salv.work each while the beam holds the wreck
+// or the crew is cutting; mining lasers draw PARTS.miner.work each while they mine. Short of power (brown-out) they stop until the battery recovers.
+function toolDraw(sh) {
+  if (sh !== D.me || !D.salv) return 0;
+  const n = t => sh.parts.filter(p => p.alive && p.t === t && SWITCH.ready(p)).length;
+  const salv = (D.salv.working || (D.them && D.them.beam)) ? n('salv') * (PARTS.salv.work || 0) : 0, mine = D.mineWorked ? n('miner') * (PARTS.miner.work || 0) : 0;
+  sh.toolDraw = salv + mine; return sh.toolDraw;
+}
+function toolsStalled(me) {   // true (and says so once) when the ship is browned out and its tools have to wait
+  if (!me.brown) return false;   // the warning below shows once per trip, not every time the battery dips
+  if (D.salv && !D.salv.warned.toolPower && me === D.me) { D.salv.warned.toolPower = true; log('Not enough power for the tools. They stop until the battery recovers.', 'bad'); }
+  return true;
+}
 const helmName = sh => { const h = sh.parts.find(p => HELM.isHelm(p.t)); return h && HELM.isPod(h.t) ? 'Your helm pod' : 'Your cockpit'; };
 function fireAll(sh, tg, shotsRec) {
   if (sh.dead || sh.fled) return;
   const st = sh.st;
-  let pool = sh.battery + st.gen - st.idle - (sh.throttle > 0.05 ? st.burn : 0) - (sh.rcsFire > 0.05 ? st.rcsBurn : 0);
+  let pool = sh.battery + st.gen - st.idle - (sh.throttle > 0.05 ? st.burn : 0) - (sh.rcsFire > 0.05 ? st.rcsBurn : 0) - toolDraw(sh);
   if (pool < 0) { if (!sh.brown && sh === D.me) log('Power failure. Shields down until power recovers.', 'bad'); sh.brown = true; sh.shield = 0; pool = 0; }
   else sh.brown = false;
   if (tg.dead || tg.fled) { sh.powerOverflow = Math.max(0, pool - st.store); sh.battery = Math.min(st.store, pool); return; }
@@ -1780,7 +1795,7 @@ const oreTons = o => Object.values(o || {}).reduce((a, t) => a + t, 0);
 const oreList = o => Object.entries(o || {}).filter(([, t]) => t >= 0.5).map(([k, t]) => Math.round(t) + ' t ' + (ORE[k] ? ORE[k].n.toLowerCase() : k)).join(', ');
 const oreValue = o => Math.round(Object.entries(o || {}).reduce((a, [k, t]) => a + t * (ORE[k] ? ORE[k].v : 1), 0));
 function mineTick() {
-  const me = D.me, S = D.salv; D.mining = null;
+  const me = D.me, S = D.salv; D.mining = null; D.mineWorked = false;
   if (!D.rocks || !S || me.dead || me.fled || me.isPod) return;
   const miners = me.parts.filter(p => p.alive && p.t === 'miner' && SWITCH.ready(p)).length; if (!miners) return;
   let best = null;
@@ -1788,7 +1803,8 @@ function mineTick() {
   if (!best) return;
   if (Math.hypot(me.vel.x, me.vel.y) * M_PER_TILE > MINE.relV * M_PER_TILE) { if (!S.warned.mineSlow) { S.warned.mineSlow = true; log('Slow down to mine.', 'sys'); } return; }
   const room = S.cap - S.used; if (room < 0.05) { if (!S.warned.mineFull) { S.warned.mineFull = true; log('Hold full of ore. Fly to a station to sell it.', 'sys'); } return; }
-  const R = best.r, take = Math.min(room, R.left, miners * MINE.perMiner * R.rich * TICK);
+  if (toolsStalled(me)) return;
+  const R = best.r, take = Math.min(room, R.left, miners * MINE.perMiner * R.rich * TICK); D.mineWorked = take > 0;
   R.left -= take; S.ore = S.ore || {}; S.ore[R.type] = (S.ore[R.type] || 0) + take; S.used += take; D.mining = R;
   if (!S.warned.mine) { S.warned.mine = true; log('Mining ' + ORE[R.type].n.toLowerCase() + ': ' + miners + ' laser' + (miners > 1 ? 's' : '') + ', ' + (miners * MINE.perMiner * R.rich).toFixed(1) + ' t a second.', 'me'); }
   if (R.left <= 0) log('That rock is mined out.', 'sys');

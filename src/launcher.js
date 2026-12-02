@@ -8,6 +8,7 @@ const LAUNCHER = (() => {
   const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
   const PATCH = [   // newest first; one line each; add a line when something players will notice ships
+    ['Dec 2', 'Salvagers and mining lasers now use power while they work. The Mole\'s Mining kit brings two solar panels to run its lasers.'],
     ['Dec 2', 'Ammo racks hold 100/400/800 rounds and keep what you don\'t fire; refill at the Store (free top-up when you\'re broke). Sparrow S, Shrike and Mole rebuilt around cooling: they run far cooler and survive losing a radiator.'],
     ['Dec 2', 'Systems panel: switch guns, shields, sensors and more on and off; each takes its own time to start. Heat sinks soak up bursts of heat.'],
     ['Dec 1', 'Ammo racks (small / medium / large). Every gun, missile, bomb and rail now needs rounds; racks weigh less when empty.'],
