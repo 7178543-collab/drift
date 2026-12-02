@@ -228,24 +228,39 @@ function heatFit(design) {
   design.parts.forEach(p => mark(tOf(p), p.t ? p.x : p[1], p.t ? p.y : p[2], oOf(p)));
   (design.blocks || []).forEach(([x, y]) => occ.add(key(x, y)));
   let W = Hd ? Hd.w : 0, H = Hd ? Hd.h : 0; occ.forEach(k => { const [x, y] = k.split(',').map(Number); W = Math.max(W, x + 1); H = Math.max(H, y + 1); });
-  const kind = gen <= 8 ? 'rad' : 'radL', size = kind === 'rad' ? 1 : 2, added = [];
-  for (let n = 0; n < 2; n++) {
-    let best = null;
+  const kind = gen <= 8 ? 'rad' : 'radL', size = kind === 'rad' ? 1 : 2;
+  // cells a radiator must not take: next to a weapon, drive or thruster, and the exhaust lane behind a drive
+  const avoid = new Set(), laneOnly = new Set(); const nb = (x, y) => [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]];
+  let bx0 = 1e9, bx1 = -1, by0 = 1e9, by1 = -1;
+  design.parts.forEach(p => {
+    const t = tOf(p), d = PD({ t, o: (oOf(p) || 0) & 3 }), px = p.t ? p.x : p[1], py = p.t ? p.y : p[2], role = roleOf(t);
+    bx0 = Math.min(bx0, px); bx1 = Math.max(bx1, px + d.w); by0 = Math.min(by0, py); by1 = Math.max(by1, py + d.h);
+    if (!(WEAPON[t] || role === 'drive' || role === 'rcs' || t === 'spinal' || t === 'bomb' || t === 'scanner' || role === 'solar')) return;
+    for (let dy = 0; dy < d.h; dy++) for (let dx = 0; dx < d.w; dx++) nb(px + dx, py + dy).forEach(([x, y]) => avoid.add(key(x, y)));
+    if (role === 'drive') for (let dy = 0; dy < d.h; dy++) for (let x = 0; x < px; x++) { avoid.add(key(x, py + dy)); laneOnly.add(key(x, py + dy)); }
+  });
+  const sidesAt = (x, y, ex) => { const trial = new Set(occ); (ex || []).forEach(c => trial.add(c)); for (let dy = 0; dy < size; dy++) for (let dx = 0; dx < size; dx++) trial.add(key(x + dx, y + dy));
+    return HEAT.openSides(x, y, size, size, HEAT.outsideSpace(W, H, (cx, cy) => trial.has(key(cx, cy)))); };
+  let cand = [];
+  for (const block of [avoid, laneOnly, new Set()]) {   // strictest first; loosen only when there is no room for two
+    cand = [];
     for (let y = 0; y + size <= H; y++) for (let x = 0; x + size <= W; x++) {
-      let free = true, touch = false;
-      for (let dy = 0; dy < size; dy++) for (let dx = 0; dx < size; dx++) if (occ.has(key(x + dx, y + dy))) free = false;
-      if (!free) continue;
+      let ok = true, touch = false;
+      for (let dy = 0; dy < size && ok; dy++) for (let dx = 0; dx < size; dx++) { const k = key(x + dx, y + dy); if (occ.has(k) || block.has(k)) { ok = false; break; } }
+      if (!ok) continue;
       for (let i = 0; i < size; i++) if (occ.has(key(x + i, y - 1)) || occ.has(key(x + i, y + size)) || occ.has(key(x - 1, y + i)) || occ.has(key(x + size, y + i))) touch = true;
-      if (!touch) continue;
-      const trial = new Set(occ); for (let dy = 0; dy < size; dy++) for (let dx = 0; dx < size; dx++) trial.add(key(x + dx, y + dy));
-      const out = HEAT.outsideSpace(W, H, (cx, cy) => trial.has(key(cx, cy)));
-      const sides = HEAT.openSides(x, y, size, size, out), far = added.length ? Math.abs(y - added[0][2]) + Math.abs(x - added[0][1]) : 0;
-      const sc = sides * 100 + far; if (!best || sc > best.sc) best = { x, y, sc };
+      if (touch) cand.push({ x, y, sides: sidesAt(x, y) });
     }
-    if (!best) break;
-    for (let dy = 0; dy < size; dy++) for (let dx = 0; dx < size; dx++) occ.add(key(best.x + dx, best.y + dy));
-    added.push([kind, best.x, best.y]);
+    if (cand.length >= 2) break;
   }
+  const ymid = by0 + by1, overlap = (a, b) => Math.abs(a.x - b.x) < size && Math.abs(a.y - b.y) < size;
+  let pair = null;   // best mirrored pair across the ship's centre line (keeps the centre of mass where it was), else the best two
+  cand.sort((a, b) => b.sides - a.sides);
+  for (const a of cand) { const m = cand.find(c => c.x === a.x && c.y === ymid - a.y - size && !overlap(a, c)); if (m && a.sides + m.sides >= (pair ? pair.score : 0) + 0 && a.sides + m.sides > (pair ? pair.score : -1)) pair = { a, m, score: a.sides + m.sides }; }
+  const added = [];
+  const take = c => { added.push([kind, c.x, c.y]); for (let dy = 0; dy < size; dy++) for (let dx = 0; dx < size; dx++) occ.add(key(c.x + dx, c.y + dy)); };
+  if (pair && pair.score >= 4) { take(pair.a); take(pair.m); }
+  else { for (const c of cand) { if (added.length >= 2) break; if (added.some(a => overlap({ x: a[1], y: a[2] }, c))) continue; take(c); } }
   if (!added.length) return design;
   const out = { ...design, parts: design.parts.concat(added) };
   if (design.blocks && design.blocks.length) { out.blocks = design.blocks.slice(); added.forEach(([, x, y]) => { for (let dy = 0; dy < size; dy++) for (let dx = 0; dx < size; dx++) out.blocks.push([x + dx, y + dy]); }); }

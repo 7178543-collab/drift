@@ -8,6 +8,7 @@ def check(name, cond, info=''):
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
     pg = b.new_page(viewport={'width': 900, 'height': 415}, has_touch=True, is_mobile=True, device_scale_factor=2); errs = []
+    pg.add_init_script("try{localStorage.setItem('drift.heat','0')}catch(e){}")   # these check stock layouts and mass; heat has its own test (heat_sim_test)
     pg.on('pageerror', lambda e: errs.append(str(e))); pg.route('**/fonts.googleapis.com/**', lambda r: r.abort())
     pg.goto('file://' + os.path.join(ROOT, 'index.html')); pg.wait_for_timeout(500)
     tap = """([sx,sy,dx])=>{ const g=document.getElementById('grid'), r=g.getBoundingClientRect(), x=r.left+(sx+0.5)*cellPx, y=r.top+(sy+0.5)*cellPx;

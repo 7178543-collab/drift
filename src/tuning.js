@@ -4,7 +4,7 @@
 // Units: distances are tiles (1 tile = 4 m), time in seconds, power in energy/s, heat in heat units, damage in part HP.
 const TUNING = (() => {
   const heat = {
-    enabled: false,   // Heat stays OFF until the Sparrow and other starters have a legal radiator fit (open question with ChatGPT)
+    enabled: true,    // Heat is ON (Taylor, Dec 1). ?heat=0 turns it off in one browser for comparing.
     radiatorRateByCells: { 1: 3.0, 4: 14.0, 16: 64.0 },        // heat shed per second at full exposure and full efficiency
     radiatorExposure: [0.0, 0.33, 0.66, 1.0],                  // by open sides (0 to 3+)
     batteryHeatPerEnergyByCells: { 1: 0.04, 4: 0.025, 16: 0.015 },

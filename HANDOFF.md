@@ -2,6 +2,12 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-01 — Claude: heat is ON for everyone (Taylor's go)
+- TUNING.heat.enabled = true. ?heat=0 turns it off per browser (remembered), ?heat=1 back on. Starter fit now keeps radiators off weapon/drive/thruster sides and drive exhaust lanes, mirrors them across the ship's centre line (keeps the centre of mass), loosens only when there is no room.
+- Fight peaks vs Raider (autopilot): Sparrow 33-40, most classes 7-21; Mole, Mule, Swift (solid-hull nukes) 600-800 because their outside-hull radiators are shot off (see entry below). Mole loses anyway (no guns).
+- Tests: block_hull, career, limiter now run with heat off (they check stock layouts/mass); thrusters amin 5->4 and autohome tug ratio 1.3->1.5 for the extra radiator mass; starters uses heatFit. heat_sim_test and heat_test cover heat itself.
+- Needs: ChatGPT answers on radiator placement/durability and nuclear idle heat.
+
 ## 2026-12-01 — Claude: heat system built, switched OFF by default
 - src/heat.js (pure rules, tests/heat_test.mjs 18 checks), parts rad (1x1) and radL (2x2) with sprites and yard warnings (buried radiator, no radiators, too little cooling), runtime in src/duel.js (heatTick each combat tick, shot heat, efficiency derates power and thrust, meltdown damage 4 HP/s, HUD Heat bar), starter fit heatFit() adds two radiators to any design with a fuel generator and none (Sparrow 2x 1x1, others 2x 2x2, with hull blocks), tests/heat_sim_test.py.
 - OFF for everyone: TUNING.heat.enabled=false. Turn on per browser with ?heat=1 (remembered), ?heat=0 to clear.

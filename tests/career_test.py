@@ -8,6 +8,7 @@ def check(name, cond, info=''):
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
     pg = b.new_page(viewport={'width': 1280, 'height': 800}); errs = []
+    pg.add_init_script("try{localStorage.setItem('drift.heat','0')}catch(e){}")   # these check stock layouts and mass; heat has its own test (heat_sim_test)
     pg.on('pageerror', lambda e: errs.append(str(e))); pg.route('**/fonts.googleapis.com/**', lambda r: r.abort())
     pg.goto('file://' + os.path.join(ROOT, 'index.html')); pg.wait_for_timeout(400)
     r = pg.evaluate("""()=>{ const out={}; ['drift.salvage','drift.scrap','drift.career'].forEach(k=>localStorage.removeItem(k));

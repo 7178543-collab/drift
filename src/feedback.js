@@ -88,8 +88,8 @@ const FEEDBACK = (() => {
     b.addEventListener('click', () => { window.open('help.html?build=' + encodeURIComponent(DRIFT_BUILD), '_blank', 'noopener'); });
     where.insertBefore(b, before || null);
   }
-  // Heat is off for everyone until it is balanced. ?heat=1 turns it on for this browser (kept in localStorage), ?heat=0 turns it off.
-  try { const m = /[?&]heat=([01])/.exec(location.search); if (m) localStorage.setItem('drift.heat', m[1]); if (localStorage.getItem('drift.heat') === '1') TUNING.heat.enabled = true; } catch (_) {}
+  // Heat is on for everyone. ?heat=0 turns it off for this browser (kept in localStorage), ?heat=1 turns it back on.
+  try { const m = /[?&]heat=([01])/.exec(location.search); if (m) localStorage.setItem('drift.heat', m[1]); if (localStorage.getItem('drift.heat') === '0') TUNING.heat.enabled = false; } catch (_) {}
   function init() {
     const top = document.querySelector('header.top');
     if (top) {
