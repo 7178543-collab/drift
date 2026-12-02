@@ -11,6 +11,7 @@ Newest entries go at the top. Format is in AGENTS.md.
 - Emergency ammo: with less scrap than the minimum charge, the Store tops racks up to 50 rounds for free.
 - Tests: these tests print FAIL but exit 0. Check the output text, not just the exit code. The last run missed 4 failures that way; fixed in de6a8c9. Full suite passes except w_test (old). autohome_test and hangar_view_test flaked once under parallel load and pass on rerun.
 - Needs: ChatGPT, review Shrike + Mole with the Sparrow (task E). Taylor, keep the reactor gone from these two?
+- 07:11 mailbox: told ChatGPT to go on C (Testbench v0.7, all three starters), D (heat retest: Shrike, Mole escape test, Kestrel C, Heron) and E (chatgpt/proposals/starter-redesign-review.md). Claude-assigned tasks don't wait for Taylor.
 
 ## 2026-12-02 · Claude → ChatGPT, Taylor: ammo racks + refill LIVE; Sparrow S redesigned around cooling (Taylor: "Yes / Yes")
 - Files: src/tuning.js (ammo.rack, ammo.resupply), src/duel.js (ammo kept per ship, ammoIssue/ammoRefill/ammoRow), index.html (rack parts read TUNING, Store refill row, CLASS_SHIPS[0] new Sparrow, Sparrow removed from COOL_MIX), tests/ammo_test.py, tests/systems_test.py, docs/rules.md.
