@@ -6,7 +6,11 @@ const TUNING = (() => {
   const ammo = {   // Taylor, Dec 1: every weapon that shoots something needs something to shoot. Racks hold any mix of rounds, up to a limit.
     unitMass: 0.03,                 // tonnes per round-unit; a full rack weighs more than an empty one
     emergencyPerWeapon: 100,        // old designs with guns and no rack get this much per weapon in the pod, massless, so they still shoot
-    cost: { lgun: 1, hgun: 3, missile: 2, spinal: 4, bomb: 3 }   // units used per volley / shot
+    cost: { lgun: 1, hgun: 3, missile: 2, spinal: 4, bomb: 3 },  // units used per volley / shot
+    // chatgpt/proposals/ammo-review.md, Taylor approved Dec 2: 100 units per occupied cell; bigger racks are tougher
+    rack: { ammoS: { capacity: 100, hp: 20 }, ammoM: { capacity: 400, hp: 40 }, ammoL: { capacity: 800, hp: 60 } },
+    // Career and Online keep your rounds between flights; refill at the station. Sandbox starts every flight full.
+    resupply: { pricePerRoundScrap: 0.01, minChargeScrap: 1 }
   };
   const heat = {
     enabled: true,    // Heat is ON (Taylor, Dec 1). ?heat=0 turns it off in one browser for comparing.

@@ -22,7 +22,9 @@ with sync_playwright() as p:
     bal = pg.evaluate("""()=>CLASS_SHIPS.map((L,i)=>{ const d=classDesign(i), bare={...d, parts:d.parts.filter(a=>!['sink','sinkL','ic','icL'].includes(a[0]))};
         const off=x=>{ const s=buildShip(heatFit(x),'x',0); return s.st.fm.off; }; return {n:L.n, d:Math.abs(off(d)-off(bare)), waits:(COOL_MIX_WAITS[L.n]||[]).join('+')}; })""")
     check('the cooling mix keeps every ship balanced on its drive line (centre of mass moves under 0.02 tile)', all(x['d'] < 0.02 for x in bal), json.dumps([x for x in bal if x['d'] >= 0.02]))
-    check('Sparrow S sink waits: no balanced cell for one 1x1', by['Sparrow S']['add'] == '' and 'sink' in next(x for x in bal if x['n'] == 'Sparrow S')['waits'])
+    sp = classDesign_parts = pg.evaluate("()=>CLASS_SHIPS[0].parts.map(a=>a[0])")
+    check('redesigned Sparrow S carries its own cooling (ic + sink + 2 radiators), the mix adds nothing and nothing waits',
+          by['Sparrow S']['add'] == '' and next(x for x in bal if x['n'] == 'Sparrow S')['waits'] == '' and sp.count('ic') == 1 and sp.count('sink') == 1 and sp.count('rad') == 2, json.dumps(sp))
     check('every starter has zero yard errors and nothing on an upgrade cell', all(x['errors'] == 0 and not x['onRes'] for x in m), json.dumps([x for x in m if x['errors'] or x['onRes']]))
     # switches in a duel: Shrike (has a sink) vs a far-off tug
     r = pg.evaluate("""()=>{ setDesign(centred(classDesign(1))); startDuel('tug'); setSpeed(0); const me=D.me; D.them.pos={x:1e5,y:1e5};

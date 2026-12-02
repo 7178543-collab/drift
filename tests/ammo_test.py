@@ -32,6 +32,27 @@ with sync_playwright() as p:
     check('with ammo the group fires and uses rounds', r['firedFull'] > 0 and r['after'] < 10, str([r['firedFull'], r['after']]))
     check('racks shot off: the rounds go with them', r['capNoRack'] == 0 and r['ammoNoRack'] == 0, str([r['capNoRack'], r['ammoNoRack']]))
     check('Sparrow (no rack) gets 100 rounds per weapon', r['sparrowCap'] == 200 and not r['sparrowRack'])
+    # Dec 2 (ammo-review.md, Taylor approved): rack table, rounds kept between flights in career, station refill
+    k = pg.evaluate("""(()=>{ const o={caps:[PARTS.ammoS.ammo,PARTS.ammoM.ammo,PARTS.ammoL.ammo], hp:[partHP('ammoS'),partHP('ammoM'),partHP('ammoL')]};
+      const merlin=CLASS_SHIPS.findIndex(c=>c.n==='Merlin'); localStorage.clear(); career(true); scrap(10); setDesign(centred(classDesign(merlin))); careerShort(state.parts).forEach(s=>setOwned(s.t, s.need));
+      setDesign(centred(classDesign(merlin))); startDuel('tug'); setSpeed(0); o.launched=!document.getElementById('duel').hidden && D.oppKey==='tug' && !D.over; o.first=D.me.ammo;
+      D.me.ammo=150; D.me.lock=1; D.them.pos={x:D.me.pos.x+60,y:D.me.pos.y}; D.me.battery=50; D.me.actT=0; fireGroup(1); o.afterShot=D.me.ammo; endDuel('fled','test'); D.over={kind:'fled'}; document.getElementById('duel').hidden=true;
+      startDuel('tug'); setSpeed(0); o.kept=D.me.ammo; D.over={kind:'fled'}; document.getElementById('duel').hidden=true;
+      renderStore(); o.row=document.getElementById('ammo-n').textContent; o.btn=(document.getElementById('ammo-refill')||{}).textContent||'';
+      const r=ammoRefill(); o.bought=r.units; o.cost=r.cost; o.scrap=scrap(); o.full=ammoYard().have;
+      lsSet(AMMO_KEY,0); scrap(-scrap()); o.broke=ammoRefill().units;
+      scrap(1); lsSet(AMMO_KEY,0); const r2=ammoRefill(); o.part=[r2.units,r2.cost];
+      startDuel('tug'); setSpeed(0); endDuel('lost','test'); o.lostKey=localStorage.getItem(AMMO_KEY); D.over={kind:'lost'}; document.getElementById('duel').hidden=true;
+      careerShort(state.parts).forEach(s=>setOwned(s.t, s.need)); startDuel('tug'); setSpeed(0); o.relaunched=D.oppKey==='tug'&&!D.over; o.reissued=D.me.ammo; D.over={kind:'lost'}; document.getElementById('duel').hidden=true;
+      career(false); lsSet(AMMO_KEY,5); startDuel('tug'); setSpeed(0); o.sandbox=D.me.ammo; D.over={kind:'draw'}; document.getElementById('duel').hidden=true;
+      return o; })()""")
+    check('rack table 100/400/800 rounds, 20/40/60 HP', k['caps'] == [100, 400, 800] and k['hp'] == [20, 40, 60], json.dumps(k))
+    check('career: first flight full, rounds you spend stay spent next flight', k['launched'] and k['first'] == 200 and k['afterShot'] < 150 and k['kept'] == k['afterShot'], json.dumps(k))
+    check('store shows ammo and a priced refill', k['row'] == str(k['kept']) + '/200' and 'scrap' in k['btn'], k['row'] + ' | ' + k['btn'])
+    check('refill: 1 scrap minimum for a small top-up, racks full after', k['cost'] == 1 and k['full'] == 200 and k['scrap'] == 9, json.dumps(k))
+    check('no scrap: no refill; 1 scrap buys 100 rounds', k['broke'] == 0 and k['part'] == [100, 1], json.dumps(k['part']))
+    check('lose the ship: the next one is issued full once', k['lostKey'] is None and k['relaunched'] and k['reissued'] == 200, json.dumps(k))
+    check('sandbox: every flight starts full', k['sandbox'] == 200)
     check('no page errors', not errs, str(errs))
     b.close()
 print('PASS' if ok else 'FAIL')

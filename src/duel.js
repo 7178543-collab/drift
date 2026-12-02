@@ -181,7 +181,28 @@ function gunSprite(id) {
   return cv;
 }
 const ammoCost = t => { const c = TUNING.ammo.cost[t]; return c != null ? c : (PARTS[t] && PARTS[t].k === 'weap' && !PARTS[t].ammo ? 1 : 0); };   // round-units one volley uses
-function takeAmmo(sh, t) { const c = ammoCost(t); if (!c) return true; if ((sh.ammo || 0) < c) { sh.dry = true; return false; } sh.ammo -= c; return true; }
+function takeAmmo(sh, t) { const c = ammoCost(t); if (!c) return true; if ((sh.ammo || 0) < c) { sh.dry = true; return false; } sh.ammo -= c; if (D && sh === D.me) ammoSave(); return true; }
+// Rounds you carry (Taylor Dec 2, chatgpt/proposals/ammo-review.md): Career and Online keep them between flights; Sandbox starts every flight full.
+// A ship that has never flown, or replaces one you lost, starts with its full load once. Refill at the station (Store) for scrap.
+const AMMO_KEY = 'drift.ammo.v1';
+const ammoKept = () => career() || !!(D && D.net);
+function ammoSave() { if (D && D.me && !D.replay && ammoKept()) lsSet(AMMO_KEY, Math.max(0, Math.round(D.me.ammo || 0))); }
+function ammoIssue(me) { if (!ammoKept()) return; const v = lsGet(AMMO_KEY, null); if (v != null) me.ammo = Math.min(me.st.ammoCap, Math.max(0, +v || 0)); }
+function ammoYard() {   // the current design's capacity and what it carries now
+  const sh = buildShip({ parts: state.parts, blocks: blockList() }, 'x', 0), cap = sh.st.ammoCap, v = lsGet(AMMO_KEY, null);
+  return { cap, have: v == null ? cap : Math.min(cap, Math.max(0, +v || 0)) };
+}
+function ammoRefill() {   // pure-ish: price from TUNING.ammo.resupply; buys as many rounds as your scrap covers
+  const R = TUNING.ammo.resupply, a = ammoYard(), need = a.cap - a.have;
+  if (need <= 0) return { units: 0, cost: 0, why: 'Racks are full.' };
+  const have = scrap(); if (have < R.minChargeScrap) return { units: 0, cost: 0, why: 'Not enough scrap: a refill costs at least ' + R.minChargeScrap + '.' };
+  const units = Math.min(need, Math.floor(have / R.pricePerRoundScrap)), cost = Math.max(R.minChargeScrap, Math.ceil(units * R.pricePerRoundScrap - 1e-9));
+  scrap(-cost); lsSet(AMMO_KEY, a.have + units); return { units, cost };
+}
+function ammoRow() {
+  const a = ammoYard(), R = TUNING.ammo.resupply, need = a.cap - a.have, cost = need > 0 ? Math.max(R.minChargeScrap, Math.ceil(need * R.pricePerRoundScrap - 1e-9)) : 0;
+  return '<div class="row"><span>Ammo: <b id="ammo-n">' + a.have + '/' + a.cap + '</b></span>' + (need > 0 ? '<button type="button" class="btn small" id="ammo-refill">Refill ' + need + ' rounds (' + cost + ' scrap)</button>' : '<small>full</small>') + '</div>';
+}
 const volleyCost = wt => PARTS[wt].fire * (WEAPON[wt].every || 1);
 const BOMB = { speed: 90, blast: 4.5, dmg: 70 };
 // How far your sensors can hold a lock (tiles). Every gun reaches further than any lock: past lock range you aim by hand.
@@ -571,6 +592,7 @@ function startDuel(oppKey) {
   const roster = loadCrew(), hired = hireForSeats(me, roster), seated = seatCrew(me, roster);
   me.crew = seated.crew; me.crewAll = seated.all; me.crewExtra = seated.extra; them.crew = aiCrew(them, AI_SKILL[oppKey]); them.crewAll = []; them.crewExtra = {};
   for (const sh of [me, them]) { sh.st = shipStats(sh); sh.battery = sh.st.store; sh.shield = sh.st.shieldMax; }
+  ammoIssue(me);   // career: the rounds you came home with, not a free refill
   D.crewNews = null; D.salv = null; D.net = null; D.noStation = false; D.career = career(); D.design = state.parts.map(p => p.t); D.lostParts = null; if (dEl('d-leave')) dEl('d-leave').hidden = true; if (dEl('d-hold')) { dEl('d-hold').hidden = true; dEl('d-holdp').hidden = true; }
   bakeSkin(me); bakeSkin(them);
   if (!STATION.canvas) bakeStation();
@@ -1681,6 +1703,7 @@ function settleCrew(kind) {
 function endDuel(kind, why) {
   if (D.net && typeof NET !== 'undefined') NET.flyOff();
   if (D.net && kind === 'lost' && (netHold().length || oreTons(netOre()) > 0)) { why += ' The cargo you carried (' + [salvList(netHold()), oreList(netOre())].filter(Boolean).join(', ') + ') went with the ship.'; netHold([]); netOre({}); }
+  if (kind === 'lost' && ammoKept()) { try { localStorage.removeItem(AMMO_KEY); } catch (_) {} } else ammoSave();   // lose the ship: the next one is issued full once
   D.over = { kind, why, T: D.T }; D.lostParts = careerLosses(kind); if (dEl('d-leave')) dEl('d-leave').hidden = true; if (dEl('d-hold')) { dEl('d-hold').hidden = true; dEl('d-holdp').hidden = true; }
   settleCrew(kind); rpgFightEnd(kind);
   log(why, kind === 'won' ? 'good' : kind === 'lost' ? 'bad' : 'sys');
@@ -1785,6 +1808,7 @@ function startPlace(room, enc, myId) {
   const me = D.me, w = D.them;
   if (E.dead) { w.dead = true; w.vel = { x: 0, y: 0 }; w.spin = 0; }
   D.net = { place: room.place, name: room.name, station, peers: {}, sendT: 0 };
+  ammoIssue(me);   // online keeps your rounds between flights too
   D.noStation = !station;
   D.rocks = E.rocks || null; D.mining = null;
   D.coop = E.shared ? { me: myId, host: !enc.host || enc.host === myId, tgId: myId, tgShip: null, st: null, sendT: 0, last: w.parts.map(p => p.hp), lastSh: 0 } : null;
