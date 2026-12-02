@@ -180,6 +180,8 @@ function gunSprite(id) {
   for (const [key, t] of Object.entries(g.cells || {})) { const [x, y] = key.split(',').map(Number); c.fillStyle = (COL[t] && COL[t].c) || '#888'; c.fillRect(ox + (x - g.box.x0) * k, oy + (y - g.box.y0) * k, Math.max(1, k - 0.5), Math.max(1, k - 0.5)); }
   return cv;
 }
+const ammoCost = t => { const c = TUNING.ammo.cost[t]; return c != null ? c : (PARTS[t] && PARTS[t].k === 'weap' && !PARTS[t].ammo ? 1 : 0); };   // round-units one volley uses
+function takeAmmo(sh, t) { const c = ammoCost(t); if (!c) return true; if ((sh.ammo || 0) < c) { sh.dry = true; return false; } sh.ammo -= c; return true; }
 const volleyCost = wt => PARTS[wt].fire * (WEAPON[wt].every || 1);
 const BOMB = { speed: 90, blast: 4.5, dmg: 70 };
 // How far your sensors can hold a lock (tiles). Every gun reaches further than any lock: past lock range you aim by hand.
@@ -358,6 +360,12 @@ function shipStats(sh) {
   s.lockR = !sh.parts.some(p => p.alive && HELM.isHelm(p.t)) ? 0 : s.scanPart ? LOCK_RANGE.scanner : s.firectl ? LOCK_RANGE.firectl : s.helmSensors ? LOCK_RANGE.sensors : LOCK_RANGE.cockpit;
   if (s.engpost) s.gen = Math.round(s.gen * (1 + 0.02 * crewSkill(sh, 'engineer')));
   if (TUNING.heat.enabled) { s.heatEff = HEAT.efficiency(sh.heat || 0); s.gen *= s.heatEff; s.thrust *= s.heatEff; }   // a hot ship makes less power and thrust
+  { const A = TUNING.ammo; let cap = 0, rack = false;   // ammo: racks hold rounds; rounds weigh something, so a spent ship is lighter
+    sh.parts.forEach(p => { if (!p.alive) return; const d = PD(p); if (d.ammo) { cap += d.ammo; rack = true; } });
+    if (rack) sh.hadRack = true;   // shoot the racks off and the rounds go with them
+    if (!rack && !sh.hadRack) cap = A.emergencyPerWeapon * sh.parts.filter(p => p.alive && ammoCost(p.t)).length;
+    s.ammoCap = cap; s.ammoRack = rack; if (sh.ammo == null || sh.ammo > cap) sh.ammo = cap;
+    if (rack) s.mass += sh.ammo * A.unitMass; }
   return s;
 }
 // ---------- heat (rules in src/heat.js; everything here is skipped while TUNING.heat.enabled is false) ----------
@@ -683,7 +691,7 @@ function leaveSalvage() {
 // Career mode: starter parts are free. Any other part needs a banked copy in the store, or scrap to buy one.
 // Scrap comes from melting banked parts. Parts lost with your ship (destroyed, or the whole hull) leave the store.
 // Sandbox (the default): build anything, as before. Salvage still banks.
-const ECON = { FREE: new Set(['blk', 'pod', 'helmS', 'bridge', 'life', 'drive', 'rcs', 'solar', 'rad', 'radL', 'ic', 'icL', 'gen', 'batt', 'tank', 'lgun', 'frame', 'armour', 'cargo', 'salv']),
+const ECON = { FREE: new Set(['blk', 'pod', 'helmS', 'bridge', 'life', 'drive', 'rcs', 'solar', 'rad', 'radL', 'ic', 'icL', 'ammoS', 'ammoM', 'ammoL', 'gen', 'batt', 'tank', 'lgun', 'frame', 'armour', 'cargo', 'salv']),
   CAREER: 'drift.career', SCRAP: 'drift.scrap' };
 const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (_) { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
@@ -866,10 +874,12 @@ function fireAll(sh, tg, shotsRec) {
       if (p.t === 'spinal') {
         const ray = railRay(sh, p); aimRail(sh, ray);
         if (!traceRail(ray, tg).length) continue;
+        if (!takeAmmo(sh, 'spinal')) continue;
         pool -= cost; heatShot(sh, 'spinal'); fireRail(sh, p, shotsRec);
       } else if (dd < WEAPON.bomb.range) {
         const lead = dd / BOMB.speed, aim = { x: tg.pos.x + tg.vel.x * lead + (Math.random() - 0.5) * (st.gunpost ? 12 : 24), y: tg.pos.y + tg.vel.y * lead + (Math.random() - 0.5) * (st.gunpost ? 12 : 24) };
         if (Math.hypot(aim.x - sh.pos.x, aim.y - sh.pos.y) < BOMB.blast + sh.radius + 4) continue;
+        if (!takeAmmo(sh, 'bomb')) continue;
         pool -= cost; fireBomb(sh, p, aim);
       }
     }
@@ -886,6 +896,7 @@ function fireAll(sh, tg, shotsRec) {
       if (W.every && (p.cd || 0) > 0) continue;
       const cost = volleyCost(wt);
       if (pool < cost) { starved++; continue; }
+      if (!takeAmmo(sh, wt)) continue;
       pool -= cost; heatShot(sh, wt);
       if (W.every) p.cd = W.every;
       if (locked) changed = shoot(sh, tg, p, wt, dd, tgSpeed, shotsRec) || changed;
@@ -1168,6 +1179,7 @@ function pilotFire() {
   if (D.clock < sh.actT) return; sh.actT = D.clock + ACT_LOCK;
   for (const p of ready) {
     if (sh.battery < PARTS.spinal.fire) { log('Not enough power for the rail: needs ' + PARTS.spinal.fire + '.', 'bad'); flashFire('No power'); break; }
+    if (!takeAmmo(sh, 'spinal')) { log('Out of ammo for the rail.', 'bad'); flashFire('No ammo'); break; }
     sh.battery -= PARTS.spinal.fire; heatShot(sh, 'spinal'); fireRail(sh, p, D.pendingShots);
   }
   renderHud();
@@ -1181,6 +1193,7 @@ function playerBomb(pt) {
   if (!p) { log('Bomb launcher reloading.', 'sys'); return true; }
   if (D.clock < sh.actT) return true;
   if (sh.battery < PARTS.bomb.fire) { log('Not enough power for a bomb: needs ' + PARTS.bomb.fire + '.', 'bad'); return true; }
+  if (!takeAmmo(sh, 'bomb')) { log('Out of ammo for bombs.', 'bad'); return true; }
   sh.battery -= PARTS.bomb.fire; sh.actT = D.clock + ACT_LOCK; fireBomb(sh, p, pt); renderHud(); return true;
 }
 function groupKinds(g) { return [...new Set(D.me.parts.filter(p => p.g === g && WEAPON[p.t]).map(p => PD(p).n.toLowerCase() + 's'))].join(', '); }
@@ -1199,18 +1212,19 @@ function fireGroup(g, aim) {
   if (D.clock < sh.actT) return;
   if (!(sh.lock >= 1)) { log('No lock. Hold G' + g + ' and drag the circle to aim, or get within ' + Math.round(sh.st.lockR) + ' tiles and lock.', 'sys'); flashGroup(g, 'Hold to aim'); return; }
   const dx = tg.pos.x - sh.pos.x, dy = tg.pos.y - sh.pos.y, dd = Math.hypot(dx, dy), rel = angNorm(Math.atan2(dy, dx) - sh.head);
-  let n = 0, cool = 0, far = 0, arc = 0, poor = 0;
+  let n = 0, cool = 0, far = 0, arc = 0, poor = 0, dry = 0;
   for (const p of guns) {
     const W = WEAPON[p.t];
     if (p.cd > 0) { cool++; continue; }
     if (dd > W.range) { far++; continue; }
     if (W.kind === 'turret' && Math.abs(rel) > (W.arc || 2.4)) { arc++; continue; }
     const cost = volleyCost(p.t); if (sh.battery < cost) { poor++; continue; }
+    if (!takeAmmo(sh, p.t)) { dry++; continue; }
     sh.battery -= cost; heatShot(sh, p.t); p.cd = W.every; p.known = true;
     D.volley.push({ at: D.clock + n * 0.06, sh, p });
     n++;
   }
-  if (!n) { flashGroup(g, cool ? 'Reloading' : far ? 'Out of range' : arc ? 'No arc' : 'No power'); return; }
+  if (!n) { flashGroup(g, cool ? 'Reloading' : far ? 'Out of range' : arc ? 'No arc' : dry ? 'No ammo' : 'No power'); return; }
   sh.actT = D.clock + ACT_LOCK;
   if (poor) log('Power ran short: ' + poor + ' gun' + (poor > 1 ? 's' : '') + ' in group ' + g + ' didn’t fire.', 'bad');
   renderOrders();
@@ -1218,16 +1232,17 @@ function fireGroup(g, aim) {
 function fireAimed(g, aim) {
   const sh = D.me, guns = sh.parts.filter(p => p.alive && p.g === g && WEAPON_ORDER.includes(p.t));
   if (!guns.length || D.clock < sh.actT) return;
-  let n = 0, cool = 0, poor = 0;
+  let n = 0, cool = 0, poor = 0, dry = 0;
   for (const p of guns) {
     const W = WEAPON[p.t];
     if (p.cd > 0) { cool++; continue; }
     const cost = volleyCost(p.t); if (sh.battery < cost) { poor++; continue; }
+    if (!takeAmmo(sh, p.t)) { dry++; continue; }
     sh.battery -= cost; heatShot(sh, p.t); p.cd = W.every; p.known = true;
     D.volley.push({ at: D.clock + n * 0.06, sh, p, aim: { x: aim.x, y: aim.y } });
     n++;
   }
-  if (!n) { flashGroup(g, cool ? 'Reloading' : 'No power'); return; }
+  if (!n) { flashGroup(g, cool ? 'Reloading' : dry ? 'No ammo' : 'No power'); return; }
   sh.actT = D.clock + ACT_LOCK;
   const far = guns.filter(p => Math.hypot(aim.x - sh.pos.x, aim.y - sh.pos.y) > WEAPON[p.t].range).length;
   if (far) log('Aimed past their range: ' + far + ' gun' + (far > 1 ? 's' : '') + ' fall short.', 'sys');
@@ -2311,6 +2326,7 @@ function renderHud() {
   bar('d-shield', st.shieldMax ? me.shield / st.shieldMax : 0, st.shieldMax ? Math.round(me.shield) + '/' + st.shieldMax : 'none');
   { const rb = dEl('d-reactor'), has = me.parts.some(p => p.alive && p.t === 'nuke'); rb.hidden = !has;
     if (has) { const l = me.reactor == null ? 1 : me.reactor, on = me.reactorOn !== false; rb.textContent = 'Reactor: ' + (on ? (l < 1 ? 'starting ' + Math.round(l * 100) + '%' : 'on') : (l > 0 ? 'stopping' : 'off')); rb.setAttribute('aria-pressed', on ? 'true' : 'false'); } }
+  { const ab = dEl('d-ammo'), cap = st.ammoCap || 0; ab.hidden = !cap; if (cap) { bar('d-ammo', me.ammo / cap, Math.round(me.ammo) + '/' + cap); ab.classList.toggle('hot', me.ammo <= 0); if (me.dry && !me.dryLogged) { me.dryLogged = true; log('Out of ammo.', 'bad'); } } }
   { const hb = dEl('d-heat'); hb.hidden = !TUNING.heat.enabled; if (TUNING.heat.enabled) { bar('d-heat', me.heat / TUNING.heat.meltdown, Math.round(me.heat) + '/' + TUNING.heat.meltdown); hb.classList.toggle('hot', HEAT.status(me.heat) !== 'ok'); } }
   bar('d-power', st.store ? me.battery / st.store : (me.brown ? 0 : 1), st.store ? Math.round(me.battery) + '/' + st.store : (me.brown ? 'short' : 'no store'));
   const known = them.parts.filter(p => p.known).length;

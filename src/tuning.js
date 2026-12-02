@@ -3,6 +3,11 @@
 // Source: ChatGPT proposals chatgpt/proposals/tuning-proposal.txt and rpg-tables.txt, approved by Taylor 2026-12-01.
 // Units: distances are tiles (1 tile = 4 m), time in seconds, power in energy/s, heat in heat units, damage in part HP.
 const TUNING = (() => {
+  const ammo = {   // Taylor, Dec 1: every weapon that shoots something needs something to shoot. Racks hold any mix of rounds, up to a limit.
+    unitMass: 0.03,                 // tonnes per round-unit; a full rack weighs more than an empty one
+    emergencyPerWeapon: 100,        // old designs with guns and no rack get this much per weapon in the pod, massless, so they still shoot
+    cost: { lgun: 1, hgun: 3, missile: 2, spinal: 4, bomb: 3 }   // units used per volley / shot
+  };
   const heat = {
     enabled: true,    // Heat is ON (Taylor, Dec 1). ?heat=0 turns it off in one browser for comparing.
     radiatorRateByCells: { 1: 3.0, 4: 14.0, 16: 64.0 },        // heat shed per second at full exposure and full efficiency
@@ -58,5 +63,5 @@ const TUNING = (() => {
       systemsBlock: ['engineer', 150, 2], supportMilestone: ['engineer', 150, 2]
     }
   };
-  return { heat, rangeProfiles, sensors, rpg };
+  return { ammo, heat, rangeProfiles, sensors, rpg };
 })();

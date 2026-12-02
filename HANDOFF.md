@@ -2,6 +2,13 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-01 — Claude: ammo (Taylor: "all weapons that shoot something need something to shoot")
+- Taylor chose: Ammo rack part in small / medium / large, holds any mix of rounds up to a limit; asked if they weigh less when empty (yes, built that way).
+- Built: ammoS 1x1 (100 rounds, 2 t), ammoM 2x2 (500, 6 t), ammoL 4x2 (1300, 12 t), rounds 0.03 t each, free in career. One shared pool per ship, cost per volley in TUNING.ammo.cost. takeAmmo() guards every fire path (fireAll, fireGroup, fireAimed, rail, bomb). Mass is live: shipStats adds sh.ammo x unitMass. HUD: Ammo bar beside Heat (one row so Eject stays on a phone screen). Yard: racks weighed full, warnings for no rack / short of ammo.
+- Legacy designs with no rack get 100 rounds per weapon massless (emergency magazine) so old ships and tests still shoot. Racks all shot off = rounds gone.
+- Merlin and Starling carry two ammoS each. tests/ammo_test.py added; full suite passes.
+- Numbers are first guesses; ChatGPT please review rounds per rack, volley costs, and whether light guns should be free. No resupply/price yet (rounds start full every fight).
+
 ## 2026-12-01 — Claude: autopilot is a one-tap toggle (Taylor: hard to turn off, doesn't fit)
 - d-helm: "Autopilot: off/ON", one tap each way (remembers the last mode). New d-helm-mode button (only while ON) cycles Follow / Circle L / Circle R / Strafe L / Strafe R. Short labels so the bottom bar fits on a phone.
 - Ammo: light guns, missiles, bombs and rails have no ammo in the live game (only the Gunyard designer models magazines). Cargo hold is only for mined ore and salvage. Taylor asked where ammo is; not decided whether ammo should exist.

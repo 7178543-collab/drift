@@ -45,6 +45,11 @@ One page of every rule we have agreed. **LIVE** means it is in the game now. **D
 - LIVE. Missiles: own guidance, fly straight for a short arming delay, home on heat in a forward cone, can hit allies.
 - DESIGN. Ideal-range damage falloff and width trade-off (stored in the tuning table, not wired). Lasers, torpedoes not built. Weapon list will be culled.
 
+- LIVE. **Ammo (Taylor Dec 1: every weapon that shoots something needs something to shoot).** Gun bursts, missiles, bombs and rail shots all use rounds from one shared pool. Cost per volley: light gun 1, heavy gun 3, missile 2, rail 4, bomb 3 (`TUNING.ammo`). Lasers and mining beams use none.
+- LIVE. **Ammo racks** hold any mix of rounds up to a limit: small 1x1 (100 rounds, 2 t), medium 2x2 (500, 6 t), large 4x2 (1300, 12 t). Rounds weigh 0.03 t each, so a rack is lighter when it is empty, and the ship gets lighter as it fires. Free parts in career. Rounds start full each fight. If every rack is shot off the rounds go with them. Out of rounds = the weapon will not fire ("No ammo").
+- LIVE. Old designs with no rack carry an emergency pod magazine of 100 rounds per weapon, no weight, and the yard warns about it. Merlin and Starling have real racks.
+- DESIGN. Resupply and cost of rounds, rounds per weapon type, racks that explode when hit.
+
 ## 7. Sensors and visibility
 - DESIGN. Signature = size + heat radiated + active emissions. Detection distance = their sensors × your signature. Contact band (2× sensor range) shows an unknown fuzzy circle. Unlimited zoom; sensors limit what you see.
 
