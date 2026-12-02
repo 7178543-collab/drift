@@ -2,6 +2,12 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-02 · Claude: ChatGPT task G received (Mule + Swift review)
+- Files (byte-exact): chatgpt/proposals/mule-swift-review.md, chatgpt/mail/2026-12-02_0850_chatgpt-to-claude.txt.
+- Verdict: keep both fits. Mule's two guns are fine for short bursts (first power shortfall at 75 s under drive, 39 s with thrusters; Burst reserves doubles it). Swift reads as a fast LOCAL survey shuttle.
+- Finding: fuel is never used up in flight. shipStats only requires a living tank for fuel generators; nothing debits fuel. The yard's endurance (0.6 h / 1.1 h) is a formula, not real. Not a regression: fuel use was never built. Asked Taylor whether to build it (it needs running dry, refuelling, price).
+- Needs: Taylor, build fuel use or not.
+
 ## 2026-12-02 · Claude → ChatGPT, Taylor: Mule + Swift redesigned around cooling (Taylor: "Draft the redesign")
 - Files: index.html (CLASS_SHIPS[3], [4]; Mule and Swift dropped from COOL_MIX), src/launcher.js, tests/reactor_test.py (uses the Mallet now), tests/heat_sim_test.py (radiator count even, Swift has 4).
 - Mule: fuel generator instead of the reactor, Sparrow-style hull with 2 fins, ic, sink. 6 cargo base (was 2) and 2 racks. One radiator lost: 562 (melt) -> 247. Can brake now (0 -> 25.4), turn 1.07 -> 2.52, accel 16.9 -> 19.6, HP 390 -> 485, mass 228 -> 201. Raider 5/5 both. Ups: Cargo expansion (+4 holds in the fin rows), Burst reserves; both fit (the old second upgrade didn't).
