@@ -649,6 +649,7 @@ function startDuel(oppKey) {
   hired.forEach(r => log('A rookie ' + r.role + ', ' + r.name + ', takes an empty seat (skill ' + r.skill.toFixed(1) + ').', 'sys'));
   renderOrders(); renderHud(); renderLog();
   log('Contact. ' + them.name + ' at ' + (dist(me, them) * 4 / 1000).toFixed(1) + ' km. Its layout is hidden: hits and scans reveal it.', 'sys');
+  shootHint();
   if (!D.raf) D.raf = requestAnimationFrame(loop);
 }
 const dist = (a, b) => Math.hypot(a.pos.x - b.pos.x, a.pos.y - b.pos.y);
@@ -1020,7 +1021,7 @@ function updateLock(sh, dt) {
   const tg = other(sh), want = sh === D.me && sh.orders.helm !== 'auto' ? sh.locking : true;
   const ok = want && !tg.dead && !tg.fled && dist(sh, tg) <= (sh.st.lockR || 0), prev = sh.lock || 0;
   sh.lock = ok ? Math.min(1, prev + dt / lockTime(sh, tg)) : Math.max(0, prev - dt * 0.8);
-  if (sh === D.me && prev < 1 && sh.lock >= 1) log('Target locked. Groups set to auto fire on their own.', 'good');
+  if (sh === D.me && prev < 1 && sh.lock >= 1) log(sh.orders.helm === 'auto' ? 'Target locked. Your crew fires on its own.' : touchUI() ? 'Target locked. Tap Fire G1 to shoot.' : 'Target locked. Press 1 (or tap Fire G1) to shoot.', 'good');   // Carson, Dec 2: couldn't see how to fire
   if (sh === D.me && prev >= 1 && sh.lock < 1) log('Lock lost: they are past your ' + Math.round(sh.st.lockR) + '-tile lock range. Hold a group and drag to aim.', 'sys');
 }
 
@@ -1396,7 +1397,7 @@ function tapGroup(g, at) {
   if (D.me.orders.helm === 'auto') { setAuto(g); return; }
   if (D.me.lock >= 1) { fireGroup(g); return; }
   if (at) { D.me.actT = Math.min(D.me.actT, D.clock); fireAimed(g, screenToWorld(at.x, at.y)); return; }
-  flashGroup(g, 'No lock'); log('No lock. Lock on (T, right-click or tap them), or hold G' + g + ' and drag to aim.', 'sys');
+  flashGroup(g, 'No lock'); log(touchUI() ? 'No lock. Tap LOCK (or tap the enemy) first, or hold Fire G' + g + ' and drag to aim.' : 'No lock. Lock on (T, right-click or tap them), or hold G' + g + ' and drag to aim.', 'sys');
 }
 // missiles you fired by hand follow your aim while you still hold their group
 function steerHeldMissiles() {
@@ -1416,6 +1417,13 @@ function stepVolley() {
   }
 }
 function flashGroup(g, t) { const b = dEl('d-g' + g); if (!b) return; b.dataset.flash = t; setTimeout(() => { delete b.dataset.flash; renderOrders(); }, 700); renderOrders(); }
+// Touch screen or keyboard: hints name the controls the player actually has.
+const touchUI = () => { try { return matchMedia('(pointer: coarse)').matches; } catch (_) { return false; } };
+function shootHint() {   // once a fight, for an armed ship you fly yourself
+  const me = D.me; if (D.replay || me.orders.helm === 'auto' || !me.parts.some(p => p.g && WEAPON[p.t])) return;
+  const m = Math.round((me.st.lockR || 0) * M_PER_TILE);
+  log(touchUI() ? 'To shoot: fly within ' + m + ' m, tap LOCK (or tap the enemy), then tap Fire G1.' : 'To shoot: get within ' + m + ' m, press T (or right-click the enemy) to lock, then press 1 to fire group 1.', 'sys');
+}
 function toggleLock(on) {
   const sh = D.me; sh.locking = on === undefined ? !sh.locking : on;
   if (!sh.locking) sh.lock = Math.min(sh.lock || 0, 0.99);
@@ -2492,7 +2500,7 @@ function renderOrders() {
     const n = D.me.parts.filter(p => p.alive && p.g === g && WEAPON[p.t]).length, b = dEl('d-g' + g);
     b.hidden = !D.me.parts.some(p => p.g === g && WEAPON[p.t]);
     const gs = D.me.parts.filter(p => p.alive && p.g === g && WEAPON_ORDER.includes(p.t)), cd = gs.length ? Math.min(...gs.map(p => p.cd || 0)) : 0;
-    b.textContent = b.dataset.flash || ('G' + g + ' ×' + n + (cd > 0 ? ' ' + cd : ''));
+    b.textContent = b.dataset.flash || ('Fire G' + g + ' ×' + n + (cd > 0 ? ' ' + cd : ''));
     b.classList.toggle('ready', !cd && n > 0); b.classList.toggle('auto', false); b.setAttribute('aria-pressed', 'false');
   }
   dEl('d-xray').setAttribute('aria-pressed', D.xray);
