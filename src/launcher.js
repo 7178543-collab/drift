@@ -8,6 +8,7 @@ const LAUNCHER = (() => {
   const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
   const PATCH = [   // newest first; one line each; add a line when something players will notice ships
+    ['Dec 2', 'Every fight opens with a "To shoot" hint, and the group buttons now read "Fire G1". The Mole and the Gopher now carry a pair of light guns: every ship can fight back.'],
     ['Dec 2', 'Fuel now runs down while your generators run. Watch the Fuel bar; refill at the Store (free top-up if you\'re broke).'],
     ['Dec 2', 'Mule and Swift rebuilt around cooling too: no more meltdown from one lost radiator, and both can brake. All five starter shuttles now run fuel generators.'],
     ['Dec 2', 'Salvagers and mining lasers now use power while they work. The Mole\'s Mining kit brings two solar panels to run its lasers.'],

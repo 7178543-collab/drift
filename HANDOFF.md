@@ -2,6 +2,13 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-02 · Claude: tester Carson couldn't find how to fire; every ship now has guns (Taylor)
+- Carson (tester): "I can't see how to fire the weapons". Taylor thinks he was in the Mole, which had no guns.
+- Fire UX: group buttons read "Fire G1 ×N"; each fight opens with a touch- or keyboard-specific "To shoot: …" hint; the lock message no longer claims the crew fires on its own unless the helm is on auto.
+- Taylor: "all ships should have at least some weapons". Mole: cargo (4,1),(4,4) → lgun (two-bay hold now). Gopher: cargo (3,0),(3,3) → lgun. Both stay balanced, have zero yard errors and win 5/5 against a raider. They have no ammo rack (the pod's 200-round emergency magazine), so the yard shows its "No ammo rack" warning.
+- Gopher (not a starter): under sustained fire it peaks at 180 heat over 120 s and has a yard power warning. Worth a ChatGPT look later.
+- Testers: DRIFT-testers refreshed.
+
 ## 2026-12-02 · Claude: ChatGPT task H received (fuel review + Testbench v0.9)
 - Files (byte-exact): chatgpt/proposals/fuel-review.md, chatgpt/tutorial/DRIFT-Testbench-v0.9.html, chatgpt/mail/2026-12-02_0911_chatgpt-to-claude.txt. tools/help.py builds help.html from v0.9.
 - Fuel review: keep everything as built (2 x 100 tanks, 0.01 scrap/unit, min 1, free 50). A typical local sortie uses 5-27 fuel (36.6 for a long hand-salvage), so the refill is almost always the 1-scrap minimum. No code change.
