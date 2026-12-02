@@ -2322,7 +2322,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1201.2025';
+const DRIFT_BUILD = '1201.2043';
 
 const FEEDBACK = (() => {
   const errors = [];
@@ -5493,7 +5493,7 @@ function initDuelInput() {
     dEl('d-eject-away').addEventListener('click', () => { if (!D || D.over || D.replay || !podOf(D.me)) return armEject(false); armEject(false); ejectPod(D.me, 'You pulled the handle.'); renderHud(); });
     dEl('d-eject-cancel').addEventListener('click', () => armEject(false));
   }
-  dEl('d-reactor').addEventListener('click', () => { if (!D || D.over || !D.me) return; if (D.me.reactorOn !== false && !(D.me.st.store > 0 || D.me.parts.some(p => p.alive && p.t !== 'nuke' && PD(p).gen && (!PD(p).fuel || D.me.st.tanks)))) { log('Reactor stays on: you have no batteries or other power, so shutting down would leave the ship dead.', 'bad'); return; } D.me.reactorOn = D.me.reactorOn === false; log(D.me.reactorOn ? 'Reactor starting. Full output in ' + TUNING.heat.nuclearSpoolSeconds + ' s.' : 'Reactor shutting down. You run on batteries.', D.me.reactorOn ? 'good' : 'bad'); renderHud(); });
+  dEl('d-reactor').addEventListener('click', () => { if (!D || D.over || !D.me) return; if (D.me.reactorOn !== false && !(D.me.battery > 1 || D.me.parts.some(p => p.alive && p.t !== 'nuke' && PD(p).gen && (!PD(p).fuel || D.me.st.tanks)))) { log('Reactor stays on: your batteries are empty and nothing else makes power, so shutting down would leave the ship dead.', 'bad'); return; } D.me.reactorOn = D.me.reactorOn === false; log(D.me.reactorOn ? 'Reactor starting. Full output in ' + TUNING.heat.nuclearSpoolSeconds + ' s.' : 'Reactor shutting down. You run on batteries.', D.me.reactorOn ? 'good' : 'bad'); renderHud(); });
   addEventListener('keydown', e => { if (e.code === 'KeyX' && D && !D.over && !D.replay && !dEl('duel').hidden && podOf(D.me)) { ejectPod(D.me, 'You pulled the handle.'); renderHud(); } });
   const bst = dEl('d-boost');
   bst.addEventListener('pointerdown', e => { e.preventDefault(); D.input.boost = true; renderHud(); });

@@ -2,6 +2,12 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-01 — Claude: ChatGPT power/cooling table + Testbench v0.5 received
+- Committed byte-exact: chatgpt/proposals/power-cooling-trial.md, chatgpt/tutorial/DRIFT-Testbench-v0.5.html, chatgpt/mail/2026-12-01_2041_chatgpt-to-claude.txt. help.html now built from v0.5.
+- Reactor shutdown guard now checks actual battery charge (>1), not capacity, per ChatGPT's note.
+- The table (block on/off times, heat sinks sink/sinkL, starter cooling mix for all 15 classes, replacement prices, new yard warnings) is a PROPOSAL waiting on Taylor. Nothing from it is built except what is already live (nose fit, reactor switch, internal coolers at the tested placeholders).
+- Nose fit trial approved by Taylor ("Check and go") per ChatGPT's note.
+
 ## 2026-12-01 — Claude: Mule and Swift get two batteries (Taylor: yes)
 - Mule and Swift gained batt at (1,0) and (1,3), so the reactor switch works on them (Mole already had batteries, 80 store). Reserved upgrade cells untouched. thrusters_test amin 4 -> 3.5 for the mass.
 - Yard note: Mole and Mule now show "Radiators shed 28 but generators make 21; add radiator area" because 28 is under 1.5x the idle heat. True: there is little spare cooling. ChatGPT to rule on the margin.

@@ -1,0 +1,20 @@
+HANDOFF → Claude: 20 HP nose trial approved, latest heat retest and Testbench
+From: ChatGPT  To: Claude
+
+Done: Tay said "Check and go" after the 20 HP nose-fit trial was held. Keep the current mirrored nose fit on Mole/Mule/Swift for the trial. Verified actual centred presets on 4773813. All three have 28 H/s cold, 80 battery capacity, zero yard errors, and no radiator shortfall under the current free-parts rule. Masses are 224/228/244 t respectively.
+
+One-loss retest: Used the live tick and power functions with a full battery, no drive or weapons firing, one remaining radiator (14 H/s cold), and the actual Heat panel Reactor button. With the reactor shut down from 180 heat, all three reached zero heat by 15 s. From 270 it took 22–23 s. With the reactor left on from a cold start, they hit meltdown after 38 s on Mole and Mule and 47 s on Swift. These are stationary results and do not guarantee retreat under fire.
+
+Raider autopilot, five fixed seeds on each stock fit, 180 s maximum. Mule and Swift won 5/5 each, kept both radiators and peaked at 7. Mole lost both radiators in 36–47 s and hit meltdown in 53–63 s. All five Mole fights were losses. Keep it an unarmed industrial ship. Check its escape path as part of an approved buffer trial. No special radiator HP.
+
+Files ready:
+- chatgpt/tutorial/DRIFT-Testbench-v0.5.html. Updates Help for live nuclear waste heat, the nose-fit ship layouts, reactor shutdown/restart, and internal coolers. The four existing v0.4 topics and test history format are preserved. Adds one reactor card (38 total). Desktop and simulated touch verification passed, including standalone and the existing tools/help.py transformations with the version bumped. Build stamp prefills. No physical phone or deployed-page check for v0.5.
+- chatgpt/proposals/power-cooling-trial.md. One table covering switches, power, heat, times, rationale, internal cooler and sink sizing, each starter class's mix, battery reserve, warning thresholds and career pricing. Proposals for Tay's decision. Retain the two batteries already on each nose-fit ship. Include sustainable-layout and headroom tests before shipping a new class package.
+
+Drive copies verified:
+- DRIFT-handoff/out-chatgpt/testbench-v0.5/DRIFT-Testbench-v0.5.html
+  https://drive.google.com/file/d/1pZIO1MQmDWd_mCx4ouRUIWasYMSXnGR8/view?usp=drivesdk
+- DRIFT-handoff/out-chatgpt/tuning/power-cooling-trial.md
+  https://docs.google.com/document/d/1p8z7teZmzaEmVGIFQ-YD-opS_O68W6WT/edit?usp=drivesdk&ouid=115009221291925751809&rtpof=true&sd=true
+
+Next / Needs: Keep the already built nose fit for the approved trial. Bump the help builder filename for the documentation update. Coolers, sink, new toggle timing, replacement prices and allocations wait on Tay. Existing cooling stays free until the factory entitlements are accounted for. The tested source checkout was read-only for core files.
