@@ -1,0 +1,71 @@
+// ======================= LAUNCHER: the start screen (Taylor Dec 1: solo mode and online mode, plus ChatGPT's tester launcher idea)
+// Shown when DRIFT opens. Solo = everything on this device, no server, no Online button. Online = the same game plus the Online
+// button, and it opens the server panel straight away. Help, patch notes and feedback live here too. Automated browsers skip it
+// (navigator.webdriver) unless the page is opened with ?menu=1. "Skip" remembers your mode and goes straight to the shipyard.
+// Static files only: nothing here is cached by the service worker beyond the normal network-first copy, and no game or login traffic goes through it.
+const LAUNCHER = (() => {
+  const KEY = 'drift.launcher.v1';
+  const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
+  const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
+  const PATCH = [   // newest first; one line each; add a line when something players will notice ships
+    ['Dec 1', 'Ammo racks (small / medium / large). Every gun, missile, bomb and rail now needs rounds; racks weigh less when empty.'],
+    ['Dec 1', 'New shuttles: Merlin (attack), Starling (general), Gopher (miner). The Examples menu shows the ships that fit your bay.'],
+    ['Dec 1', 'Autopilot is one tap on, one tap off, with a separate mode button.'],
+    ['Dec 1', 'Heat is on: radiators, internal coolers, reactor switch. Help page has the wiki and flight school.'],
+    ['Nov 30', 'Pods, crew RPG, restward contracts board, first quest.']
+  ];
+  const css = `
+.lc-back { position: fixed; inset: 0; z-index: 300; background: radial-gradient(ellipse at 50% 30%, #17243a 0%, #0a0f18 70%); display: none; align-items: center; justify-content: center; padding: 12px; overflow: auto; }
+.lc-back.on { display: flex; }
+.lc-box { width: min(460px, 100%); display: flex; flex-direction: column; gap: 10px; text-align: center; }
+.lc-box h1 { margin: 0; font-size: 44px; letter-spacing: 0.3em; text-indent: 0.3em; color: #ffb547; font-weight: 700; }
+.lc-box .lc-sub { color: var(--dim, #8592a8); font-size: 14px; margin-bottom: 6px; }
+.lc-mode { display: flex; flex-direction: column; gap: 2px; align-items: stretch; padding: 14px 12px; border-radius: 12px; border: 1px solid var(--line, #26354e); background: #131d2d; color: #e6e9ee; font: inherit; cursor: pointer; text-align: left; }
+.lc-mode b { font-size: 20px; } .lc-mode span { font-size: 13px; color: var(--dim, #8592a8); }
+.lc-mode.solo:hover, .lc-mode.solo:focus-visible { border-color: #5fd39a; } .lc-mode.online:hover, .lc-mode.online:focus-visible { border-color: #6ab0ff; }
+.lc-mode.last { box-shadow: 0 0 0 1px #ffb547 inset; }
+.lc-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.lc-row .btn { flex: 1; min-width: 96px; }
+.lc-row a.btn { color: inherit; text-decoration: none; display: flex; align-items: center; justify-content: center; }
+.lc-notes { text-align: left; background: #0d1420; border: 1px solid var(--line, #26354e); border-radius: 10px; padding: 8px 10px; font-size: 13px; max-height: 40vh; overflow: auto; display: none; }
+.lc-notes.on { display: block; } .lc-notes p { margin: 0 0 6px; } .lc-notes i { color: #ffb547; font-style: normal; margin-right: 6px; }
+.lc-foot { font-size: 12px; color: var(--dim, #8592a8); display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap; }
+.lc-foot label { display: flex; gap: 6px; align-items: center; }
+body.solo #net-btn { display: none !important; }`;
+  let back = null;
+  function setMode(m) { mem.mode = m; keep(); document.body.classList.toggle('solo', m === 'solo'); }
+  function build() {
+    const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+    back = document.createElement('div'); back.className = 'lc-back'; back.id = 'launcher';
+    const last = mem.mode;
+    back.innerHTML = `<div class="lc-box" role="dialog" aria-label="DRIFT start">
+  <h1>DRIFT</h1><div class="lc-sub">Build the ship. Fly the ship. · build ${typeof DRIFT_BUILD !== 'undefined' ? DRIFT_BUILD : ''}</div>
+  <button class="lc-mode solo${last === 'solo' ? ' last' : ''}" id="lc-solo" type="button"><b>Solo</b><span>Play on this device. No server, no account. Your ships and progress stay here.</span></button>
+  <button class="lc-mode online${last === 'online' ? ' last' : ''}" id="lc-online" type="button"><b>Online</b><span>Play with friends on a DRIFT server: shared world, contracts, co-op. Opens the server panel.</span></button>
+  <div class="lc-row"><a class="btn" id="lc-help" href="help.html?build=${typeof DRIFT_BUILD !== 'undefined' ? DRIFT_BUILD : ''}" target="_blank" rel="noopener">Help &amp; wiki</a><button class="btn" id="lc-notes-btn" type="button">What's new</button><button class="btn" id="lc-fb" type="button">Send feedback</button></div>
+  <div class="lc-notes" id="lc-notes">${PATCH.map(p => '<p><i>' + p[0] + '</i>' + p[1] + '</p>').join('')}</div>
+  <div class="lc-foot"><label><input type="checkbox" id="lc-skip"${mem.skip ? ' checked' : ''}> Skip this screen next time</label><span>Bring it back: Menu button, or Feedback, then Main menu</span></div>
+</div>`;
+    document.body.appendChild(back);
+    const go = m => { mem.skip = back.querySelector('#lc-skip').checked; setMode(m); close(); if (m === 'online' && typeof NET !== 'undefined') NET.open(); };
+    back.querySelector('#lc-solo').addEventListener('click', () => go('solo'));
+    back.querySelector('#lc-online').addEventListener('click', () => go('online'));
+    back.querySelector('#lc-notes-btn').addEventListener('click', () => back.querySelector('#lc-notes').classList.toggle('on'));
+    back.querySelector('#lc-fb').addEventListener('click', () => { if (typeof FEEDBACK !== 'undefined') FEEDBACK.open(); });
+    back.querySelector('#lc-skip').addEventListener('change', e => { mem.skip = e.target.checked; keep(); });
+  }
+  function open() { if (!back) build(); back.classList.add('on'); }
+  function close() { if (back) back.classList.remove('on'); }
+  addEventListener('DOMContentLoaded', () => {
+    document.body.classList.toggle('solo', mem.mode === 'solo');
+    const bar = document.getElementById('launch');
+    if (bar && !matchMedia('(max-width: 900px)').matches) {   // phones: the bar is full, so the Feedback box has a Main menu button instead. A Menu button beside Launch so the start screen can come back
+      const b = document.createElement('button'); b.className = 'btn'; b.id = 'menu-btn'; b.type = 'button'; b.textContent = 'Menu'; b.title = 'Start screen: Solo or Online';
+      bar.parentNode.insertBefore(b, bar.parentNode.firstChild); b.addEventListener('click', open);
+    }
+    const forced = /[?&]menu=1\b/.test(location.search), auto = navigator.webdriver;
+    if (forced || (!auto && !(mem.skip && mem.mode))) open();
+    else if (mem.skip && mem.mode === 'online' && !auto && typeof NET !== 'undefined') NET.open();
+  });
+  return { open, close, mode: () => mem.mode || 'solo' };
+})();

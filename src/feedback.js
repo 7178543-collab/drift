@@ -34,10 +34,12 @@ const FEEDBACK = (() => {
   <label><input type="checkbox" id="fb-att" checked> Include my ship and gun designs</label>
   <div class="fb-msg" id="fb-msg" aria-live="polite"></div>
   <div class="fb-row"><small>Build ${DRIFT_BUILD} · <a href="help.html?build=${DRIFT_BUILD}" target="_blank" rel="noopener" style="color:#7fd1ff">Help &amp; wiki</a></small><span class="spacer"></span>
+    <button class="btn" id="fb-menu" type="button">Main menu</button>
     <button class="btn" id="fb-cancel" type="button">Cancel</button>
     <button class="btn primary" id="fb-send" type="button">Send</button></div>
 </div>`;
     document.body.appendChild(back);
+    back.querySelector('#fb-menu').addEventListener('click', () => { close(); if (typeof LAUNCHER !== 'undefined') LAUNCHER.open(); });
     back.addEventListener('click', e => { if (e.target === back) close(); });
     back.querySelector('#fb-cancel').addEventListener('click', close);
     back.querySelector('#fb-send').addEventListener('click', send);

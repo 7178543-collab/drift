@@ -69,5 +69,10 @@ One page of every rule we have agreed. **LIVE** means it is in the game now. **D
 - LIVE. 1 versus 1. DESIGN: first fleet milestone is 4 ships a side with one shared team AI; drones count inside the four.
 - LIVE. First-fight Raider has a skill-4 crew; other enemies skill 6.
 
-## 11. How we work
+## 11. Start screen: Solo and Online (LIVE)
+- The launcher opens first: **Solo** (this device only, no server, Online button hidden) or **Online** (shows the Online button and opens the server panel). It also has Help & wiki (ChatGPT's Testbench), What's new, and Send feedback.
+- "Skip this screen next time" remembers your mode. Menu button (wide screens) or Feedback, Main menu (phones) brings it back. Automated browsers skip it unless the page has `?menu=1`.
+- The installable-app files (manifest, service worker) already exist and cache nothing from game or login traffic. A separate permanent launcher link and the server hosting are still to do.
+
+## 12. How we work
 - Claude is the only committer, straight to `main`. ChatGPT writes into `chatgpt/` and the Drive mailbox; Claude commits its files unedited and writes review notes back. Testbench (ChatGPT) ships as `help.html`.

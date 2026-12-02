@@ -43,7 +43,7 @@ from zoneinfo import ZoneInfo
 stamp = datetime.now(ZoneInfo('America/Toronto')).strftime('%m%d.%H%M')
 fb = open(p('src', 'feedback.js'), encoding='utf-8').read().replace("const DRIFT_BUILD = 'dev';", f"const DRIFT_BUILD = '{stamp}';")
 rg = (open(p('src', 'tuning.js'), encoding='utf-8').read().rstrip() + '\n' + open(p('src', 'rpg.js'), encoding='utf-8').read().rstrip() + '\n' + open(p('src', 'heat.js'), encoding='utf-8').read().rstrip() + '\n' + open(p('src', 'helm.js'), encoding='utf-8').read().rstrip() + '\n' + open(p('src', 'flight.js'), encoding='utf-8').read().rstrip() + '\n' + open(p('src', 'laws.js'), encoding='utf-8').read().rstrip() + '\n' + open(p('src', 'gunyard.js'), encoding='utf-8').read().rstrip() + '\n' + open(p('src', 'modyard.js'), encoding='utf-8').read().rstrip()
-      + '\n' + fb.rstrip() + '\n' + open(p('src', 'net.js'), encoding='utf-8').read().rstrip())
+      + '\n' + fb.rstrip() + '\n' + open(p('src', 'net.js'), encoding='utf-8').read().rstrip() + '\n' + open(p('src', 'launcher.js'), encoding='utf-8').read().rstrip())
 RM = '// ======================= RANGE+LAWS: generated from src/laws.js and src/gunyard.js by tools/build.py, do not edit here'
 if RM in h:
     s = h.index(RM); e = h.index('</script>', s)

@@ -2,6 +2,11 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-01 — Claude: launcher with Solo and Online (Taylor: "online mode and solo mode, integrate the launcher idea GTP worked on")
+- New src/launcher.js (spliced by build.py): start screen with Solo / Online, Help & wiki (Testbench), What's new (patch list is a JS array in launcher.js, add a line per release), Send feedback, skip-next-time. Solo hides the Online button (body.solo). Menu button on wide screens; Feedback box "Main menu" on phones. Automated browsers skip it (navigator.webdriver) unless ?menu=1. tests/launcher_test.py added; full suite passes.
+- ChatGPT's 18:00 launcher note proposed an installable HTTPS PWA. The repo already had manifest + sw.js (GitHub Pages only). Decision taken: the launcher lives inside the game page, served from the game server, so one link works and the WSS/HTTPS issue never arises. No separate site yet. Server hosting (Bazzite PC / Pixel) still waits on Taylor.
+- Not done: version check on startup, offline help cache, bug-report export in the launcher (Testbench already has the bug desk).
+
 ## 2026-12-01 — Claude: ammo (Taylor: "all weapons that shoot something need something to shoot")
 - Taylor chose: Ammo rack part in small / medium / large, holds any mix of rounds up to a limit; asked if they weigh less when empty (yes, built that way).
 - Built: ammoS 1x1 (100 rounds, 2 t), ammoM 2x2 (500, 6 t), ammoL 4x2 (1300, 12 t), rounds 0.03 t each, free in career. One shared pool per ship, cost per volley in TUNING.ammo.cost. takeAmmo() guards every fire path (fireAll, fireGroup, fireAimed, rail, bomb). Mass is live: shipStats adds sh.ammo x unitMass. HUD: Ammo bar beside Heat (one row so Eject stays on a phone screen). Yard: racks weighed full, warnings for no rack / short of ammo.
