@@ -1237,6 +1237,7 @@ function fireAimed(g, aim) {
 // Held aim: hold a group and steer its circle; it fires once, there, when you let go. No lead: that's on you.
 // (stepHeld is kept for the old fire-while-held mode, now off.)
 const FIRE_WHILE_HELD = false;
+const HELM_SHORT = { follow: 'Follow', circleL: 'Circle L', circleR: 'Circle R', strafeL: 'Strafe L', strafeR: 'Strafe R' };   // short labels so the bottom bar fits
 const HELM_MODES = { pilot: 'Pilot: you', follow: 'Auto: follow', circleL: 'Auto: circle left', circleR: 'Auto: circle right', strafeL: 'Auto: strafe left', strafeR: 'Auto: strafe right' };
 const onlyMissiles = g => { const gs = D.me.parts.filter(p => p.alive && p.g === g && WEAPON_ORDER.includes(p.t)); return gs.length && gs.every(p => p.t === 'missile'); };
 function releaseHeld(g) { (D.msl || []).forEach(m => { if (m.owner === D.me && m.g === g) m.held = false; }); }
@@ -2342,7 +2343,7 @@ function renderLog() {
 function renderOrders() {
   const o = D.me.orders;
   document.querySelectorAll('#d-orders [data-o]').forEach(b => b.setAttribute('aria-pressed', String(o[b.dataset.o]) === b.dataset.v));
-  dEl('d-helm').textContent = HELM_MODES[o.helm] || 'Autopilot (AI)';
+  { const on = o.helm !== 'pilot'; dEl('d-helm').textContent = on ? 'Autopilot: ON' : 'Autopilot: off'; dEl('d-helm').setAttribute('aria-pressed', on); dEl('d-helm-mode').hidden = !on; dEl('d-helm-mode').textContent = HELM_SHORT[o.helm] || 'AI'; }
   for (const g of [1, 2, 3]) {
     const n = D.me.parts.filter(p => p.alive && p.g === g && WEAPON[p.t]).length, b = dEl('d-g' + g);
     b.hidden = !D.me.parts.some(p => p.g === g && WEAPON[p.t]);
@@ -2473,7 +2474,8 @@ function initDuelInput() {
   dEl('d-zout').addEventListener('click', () => { D.cam.ppt = clamp(D.cam.ppt / 1.5, 0.03, 48); });
   dEl('d-follow').addEventListener('click', () => { D.cam.mode = { both: 'me', me: 'free', free: 'both' }[D.cam.mode]; D.cam.panT = 0; renderOrders(); });
   dEl('d-xray').addEventListener('click', () => { D.xray = !D.xray; renderOrders(); });
-  dEl('d-helm').addEventListener('click', () => { const o = D.me.orders, k = Object.keys(HELM_MODES); o.helm = k[(k.indexOf(o.helm) + 1) % k.length]; log(o.helm === 'pilot' ? 'You have the helm.' : 'Autopilot: ' + HELM_MODES[o.helm].slice(6) + '. It flies; you still lock and fire.', 'sys'); renderOrders(); renderHud(); });
+  dEl('d-helm').addEventListener('click', () => { const o = D.me.orders; o.helm = o.helm === 'pilot' ? (D.lastAuto || 'follow') : 'pilot'; if (o.helm !== 'pilot') D.lastAuto = o.helm; log(o.helm === 'pilot' ? 'You have the helm.' : 'Autopilot on: ' + HELM_SHORT[o.helm] + '. It flies; you still lock and fire.', 'sys'); renderOrders(); renderHud(); });   // one tap on, one tap off
+  dEl('d-helm-mode').addEventListener('click', () => { const o = D.me.orders, k = Object.keys(HELM_SHORT); if (o.helm === 'pilot') return; o.helm = k[(k.indexOf(o.helm) + 1) % k.length]; D.lastAuto = o.helm; log('Autopilot: ' + HELM_SHORT[o.helm] + '.', 'sys'); renderOrders(); renderHud(); });
   if (matchMedia('(pointer: coarse)').matches) [1, 2, 3].forEach(g => dEl('d-grprow').appendChild(dEl('d-g' + g))); // phone: groups sit by the thumb
   // Group buttons: tap = auto-fire on/off; hold and drag = a circle you steer, it fires there when you let go.
   [1, 2, 3].forEach(g => {

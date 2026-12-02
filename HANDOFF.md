@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-01 — Claude: autopilot is a one-tap toggle (Taylor: hard to turn off, doesn't fit)
+- d-helm: "Autopilot: off/ON", one tap each way (remembers the last mode). New d-helm-mode button (only while ON) cycles Follow / Circle L / Circle R / Strafe L / Strafe R. Short labels so the bottom bar fits on a phone.
+- Ammo: light guns, missiles, bombs and rails have no ammo in the live game (only the Gunyard designer models magazines). Cargo hold is only for mined ore and salvage. Taylor asked where ammo is; not decided whether ammo should exist.
+
 ## 2026-12-01 — Claude: rules page + three new shuttle ships (Taylor: "set out all our rules, build attack / general / miner")
 - docs/rules.md: every rule we have, tagged LIVE / DESIGN / PROPOSED. Read it first.
 - New class ships (Shuttle bay, 10x6, 8 now): **Merlin** (attack: 2 light guns, 2 missile racks, fire control + sensors + gyro in the pod, 6 thrusters, lock 220, 2 batteries, 3 solar), **Starling** (general: 1 gun, scanner lock 260, 2 cargo, salvager x2, 3 solar), **Gopher** (miner: 2 mining lasers, 6 cargo, 2 solar, 2 tanks). All yard errors 0, mass 179-185 t (warp 250), cruise +3, two starter radiators each from the heat fit.

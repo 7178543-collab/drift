@@ -13,9 +13,10 @@ with sync_playwright() as p:
     pg.on('pageerror', lambda e: errs.append(str(e))); pg.route('**/fonts.googleapis.com/**', lambda r: r.abort())
     pg.goto('file://' + os.path.join(ROOT, 'index.html')); pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(400)
     pg.click('#launch'); pg.wait_for_timeout(300); pg.evaluate("setDesign(centred(classDesign(5))); startDuel('tug'); setSpeed(0); 0")
-    seen = []
-    for _ in range(6): seen.append(pg.inner_text('#d-helm')); pg.click('#d-helm'); pg.wait_for_timeout(30)
-    check('helm button cycles You, Follow, Circle L/R, Strafe L/R', seen == ['Pilot: you', 'Auto: follow', 'Auto: circle left', 'Auto: circle right', 'Auto: strafe left', 'Auto: strafe right'], json.dumps(seen))
+    seen = [pg.inner_text('#d-helm')]; pg.click('#d-helm'); seen.append(pg.inner_text('#d-helm')); modes = []
+    for _ in range(5): modes.append(pg.inner_text('#d-helm-mode')); pg.click('#d-helm-mode'); pg.wait_for_timeout(30)
+    pg.click('#d-helm'); seen.append(pg.inner_text('#d-helm'))
+    check('autopilot: one tap on, one tap off; mode button cycles Follow, Circle L/R, Strafe L/R', seen == ['Autopilot: off', 'Autopilot: ON', 'Autopilot: off'] and modes == ['Follow', 'Circle L', 'Circle R', 'Strafe L', 'Strafe R'] and pg.evaluate("D.me.orders.helm")=='pilot', json.dumps([seen, modes]))
     for mode in ['follow', 'circleL', 'strafeR']:
         r = pg.evaluate("(mode)=>{ " + STEP + """ startDuel('tug'); setSpeed(0); const me=D.me, th=D.them; me.orders.helm=mode; me.locking=true;
             step(20); const ds=[], a=[]; let locked=0; for(let i=0;i<40;i++){ step(1); ds.push(dist(me,th)); a.push(Math.atan2(me.pos.y-th.pos.y, me.pos.x-th.pos.x)); if(me.lock>=1) locked++; }
