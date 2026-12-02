@@ -23,7 +23,7 @@ with sync_playwright() as p:
       // racks shot off: ammo clamps to the new capacity
       me.ammo=150; me.parts.filter(p=>PD(p).ammo).forEach(p=>{p.alive=false}); me.st=shipStats(me); out.capNoRack=me.st.ammoCap; out.ammoNoRack=me.ammo;
       // an old ship without a rack uses the emergency magazine
-      setDesign(centred(classDesign(sparrow))); startDuel('tug'); setSpeed(0); const s2=D.me; s2.st=shipStats(s2); out.sparrowCap=s2.st.ammoCap; out.sparrowRack=s2.st.ammoRack;
+      { const d=classDesign(sparrow); setDesign(centred({...d, parts:d.parts.filter(a=>!PARTS[a[0]].ammo)})); } startDuel('tug'); setSpeed(0); const s2=D.me; s2.st=shipStats(s2); out.sparrowCap=s2.st.ammoCap; out.sparrowRack=s2.st.ammoRack;
       return out; })()""")
     print(json.dumps(r))
     check('Merlin carries racks (200 rounds), starts full', r['rack'] and r['cap'] == 200 and r['full'] == 200, json.dumps(r))
@@ -31,7 +31,7 @@ with sync_playwright() as p:
     check('no ammo: the group does not fire', r['firedEmpty'] == 0)
     check('with ammo the group fires and uses rounds', r['firedFull'] > 0 and r['after'] < 10, str([r['firedFull'], r['after']]))
     check('racks shot off: the rounds go with them', r['capNoRack'] == 0 and r['ammoNoRack'] == 0, str([r['capNoRack'], r['ammoNoRack']]))
-    check('Sparrow (no rack) gets 100 rounds per weapon', r['sparrowCap'] == 200 and not r['sparrowRack'])
+    check('Sparrow with its racks removed gets 100 rounds per weapon', r['sparrowCap'] == 200 and not r['sparrowRack'])
     # Dec 2 (ammo-review.md, Taylor approved): rack table, rounds kept between flights in career, station refill
     k = pg.evaluate("""(()=>{ const o={caps:[PARTS.ammoS.ammo,PARTS.ammoM.ammo,PARTS.ammoL.ammo], hp:[partHP('ammoS'),partHP('ammoM'),partHP('ammoL')]};
       const merlin=CLASS_SHIPS.findIndex(c=>c.n==='Merlin'); localStorage.clear(); career(true); scrap(10); setDesign(centred(classDesign(merlin))); careerShort(state.parts).forEach(s=>setOwned(s.t, s.need));
@@ -40,7 +40,7 @@ with sync_playwright() as p:
       startDuel('tug'); setSpeed(0); o.kept=D.me.ammo; D.over={kind:'fled'}; document.getElementById('duel').hidden=true;
       renderStore(); o.row=document.getElementById('ammo-n').textContent; o.btn=(document.getElementById('ammo-refill')||{}).textContent||'';
       const r=ammoRefill(); o.bought=r.units; o.cost=r.cost; o.scrap=scrap(); o.full=ammoYard().have;
-      lsSet(AMMO_KEY,0); scrap(-scrap()); o.broke=ammoRefill().units;
+      lsSet(AMMO_KEY,0); scrap(-scrap()); renderStore(); o.ebtn=(document.getElementById('ammo-refill')||{}).textContent||''; const e=ammoRefill(); o.broke=[e.units,e.cost,!!e.free,ammoYard().have]; o.broke2=ammoRefill().units; lsSet(AMMO_KEY,60); o.broke3=ammoRefill().units;
       scrap(1); lsSet(AMMO_KEY,0); const r2=ammoRefill(); o.part=[r2.units,r2.cost];
       startDuel('tug'); setSpeed(0); endDuel('lost','test'); o.lostKey=localStorage.getItem(AMMO_KEY); D.over={kind:'lost'}; document.getElementById('duel').hidden=true;
       careerShort(state.parts).forEach(s=>setOwned(s.t, s.need)); startDuel('tug'); setSpeed(0); o.relaunched=D.oppKey==='tug'&&!D.over; o.reissued=D.me.ammo; D.over={kind:'lost'}; document.getElementById('duel').hidden=true;
@@ -50,7 +50,8 @@ with sync_playwright() as p:
     check('career: first flight full, rounds you spend stay spent next flight', k['launched'] and k['first'] == 200 and k['afterShot'] < 150 and k['kept'] == k['afterShot'], json.dumps(k))
     check('store shows ammo and a priced refill', k['row'] == str(k['kept']) + '/200' and 'scrap' in k['btn'], k['row'] + ' | ' + k['btn'])
     check('refill: 1 scrap minimum for a small top-up, racks full after', k['cost'] == 1 and k['full'] == 200 and k['scrap'] == 9, json.dumps(k))
-    check('no scrap: no refill; 1 scrap buys 100 rounds', k['broke'] == 0 and k['part'] == [100, 1], json.dumps(k['part']))
+    check('no scrap, empty racks: free emergency top-up to 50, once (not again at 50, not above 50)', k['broke'] == [50, 0, True, 50] and k['broke2'] == 0 and k['broke3'] == 0 and 'free' in k['ebtn'], json.dumps([k['broke'], k['broke2'], k['broke3'], k['ebtn']]))
+    check('1 scrap buys 100 rounds', k['part'] == [100, 1], json.dumps(k['part']))
     check('lose the ship: the next one is issued full once', k['lostKey'] is None and k['relaunched'] and k['reissued'] == 200, json.dumps(k))
     check('sandbox: every flight starts full', k['sandbox'] == 200)
     check('no page errors', not errs, str(errs))

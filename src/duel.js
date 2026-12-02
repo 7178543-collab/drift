@@ -195,12 +195,19 @@ function ammoYard() {   // the current design's capacity and what it carries now
 function ammoRefill() {   // pure-ish: price from TUNING.ammo.resupply; buys as many rounds as your scrap covers
   const R = TUNING.ammo.resupply, a = ammoYard(), need = a.cap - a.have;
   if (need <= 0) return { units: 0, cost: 0, why: 'Racks are full.' };
-  const have = scrap(); if (have < R.minChargeScrap) return { units: 0, cost: 0, why: 'Not enough scrap: a refill costs at least ' + R.minChargeScrap + '.' };
+  const have = scrap();
+  if (have < R.minChargeScrap) {   // broke: a free emergency top-up, only when the racks are nearly empty (Taylor Dec 2: "sure for now")
+    const top = Math.min(a.cap, R.emergencyRounds || 0) - a.have;
+    if (top > 0) { lsSet(AMMO_KEY, a.have + top); return { units: top, cost: 0, free: true }; }
+    return { units: 0, cost: 0, why: 'Not enough scrap: a refill costs at least ' + R.minChargeScrap + '.' };
+  }
   const units = Math.min(need, Math.floor(have / R.pricePerRoundScrap)), cost = Math.max(R.minChargeScrap, Math.ceil(units * R.pricePerRoundScrap - 1e-9));
   scrap(-cost); lsSet(AMMO_KEY, a.have + units); return { units, cost };
 }
 function ammoRow() {
   const a = ammoYard(), R = TUNING.ammo.resupply, need = a.cap - a.have, cost = need > 0 ? Math.max(R.minChargeScrap, Math.ceil(need * R.pricePerRoundScrap - 1e-9)) : 0;
+  const top = scrap() < R.minChargeScrap ? Math.min(a.cap, R.emergencyRounds || 0) - a.have : 0;
+  if (top > 0) return '<div class="row"><span>Ammo: <b id="ammo-n">' + a.have + '/' + a.cap + '</b></span><button type="button" class="btn small" id="ammo-refill">Emergency top-up: ' + top + ' rounds (free)</button></div>';
   return '<div class="row"><span>Ammo: <b id="ammo-n">' + a.have + '/' + a.cap + '</b></span>' + (need > 0 ? '<button type="button" class="btn small" id="ammo-refill">Refill ' + need + ' rounds (' + cost + ' scrap)</button>' : '<small>full</small>') + '</div>';
 }
 const volleyCost = wt => PARTS[wt].fire * (WEAPON[wt].every || 1);

@@ -760,7 +760,7 @@ const TUNING = (() => {
     // chatgpt/proposals/ammo-review.md, Taylor approved Dec 2: 100 units per occupied cell; bigger racks are tougher
     rack: { ammoS: { capacity: 100, hp: 20 }, ammoM: { capacity: 400, hp: 40 }, ammoL: { capacity: 800, hp: 60 } },
     // Career and Online keep your rounds between flights; refill at the station. Sandbox starts every flight full.
-    resupply: { pricePerRoundScrap: 0.01, minChargeScrap: 1 }
+    resupply: { pricePerRoundScrap: 0.01, minChargeScrap: 1, emergencyRounds: 50 }   // emergencyRounds: free top-up to this many when you can't afford the minimum charge
   };
   const heat = {
     enabled: true,    // Heat is ON (Taylor, Dec 1). ?heat=0 turns it off in one browser for comparing.
@@ -2411,7 +2411,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1202.0649';
+const DRIFT_BUILD = '1202.0658';
 
 const FEEDBACK = (() => {
   const errors = [];
@@ -3318,12 +3318,19 @@ function ammoYard() {   // the current design's capacity and what it carries now
 function ammoRefill() {   // pure-ish: price from TUNING.ammo.resupply; buys as many rounds as your scrap covers
   const R = TUNING.ammo.resupply, a = ammoYard(), need = a.cap - a.have;
   if (need <= 0) return { units: 0, cost: 0, why: 'Racks are full.' };
-  const have = scrap(); if (have < R.minChargeScrap) return { units: 0, cost: 0, why: 'Not enough scrap: a refill costs at least ' + R.minChargeScrap + '.' };
+  const have = scrap();
+  if (have < R.minChargeScrap) {   // broke: a free emergency top-up, only when the racks are nearly empty (Taylor Dec 2: "sure for now")
+    const top = Math.min(a.cap, R.emergencyRounds || 0) - a.have;
+    if (top > 0) { lsSet(AMMO_KEY, a.have + top); return { units: top, cost: 0, free: true }; }
+    return { units: 0, cost: 0, why: 'Not enough scrap: a refill costs at least ' + R.minChargeScrap + '.' };
+  }
   const units = Math.min(need, Math.floor(have / R.pricePerRoundScrap)), cost = Math.max(R.minChargeScrap, Math.ceil(units * R.pricePerRoundScrap - 1e-9));
   scrap(-cost); lsSet(AMMO_KEY, a.have + units); return { units, cost };
 }
 function ammoRow() {
   const a = ammoYard(), R = TUNING.ammo.resupply, need = a.cap - a.have, cost = need > 0 ? Math.max(R.minChargeScrap, Math.ceil(need * R.pricePerRoundScrap - 1e-9)) : 0;
+  const top = scrap() < R.minChargeScrap ? Math.min(a.cap, R.emergencyRounds || 0) - a.have : 0;
+  if (top > 0) return '<div class="row"><span>Ammo: <b id="ammo-n">' + a.have + '/' + a.cap + '</b></span><button type="button" class="btn small" id="ammo-refill">Emergency top-up: ' + top + ' rounds (free)</button></div>';
   return '<div class="row"><span>Ammo: <b id="ammo-n">' + a.have + '/' + a.cap + '</b></span>' + (need > 0 ? '<button type="button" class="btn small" id="ammo-refill">Refill ' + need + ' rounds (' + cost + ' scrap)</button>' : '<small>full</small>') + '</div>';
 }
 const volleyCost = wt => PARTS[wt].fire * (WEAPON[wt].every || 1);
@@ -6810,7 +6817,7 @@ function renderStore() {
 document.addEventListener('click', e => {
   if (e.target.closest('#store-btn')) { openDetails(true); const el = $('store'); if (el) { el.previousElementSibling.scrollIntoView({ block: 'start' }); } return; }
   if (e.target.closest('#career-toggle')) { career(!career()); renderTray(); renderBays(); render(); setMsg(career() ? '<strong>Career mode.</strong> Starter parts are free; everything else comes from salvage or scrap.' : '<strong>Sandbox mode.</strong> Build anything.'); return; }
-  if (e.target.closest('#ammo-refill')) { const r = ammoRefill(); renderStore(); setMsg(r.units ? '<strong>Refilled ' + r.units + ' rounds</strong> for ' + r.cost + ' scrap. You have ' + scrap() + '.' : '<strong>' + r.why + '</strong>'); return; }
+  if (e.target.closest('#ammo-refill')) { const r = ammoRefill(); renderStore(); setMsg(r.free ? '<strong>Emergency top-up: ' + r.units + ' rounds</strong>, free because you are out of scrap.' : r.units ? '<strong>Refilled ' + r.units + ' rounds</strong> for ' + r.cost + ' scrap. You have ' + scrap() + '.' : '<strong>' + r.why + '</strong>'); return; }
   const b = e.target.closest('[data-scrap]'); if (!b) return;
   const t = b.dataset.scrap; if (scrapPart(t)) { renderTray(); render(); setMsg('<strong>Scrapped a ' + PARTS[t].n.toLowerCase() + '</strong> for ' + scrapValue(t) + ' scrap. You have ' + scrap() + '.'); }
 });

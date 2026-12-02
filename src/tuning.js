@@ -10,7 +10,7 @@ const TUNING = (() => {
     // chatgpt/proposals/ammo-review.md, Taylor approved Dec 2: 100 units per occupied cell; bigger racks are tougher
     rack: { ammoS: { capacity: 100, hp: 20 }, ammoM: { capacity: 400, hp: 40 }, ammoL: { capacity: 800, hp: 60 } },
     // Career and Online keep your rounds between flights; refill at the station. Sandbox starts every flight full.
-    resupply: { pricePerRoundScrap: 0.01, minChargeScrap: 1 }
+    resupply: { pricePerRoundScrap: 0.01, minChargeScrap: 1, emergencyRounds: 50 }   // emergencyRounds: free top-up to this many when you can't afford the minimum charge
   };
   const heat = {
     enabled: true,    // Heat is ON (Taylor, Dec 1). ?heat=0 turns it off in one browser for comparing.

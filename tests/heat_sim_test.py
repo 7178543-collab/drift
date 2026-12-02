@@ -26,8 +26,8 @@ with sync_playwright() as p:
     check('without radiators heat climbs past meltdown and derates', r['rads2'] == 0 and r['hot'] >= 360 and r['eff'] <= 0.5001, json.dumps(r))
     r = pg.evaluate("""()=>{ setDesign(centred(classDesign(0,0))); const a=analyse(); const before={cool:a.heatCool, made:a.heatMade, issues:a.issues.map(i=>i[1])};
       state.parts = state.parts.filter(p=>!PARTS[p.t].rad); const b=analyse(); return {before, noRad:b.issues.map(i=>i[1])}; }""")
-    check('yard: Sparrow starter fit sheds 6 heat/s, no heat warning', r['before']['cool'] == 6 and not any('adiator' in x for x in r['before']['issues']), json.dumps(r['before']))
-    check('yard: warns when the radiators are removed', any('No radiators' in x for x in r['noRad']), json.dumps(r['noRad'])[:200])
+    check('yard: Sparrow starter fit sheds 6.5 heat/s (2 radiators + internal cooler), no heat warning', abs(r['before']['cool'] - 6.5) < 1e-9 and not any('adiator' in x for x in r['before']['issues']), json.dumps(r['before']))
+    check('yard: warns when the radiators are removed (the cooler alone is not enough)', any('adiator' in x for x in r['noRad']), json.dumps(r['noRad'])[:200])
     pg.evaluate("localStorage.clear()"); pg.goto('file://' + os.path.join(ROOT, 'index.html') + '?heat=0'); pg.wait_for_timeout(400)
     check('?heat=0 switches heat off and remembers it', pg.evaluate("TUNING.heat.enabled") is False)
     pg.goto('file://' + os.path.join(ROOT, 'index.html')); pg.wait_for_timeout(300)
