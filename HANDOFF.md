@@ -2,6 +2,11 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-01 — Claude: solo tester package on Drive (Taylor: testers download from Drive and play solo; server tomorrow)
+- Drive folder DRIFT-testers (id 1Heu-7GiEKt5kLOb2auk95yXSyWt5V4AK, owner Taylor, private until he shares it): DRIFT.html (a copy of index.html), help.html, README-testers.txt. Android/desktop open the downloaded file in a browser; iOS is awkward (said so in the README).
+- Launcher: Online is greyed out ("Not open yet") on any copy not served over http(s) by a game server, unless the URL has ?online=1. Solo is the only mode in a Drive copy.
+- tools/testers.py rebuilds the package into out-testers/ (git-ignored); README text lives in docs/README-testers.txt. To update testers: run it, upload the three files over the old ones.
+
 ## 2026-12-01 — Claude: launcher with Solo and Online (Taylor: "online mode and solo mode, integrate the launcher idea GTP worked on")
 - New src/launcher.js (spliced by build.py): start screen with Solo / Online, Help & wiki (Testbench), What's new (patch list is a JS array in launcher.js, add a line per release), Send feedback, skip-next-time. Solo hides the Online button (body.solo). Menu button on wide screens; Feedback box "Main menu" on phones. Automated browsers skip it (navigator.webdriver) unless ?menu=1. tests/launcher_test.py added; full suite passes.
 - ChatGPT's 18:00 launcher note proposed an installable HTTPS PWA. The repo already had manifest + sw.js (GitHub Pages only). Decision taken: the launcher lives inside the game page, served from the game server, so one link works and the WSS/HTTPS issue never arises. No separate site yet. Server hosting (Bazzite PC / Pixel) still waits on Taylor.

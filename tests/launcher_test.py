@@ -13,6 +13,8 @@ with sync_playwright() as p:
     pg.goto(url); pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(300)
     check('automation skips the launcher', not pg.evaluate("document.getElementById('launcher')&&document.getElementById('launcher').classList.contains('on')"))
     pg.goto(url + '?menu=1'); pg.wait_for_timeout(300)
+    check('a downloaded copy (file://) has Online switched off', pg.evaluate("document.getElementById('lc-online').disabled"))
+    pg.goto(url + '?menu=1&online=1'); pg.wait_for_timeout(300)
     check('?menu=1 shows it with Solo and Online', pg.is_visible('#lc-solo') and pg.is_visible('#lc-online'))
     check('Help link and What is new', pg.get_attribute('#lc-help', 'href').startswith('help.html') and pg.is_visible('#lc-notes-btn'))
     pg.click('#lc-notes-btn'); check('patch notes open', pg.is_visible('#lc-notes'))

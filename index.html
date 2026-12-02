@@ -2332,7 +2332,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1201.2144';
+const DRIFT_BUILD = '1201.2151';
 
 const FEEDBACK = (() => {
   const errors = [];
@@ -2688,6 +2688,7 @@ const LAUNCHER = (() => {
 .lc-mode { display: flex; flex-direction: column; gap: 2px; align-items: stretch; padding: 14px 12px; border-radius: 12px; border: 1px solid var(--line, #26354e); background: #131d2d; color: #e6e9ee; font: inherit; cursor: pointer; text-align: left; }
 .lc-mode b { font-size: 20px; } .lc-mode span { font-size: 13px; color: var(--dim, #8592a8); }
 .lc-mode.solo:hover, .lc-mode.solo:focus-visible { border-color: #5fd39a; } .lc-mode.online:hover, .lc-mode.online:focus-visible { border-color: #6ab0ff; }
+.lc-mode:disabled { opacity: 0.5; cursor: default; }
 .lc-mode.last { box-shadow: 0 0 0 1px #ffb547 inset; }
 .lc-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
 .lc-row .btn { flex: 1; min-width: 96px; }
@@ -2697,8 +2698,10 @@ const LAUNCHER = (() => {
 .lc-foot { font-size: 12px; color: var(--dim, #8592a8); display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap; }
 .lc-foot label { display: flex; gap: 6px; align-items: center; }
 body.solo #net-btn { display: none !important; }`;
+  // Online only works when a server is serving this page (or you open it with ?online=1). A downloaded copy is solo only.
+  const onlineOK = () => /[?&]online=1\b/.test(location.search) || (/^https?:$/.test(location.protocol) && !/claude|github\.io/.test(location.host));
   let back = null;
-  function setMode(m) { mem.mode = m; keep(); document.body.classList.toggle('solo', m === 'solo'); }
+  function setMode(m) { mem.mode = m; keep(); document.body.classList.toggle('solo', m === 'solo' || !onlineOK()); }
   function build() {
     const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
     back = document.createElement('div'); back.className = 'lc-back'; back.id = 'launcher';
@@ -2706,7 +2709,7 @@ body.solo #net-btn { display: none !important; }`;
     back.innerHTML = `<div class="lc-box" role="dialog" aria-label="DRIFT start">
   <h1>DRIFT</h1><div class="lc-sub">Build the ship. Fly the ship. · build ${typeof DRIFT_BUILD !== 'undefined' ? DRIFT_BUILD : ''}</div>
   <button class="lc-mode solo${last === 'solo' ? ' last' : ''}" id="lc-solo" type="button"><b>Solo</b><span>Play on this device. No server, no account. Your ships and progress stay here.</span></button>
-  <button class="lc-mode online${last === 'online' ? ' last' : ''}" id="lc-online" type="button"><b>Online</b><span>Play with friends on a DRIFT server: shared world, contracts, co-op. Opens the server panel.</span></button>
+  <button class="lc-mode online${last === 'online' ? ' last' : ''}" id="lc-online" type="button"${onlineOK() ? '' : ' disabled'}><b>Online</b><span>${onlineOK() ? 'Play with friends on a DRIFT server: shared world, contracts, co-op. Opens the server panel.' : 'Not open yet. Servers start soon. This copy plays solo.'}</span></button>
   <div class="lc-row"><a class="btn" id="lc-help" href="help.html?build=${typeof DRIFT_BUILD !== 'undefined' ? DRIFT_BUILD : ''}" target="_blank" rel="noopener">Help &amp; wiki</a><button class="btn" id="lc-notes-btn" type="button">What's new</button><button class="btn" id="lc-fb" type="button">Send feedback</button></div>
   <div class="lc-notes" id="lc-notes">${PATCH.map(p => '<p><i>' + p[0] + '</i>' + p[1] + '</p>').join('')}</div>
   <div class="lc-foot"><label><input type="checkbox" id="lc-skip"${mem.skip ? ' checked' : ''}> Skip this screen next time</label><span>Bring it back: Menu button, or Feedback, then Main menu</span></div>
@@ -2722,7 +2725,7 @@ body.solo #net-btn { display: none !important; }`;
   function open() { if (!back) build(); back.classList.add('on'); }
   function close() { if (back) back.classList.remove('on'); }
   addEventListener('DOMContentLoaded', () => {
-    document.body.classList.toggle('solo', mem.mode === 'solo');
+    document.body.classList.toggle('solo', mem.mode === 'solo' || !onlineOK());
     const bar = document.getElementById('launch');
     if (bar && !matchMedia('(max-width: 900px)').matches) {   // phones: the bar is full, so the Feedback box has a Main menu button instead. A Menu button beside Launch so the start screen can come back
       const b = document.createElement('button'); b.className = 'btn'; b.id = 'menu-btn'; b.type = 'button'; b.textContent = 'Menu'; b.title = 'Start screen: Solo or Online';
@@ -2730,7 +2733,7 @@ body.solo #net-btn { display: none !important; }`;
     }
     const forced = /[?&]menu=1\b/.test(location.search), auto = navigator.webdriver;
     if (forced || (!auto && !(mem.skip && mem.mode))) open();
-    else if (mem.skip && mem.mode === 'online' && !auto && typeof NET !== 'undefined') NET.open();
+    else if (mem.skip && mem.mode === 'online' && onlineOK() && !auto && typeof NET !== 'undefined') NET.open();
   });
   return { open, close, mode: () => mem.mode || 'solo' };
 })();
