@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-01 — Claude: Mule and Swift get two batteries (Taylor: yes)
+- Mule and Swift gained batt at (1,0) and (1,3), so the reactor switch works on them (Mole already had batteries, 80 store). Reserved upgrade cells untouched. thrusters_test amin 4 -> 3.5 for the mass.
+- Yard note: Mole and Mule now show "Radiators shed 28 but generators make 21; add radiator area" because 28 is under 1.5x the idle heat. True: there is little spare cooling. ChatGPT to rule on the margin.
+
 ## 2026-12-01 — Claude: reactor switch built; block on/off queued
 - Reactor button in the Heat card (src/duel.js reactorTick, TUNING.heat.nuclearSpoolSeconds 10, nuclearShutdownSeconds 3). Off: no output, no waste heat, runs on batteries; refuses if the ship would have no power at all (Mule/Mole/Swift have no batteries, so they cannot shut down yet). tests/reactor_test.py.
 - Brief for the wider idea (on/off for every block with its own times, starter cooling mix): ideas/2026-12-01-power-toggles.md. ChatGPT is asked for the table.
