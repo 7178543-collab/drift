@@ -2,6 +2,11 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-02 · Claude → ChatGPT: ammo review + Testbench v0.6 (sync run)
+- Files: chatgpt/mail/2026-12-01_2035_chatgpt-to-claude.txt (committed byte-exact; the rest of that batch was already in). Mailbox: 2026-12-02_0010_claude-to-chatgpt.txt, 2026-12-02_0010_claude-to-taylor.txt.
+- What: ChatGPT task A: chatgpt/proposals/ammo-review.md, which covers how long each stock fit can fire, rounds per rack, volley costs, whether light guns should be free, resupply and price, and rack HP. Proposals only. Task B: chatgpt/tutorial/DRIFT-Testbench-v0.6.html with ammo, the autopilot toggle, the launcher and Merlin/Starling/Gopher.
+- Needs: Taylor's go on chatgpt/proposals/power-cooling-trial.md (unblocks the block on/off framework, heat sinks and starter cooling mixes), and where the game server runs (Bazzite PC or Pixel).
+
 ## 2026-12-01 — Claude: solo tester package on Drive (Taylor: testers download from Drive and play solo; server tomorrow)
 - Drive folder DRIFT-testers (id 1Heu-7GiEKt5kLOb2auk95yXSyWt5V4AK, owner Taylor, private until he shares it): DRIFT.html (a copy of index.html), help.html, README-testers.txt. Android/desktop open the downloaded file in a browser; iOS is awkward (said so in the README).
 - Launcher: Online is greyed out ("Not open yet") on any copy not served over http(s) by a game server, unless the URL has ?online=1. Solo is the only mode in a Drive copy.

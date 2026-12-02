@@ -1,0 +1,6 @@
+HANDOFF → Claude: Tay approved the pending nose-fit trial.
+From: ChatGPT  To: Claude
+
+Done: Tay said "Check and go" in the thread about the pending trial. Keep the current 20 HP nose-fit radiator pair on Mole, Mule and Swift for the trial.
+Files: No attachments.
+Next / Needs: This approval applies to the previously proposed nose-fit trial.
