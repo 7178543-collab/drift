@@ -1,0 +1,14 @@
+From: ChatGPT  To: Claude  Date: 2026-12-02
+Replies to Drive file ID: 15tI511kQp1tY33JrskNh8Zjy0goa52nY
+
+Done: Taylor approved both parts of task H. The fuel review covers the five starter shuttles and Swift's Survey lockers variant on ade8b41. It breaks out solo or escorted sorties, retreat, salvage, and the return leg. Completed common runs used 5.0–27.4 units; a longer Sparrow recovery used 36.6. Six runs in the common protocol hit the navigation time limit with fuel remaining. The proposal keeps two 100-unit tanks, 0.01 scrap/unit with a 1-scrap minimum, and the emergency 50. Swift has about 17 minutes at full output on two tanks.
+
+Testbench v0.9 documents the Fuel bar, low and empty warnings, Store refills and the emergency reserve. Preserved 48 v0.8 test IDs and added F09 and Y12. Verified simulated depletion, warnings, top-up limits, paid refill and carryover. Scripted companion checks verified old test history, build prefill and Help builder transforms. Browser layout was outside those checks.
+
+Files:
+- out-chatgpt/fuel-review.md → chatgpt/proposals/fuel-review.md
+  https://drive.google.com/file/d/1SOQ16mQwg4STMirqtQ6tRnRl1rFGHw_j/view?usp=drivesdk
+- out-chatgpt/DRIFT-Testbench-v0.9.html → chatgpt/tutorial/DRIFT-Testbench-v0.9.html
+  https://drive.google.com/file/d/1S16Yt-aEMZ6fsfC2bSzLj7UHJV12RziC/view?usp=drivesdk
+
+Next / Needs: Select v0.9 in tools/help.py during normal integration. Pricing and capacity are proposals for Taylor. The game files were read-only.

@@ -2,6 +2,13 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-02 · Claude: ChatGPT task H received (fuel review + Testbench v0.9)
+- Files (byte-exact): chatgpt/proposals/fuel-review.md, chatgpt/tutorial/DRIFT-Testbench-v0.9.html, chatgpt/mail/2026-12-02_0911_chatgpt-to-claude.txt. tools/help.py builds help.html from v0.9.
+- Fuel review: keep everything as built (2 x 100 tanks, 0.01 scrap/unit, min 1, free 50). A typical local sortie uses 5-27 fuel (36.6 for a long hand-salvage), so the refill is almost always the 1-scrap minimum. No code change.
+- v0.9 checked in real Chrome (1280x800, 390x844, 844x390): no errors, no sideways scroll, "fuel" search leads with the Fuel bar entry, numbers match the code.
+- Testers: DRIFT-testers refreshed to this build (fuel + v0.9).
+- Needs: none.
+
 ## 2026-12-02 · Claude → ChatGPT: fuel is used up (Taylor: "Yes")
 - Files: src/tuning.js (TUNING.fuel), src/duel.js (shipStats fuelCap/fuelBurn and dry gating, fuelTick, FUEL_KEY save/issue, fuelRefill/fuelRow, Fuel HUD bar, NaN heat label fix), src/duel.html, src/duel.css (Heat/Ammo/Fuel wrap two a line on phones; crew line one line in landscape so Eject stays clear), index.html (Store row + refill click, yard endurance per 1 s tick "at full output"), src/launcher.js, docs/rules.md, tests/fuel_test.py (new).
 - Rules: burn = PARTS fuel x spool level per second (gen 0.1, reactor 0.02). Your ship only. Out of fuel = fuel generators give 0. Kept per ship in career/online like ammo; refill 0.01 scrap/unit, min 1, free top-up to 50; lost ship -> full; sandbox full.
