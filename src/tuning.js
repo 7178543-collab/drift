@@ -11,7 +11,7 @@ const TUNING = (() => {
     batteryHeatPerEnergyByCells: { 1: 0.04, 4: 0.025, 16: 0.015 },
     batteryCapacityPerCell: 40.0,
     fuelRampUpPerSecond: 0.50, fuelRampDownPerSecond: 1.00,    // fractions of rated output per second
-    stockFuelEnergyRate: 6.0, stockNuclearEnergyRate: 25.0, nuclearSpoolSeconds: 10.0, nuclearUnusedEnergyToHeat: 1.0,
+    stockFuelEnergyRate: 6.0, stockNuclearEnergyRate: 25.0, nuclearSpoolSeconds: 10.0, nuclearShutdownSeconds: 3.0, nuclearUnusedEnergyToHeat: 1.0,
     heatPerFuelEnergy: 0.50, heatPerPropulsionEnergy: 0.25,
     lightVolleyHeat: 3.4809414831, heavyShotHeat: 23.68096735, railShotHeat: 21.0,
     warning: 180.0, meltdown: 360.0, efficiencyAtMeltdown: 0.50, meltdownHpPerSecond: 4.0

@@ -615,6 +615,7 @@ textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px sol
       <div class="mbar hull" id="d-hull">Hull<div class="tr"><i></i><b></b></div></div>
       <div class="mbar shield" id="d-shield">Shield<div class="tr"><i></i><b></b></div></div>
       <div class="mbar heat" id="d-heat" hidden>Heat<div class="tr"><i></i><b></b></div></div>
+      <button class="btn small" id="d-reactor" type="button" hidden>Reactor: on</button>
       <div class="mbar power" id="d-power">Battery<div class="tr"><i></i><b></b></div></div>
       <div class="note" id="d-crew"></div>
       <div class="warn" id="d-starved" hidden></div>
@@ -744,7 +745,7 @@ const TUNING = (() => {
     batteryHeatPerEnergyByCells: { 1: 0.04, 4: 0.025, 16: 0.015 },
     batteryCapacityPerCell: 40.0,
     fuelRampUpPerSecond: 0.50, fuelRampDownPerSecond: 1.00,    // fractions of rated output per second
-    stockFuelEnergyRate: 6.0, stockNuclearEnergyRate: 25.0, nuclearSpoolSeconds: 10.0, nuclearUnusedEnergyToHeat: 1.0,
+    stockFuelEnergyRate: 6.0, stockNuclearEnergyRate: 25.0, nuclearSpoolSeconds: 10.0, nuclearShutdownSeconds: 3.0, nuclearUnusedEnergyToHeat: 1.0,
     heatPerFuelEnergy: 0.50, heatPerPropulsionEnergy: 0.25,
     lightVolleyHeat: 3.4809414831, heavyShotHeat: 23.68096735, railShotHeat: 21.0,
     warning: 180.0, meltdown: 360.0, efficiencyAtMeltdown: 0.50, meltdownHpPerSecond: 4.0
@@ -2321,7 +2322,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1201.1952';
+const DRIFT_BUILD = '1201.2015';
 
 const FEEDBACK = (() => {
   const errors = [];
@@ -3309,7 +3310,7 @@ function shipStats(sh) {
     if (roleOf(p.t) === 'rcs') { s.rcs += d.rcs; s.rcsBurn += d.burn; }
   });
   s.fm = flightModel(sh);
-  sh.parts.forEach(p => { if (!p.alive) return; const d = PD(p); if (!d.gen) return; if (d.fuel && !s.tanks) return; s.gen += d.gen; if (d.fuel) { if (p.t === 'nuke') s.genNuke += d.gen; else s.genFuel += d.gen; } });
+  sh.parts.forEach(p => { if (!p.alive) return; const d = PD(p); if (!d.gen) return; if (d.fuel && !s.tanks) return; const out = p.t === 'nuke' ? d.gen * (sh.reactor == null ? 1 : sh.reactor) : d.gen; s.gen += out; if (d.fuel) { if (p.t === 'nuke') s.genNuke += out; else s.genFuel += out; } });
   s.gunpost = !!crewSkill(sh, 'gunner'); s.engpost = !!crewSkill(sh, 'engineer');   // a seated gunner / engineer
   s.lockR = !sh.parts.some(p => p.alive && HELM.isHelm(p.t)) ? 0 : s.scanPart ? LOCK_RANGE.scanner : s.firectl ? LOCK_RANGE.firectl : s.helmSensors ? LOCK_RANGE.sensors : LOCK_RANGE.cockpit;
   if (s.engpost) s.gen = Math.round(s.gen * (1 + 0.02 * crewSkill(sh, 'engineer')));
@@ -3323,6 +3324,13 @@ function radiatorsOf(sh) {   // living radiators with their open sides; recomput
   const list = [];
   sh.parts.forEach(p => { if (!p.alive) return; const d = PD(p); if (d.cool) list.push({ cells: d.cool, internal: true }); if (d.rad) list.push({ cells: d.rad, sides: HEAT.openSides(p.x, p.y, d.w, d.h, out) }); });
   sh._radGrid = sh.grid; sh._rads = list; return list;
+}
+// Reactor switch (Taylor Dec 1: every block will get on/off with its own times; the reactor is first). Output follows sh.reactor (0..1):
+// up over nuclearSpoolSeconds, down over nuclearShutdownSeconds. Off means no output and so no waste heat, but the ship runs on its batteries.
+function reactorTick(sh) {
+  if (!sh.parts.some(p => p.alive && p.t === 'nuke')) return;
+  const T = TUNING.heat, on = sh.reactorOn !== false, lvl = sh.reactor == null ? 1 : sh.reactor;
+  sh.reactor = on ? Math.min(1, lvl + TICK / T.nuclearSpoolSeconds) : Math.max(0, lvl - TICK / T.nuclearShutdownSeconds);
 }
 function heatTick(sh) {
   if (!TUNING.heat.enabled) { sh.heat = 0; return; }
@@ -3749,7 +3757,7 @@ function combatTick() {
   D.T++;
   rpgTick();
   const events = [], shotsRec = D.pendingShots.splice(0);
-  D.ships.forEach(sh => { if (!sh.dead && !sh.fled) { sh.st = shipStats(sh); heatTick(sh); sh.parts.forEach(p => { if (p.cd > 0) p.cd--; }); checkBalance(sh); } });
+  D.ships.forEach(sh => { if (!sh.dead && !sh.fled) { reactorTick(sh); sh.st = shipStats(sh); heatTick(sh); sh.parts.forEach(p => { if (p.cd > 0) p.cd--; }); checkBalance(sh); } });
   D.lost[0][D.T] = 0; D.lost[1][D.T] = 0;
   for (const sh of (Math.random() < 0.5 ? D.ships : [...D.ships].reverse())) if (coopMayFire(sh)) fireAll(sh, other(sh), shotsRec);
   for (const sh of D.ships) {
@@ -5257,6 +5265,8 @@ function renderHud() {
   dEl('d-tick').textContent = 'T ' + D.T;
   bar('d-hull', st.hp / me.maxHP, Math.round(st.hp / me.maxHP * 100) + '%');
   bar('d-shield', st.shieldMax ? me.shield / st.shieldMax : 0, st.shieldMax ? Math.round(me.shield) + '/' + st.shieldMax : 'none');
+  { const rb = dEl('d-reactor'), has = me.parts.some(p => p.alive && p.t === 'nuke'); rb.hidden = !has;
+    if (has) { const l = me.reactor == null ? 1 : me.reactor, on = me.reactorOn !== false; rb.textContent = 'Reactor: ' + (on ? (l < 1 ? 'starting ' + Math.round(l * 100) + '%' : 'on') : (l > 0 ? 'stopping' : 'off')); rb.setAttribute('aria-pressed', on ? 'true' : 'false'); } }
   { const hb = dEl('d-heat'); hb.hidden = !TUNING.heat.enabled; if (TUNING.heat.enabled) { bar('d-heat', me.heat / TUNING.heat.meltdown, Math.round(me.heat) + '/' + TUNING.heat.meltdown); hb.classList.toggle('hot', HEAT.status(me.heat) !== 'ok'); } }
   bar('d-power', st.store ? me.battery / st.store : (me.brown ? 0 : 1), st.store ? Math.round(me.battery) + '/' + st.store : (me.brown ? 'short' : 'no store'));
   const known = them.parts.filter(p => p.known).length;
@@ -5483,6 +5493,7 @@ function initDuelInput() {
     dEl('d-eject-away').addEventListener('click', () => { if (!D || D.over || D.replay || !podOf(D.me)) return armEject(false); armEject(false); ejectPod(D.me, 'You pulled the handle.'); renderHud(); });
     dEl('d-eject-cancel').addEventListener('click', () => armEject(false));
   }
+  dEl('d-reactor').addEventListener('click', () => { if (!D || D.over || !D.me) return; if (D.me.reactorOn !== false && !(D.me.st.store > 0 || D.me.parts.some(p => p.alive && p.t !== 'nuke' && PD(p).gen && (!PD(p).fuel || D.me.st.tanks)))) { log('Reactor stays on: you have no batteries or other power, so shutting down would leave the ship dead.', 'bad'); return; } D.me.reactorOn = D.me.reactorOn === false; log(D.me.reactorOn ? 'Reactor starting. Full output in ' + TUNING.heat.nuclearSpoolSeconds + ' s.' : 'Reactor shutting down. You run on batteries.', D.me.reactorOn ? 'good' : 'bad'); renderHud(); });
   addEventListener('keydown', e => { if (e.code === 'KeyX' && D && !D.over && !D.replay && !dEl('duel').hidden && podOf(D.me)) { ejectPod(D.me, 'You pulled the handle.'); renderHud(); } });
   const bst = dEl('d-boost');
   bst.addEventListener('pointerdown', e => { e.preventDefault(); D.input.boost = true; renderHud(); });

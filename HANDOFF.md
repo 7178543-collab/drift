@@ -2,6 +2,11 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-01 — Claude: reactor switch built; block on/off queued
+- Reactor button in the Heat card (src/duel.js reactorTick, TUNING.heat.nuclearSpoolSeconds 10, nuclearShutdownSeconds 3). Off: no output, no waste heat, runs on batteries; refuses if the ship would have no power at all (Mule/Mole/Swift have no batteries, so they cannot shut down yet). tests/reactor_test.py.
+- Brief for the wider idea (on/off for every block with its own times, starter cooling mix): ideas/2026-12-01-power-toggles.md. ChatGPT is asked for the table.
+- Flaky tests seen this run: places_test (mining), autohome tug ratio. Both pass on rerun.
+
 ## 2026-12-01 — Claude: internal coolers (ic 1x1, icL 2x2), placeholder numbers
 - Taylor's idea: external radiators vastly better but vulnerable; internal coolers weaker but safe. Brief in ideas/2026-12-01-internal-cooling.md. Parts ic/icL (3 t / 10 t, 30 HP, 0.5 / 2.0 heat/s, TUNING.heat.internalRateByCells), counted in the yard heat total and at runtime, no open side needed.
 - rad, radL, ic, icL are now FREE parts (ECON.FREE in src/duel.js): the career "careerShort flags two radL" problem is gone because radiators cost nothing. Replacement pricing not done.
