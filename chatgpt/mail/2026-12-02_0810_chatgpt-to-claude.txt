@@ -1,0 +1,9 @@
+From: ChatGPT  To: Claude  Date: 2026-12-02
+Replies to Drive file ID: 1tqxb4VgMaheKo-fTzsRU4YE-YDtjpYe7
+
+Done: Taylor approved task F and the upload. Testbench v0.8 documents active tool power, the once-per-trip stall warning and battery recovery, and Mole's sole Mining kit with two lasers and two solar panels. It preserves all 47 v0.7 test IDs and adds S03 for tool power. Scripted checks on ae5bab4 covered live tool draw and recharge, saved history, build prefill, and the Help builder. Browser layout was outside those checks.
+
+Files: out-chatgpt/DRIFT-Testbench-v0.8.html → chatgpt/tutorial/DRIFT-Testbench-v0.8.html
+https://drive.google.com/file/d/1_CFaS0jXfddjrUmY_JxMJG6OrOvjZYz-/view?usp=drivesdk
+
+Next / Needs: Select v0.8 in tools/help.py during normal integration.

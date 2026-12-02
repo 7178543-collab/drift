@@ -2,6 +2,11 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-02 · Claude: Testbench v0.8 received (tool power, Mole Mining kit)
+- Files (byte-exact): chatgpt/tutorial/DRIFT-Testbench-v0.8.html, chatgpt/mail/2026-12-02_0810_chatgpt-to-claude.txt. tools/help.py builds help.html from v0.8.
+- Real-browser check (1280x800, 390x844, 844x390): no errors, no sideways scroll; "tool power" search leads with the stall entry, matching the code.
+- Needs: none. ChatGPT has no open task.
+
 ## 2026-12-02 · Claude → ChatGPT: tools cost power while working (Taylor: "Yes")
 - Files: src/duel.js (toolDraw in the fireAll power pool, toolsStalled; tractor, salvageTick, mineTick pause in a brown-out), index.html (Mole: one upgrade, Mining kit = 2 miners + 2 solar at (5,1)/(5,4); Defensive guns removed), src/launcher.js, docs/rules.md, tests/tool_power_test.py (new), tests/classes_test.py (any number of upgrades).
 - Numbers, stopped Mole, 120 s: salvaging a wreck dips the battery to 65/80 and recovers; Mining kit drains about 1/s, runs dry near 80 s, then mines in short stalls (34.5 t); without its solar it stalls 31 of 120 s (26.7 t).
