@@ -2322,7 +2322,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1201.2050';
+const DRIFT_BUILD = '1201.2106';
 
 const FEEDBACK = (() => {
   const errors = [];
@@ -6543,7 +6543,15 @@ function aimThrusters() {   // thrusters with no direction yet (older designs, f
 // Controls
 function renderBays() { syncBay(); $('hull').innerHTML = buildBays().map(k => [k, HULLS[k]]).map(([k, h]) => '<option value="' + k + '">' + (k === 'space' ? 'Space build ' + h.w + '×' + h.h + ' (module)' : k === 'bay' ? 'Taylor’s Rest bay ' + h.w + '×' + h.h : h.n + ' ' + h.w + '×' + h.h) + '</option>').join(''); $('hull').value = state.hull; }
 renderBays();
-$('preset').innerHTML = '<option value="">Examples…</option>' + (() => { const g = {}; Object.entries(PRESETS).forEach(([k, p]) => (g[p.grp || 'Other ships'] = g[p.grp || 'Other ships'] || []).push('<option value="' + k + '">' + p.n + '</option>')); return Object.entries(g).map(([n, o]) => '<optgroup label="' + n + '">' + o.join('') + '</optgroup>').join(''); })();
+let showOlder = false;
+const NEWEST = new Set(['Merlin', 'Starling', 'Gopher']);   // add a name here when a new class ship ships
+function fillPresets() {   // only ships that fit the selected bay; only the newest unless "older" is asked for
+  const bay = ['shuttle', 'corvette', 'frigate'].includes(state.hull) ? state.hull : null, rows = [];
+  CLASS_SHIPS.forEach((c, i) => { if ((!bay || c.hull === bay) && (showOlder || NEWEST.has(c.n))) rows.push('<option value="cls' + i + '">' + c.n + ' · ' + c.cls + (NEWEST.has(c.n) ? ' · new' : '') + '</option>'); });
+  const old = CLASS_SHIPS.filter(c => (!bay || c.hull === bay) && !NEWEST.has(c.n)).length;
+  $('preset').innerHTML = '<option value="">' + (bay ? HULLS[bay].n + ' ships…' : 'Examples…') + '</option>' + rows.join('') + (old ? '<option value="__older">' + (showOlder ? 'Hide older ships' : 'Older ships (' + old + ')…') + '</option>' : '');
+}
+fillPresets();
 $('hull').addEventListener('change', e => {
   if (e.target.value === 'space' && state.hull !== 'space') {   // grow this ship in space: keep it, centred in the module's area
     syncBay(); const d = decode(encode()); d.hull = 'space'; setDesign(centredBlocks(d)); renderBays(); setMsg('<strong>Space build ' + HULLS.space.w + '×' + HULLS.space.h + '.</strong> Your ship stays as it is: add on around it.'); return;
@@ -6572,7 +6580,8 @@ function centred(d) {
   const ox = Math.floor((H.w - (x1 - x0)) / 2) - x0, oy = Math.floor((H.h - (y1 - y0)) / 2) - y0;
   return { hull: d.hull, blocks: d.blocks && d.blocks.map(([x, y]) => [x + ox, y + oy]), parts: d.parts.map(([t, x, y, ...rest]) => [t, x + ox, y + oy, ...rest]) };   // keep group and thruster direction
 }
-$('preset').addEventListener('change', e => { if (PRESETS[e.target.value]) setDesign(centred(PRESETS[e.target.value].f())); e.target.value = ''; });
+$('preset').addEventListener('change', e => { if (e.target.value === '__older') { showOlder = !showOlder; fillPresets(); $('preset').value = ''; return; } if (PRESETS[e.target.value]) setDesign(centred(PRESETS[e.target.value].f())); e.target.value = ''; });
+['mousedown', 'touchstart', 'focus'].forEach(ev => $('preset').addEventListener(ev, fillPresets));
 const clearHull = () => { state.parts = []; state.blocks = {}; sel.clear(); render(); setMsg('Cleared. Pick Hull block at the top of the parts list and lay some blocks to start a new shape.'); };
 $('clear').addEventListener('click', clearHull);
 $('clear2').addEventListener('click', () => { clearHull(); openDetails(false); });
