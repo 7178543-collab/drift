@@ -1,6 +1,6 @@
 # DRIFT server (four players)
 
-Plain Node 22, no packages. `node server/server.js` → http://localhost:8787 (WebSocket at `/ws`).
+Plain Node 22, no packages. `node server/server.js` → http://localhost:8787 (WebSocket at `/ws`). It runs on Taylor's Bazzite PC: setup in `docs/server-bazzite.md`.
 
 - World: `server/data/world.json` and `quest_first_warp.json`, made by `python3 tools/world.py` from ChatGPT's drafts in `chatgpt/world/`. Rerun it when those change.
 - Each place is a room. The server relays positions and chat to the others in your room. A room with nobody in it costs nothing.
