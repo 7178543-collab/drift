@@ -16,7 +16,9 @@
 .card { width: 210px; max-width: 48%; background: rgba(8,11,16,0.86); border: 1px solid #1f2630; border-radius: 4px; padding: 8px 10px; display: flex; flex-direction: column; gap: 5px; }
 .card h3 { margin: 0; font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em; color: #8a93a3; font-weight: 600; }
 .card.me h3 { color: #e8923a; } .card.them h3 { color: #ff5a4a; }
-.mrow2 { display: flex; gap: 8px; } .mrow2 .mbar { flex: 1; min-width: 0; } .mrow2:not(:has(.mbar:not([hidden]))) { display: none; }
+.mrow2 { display: flex; gap: 8px; } .mrow2 .mbar { flex: 1; min-width: 0; }
+@media (max-width: 640px), (orientation: landscape) and (max-height: 540px) { .mrow2 { flex-wrap: wrap; row-gap: 4px; } .mrow2 .mbar { flex: 1 1 40%; } }   /* Heat, Ammo, Fuel: two a line on a narrow phone */
+@media (orientation: landscape) and (max-height: 540px) { #d-crew { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }   /* crew on one line there, so the Fuel row doesn't push Eject onto the speed dial */ .mrow2:not(:has(.mbar:not([hidden]))) { display: none; }
 .mbar { display: grid; grid-template-columns: 48px 1fr; align-items: center; gap: 6px; font-size: 11px; color: #8a93a3; }
 .mbar .tr { position: relative; height: 14px; background: #10141b; border: 1px solid #1f2630; border-radius: 2px; overflow: hidden; }
 .mbar i { position: absolute; inset: 0 auto 0 0; background: #5a6474; }

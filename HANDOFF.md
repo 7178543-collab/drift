@@ -2,6 +2,14 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-02 · Claude → ChatGPT: fuel is used up (Taylor: "Yes")
+- Files: src/tuning.js (TUNING.fuel), src/duel.js (shipStats fuelCap/fuelBurn and dry gating, fuelTick, FUEL_KEY save/issue, fuelRefill/fuelRow, Fuel HUD bar, NaN heat label fix), src/duel.html, src/duel.css (Heat/Ammo/Fuel wrap two a line on phones; crew line one line in landscape so Eject stays clear), index.html (Store row + refill click, yard endurance per 1 s tick "at full output"), src/launcher.js, docs/rules.md, tests/fuel_test.py (new).
+- Rules: burn = PARTS fuel x spool level per second (gen 0.1, reactor 0.02). Your ship only. Out of fuel = fuel generators give 0. Kept per ship in career/online like ammo; refill 0.01 scrap/unit, min 1, free top-up to 50; lost ship -> full; sandbox full.
+- Ranges now real: Sparrow/Shrike/Mole/Mule 200 fuel / 0.1 = 33 min; Swift 200 / 0.2 = 17 min (33 with Extended fuel).
+- Not done: generators ramping with demand, warp fuel, NPC fuel.
+- Tests: full suite passes except w_test (old).
+- Needs: ChatGPT task H.
+
 ## 2026-12-02 · Claude: ChatGPT task G received (Mule + Swift review)
 - Files (byte-exact): chatgpt/proposals/mule-swift-review.md, chatgpt/mail/2026-12-02_0850_chatgpt-to-claude.txt.
 - Verdict: keep both fits. Mule's two guns are fine for short bursts (first power shortfall at 75 s under drive, 39 s with thrusters; Burst reserves doubles it). Swift reads as a fast LOCAL survey shuttle.

@@ -210,6 +210,40 @@ function ammoRow() {
   if (top > 0) return '<div class="row"><span>Ammo: <b id="ammo-n">' + a.have + '/' + a.cap + '</b></span><button type="button" class="btn small" id="ammo-refill">Emergency top-up: ' + top + ' rounds (free)</button></div>';
   return '<div class="row"><span>Ammo: <b id="ammo-n">' + a.have + '/' + a.cap + '</b></span>' + (need > 0 ? '<button type="button" class="btn small" id="ammo-refill">Refill ' + need + ' rounds (' + cost + ' scrap)</button>' : '<small>full</small>') + '</div>';
 }
+// Fuel you carry (Taylor Dec 2). Same rules as ammo: Career and Online keep it between flights; Sandbox starts every flight full.
+const FUEL_KEY = 'drift.fuel.v1';
+function fuelSave() { if (D && D.me && !D.replay && ammoKept()) lsSet(FUEL_KEY, Math.max(0, Math.round((D.me.fuel || 0) * 10) / 10)); }
+function fuelIssue(me) { if (!ammoKept()) return; const v = lsGet(FUEL_KEY, null); if (v != null) { me.fuel = Math.min(me.st.fuelCap, Math.max(0, +v || 0)); me.st = shipStats(me); } }
+function fuelTick(sh) {   // your ship burns what its generators are burning this second
+  if (!TUNING.fuel.enabled || !D || sh !== D.me || D.replay || !sh.st.fuelBurn) return;
+  const was = sh.fuel; sh.fuel = Math.max(0, sh.fuel - sh.st.fuelBurn * TICK);
+  if (was > 0 && sh.fuel <= 0) log('Out of fuel. The generators stop; batteries and solar are all you have.', 'bad');
+  else if (was > sh.st.fuelCap * 0.1 && sh.fuel <= sh.st.fuelCap * 0.1) log('Fuel low: ' + Math.round(sh.fuel) + ' left.', 'bad');
+  if (D.T % 5 === 0) fuelSave();
+}
+function fuelYard() {
+  const sh = buildShip({ parts: state.parts, blocks: blockList() }, 'x', 0), cap = Math.round(sh.st.fuelCap), v = lsGet(FUEL_KEY, null);
+  return { cap, have: v == null ? cap : Math.min(cap, Math.max(0, Math.round(+v || 0))) };
+}
+function fuelPrice(n) { const R = TUNING.fuel.resupply; return n > 0 ? Math.max(R.minChargeScrap, Math.ceil(n * R.pricePerUnitScrap - 1e-9)) : 0; }
+function fuelRefill() {
+  const R = TUNING.fuel.resupply, a = fuelYard(), need = a.cap - a.have;
+  if (need <= 0) return { units: 0, cost: 0, why: 'Tanks are full.' };
+  const have = scrap();
+  if (have < R.minChargeScrap) {   // broke: free top-up so nobody is stranded
+    const top = Math.min(a.cap, R.emergencyUnits || 0) - a.have;
+    if (top > 0) { lsSet(FUEL_KEY, a.have + top); return { units: top, cost: 0, free: true }; }
+    return { units: 0, cost: 0, why: 'Not enough scrap: a refill costs at least ' + R.minChargeScrap + '.' };
+  }
+  const units = Math.min(need, Math.floor(have / R.pricePerUnitScrap)), cost = fuelPrice(units);
+  scrap(-cost); lsSet(FUEL_KEY, a.have + units); return { units, cost };
+}
+function fuelRow() {
+  const a = fuelYard(), R = TUNING.fuel.resupply, need = a.cap - a.have; if (!a.cap) return '';
+  const top = scrap() < R.minChargeScrap ? Math.min(a.cap, R.emergencyUnits || 0) - a.have : 0, n = '<span>Fuel: <b id="fuel-n">' + a.have + '/' + a.cap + '</b></span>';
+  if (top > 0) return '<div class="row">' + n + '<button type="button" class="btn small" id="fuel-refill">Emergency top-up: ' + top + ' fuel (free)</button></div>';
+  return '<div class="row">' + n + (need > 0 ? '<button type="button" class="btn small" id="fuel-refill">Refill ' + need + ' fuel (' + fuelPrice(need) + ' scrap)</button>' : '<small>full</small>') + '</div>';
+}
 const volleyCost = wt => PARTS[wt].fire * (WEAPON[wt].every || 1);
 const BOMB = { speed: 90, blast: 4.5, dmg: 70 };
 // How far your sensors can hold a lock (tiles). Every gun reaches further than any lock: past lock range you aim by hand.
@@ -385,7 +419,10 @@ function shipStats(sh) {
     if (roleOf(p.t) === 'rcs') { s.rcs += d.rcs; s.rcsBurn += d.burn; }
   });
   s.fm = flightModel(sh);
-  sh.parts.forEach(p => { if (!p.alive) return; const d = PD(p); if (!d.gen) return; if (d.fuel && !s.tanks) return; const out = p.t === 'nuke' ? d.gen * (sh.reactor == null ? 1 : sh.reactor) : d.gen * SWITCH.level(p); s.gen += out; if (d.fuel) { if (p.t === 'nuke') s.genNuke += out; else s.genFuel += out; } });
+  s.fuelCap = sh.parts.reduce((a, p) => a + (p.alive && roleOf(p.t) === 'tank' ? (PD(p).fuelcap || 0) : 0), 0);   // shoot a tank off and its fuel goes with it
+  if (sh.fuel == null || sh.fuel > s.fuelCap) sh.fuel = s.fuelCap;
+  const dryTanks = TUNING.fuel.enabled && sh.fuel <= 0; s.fuelBurn = 0;
+  sh.parts.forEach(p => { if (!p.alive) return; const d = PD(p); if (!d.gen) return; if (d.fuel && (!s.tanks || dryTanks)) return; const lvl = p.t === 'nuke' ? (sh.reactor == null ? 1 : sh.reactor) : SWITCH.level(p), out = d.gen * lvl; s.gen += out; if (d.fuel) { s.fuelBurn += d.fuel * lvl; if (p.t === 'nuke') s.genNuke += out; else s.genFuel += out; } });
   s.gunpost = !!crewSkill(sh, 'gunner'); s.engpost = !!crewSkill(sh, 'engineer');   // a seated gunner / engineer
   s.lockR = !sh.parts.some(p => p.alive && HELM.isHelm(p.t)) ? 0 : s.scanPart ? LOCK_RANGE.scanner : s.firectl ? LOCK_RANGE.firectl : s.helmSensors ? LOCK_RANGE.sensors : LOCK_RANGE.cockpit;
   if (s.engpost) s.gen = Math.round(s.gen * (1 + 0.02 * crewSkill(sh, 'engineer')));
@@ -599,7 +636,7 @@ function startDuel(oppKey) {
   const roster = loadCrew(), hired = hireForSeats(me, roster), seated = seatCrew(me, roster);
   me.crew = seated.crew; me.crewAll = seated.all; me.crewExtra = seated.extra; them.crew = aiCrew(them, AI_SKILL[oppKey]); them.crewAll = []; them.crewExtra = {};
   for (const sh of [me, them]) { sh.st = shipStats(sh); sh.battery = sh.st.store; sh.shield = sh.st.shieldMax; }
-  ammoIssue(me);   // career: the rounds you came home with, not a free refill
+  ammoIssue(me); fuelIssue(me);   // career: the rounds and fuel you came home with, not a free refill
   D.crewNews = null; D.salv = null; D.net = null; D.noStation = false; D.career = career(); D.design = state.parts.map(p => p.t); D.lostParts = null; if (dEl('d-leave')) dEl('d-leave').hidden = true; if (dEl('d-hold')) { dEl('d-hold').hidden = true; dEl('d-holdp').hidden = true; }
   bakeSkin(me); bakeSkin(them);
   if (!STATION.canvas) bakeStation();
@@ -853,7 +890,7 @@ function combatTick() {
   D.T++;
   rpgTick();
   const events = [], shotsRec = D.pendingShots.splice(0);
-  D.ships.forEach(sh => { if (!sh.dead && !sh.fled) { reactorTick(sh); switchTick(sh); sh.st = shipStats(sh); heatTick(sh); sh.parts.forEach(p => { if (p.cd > 0) p.cd--; }); checkBalance(sh); } });
+  D.ships.forEach(sh => { if (!sh.dead && !sh.fled) { reactorTick(sh); switchTick(sh); sh.st = shipStats(sh); fuelTick(sh); heatTick(sh); sh.parts.forEach(p => { if (p.cd > 0) p.cd--; }); checkBalance(sh); } });
   D.lost[0][D.T] = 0; D.lost[1][D.T] = 0;
   for (const sh of (Math.random() < 0.5 ? D.ships : [...D.ships].reverse())) if (coopMayFire(sh)) fireAll(sh, other(sh), shotsRec);
   for (const sh of D.ships) {
@@ -1725,7 +1762,7 @@ function settleCrew(kind) {
 function endDuel(kind, why) {
   if (D.net && typeof NET !== 'undefined') NET.flyOff();
   if (D.net && kind === 'lost' && (netHold().length || oreTons(netOre()) > 0)) { why += ' The cargo you carried (' + [salvList(netHold()), oreList(netOre())].filter(Boolean).join(', ') + ') went with the ship.'; netHold([]); netOre({}); }
-  if (kind === 'lost' && ammoKept()) { try { localStorage.removeItem(AMMO_KEY); } catch (_) {} } else ammoSave();   // lose the ship: the next one is issued full once
+  if (kind === 'lost' && ammoKept()) { try { localStorage.removeItem(AMMO_KEY); localStorage.removeItem(FUEL_KEY); } catch (_) {} } else { ammoSave(); fuelSave(); }   // lose the ship: the next one is issued full once
   D.over = { kind, why, T: D.T }; D.lostParts = careerLosses(kind); if (dEl('d-leave')) dEl('d-leave').hidden = true; if (dEl('d-hold')) { dEl('d-hold').hidden = true; dEl('d-holdp').hidden = true; }
   settleCrew(kind); rpgFightEnd(kind);
   log(why, kind === 'won' ? 'good' : kind === 'lost' ? 'bad' : 'sys');
@@ -1831,7 +1868,7 @@ function startPlace(room, enc, myId) {
   const me = D.me, w = D.them;
   if (E.dead) { w.dead = true; w.vel = { x: 0, y: 0 }; w.spin = 0; }
   D.net = { place: room.place, name: room.name, station, peers: {}, sendT: 0 };
-  ammoIssue(me);   // online keeps your rounds between flights too
+  ammoIssue(me); fuelIssue(me);   // online keeps your rounds and fuel between flights too
   D.noStation = !station;
   D.rocks = E.rocks || null; D.mining = null;
   D.coop = E.shared ? { me: myId, host: !enc.host || enc.host === myId, tgId: myId, tgShip: null, st: null, sendT: 0, last: w.parts.map(p => p.hp), lastSh: 0 } : null;
@@ -2415,8 +2452,9 @@ function renderHud() {
   bar('d-shield', st.shieldMax ? me.shield / st.shieldMax : 0, st.shieldMax ? Math.round(me.shield) + '/' + st.shieldMax : 'none');
   { const rb = dEl('d-reactor'), has = me.parts.some(p => p.alive && p.t === 'nuke'); rb.hidden = !has;
     if (has) { const l = me.reactor == null ? 1 : me.reactor, on = me.reactorOn !== false; rb.textContent = 'Reactor: ' + (on ? (l < 1 ? 'starting ' + Math.round(l * 100) + '%' : 'on') : (l > 0 ? 'stopping' : 'off')); rb.setAttribute('aria-pressed', on ? 'true' : 'false'); } }
+  { const fb = dEl('d-fuel'), cap = Math.round(st.fuelCap || 0), show = cap > 0 && TUNING.fuel.enabled && me.parts.some(p => p.alive && PD(p).fuel); if (fb) { fb.hidden = !show; if (show) { bar('d-fuel', me.fuel / cap, Math.round(me.fuel) + '/' + cap); fb.classList.toggle('hot', me.fuel <= 0); } } }
   { const ab = dEl('d-ammo'), cap = st.ammoCap || 0; ab.hidden = !cap; if (cap) { bar('d-ammo', me.ammo / cap, Math.round(me.ammo) + '/' + cap); ab.classList.toggle('hot', me.ammo <= 0); if (me.dry && !me.dryLogged) { me.dryLogged = true; log('Out of ammo.', 'bad'); } } }
-  { const hb = dEl('d-heat'); hb.hidden = !TUNING.heat.enabled; if (TUNING.heat.enabled) { const sk = sinkFill(me); bar('d-heat', me.heat / TUNING.heat.meltdown, Math.round(me.heat) + '/' + TUNING.heat.meltdown + (sk.cap ? ' · sink ' + Math.round(sk.stored) + '/' + sk.cap : '')); hb.classList.toggle('full', !!sk.cap && sk.stored >= sk.cap - 0.5); hb.classList.toggle('hot', HEAT.status(me.heat) !== 'ok'); } }
+  { const hb = dEl('d-heat'); hb.hidden = !TUNING.heat.enabled; if (TUNING.heat.enabled) { const sk = sinkFill(me); bar('d-heat', (me.heat || 0) / TUNING.heat.meltdown, Math.round(me.heat || 0) + '/' + TUNING.heat.meltdown + (sk.cap ? ' · sink ' + Math.round(sk.stored) + '/' + sk.cap : '')); hb.classList.toggle('full', !!sk.cap && sk.stored >= sk.cap - 0.5); hb.classList.toggle('hot', HEAT.status(me.heat) !== 'ok'); } }
   renderSystems();
   bar('d-power', st.store ? me.battery / st.store : (me.brown ? 0 : 1), st.store ? Math.round(me.battery) + '/' + st.store : (me.brown ? 'short' : 'no store'));
   const known = them.parts.filter(p => p.known).length;

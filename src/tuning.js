@@ -12,6 +12,10 @@ const TUNING = (() => {
     // Career and Online keep your rounds between flights; refill at the station. Sandbox starts every flight full.
     resupply: { pricePerRoundScrap: 0.01, minChargeScrap: 1, emergencyRounds: 50 }   // emergencyRounds: free top-up to this many when you can't afford the minimum charge
   };
+  // Fuel (Taylor Dec 2: yes; docs/direction.md: fuel burn is linear with power). Generators and reactors burn their listed
+  // PARTS fuel a second, scaled by how far they are spooled up; switched off they burn nothing. Out of fuel = no output.
+  // Your ship only for now (NPC ships are fuelled by their owners). Kept per ship like ammo; refill at the Store.
+  const fuel = { enabled: true, resupply: { pricePerUnitScrap: 0.01, minChargeScrap: 1, emergencyUnits: 50 } };
   const heat = {
     enabled: true,    // Heat is ON (Taylor, Dec 1). ?heat=0 turns it off in one browser for comparing.
     radiatorRateByCells: { 1: 3.0, 4: 14.0, 16: 64.0 },        // heat shed per second at full exposure and full efficiency
@@ -87,5 +91,5 @@ const TUNING = (() => {
       systemsBlock: ['engineer', 150, 2], supportMilestone: ['engineer', 150, 2]
     }
   };
-  return { ammo, heat, switches, rangeProfiles, sensors, rpg };
+  return { ammo, fuel, heat, switches, rangeProfiles, sensors, rpg };
 })();
