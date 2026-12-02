@@ -243,3 +243,13 @@
 .sk-node span { color: #9aa8bb; font-size: 11px; }
 .sk-node.on { border-color: #5fb0ff; background: #17304a; }
 .sk-node:disabled:not(.on) { opacity: .45; }
+/* Systems panel: block on/off switches (src/switches.js). Floats over the view so a phone's card doesn't grow. */
+.d-syspanel { position: fixed; left: 8px; top: 64px; z-index: 40; width: min(300px, calc(100vw - 16px)); max-height: 60vh; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding: 8px; background: rgba(12,16,22,.94); border: 1px solid #2f3a48; border-radius: 8px; }
+.d-syspanel[hidden] { display: none; }
+.d-syspanel .sysb { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; text-align: left; gap: 4px; min-height: 40px; }
+.d-syspanel .sysb small { flex-basis: 100%; opacity: .65; font-size: 11px; }
+.d-syspanel .sysb[aria-pressed="false"] { opacity: .7; }
+.mbar.heat.full b { color: #ffb547; }
+.card.me h3 { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.card.me h3 .sysbtn { padding: 1px 8px; min-height: 0; line-height: 1.4; font-size: 11px; letter-spacing: 0; }
+.card.me h3 .sysbtn[hidden] { display: none; }

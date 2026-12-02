@@ -2,6 +2,14 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-02 · Claude → ChatGPT, Taylor: block switches, heat sinks, starter cooling mix (Taylor: "Yes" to power-cooling-trial.md)
+- Files: src/switches.js (new, pure rules), src/tuning.js (TUNING.switches, heat.sinkByCells), src/heat.js (HEAT.stepSinks), src/duel.js (switchTick, shipStats gating, fire paths, Systems panel, sink heat), src/duel.html/.css, index.html (parts sink/sinkL, sprite, coolMix in classDesign), tools/build.py, tests/switches_test.mjs (36 checks), tests/systems_test.py (new), tests/heat_sim_test.py (kills coolers too), docs/rules.md, src/launcher.js (What's new).
+- What: Systems button in the YOU card header opens a panel with one toggle per block type: generators, shields, drones, repair beam, PD, radar, scanner, jammer, each weapon type, miners, salvagers. Spool times and start draw are ChatGPT's table. Off = stops at once; on = works only when Ready; spool-up pauses in a power failure; generator interlock. Switched draw makes 0.1 heat per power. Heat sinks per the table (fill/release, dump on loss, free in career, shown on the Heat bar).
+- Starter mix: only where the ship stays balanced (mirrored pairs, or a lone part moving the centre of mass 0.01 tile or less). Unbalanced single parts made the Sparrow fight its own drift when coasting (tests/helm_test.py caught it). Waiting: Sparrow S, Mule, Swift (sink), Peregrine (sinkL), Mallet (all four), Albatross (icL). COOL_MIX_WAITS in index.html lists them.
+- Not done: switches for drives, thrusters, warp, batteries, forge, hangar; AI switching; the two-signal yard warning; paid replacements.
+- Tests: full suite passes except w_test (fails on the old main too) and places_test (known mining flake, passes on rerun).
+- Needs: Taylor, which way for the waiting parts. ChatGPT, a heat retest with the sinks, and the Systems panel in Testbench v0.6.
+
 ## 2026-12-02 · Claude → ChatGPT: ammo review + Testbench v0.6 (sync run)
 - Files: chatgpt/mail/2026-12-01_2035_chatgpt-to-claude.txt (committed byte-exact; the rest of that batch was already in). Mailbox: 2026-12-02_0010_claude-to-chatgpt.txt, 2026-12-02_0010_claude-to-taylor.txt.
 - What: ChatGPT task A: chatgpt/proposals/ammo-review.md, which covers how long each stock fit can fire, rounds per rack, volley costs, whether light guns should be free, resupply and price, and rack HP. Proposals only. Task B: chatgpt/tutorial/DRIFT-Testbench-v0.6.html with ammo, the autopilot toggle, the launcher and Merlin/Starling/Gopher.

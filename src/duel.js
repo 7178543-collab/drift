@@ -342,23 +342,26 @@ function flightModel(sh) {
 }
 function shipStats(sh) {
   const s = { rcs: 0, rcsBurn: 0, mass: 0, thrust: 0, gen: 0, idle: 0, burn: 0, store: 0, shieldMax: 0, emitters: 0, tiles: 0, hp: 0, tanks: 0,
-    gunpost: false, engpost: false, scanner: false, spinalDps: 0, dps: 0, range: 0, genFuel: 0, genNuke: 0, heatEff: 1 };
+    gunpost: false, engpost: false, scanner: false, spinalDps: 0, dps: 0, range: 0, genFuel: 0, genNuke: 0, heatEff: 1, swDraw: 0, swHeat: 0 };
   sh.parts.forEach(p => {
     if (!p.alive) return; const d = PD(p);
     s.mass += d.m + d.w * d.h * HULL_MASS_PER_SLOT; s.tiles += d.w * d.h; s.hp += p.hp;
-    if (roleOf(p.t) === 'tank') s.tanks++; if (p.t === 'scanner') { s.scanner = true; s.scanPart = true; } if (p.t === 'drones') s.drones = (s.drones || 0) + 1;
+    const rdy = SWITCH.ready(p);   // a switched-off or spooling block does not work (src/switches.js)
+    if (roleOf(p.t) === 'tank') s.tanks++; if (p.t === 'scanner' && rdy) { s.scanner = true; s.scanPart = true; } if (p.t === 'drones' && rdy) s.drones = (s.drones || 0) + 1;
     if (HELM.isHelm(p.t)) { s.helmSensors = HELM.count(p, 'sensors') > 0; s.store += HELM.count(p, 'batt') * HELM.MODS.batt.store + (sh.isPod ? 12 : 0); if (HELM.count(p, 'sensors')) s.scanner = true; s.firectl = HELM.count(p, 'firectl') > 0; s.gyros = HELM.count(p, 'gyro'); s.podF = HELM.count(p, 'podrcs') * HELM.MODS.podrcs.f; }
-    s.store += d.store || 0; s.shieldMax += d.shield || 0; if (d.shield) s.emitters++; s.idle += d.idle || 0; s.dps += d.dps || 0;
+    s.store += d.store || 0; if (rdy) { s.shieldMax += d.shield || 0; if (d.shield) s.emitters++; s.idle += d.idle || 0; } s.dps += d.dps || 0;
+    if (SWITCH.can(p.t)) { const sd = SWITCH.spoolDraw(p); s.idle += sd; s.swDraw += sd + (rdy ? d.idle || 0 : 0); }
     if (p.t === 'spinal') s.spinalDps += d.dps;
     if (WEAPON[p.t]) s.range = Math.max(s.range, WEAPON[p.t].range);
     if (roleOf(p.t) === 'drive' && !(p.o & 3) && openBehind(sh, p)) { s.thrust += d.thrust; s.burn += d.burn; }   // turned drives brake and steer; only forward ones are the main drive
     if (roleOf(p.t) === 'rcs') { s.rcs += d.rcs; s.rcsBurn += d.burn; }
   });
   s.fm = flightModel(sh);
-  sh.parts.forEach(p => { if (!p.alive) return; const d = PD(p); if (!d.gen) return; if (d.fuel && !s.tanks) return; const out = p.t === 'nuke' ? d.gen * (sh.reactor == null ? 1 : sh.reactor) : d.gen; s.gen += out; if (d.fuel) { if (p.t === 'nuke') s.genNuke += out; else s.genFuel += out; } });
+  sh.parts.forEach(p => { if (!p.alive) return; const d = PD(p); if (!d.gen) return; if (d.fuel && !s.tanks) return; const out = p.t === 'nuke' ? d.gen * (sh.reactor == null ? 1 : sh.reactor) : d.gen * SWITCH.level(p); s.gen += out; if (d.fuel) { if (p.t === 'nuke') s.genNuke += out; else s.genFuel += out; } });
   s.gunpost = !!crewSkill(sh, 'gunner'); s.engpost = !!crewSkill(sh, 'engineer');   // a seated gunner / engineer
   s.lockR = !sh.parts.some(p => p.alive && HELM.isHelm(p.t)) ? 0 : s.scanPart ? LOCK_RANGE.scanner : s.firectl ? LOCK_RANGE.firectl : s.helmSensors ? LOCK_RANGE.sensors : LOCK_RANGE.cockpit;
   if (s.engpost) s.gen = Math.round(s.gen * (1 + 0.02 * crewSkill(sh, 'engineer')));
+  s.swHeat = SWITCH.heatOfDraw(s.swDraw);   // switched blocks turn their draw into a little heat
   if (TUNING.heat.enabled) { s.heatEff = HEAT.efficiency(sh.heat || 0); s.gen *= s.heatEff; s.thrust *= s.heatEff; }   // a hot ship makes less power and thrust
   { const A = TUNING.ammo; let cap = 0, rack = false;   // ammo: racks hold rounds; rounds weigh something, so a spent ship is lighter
     sh.parts.forEach(p => { if (!p.alive) return; const d = PD(p); if (d.ammo) { cap += d.ammo; rack = true; } });
@@ -383,11 +386,22 @@ function reactorTick(sh) {
   const T = TUNING.heat, on = sh.reactorOn !== false, lvl = sh.reactor == null ? 1 : sh.reactor;
   sh.reactor = on ? Math.min(1, lvl + TICK / T.nuclearSpoolSeconds) : Math.max(0, lvl - TICK / T.nuclearShutdownSeconds);
 }
+// Block switches: each living switchable part spools toward its setting; spooling up pauses while the ship is short of power.
+function switchTick(sh) { sh.parts.forEach(p => { if (p.alive) SWITCH.step(p, TICK, !sh.brown); }); }
+function switchGroups(sh) {   // switchable part types this ship has alive, in a fixed order, with their parts
+  const g = {}; sh.parts.forEach(p => { if (p.alive && SWITCH.can(p.t)) (g[p.t] = g[p.t] || []).push(p); });
+  return Object.keys(TUNING.switches.blocks).filter(t => g[t]).map(t => ({ t, parts: g[t] }));
+}
+function sinkFill(sh) { let s = 0, c = 0; sh.parts.forEach(p => { const d = PD(p); if (p.alive && d.sink) { s += p.sinkHeat || 0; c += HEAT.sinkSpec(d.sink).cap; } }); return { stored: s, cap: c }; }
 function heatTick(sh) {
   if (!TUNING.heat.enabled) { sh.heat = 0; return; }
   const st = sh.st, eff = HEAT.efficiency(sh.heat || 0);
-  const made = HEAT.sourceRate(st.genFuel, (sh.throttle > 0.05 ? st.burn : 0) + (sh.rcsFire > 0.05 ? st.rcsBurn : 0), HEAT.nuclearUnused(st.genNuke, sh.powerOverflow || 0) / TICK);
-  sh.heat = HEAT.step(sh.heat || 0, made, HEAT.coolingOf(radiatorsOf(sh)) * eff, TICK);
+  const made = HEAT.sourceRate(st.genFuel, (sh.throttle > 0.05 ? st.burn : 0) + (sh.rcsFire > 0.05 ? st.rcsBurn : 0), HEAT.nuclearUnused(st.genNuke, sh.powerOverflow || 0) / TICK) + (st.swHeat || 0);
+  // heat sinks: a sink that is destroyed or breaks away dumps what it held into the ship, so it can't be used to throw heat away
+  const sinks = [];
+  sh.parts.forEach(p => { const d = PD(p); if (!d.sink) return; if (!p.alive) { if (p.sinkHeat) { sh.heat = (sh.heat || 0) + p.sinkHeat; p.sinkHeat = 0; } return; } sinks.push({ p, cells: d.sink, stored: p.sinkHeat || 0 }); });
+  sh.heat = HEAT.stepSinks(sh.heat || 0, made, HEAT.coolingOf(radiatorsOf(sh)) * eff, sinks, TICK);
+  sinks.forEach(k => { k.p.sinkHeat = k.stored; });
   const hot = HEAT.status(sh.heat);
   if (hot === 'warn' && !sh.hotWarned && sh === D.me) { sh.hotWarned = true; log('Ship is running hot. Power and thrust are falling.', 'bad'); }
   if (hot === 'ok') sh.hotWarned = false;
@@ -584,7 +598,7 @@ function salvStore() { try { return JSON.parse(localStorage.getItem(SALV.KEY) ||
 function salvBank(list) { const st = salvStore(); list.forEach(t => { st[t] = (st[t] || 0) + 1; }); try { localStorage.setItem(SALV.KEY, JSON.stringify(st)); } catch (_) {} return st; }
 const salvList = list => { const n = {}; list.forEach(t => { n[t] = (n[t] || 0) + 1; }); return Object.entries(n).map(([t, k]) => PARTS[t].n.toLowerCase() + (k > 1 ? ' ×' + k : '')).join(', '); };
 function startSalvage() {
-  const me = D.me, cap = me.parts.filter(p => p.alive && p.t === 'cargo').length * (PARTS.cargo.cargo || 20), tools = me.parts.filter(p => p.alive && p.t === 'salv').length;
+  const me = D.me, cap = me.parts.filter(p => p.alive && p.t === 'cargo').length * (PARTS.cargo.cargo || 20), tools = me.parts.filter(p => p.alive && p.t === 'salv' && SWITCH.ready(p)).length;
   D.salv = { cap, used: D.net ? netHold().reduce((v, t) => v + holdVol(t), 0) + oreTons(netOre()) : 0, tools, hold: [], cur: null, warned: {} };   // online: what you already carry takes room
   log(cap ? (tools ? 'The wreck is yours. Get within ' + Math.round(SALV.beam * M_PER_TILE) + ' m and your salvager beam pulls it in and holds it while the crew cuts parts into your hold. ' : 'The wreck is yours. Park alongside it (slow, close) to cut parts into your hold. ') + 'Then fly home to Taylor’s Rest to bank them. ' + (tools ? tools + ' salvager' + (tools > 1 ? 's' : '') + ' working.' : 'No salvager: the crew cuts by hand, slowly.') + ' Tap a part on the wreck to cut it next.'
           : 'The wreck is yours, but you have no cargo hold to carry anything. Fit cargo holds in the shipyard. Leave when ready.', 'good');
@@ -594,7 +608,7 @@ function startSalvage() {
 // so the crew can cut while you move. More salvagers pull harder; a heavy wreck comes slowly.
 function tractor(w, dt) {
   const me = D.me; w.beam = false; if (me.dead || me.fled || me.isPod) return;
-  const tools = me.parts.filter(p => p.alive && p.t === 'salv').length; if (!tools || !w.parts.some(p => p.alive)) return;
+  const tools = me.parts.filter(p => p.alive && p.t === 'salv' && SWITCH.ready(p)).length; if (!tools || !w.parts.some(p => p.alive)) return;
   if (dist(me, w) > SALV.beam + w.radius + me.radius) return;
   w.beam = true;
   const off = me.radius + w.radius + 3, tx = me.pos.x + Math.cos(me.head) * off, ty = me.pos.y + Math.sin(me.head) * off;
@@ -691,7 +705,7 @@ function leaveSalvage() {
 // Career mode: starter parts are free. Any other part needs a banked copy in the store, or scrap to buy one.
 // Scrap comes from melting banked parts. Parts lost with your ship (destroyed, or the whole hull) leave the store.
 // Sandbox (the default): build anything, as before. Salvage still banks.
-const ECON = { FREE: new Set(['blk', 'pod', 'helmS', 'bridge', 'life', 'drive', 'rcs', 'solar', 'rad', 'radL', 'ic', 'icL', 'ammoS', 'ammoM', 'ammoL', 'gen', 'batt', 'tank', 'lgun', 'frame', 'armour', 'cargo', 'salv']),
+const ECON = { FREE: new Set(['blk', 'pod', 'helmS', 'bridge', 'life', 'drive', 'rcs', 'solar', 'rad', 'radL', 'ic', 'icL', 'sink', 'sinkL', 'ammoS', 'ammoM', 'ammoL', 'gen', 'batt', 'tank', 'lgun', 'frame', 'armour', 'cargo', 'salv']),
   CAREER: 'drift.career', SCRAP: 'drift.scrap' };
 const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (_) { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
@@ -808,7 +822,7 @@ function combatTick() {
   D.T++;
   rpgTick();
   const events = [], shotsRec = D.pendingShots.splice(0);
-  D.ships.forEach(sh => { if (!sh.dead && !sh.fled) { reactorTick(sh); sh.st = shipStats(sh); heatTick(sh); sh.parts.forEach(p => { if (p.cd > 0) p.cd--; }); checkBalance(sh); } });
+  D.ships.forEach(sh => { if (!sh.dead && !sh.fled) { reactorTick(sh); switchTick(sh); sh.st = shipStats(sh); heatTick(sh); sh.parts.forEach(p => { if (p.cd > 0) p.cd--; }); checkBalance(sh); } });
   D.lost[0][D.T] = 0; D.lost[1][D.T] = 0;
   for (const sh of (Math.random() < 0.5 ? D.ships : [...D.ships].reverse())) if (coopMayFire(sh)) fireAll(sh, other(sh), shotsRec);
   for (const sh of D.ships) {
@@ -868,7 +882,7 @@ function fireAll(sh, tg, shotsRec) {
   let starved = 0, changed = false;
   if (!pilot) { // the computer flies this ship, so it also aims the rail and the bombs
     for (const p of sh.parts) {
-      if (!p.alive || !(p.t === 'spinal' || p.t === 'bomb') || (p.cd || 0) > 0) continue;
+      if (!p.alive || !(p.t === 'spinal' || p.t === 'bomb') || (p.cd || 0) > 0 || !SWITCH.ready(p)) continue;
       const cost = PD(p).fire;
       if (pool < cost) { starved++; continue; }
       if (p.t === 'spinal') {
@@ -889,7 +903,7 @@ function fireAll(sh, tg, shotsRec) {
   for (const wt of WEAPON_ORDER) {
     const W = WEAPON[wt];
     for (const p of sh.parts) {
-      if (!p.alive || p.t !== wt) continue;
+      if (!p.alive || p.t !== wt || !SWITCH.ready(p)) continue;
       if (pilot && (!D.auto[p.g] || (D.aim && D.aim.g === p.g) || (D.queued && D.queued[p.g]))) continue;   // a queued hand shot isn't stolen by auto-fire   // your group: auto switched off, or you're aiming it by hand
       if (dd > W.range) continue;
       if (W.kind === 'turret' && Math.abs(rel) > (W.arc || 2.4)) continue;
@@ -920,7 +934,7 @@ function hitChance(sh, tg, wt) {
   acc *= gunMul(sh); // the pilot can work the guns, badly; a gunner does it properly, better with skill
   return Math.min(0.97, acc);
 }
-function lockTime(sh, tg) { let t = 2.5; t *= lockMul(sh); if (sh.st.scanner) t *= 0.8; if (sh.st.firectl) t *= 0.8; if (tg.parts.some(p => p.alive && p.t === 'jammer')) t *= 2; return t; }
+function lockTime(sh, tg) { let t = 2.5; t *= lockMul(sh); if (sh.st.scanner) t *= 0.8; if (sh.st.firectl) t *= 0.8; if (tg.parts.some(p => p.alive && p.t === 'jammer' && SWITCH.ready(p))) t *= 2; return t; }
 function updateLock(sh, dt) {
   const tg = other(sh), want = sh === D.me && sh.orders.helm !== 'auto' ? sh.locking : true;
   const ok = want && !tg.dead && !tg.fled && dist(sh, tg) <= (sh.st.lockR || 0), prev = sh.lock || 0;
@@ -1174,7 +1188,8 @@ function pilotFire() {
   const sh = D.me; if (sh.dead || sh.fled) return;
   const sp = sh.parts.filter(p => p.alive && p.t === 'spinal');
   if (!sp.length) return;
-  const ready = sp.filter(p => !(p.cd > 0));
+  const live = sp.filter(p => SWITCH.ready(p)); if (!live.length) { flashFire('Offline'); return; }
+  const ready = live.filter(p => !(p.cd > 0));
   if (!ready.length) { flashFire('Charging'); return; }
   if (D.clock < sh.actT) return; sh.actT = D.clock + ACT_LOCK;
   for (const p of ready) {
@@ -1189,7 +1204,8 @@ function playerBomb(pt) {
   const sh = D.me; if (sh.dead || sh.fled) return false;
   const bs = sh.parts.filter(p => p.alive && p.t === 'bomb');
   if (!bs.length) return false;
-  const p = bs.find(p => !(p.cd > 0));
+  if (!bs.some(p => SWITCH.ready(p))) { log('Bomb launcher is switched off. Turn it on in Systems.', 'sys'); return true; }
+  const p = bs.find(p => !(p.cd > 0) && SWITCH.ready(p));
   if (!p) { log('Bomb launcher reloading.', 'sys'); return true; }
   if (D.clock < sh.actT) return true;
   if (sh.battery < PARTS.bomb.fire) { log('Not enough power for a bomb: needs ' + PARTS.bomb.fire + '.', 'bad'); return true; }
@@ -1212,9 +1228,10 @@ function fireGroup(g, aim) {
   if (D.clock < sh.actT) return;
   if (!(sh.lock >= 1)) { log('No lock. Hold G' + g + ' and drag the circle to aim, or get within ' + Math.round(sh.st.lockR) + ' tiles and lock.', 'sys'); flashGroup(g, 'Hold to aim'); return; }
   const dx = tg.pos.x - sh.pos.x, dy = tg.pos.y - sh.pos.y, dd = Math.hypot(dx, dy), rel = angNorm(Math.atan2(dy, dx) - sh.head);
-  let n = 0, cool = 0, far = 0, arc = 0, poor = 0, dry = 0;
+  let n = 0, cool = 0, far = 0, arc = 0, poor = 0, dry = 0, off = 0;
   for (const p of guns) {
     const W = WEAPON[p.t];
+    if (!SWITCH.ready(p)) { off++; continue; }
     if (p.cd > 0) { cool++; continue; }
     if (dd > W.range) { far++; continue; }
     if (W.kind === 'turret' && Math.abs(rel) > (W.arc || 2.4)) { arc++; continue; }
@@ -1224,7 +1241,7 @@ function fireGroup(g, aim) {
     D.volley.push({ at: D.clock + n * 0.06, sh, p });
     n++;
   }
-  if (!n) { flashGroup(g, cool ? 'Reloading' : far ? 'Out of range' : arc ? 'No arc' : dry ? 'No ammo' : 'No power'); return; }
+  if (!n) { flashGroup(g, cool ? 'Reloading' : far ? 'Out of range' : arc ? 'No arc' : dry ? 'No ammo' : off && !poor ? 'Offline' : 'No power'); return; }
   sh.actT = D.clock + ACT_LOCK;
   if (poor) log('Power ran short: ' + poor + ' gun' + (poor > 1 ? 's' : '') + ' in group ' + g + ' didn’t fire.', 'bad');
   renderOrders();
@@ -1232,9 +1249,10 @@ function fireGroup(g, aim) {
 function fireAimed(g, aim) {
   const sh = D.me, guns = sh.parts.filter(p => p.alive && p.g === g && WEAPON_ORDER.includes(p.t));
   if (!guns.length || D.clock < sh.actT) return;
-  let n = 0, cool = 0, poor = 0, dry = 0;
+  let n = 0, cool = 0, poor = 0, dry = 0, off = 0;
   for (const p of guns) {
     const W = WEAPON[p.t];
+    if (!SWITCH.ready(p)) { off++; continue; }
     if (p.cd > 0) { cool++; continue; }
     const cost = volleyCost(p.t); if (sh.battery < cost) { poor++; continue; }
     if (!takeAmmo(sh, p.t)) { dry++; continue; }
@@ -1242,7 +1260,7 @@ function fireAimed(g, aim) {
     D.volley.push({ at: D.clock + n * 0.06, sh, p, aim: { x: aim.x, y: aim.y } });
     n++;
   }
-  if (!n) { flashGroup(g, cool ? 'Reloading' : dry ? 'No ammo' : 'No power'); return; }
+  if (!n) { flashGroup(g, cool ? 'Reloading' : dry ? 'No ammo' : off && !poor ? 'Offline' : 'No power'); return; }
   sh.actT = D.clock + ACT_LOCK;
   const far = guns.filter(p => Math.hypot(aim.x - sh.pos.x, aim.y - sh.pos.y) > WEAPON[p.t].range).length;
   if (far) log('Aimed past their range: ' + far + ' gun' + (far > 1 ? 's' : '') + ' fall short.', 'sys');
@@ -1734,7 +1752,7 @@ const oreValue = o => Math.round(Object.entries(o || {}).reduce((a, [k, t]) => a
 function mineTick() {
   const me = D.me, S = D.salv; D.mining = null;
   if (!D.rocks || !S || me.dead || me.fled || me.isPod) return;
-  const miners = me.parts.filter(p => p.alive && p.t === 'miner').length; if (!miners) return;
+  const miners = me.parts.filter(p => p.alive && p.t === 'miner' && SWITCH.ready(p)).length; if (!miners) return;
   let best = null;
   for (const r of D.rocks) { if (r.left <= 0) continue; const d = Math.hypot(r.x - me.pos.x, r.y - me.pos.y) - r.r - me.radius; if (d < MINE.reach && (!best || d < best.d)) best = { r, d }; }
   if (!best) return;
@@ -2030,7 +2048,7 @@ function draw() {
 }
 
 const MINI = { base: 1000, perRadar: 1000 };   // tiles. 4 km bare, +4 km for each working radar part
-function miniRange(sh) { return MINI.base + MINI.perRadar * sh.parts.filter(p => p.alive && p.t === 'radar').length; }
+function miniRange(sh) { return MINI.base + MINI.perRadar * sh.parts.filter(p => p.alive && p.t === 'radar' && SWITCH.ready(p)).length; }
 function drawMini() {   // the minimap: you in the middle, north up like the main view. Things past its edge sit on the rim as hollow pips.
   const cv = dEl('d-mini'); if (!cv || !D || !D.me) return;
   const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight; if (!w) return;
@@ -2316,6 +2334,30 @@ function updateCamera(dt) {
 }
 
 // ---------- HUD ----------
+const SYS_NAME = { gen: 'Generators', shield: 'Shields', shieldL: 'Large shields', drones: 'Repair drones', rbeam: 'Repair beam', pd: 'Point defence', radar: 'Radar', scanner: 'Scanner', jammer: 'Jammer',
+  lgun: 'Light guns', missile: 'Missiles', hgun: 'Heavy guns', spinal: 'Railgun', bomb: 'Bombs', miner: 'Mining lasers', salv: 'Salvagers' };
+function renderSystems() {   // the Systems button and its panel: one toggle per switchable block type (src/switches.js)
+  const me = D.me, b = dEl('d-sys'), pn = dEl('d-syspanel'); if (!b || !pn) return;
+  const groups = switchGroups(me); b.hidden = !groups.length; if (!groups.length) { pn.hidden = true; return; }
+  const busy = groups.some(g => g.parts.some(p => SWITCH.spooling(p))), offN = groups.filter(g => !g.parts.every(p => SWITCH.ready(p))).length;
+  b.textContent = 'Systems' + (busy ? ' …' : offN ? ' (' + offN + ' off)' : '');
+  b.setAttribute('aria-expanded', pn.hidden ? 'false' : 'true');
+  if (pn.hidden) return;
+  const html = groups.map(g => { const st = SWITCH.state(g.parts), sp = SWITCH.spec(g.t);
+    return '<button type="button" class="btn small sysb" data-t="' + g.t + '" aria-pressed="' + (g.parts.some(SWITCH.isOn) ? 'true' : 'false') + '">' + SYS_NAME[g.t] + (g.parts.length > 1 ? ' ×' + g.parts.length : '') + ': <b>' + st + '</b><small>' + sp.up + ' s up · ' + sp.down + ' s down</small></button>'; }).join('');
+  if (pn.dataset.html !== html) { pn.innerHTML = html; pn.dataset.html = html; }
+}
+function toggleSystem(t) {
+  if (!D || D.over || !D.me) return;
+  const me = D.me, g = switchGroups(me).find(x => x.t === t); if (!g) return;
+  const turnOn = !g.parts.some(SWITCH.isOn);
+  if (!turnOn && t === 'gen' && !(me.battery > 1 || me.parts.some(p => p.alive && p.t !== 'gen' && PD(p).gen && (p.t !== 'nuke' || me.reactorOn !== false) && (!PD(p).fuel || me.st.tanks)))) {
+    log('Generators stay on: your batteries are empty and nothing else makes power, so shutting them down would leave the ship dead.', 'bad'); return; }
+  SWITCH.set(g.parts, turnOn);
+  const sp = SWITCH.spec(t);
+  log(SYS_NAME[t] + (turnOn ? ' starting: ready in ' + sp.up + ' s.' : sp.down ? ' shutting down.' : ' off.'), turnOn ? 'good' : 'sys');
+  renderHud();
+}
 function bar(id, frac, label) { const el = dEl(id); el.querySelector('i').style.width = clamp(frac, 0, 1) * 100 + '%'; el.querySelector('b').textContent = label; }
 function renderHelm() {}
 function renderHud() {
@@ -2327,7 +2369,8 @@ function renderHud() {
   { const rb = dEl('d-reactor'), has = me.parts.some(p => p.alive && p.t === 'nuke'); rb.hidden = !has;
     if (has) { const l = me.reactor == null ? 1 : me.reactor, on = me.reactorOn !== false; rb.textContent = 'Reactor: ' + (on ? (l < 1 ? 'starting ' + Math.round(l * 100) + '%' : 'on') : (l > 0 ? 'stopping' : 'off')); rb.setAttribute('aria-pressed', on ? 'true' : 'false'); } }
   { const ab = dEl('d-ammo'), cap = st.ammoCap || 0; ab.hidden = !cap; if (cap) { bar('d-ammo', me.ammo / cap, Math.round(me.ammo) + '/' + cap); ab.classList.toggle('hot', me.ammo <= 0); if (me.dry && !me.dryLogged) { me.dryLogged = true; log('Out of ammo.', 'bad'); } } }
-  { const hb = dEl('d-heat'); hb.hidden = !TUNING.heat.enabled; if (TUNING.heat.enabled) { bar('d-heat', me.heat / TUNING.heat.meltdown, Math.round(me.heat) + '/' + TUNING.heat.meltdown); hb.classList.toggle('hot', HEAT.status(me.heat) !== 'ok'); } }
+  { const hb = dEl('d-heat'); hb.hidden = !TUNING.heat.enabled; if (TUNING.heat.enabled) { const sk = sinkFill(me); bar('d-heat', me.heat / TUNING.heat.meltdown, Math.round(me.heat) + '/' + TUNING.heat.meltdown + (sk.cap ? ' · sink ' + Math.round(sk.stored) + '/' + sk.cap : '')); hb.classList.toggle('full', !!sk.cap && sk.stored >= sk.cap - 0.5); hb.classList.toggle('hot', HEAT.status(me.heat) !== 'ok'); } }
+  renderSystems();
   bar('d-power', st.store ? me.battery / st.store : (me.brown ? 0 : 1), st.store ? Math.round(me.battery) + '/' + st.store : (me.brown ? 'short' : 'no store'));
   const known = them.parts.filter(p => p.known).length;
   bar('d-tshield', them.st.shieldMax ? them.shield / them.st.shieldMax : 0, them.st.shieldMax ? Math.round(them.shield) : (them.shield > 0 ? Math.round(them.shield) : 'down'));
@@ -2554,6 +2597,8 @@ function initDuelInput() {
     dEl('d-eject-away').addEventListener('click', () => { if (!D || D.over || D.replay || !podOf(D.me)) return armEject(false); armEject(false); ejectPod(D.me, 'You pulled the handle.'); renderHud(); });
     dEl('d-eject-cancel').addEventListener('click', () => armEject(false));
   }
+  dEl('d-sys').addEventListener('click', () => { const pn = dEl('d-syspanel'); pn.hidden = !pn.hidden; if (D && D.me) renderHud(); });
+  dEl('d-syspanel').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) toggleSystem(b.dataset.t); });
   dEl('d-reactor').addEventListener('click', () => { if (!D || D.over || !D.me) return; if (D.me.reactorOn !== false && !(D.me.battery > 1 || D.me.parts.some(p => p.alive && p.t !== 'nuke' && PD(p).gen && (!PD(p).fuel || D.me.st.tanks)))) { log('Reactor stays on: your batteries are empty and nothing else makes power, so shutting down would leave the ship dead.', 'bad'); return; } D.me.reactorOn = D.me.reactorOn === false; log(D.me.reactorOn ? 'Reactor starting. Full output in ' + TUNING.heat.nuclearSpoolSeconds + ' s.' : 'Reactor shutting down. You run on batteries.', D.me.reactorOn ? 'good' : 'bad'); renderHud(); });
   addEventListener('keydown', e => { if (e.code === 'KeyX' && D && !D.over && !D.replay && !dEl('duel').hidden && podOf(D.me)) { ejectPod(D.me, 'You pulled the handle.'); renderHud(); } });
   const bst = dEl('d-boost');

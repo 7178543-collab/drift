@@ -27,7 +27,8 @@ One page of every rule we have agreed. **LIVE** means it is in the game now. **D
 - LIVE. Generators make power, batteries store it, parts draw it. Fuel generators burn fuel (0.1 a tick at full), need a tank. Solar needs open sides.
 - LIVE. Reactor (nuclear): constant output (25). **Reactor switch** in the Heat card: 10 s to spool up, 3 s to shut down. It refuses when your batteries are empty and nothing else makes power.
 - LIVE. Power failure: shields drop. No power and no charge: your crew abandons ship.
-- PROPOSED. Switches for other blocks with their own spool times (ChatGPT's table, `chatgpt/proposals/power-cooling-trial.md`).
+- LIVE (Dec 2). **Systems panel** (button in the YOU card header): on/off for generators, shields, repair drones and beam, point defence, radar, scanner, jammer, every weapon type, mining lasers and salvagers. Each type has its own spool-up and spool-down time and draws power while spooling (ChatGPT's table, `TUNING.switches` in src/tuning.js). A block works only when Ready; switching off stops it at once. Spooling up pauses during a power failure. Generators refuse to switch off when nothing else would power the ship. Switched blocks turn their draw into heat at 0.1 per power.
+- NOT YET. Switches for drives, thrusters, warp drives, batteries, construction modules and hangars. AI ships never switch anything.
 
 ## 5. Heat (LIVE, on for everyone; `?heat=0` turns it off in one browser)
 - One heat pool per ship. Fuel generators add 0.5 per power, propulsion 0.25 per power, light gun volley 3.48, heavy gun shot 23.68, rail 21. Missiles and bombs add none directly.
@@ -36,7 +37,8 @@ One page of every rule we have agreed. **LIVE** means it is in the game now. **D
 - **Internal coolers:** 1×1 sheds 0.5/s, 2×2 sheds 2/s, no open side needed, 30 HP. Much weaker than radiators but protected.
 - **Efficiency:** 1.0 up to 180 heat, falling straight to 0.5 at 360. Power output and drive thrust both scale with it. At 360 and over, random parts take 4 HP per second.
 - Starter fit: any ship with a fuel generator and no radiators gets two. Small generators (6 power or less): two 1×1. Others: two 2×2. The fit avoids weapon, drive and thruster sides, mirrors across the ship's centre line, and slides the ship up to two tiles to find room (the nose fit on Mole, Mule and Swift).
-- PROPOSED. Heat sinks (finite buffer), starter cooling mix for all 15 classes.
+- LIVE (Dec 2). **Heat sinks:** 1×1 holds 60 and soaks at most 8/s; 2×2 holds 180 and soaks at most 20/s. They take only new surplus and give it back (2/s, 6/s) through spare cooling once the ship itself is at 0. A destroyed or detached sink dumps what it held into the ship. 25 HP, free in career. The Heat bar shows the sink fill.
+- LIVE (Dec 2). **Starter cooling mix** on bare hull cells, never on upgrade cells, never growing the hull. Coolers and sinks of one size go in mirrored pairs; a lone part only where it moves the centre of mass 0.01 tile or less. Built: Shrike, Mole, Kestrel C, Tern (internal cooler + sink); Heron (large cooler + large sink); Peregrine (large cooler); Magpie, Bison, Prospector, Atlas, Albatross (sink). Waiting for a balanced cell: Sparrow S, Mule and Swift (sink); Peregrine (large sink); Mallet (all four); Albatross (large cooler).
 
 ## 6. Weapons
 - LIVE. Light gun (range 360 tiles of reach, ideal 140, 10-round volleys), heavy gun (560, ideal 220), missile rack (600, ideal 240), railgun (600, ideal 260, goes through plates), bomb (320, ideal 140, spot-click). Ranges are in tiles, 1 tile = 4 m.

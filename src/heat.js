@@ -36,6 +36,20 @@ const HEAT = (() => {
   const nuclearUnused = (nukeOut, overflow) => Math.max(0, Math.min(nukeOut, overflow));
   const shotHeat = type => ({ lgun: T().lightVolleyHeat, hgun: T().heavyShotHeat, spinal: T().railShotHeat })[type] || 0;
   function step(h, made, cooling, dt) { return Math.max(0, h + (made - cooling) * dt); }
+  // Heat sinks: a finite second reservoir. sinks = [{ cells, stored }] in a fixed order; stored is changed in place.
+  // Surplus (made > cooling): each sink soaks up to its fill rate until full, the rest heats the ship.
+  // Spare cooling: the ship cools first; only once the ship is at 0 does what is left drain the sinks, each at its release rate.
+  const sinkSpec = cells => T().sinkByCells[cells] || null;
+  function stepSinks(h, made, cooling, sinks, dt) {
+    let net = (made - cooling) * dt;
+    if (net > 0) {
+      for (const s of sinks) { const k = sinkSpec(s.cells); if (!k || net <= 0) continue; const take = Math.min(k.fill * dt, k.cap - s.stored, net); if (take > 0) { s.stored += take; net -= take; } }
+      return h + net;
+    }
+    let spare = -net; const use = Math.min(h, spare); h -= use; spare -= use;
+    if (h <= 0) for (const s of sinks) { const k = sinkSpec(s.cells); if (!k || spare <= 0) continue; const give = Math.min(k.release * dt, s.stored, spare); if (give > 0) { s.stored -= give; spare -= give; } }
+    return Math.max(0, h);
+  }
   const meltdownDamage = (h, dt) => h >= T().meltdown ? T().meltdownHpPerSecond * dt : 0;
-  return { internalRate, nuclearUnused, outsideSpace, openSides, exposureOf, radiatorRate, coolingOf, efficiency, status, sourceRate, shotHeat, step, meltdownDamage };
+  return { sinkSpec, stepSinks, internalRate, nuclearUnused, outsideSpace, openSides, exposureOf, radiatorRate, coolingOf, efficiency, status, sourceRate, shotHeat, step, meltdownDamage };
 })();

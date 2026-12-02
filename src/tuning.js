@@ -19,7 +19,27 @@ const TUNING = (() => {
     stockFuelEnergyRate: 6.0, stockNuclearEnergyRate: 25.0, nuclearSpoolSeconds: 10.0, nuclearShutdownSeconds: 3.0, nuclearUnusedEnergyToHeat: 1.0,
     heatPerFuelEnergy: 0.50, heatPerPropulsionEnergy: 0.25,
     lightVolleyHeat: 3.4809414831, heavyShotHeat: 23.68096735, railShotHeat: 21.0,
-    warning: 180.0, meltdown: 360.0, efficiencyAtMeltdown: 0.50, meltdownHpPerSecond: 4.0
+    warning: 180.0, meltdown: 360.0, efficiencyAtMeltdown: 0.50, meltdownHpPerSecond: 4.0,
+    // Heat sinks (chatgpt/proposals/power-cooling-trial.md, Taylor approved Dec 2): soak new surplus up to `fill` per second, give it back
+    // through spare cooling at `release` per second once the ship itself is cold. By cells: 1 = sink (1x1), 4 = sinkL (2x2).
+    sinkByCells: { 1: { cap: 60, fill: 8, release: 2 }, 4: { cap: 180, fill: 20, release: 6 } }
+  };
+  // Block on/off switches (Taylor Dec 1: "on and off for all blocks, different on/off times by strategic advantage"; ChatGPT's table, approved Dec 2).
+  // up / down: seconds to spool up to Ready and back to Off (0 = instant). start: power drawn per second while spooling either way.
+  // A block works only when Ready; switching off stops it at once. Electrical draw turns into heat at heatPerEnergy (1 power/s -> 0.1 heat/s).
+  // The reactor keeps its own switch (heat.nuclearSpoolSeconds / nuclearShutdownSeconds). Not switchable yet: drives, thrusters, warp, batteries, forge, hangar.
+  const switches = {
+    heatPerEnergy: 0.1,
+    blocks: {
+      gen:     { up: 2, down: 1, start: 0 },   // output ramps with the spool instead
+      shield:  { up: 2, down: 1, start: 3 }, shieldL: { up: 3, down: 1, start: 9 },
+      drones:  { up: 3, down: 1, start: 2 }, rbeam:   { up: 2, down: 1, start: 1 },
+      pd:      { up: 1, down: 0, start: 1 },
+      radar:   { up: 1, down: 0, start: 1 }, scanner: { up: 2, down: 1, start: 1 }, jammer: { up: 2, down: 1, start: 1 },
+      lgun:    { up: 1, down: 0, start: 1 }, missile: { up: 2, down: 0, start: 1 },
+      hgun:    { up: 3, down: 1, start: 3 }, spinal:  { up: 4, down: 1, start: 4 }, bomb: { up: 3, down: 1, start: 2 },
+      miner:   { up: 2, down: 1, start: 1 }, salv:    { up: 2, down: 1, start: 1 }
+    }
   };
   // Per weapon: [reach, idealRange, nearSpan, farSpan, referenceWidth, widthExponent]. Spans give 20% damage at point blank, 0 at reach.
   const rangeProfiles = {
@@ -63,5 +83,5 @@ const TUNING = (() => {
       systemsBlock: ['engineer', 150, 2], supportMilestone: ['engineer', 150, 2]
     }
   };
-  return { ammo, heat, rangeProfiles, sensors, rpg };
+  return { ammo, heat, switches, rangeProfiles, sensors, rpg };
 })();

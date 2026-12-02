@@ -8,6 +8,7 @@ const LAUNCHER = (() => {
   const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
   const PATCH = [   // newest first; one line each; add a line when something players will notice ships
+    ['Dec 2', 'Systems panel: switch guns, shields, sensors and more on and off; each takes its own time to start. Heat sinks soak up bursts of heat.'],
     ['Dec 1', 'Ammo racks (small / medium / large). Every gun, missile, bomb and rail now needs rounds; racks weigh less when empty.'],
     ['Dec 1', 'New shuttles: Merlin (attack), Starling (general), Gopher (miner). The Examples menu shows the ships that fit your bay.'],
     ['Dec 1', 'Autopilot is one tap on, one tap off, with a separate mode button.'],

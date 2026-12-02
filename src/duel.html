@@ -18,7 +18,7 @@
   <div class="hud-cards">
     <div class="mecol">
     <div class="card me">
-      <h3>YOU</h3>
+      <h3>YOU <button class="btn small sysbtn" id="d-sys" type="button" hidden aria-expanded="false" title="Switch ship blocks on and off. Each block takes its own time to start up.">Systems</button></h3>
       <div class="mbar hull" id="d-hull">Hull<div class="tr"><i></i><b></b></div></div>
       <div class="mbar shield" id="d-shield">Shield<div class="tr"><i></i><b></b></div></div>
       <div class="mrow2">
@@ -26,6 +26,7 @@
         <div class="mbar" id="d-ammo" hidden>Ammo<div class="tr"><i></i><b></b></div></div>
       </div>
       <button class="btn small" id="d-reactor" type="button" hidden>Reactor: on</button>
+      <div class="d-syspanel" id="d-syspanel" hidden></div>
       <div class="mbar power" id="d-power">Battery<div class="tr"><i></i><b></b></div></div>
       <div class="note" id="d-crew"></div>
       <div class="warn" id="d-starved" hidden></div>
