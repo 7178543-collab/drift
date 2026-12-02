@@ -33,7 +33,7 @@ const FEEDBACK = (() => {
   <textarea id="fb-text" placeholder="e.g. the railgun melted way too fast, or the Guns screen buttons are too small"></textarea>
   <label><input type="checkbox" id="fb-att" checked> Include my ship and gun designs</label>
   <div class="fb-msg" id="fb-msg" aria-live="polite"></div>
-  <div class="fb-row"><small>Build ${DRIFT_BUILD}</small><span class="spacer"></span>
+  <div class="fb-row"><small>Build ${DRIFT_BUILD} · <a href="help.html?build=${DRIFT_BUILD}" target="_blank" rel="noopener" style="color:#7fd1ff">Help &amp; wiki</a></small><span class="spacer"></span>
     <button class="btn" id="fb-cancel" type="button">Cancel</button>
     <button class="btn primary" id="fb-send" type="button">Send</button></div>
 </div>`;
@@ -88,10 +88,12 @@ const FEEDBACK = (() => {
     b.addEventListener('click', () => { window.open('help.html?build=' + encodeURIComponent(DRIFT_BUILD), '_blank', 'noopener'); });
     where.insertBefore(b, before || null);
   }
+  // Heat is off for everyone until it is balanced. ?heat=1 turns it on for this browser (kept in localStorage), ?heat=0 turns it off.
+  try { const m = /[?&]heat=([01])/.exec(location.search); if (m) localStorage.setItem('drift.heat', m[1]); if (localStorage.getItem('drift.heat') === '1') TUNING.heat.enabled = true; } catch (_) {}
   function init() {
     const top = document.querySelector('header.top');
     if (top) {
-      helpButton(top, document.getElementById('launch'));
+      if (!matchMedia('(max-width: 900px)').matches) helpButton(top, document.getElementById('launch'));   // phones: the Help link lives in the Feedback box, the bar is full
       button(top, document.getElementById('launch'));
       const brand = top.querySelector('.brand');
       if (brand) { const t = document.createElement('small'); t.className = 'fb-tag'; t.textContent = DRIFT_BUILD; brand.appendChild(t); }

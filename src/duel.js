@@ -216,8 +216,44 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // ---------- ships ----------
 function partHP(t) { if (t === 'bridge') return 30; const d = PARTS[t]; return d.hp || 10 * d.w * d.h; }
 
+// Starter radiators (heat on): a design with a fuel generator and no radiator gets two, on the open edge, each with its own hull block.
+// Small generators (6 power or less, the Sparrow) get two 1x1; bigger ones get two 2x2. Idempotent: a design that has a radiator is left alone.
+function heatFit(design) {
+  if (!TUNING.heat.enabled) return design;
+  const tOf = p => p.t || p[0], oOf = p => p.t ? p.o : p[6];
+  let gen = 0, has = false; design.parts.forEach(p => { const d = PARTS[tOf(p)]; if (!d) return; if (d.rad) has = true; if (d.fuel) gen += d.gen; });
+  if (has || !gen) return design;
+  const Hd = HULLS[design.hull], occ = new Set(), key = (x, y) => x + ',' + y;
+  const mark = (t, x, y, o) => { const d = PD({ t, o: (o || 0) & 3 }); for (let dy = 0; dy < d.h; dy++) for (let dx = 0; dx < d.w; dx++) occ.add(key(x + dx, y + dy)); };
+  design.parts.forEach(p => mark(tOf(p), p.t ? p.x : p[1], p.t ? p.y : p[2], oOf(p)));
+  (design.blocks || []).forEach(([x, y]) => occ.add(key(x, y)));
+  let W = Hd ? Hd.w : 0, H = Hd ? Hd.h : 0; occ.forEach(k => { const [x, y] = k.split(',').map(Number); W = Math.max(W, x + 1); H = Math.max(H, y + 1); });
+  const kind = gen <= 8 ? 'rad' : 'radL', size = kind === 'rad' ? 1 : 2, added = [];
+  for (let n = 0; n < 2; n++) {
+    let best = null;
+    for (let y = 0; y + size <= H; y++) for (let x = 0; x + size <= W; x++) {
+      let free = true, touch = false;
+      for (let dy = 0; dy < size; dy++) for (let dx = 0; dx < size; dx++) if (occ.has(key(x + dx, y + dy))) free = false;
+      if (!free) continue;
+      for (let i = 0; i < size; i++) if (occ.has(key(x + i, y - 1)) || occ.has(key(x + i, y + size)) || occ.has(key(x - 1, y + i)) || occ.has(key(x + size, y + i))) touch = true;
+      if (!touch) continue;
+      const trial = new Set(occ); for (let dy = 0; dy < size; dy++) for (let dx = 0; dx < size; dx++) trial.add(key(x + dx, y + dy));
+      const out = HEAT.outsideSpace(W, H, (cx, cy) => trial.has(key(cx, cy)));
+      const sides = HEAT.openSides(x, y, size, size, out), far = added.length ? Math.abs(y - added[0][2]) + Math.abs(x - added[0][1]) : 0;
+      const sc = sides * 100 + far; if (!best || sc > best.sc) best = { x, y, sc };
+    }
+    if (!best) break;
+    for (let dy = 0; dy < size; dy++) for (let dx = 0; dx < size; dx++) occ.add(key(best.x + dx, best.y + dy));
+    added.push([kind, best.x, best.y]);
+  }
+  if (!added.length) return design;
+  const out = { ...design, parts: design.parts.concat(added) };
+  if (design.blocks && design.blocks.length) { out.blocks = design.blocks.slice(); added.forEach(([, x, y]) => { for (let dy = 0; dy < size; dy++) for (let dx = 0; dx < size; dx++) out.blocks.push([x + dx, y + dy]); }); }
+  return out;
+}
 function buildShip(design, name, side) {
   design = HELM.upgradeDesign(design);   // old helmS/M/L become the one 3x2 pod
+  design = heatFit(design);
   if (design.blocks && design.blocks.length) {   // block hull: every block without a part on it is a bare hull tile
     const cov = new Set(); for (const p of design.parts) { const t = p.t || p[0], x = p.t ? p.x : p[1], y = p.t ? p.y : p[2], d = PD({ t, o: (p.t ? p.o : p[6]) & 3 }); for (let dy = 0; dy < d.h; dy++) for (let dx = 0; dx < d.w; dx++) cov.add((x + dx) + ',' + (y + dy)); }
     design = { ...design, parts: design.parts.concat(design.blocks.filter(([x, y]) => !cov.has(x + ',' + y)).map(([x, y]) => ({ t: 'blk', x, y }))) };
@@ -268,7 +304,7 @@ function flightModel(sh) {
 }
 function shipStats(sh) {
   const s = { rcs: 0, rcsBurn: 0, mass: 0, thrust: 0, gen: 0, idle: 0, burn: 0, store: 0, shieldMax: 0, emitters: 0, tiles: 0, hp: 0, tanks: 0,
-    gunpost: false, engpost: false, scanner: false, spinalDps: 0, dps: 0, range: 0 };
+    gunpost: false, engpost: false, scanner: false, spinalDps: 0, dps: 0, range: 0, genFuel: 0, heatEff: 1 };
   sh.parts.forEach(p => {
     if (!p.alive) return; const d = PD(p);
     s.mass += d.m + d.w * d.h * HULL_MASS_PER_SLOT; s.tiles += d.w * d.h; s.hp += p.hp;
@@ -281,12 +317,37 @@ function shipStats(sh) {
     if (roleOf(p.t) === 'rcs') { s.rcs += d.rcs; s.rcsBurn += d.burn; }
   });
   s.fm = flightModel(sh);
-  sh.parts.forEach(p => { if (!p.alive) return; const d = PD(p); if (!d.gen) return; if (d.fuel && !s.tanks) return; s.gen += d.gen; });
+  sh.parts.forEach(p => { if (!p.alive) return; const d = PD(p); if (!d.gen) return; if (d.fuel && !s.tanks) return; s.gen += d.gen; if (d.fuel) s.genFuel += d.gen; });
   s.gunpost = !!crewSkill(sh, 'gunner'); s.engpost = !!crewSkill(sh, 'engineer');   // a seated gunner / engineer
   s.lockR = !sh.parts.some(p => p.alive && HELM.isHelm(p.t)) ? 0 : s.scanPart ? LOCK_RANGE.scanner : s.firectl ? LOCK_RANGE.firectl : s.helmSensors ? LOCK_RANGE.sensors : LOCK_RANGE.cockpit;
   if (s.engpost) s.gen = Math.round(s.gen * (1 + 0.02 * crewSkill(sh, 'engineer')));
+  if (TUNING.heat.enabled) { s.heatEff = HEAT.efficiency(sh.heat || 0); s.gen *= s.heatEff; s.thrust *= s.heatEff; }   // a hot ship makes less power and thrust
   return s;
 }
+// ---------- heat (rules in src/heat.js; everything here is skipped while TUNING.heat.enabled is false) ----------
+function radiatorsOf(sh) {   // living radiators with their open sides; recomputed only when the hull grid changes
+  if (sh._radGrid === sh.grid && sh._rads) return sh._rads;
+  const out = HEAT.outsideSpace(sh.W, sh.H, (x, y) => sh.grid[y][x] >= 0);
+  const list = [];
+  sh.parts.forEach(p => { if (!p.alive) return; const d = PD(p); if (d.rad) list.push({ cells: d.rad, sides: HEAT.openSides(p.x, p.y, d.w, d.h, out) }); });
+  sh._radGrid = sh.grid; sh._rads = list; return list;
+}
+function heatTick(sh) {
+  if (!TUNING.heat.enabled) { sh.heat = 0; return; }
+  const st = sh.st, eff = HEAT.efficiency(sh.heat || 0);
+  const made = HEAT.sourceRate(st.genFuel, (sh.throttle > 0.05 ? st.burn : 0) + (sh.rcsFire > 0.05 ? st.rcsBurn : 0));
+  sh.heat = HEAT.step(sh.heat || 0, made, HEAT.coolingOf(radiatorsOf(sh)) * eff, TICK);
+  const hot = HEAT.status(sh.heat);
+  if (hot === 'warn' && !sh.hotWarned && sh === D.me) { sh.hotWarned = true; log('Ship is running hot. Power and thrust are falling.', 'bad'); }
+  if (hot === 'ok') sh.hotWarned = false;
+  const dmg = HEAT.meltdownDamage(sh.heat, TICK);
+  if (dmg) {
+    if (sh === D.me && !sh.meltWarned) { sh.meltWarned = true; log('MELTDOWN. The hull is cooking itself. Stop firing and cut the drive.', 'bad'); }
+    const live = sh.parts.map((p, i) => i).filter(i => sh.parts[i].alive); const i = live[Math.floor(Math.random() * live.length)];
+    if (i != null) { const P = sh.parts[i]; P.hp -= dmg; if (P.hp <= 0) destroyPart(sh, i, sh, null, []); }
+  } else sh.meltWarned = false;
+}
+const heatShot = (sh, t) => { if (TUNING.heat.enabled) sh.heat = (sh.heat || 0) + HEAT.shotHeat(t); };
 const partCentre = (p) => { const d = PD(p); return { x: p.x + d.w / 2, y: p.y + d.h / 2 }; };
 function localToWorld(sh, lx, ly) {
   const dx = lx - sh.cx, dy = ly - sh.cy, c = Math.cos(sh.head), s = Math.sin(sh.head);
@@ -696,7 +757,7 @@ function combatTick() {
   D.T++;
   rpgTick();
   const events = [], shotsRec = D.pendingShots.splice(0);
-  D.ships.forEach(sh => { if (!sh.dead && !sh.fled) { sh.st = shipStats(sh); sh.parts.forEach(p => { if (p.cd > 0) p.cd--; }); checkBalance(sh); } });
+  D.ships.forEach(sh => { if (!sh.dead && !sh.fled) { sh.st = shipStats(sh); heatTick(sh); sh.parts.forEach(p => { if (p.cd > 0) p.cd--; }); checkBalance(sh); } });
   D.lost[0][D.T] = 0; D.lost[1][D.T] = 0;
   for (const sh of (Math.random() < 0.5 ? D.ships : [...D.ships].reverse())) if (coopMayFire(sh)) fireAll(sh, other(sh), shotsRec);
   for (const sh of D.ships) {
@@ -762,7 +823,7 @@ function fireAll(sh, tg, shotsRec) {
       if (p.t === 'spinal') {
         const ray = railRay(sh, p); aimRail(sh, ray);
         if (!traceRail(ray, tg).length) continue;
-        pool -= cost; fireRail(sh, p, shotsRec);
+        pool -= cost; heatShot(sh, 'spinal'); fireRail(sh, p, shotsRec);
       } else if (dd < WEAPON.bomb.range) {
         const lead = dd / BOMB.speed, aim = { x: tg.pos.x + tg.vel.x * lead + (Math.random() - 0.5) * (st.gunpost ? 12 : 24), y: tg.pos.y + tg.vel.y * lead + (Math.random() - 0.5) * (st.gunpost ? 12 : 24) };
         if (Math.hypot(aim.x - sh.pos.x, aim.y - sh.pos.y) < BOMB.blast + sh.radius + 4) continue;
@@ -782,7 +843,7 @@ function fireAll(sh, tg, shotsRec) {
       if (W.every && (p.cd || 0) > 0) continue;
       const cost = volleyCost(wt);
       if (pool < cost) { starved++; continue; }
-      pool -= cost;
+      pool -= cost; heatShot(sh, wt);
       if (W.every) p.cd = W.every;
       if (locked) changed = shoot(sh, tg, p, wt, dd, tgSpeed, shotsRec) || changed;
       else changed = aimedShot(sh, tg, p, aiAim(sh, tg, p), shotsRec) || changed;   // the computer leads the target by eye
@@ -1063,7 +1124,7 @@ function pilotFire() {
   if (D.clock < sh.actT) return; sh.actT = D.clock + ACT_LOCK;
   for (const p of ready) {
     if (sh.battery < PARTS.spinal.fire) { log('Not enough power for the rail: needs ' + PARTS.spinal.fire + '.', 'bad'); flashFire('No power'); break; }
-    sh.battery -= PARTS.spinal.fire; fireRail(sh, p, D.pendingShots);
+    sh.battery -= PARTS.spinal.fire; heatShot(sh, 'spinal'); fireRail(sh, p, D.pendingShots);
   }
   renderHud();
 }
@@ -1101,7 +1162,7 @@ function fireGroup(g, aim) {
     if (dd > W.range) { far++; continue; }
     if (W.kind === 'turret' && Math.abs(rel) > (W.arc || 2.4)) { arc++; continue; }
     const cost = volleyCost(p.t); if (sh.battery < cost) { poor++; continue; }
-    sh.battery -= cost; p.cd = W.every; p.known = true;
+    sh.battery -= cost; heatShot(sh, p.t); p.cd = W.every; p.known = true;
     D.volley.push({ at: D.clock + n * 0.06, sh, p });
     n++;
   }
@@ -1118,7 +1179,7 @@ function fireAimed(g, aim) {
     const W = WEAPON[p.t];
     if (p.cd > 0) { cool++; continue; }
     const cost = volleyCost(p.t); if (sh.battery < cost) { poor++; continue; }
-    sh.battery -= cost; p.cd = W.every; p.known = true;
+    sh.battery -= cost; heatShot(sh, p.t); p.cd = W.every; p.known = true;
     D.volley.push({ at: D.clock + n * 0.06, sh, p, aim: { x: aim.x, y: aim.y } });
     n++;
   }
@@ -2203,6 +2264,7 @@ function renderHud() {
   dEl('d-tick').textContent = 'T ' + D.T;
   bar('d-hull', st.hp / me.maxHP, Math.round(st.hp / me.maxHP * 100) + '%');
   bar('d-shield', st.shieldMax ? me.shield / st.shieldMax : 0, st.shieldMax ? Math.round(me.shield) + '/' + st.shieldMax : 'none');
+  { const hb = dEl('d-heat'); hb.hidden = !TUNING.heat.enabled; if (TUNING.heat.enabled) { bar('d-heat', me.heat / TUNING.heat.meltdown, Math.round(me.heat) + '/' + TUNING.heat.meltdown); hb.classList.toggle('hot', HEAT.status(me.heat) !== 'ok'); } }
   bar('d-power', st.store ? me.battery / st.store : (me.brown ? 0 : 1), st.store ? Math.round(me.battery) + '/' + st.store : (me.brown ? 'short' : 'no store'));
   const known = them.parts.filter(p => p.known).length;
   bar('d-tshield', them.st.shieldMax ? them.shield / them.st.shieldMax : 0, them.st.shieldMax ? Math.round(them.shield) : (them.shield > 0 ? Math.round(them.shield) : 'down'));

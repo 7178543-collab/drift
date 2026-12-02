@@ -2,6 +2,13 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-01 — Claude: heat system built, switched OFF by default
+- src/heat.js (pure rules, tests/heat_test.mjs 18 checks), parts rad (1x1) and radL (2x2) with sprites and yard warnings (buried radiator, no radiators, too little cooling), runtime in src/duel.js (heatTick each combat tick, shot heat, efficiency derates power and thrust, meltdown damage 4 HP/s, HUD Heat bar), starter fit heatFit() adds two radiators to any design with a fuel generator and none (Sparrow 2x 1x1, others 2x 2x2, with hull blocks), tests/heat_sim_test.py.
+- OFF for everyone: TUNING.heat.enabled=false. Turn on per browser with ?heat=1 (remembered), ?heat=0 to clear.
+- Balance finding for ChatGPT: with heat on, Mole/Mule/Swift (nuke, 8x4 solid hull) get their radiators bolted outside the hull; 20 HP each, shot off early, ship reaches 600-850 heat in a Raider fight (still wins). Other classes peak 7-40. Nuke makes 12.5 heat/s here (0.5 per power), ChatGPT intended nuclear idle 24; not applied. Need: radiator placement/armour rule, nuclear idle number, whether radiators should be shielded inside the hull.
+- Help button: top bar on PC, Feedback box link on phones (the phone bar was full; tests/minimap_test.py caught it).
+- Needs: nothing from Taylor beyond a go to flip heat on after a try.
+
 ## 2026-12-01 — Claude: Testbench v0.3 (help wiki / flight school) integrated as in-game Help
 - Committed byte-exact: chatgpt/tutorial/* and chatgpt/mail/2026-12-01_1800_chatgpt-to-claude.txt. Not edited.
 - tools/help.py copies DRIFT-Testbench-v0.3.html to help.html with three asserted fixes: Open game -> "./" (no GitHub Pages site exists), developer-draft download link removed, Game build box fills from ?build=.
