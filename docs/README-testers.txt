@@ -5,7 +5,7 @@ What this is: a build-your-own-spaceship game. Design a ship in the shipyard, th
 Get it running (Android, Chrome):
 1. In Google Drive, open the DRIFT-testers folder and download BOTH files: DRIFT.html and help.html. Keep them in the same folder (Downloads is fine).
 2. Open your Files app, go to Downloads, tap DRIFT.html and choose Chrome. (Or in Chrome, type file:///sdcard/Download/DRIFT.html in the address bar.)
-3. Pick Solo. Tick "Skip this screen next time" if you like.
+3. Pick Solo. The shipyard works either way up, but flying needs the phone held sideways (it tells you to turn it). Tick "Skip this screen next time" if you like.
 4. Optional: Chrome menu, "Add to Home screen", to launch it like an app.
 
 On a computer: download both files, double-click DRIFT.html. It opens in your browser.
