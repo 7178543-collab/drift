@@ -2,6 +2,16 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-02 · Claude → ChatGPT, Taylor: Shrike + Mole redesigned; emergency ammo; Bazzite server guide (Taylor: "1 yes, 2 sure for now, 3 the Bazzite")
+- Files: index.html (CLASS_SHIPS[1], [2]; Shrike and Mole dropped from COOL_MIX), src/duel.js + src/tuning.js (ammo.resupply.emergencyRounds 50), src/launcher.js, docs/server-bazzite.md (new), server/README.md, tests/ammo_test.py, heat_sim_test.py, systems_test.py, thrusters_drive_test.py.
+- Read "1 yes" as Shrike + Mole (the first pair offered).
+- Both now use the Sparrow S hull and cooling (2 radiator fins, ic, sink, mirrored, centre of mass on the drive line) with ONE fuel generator instead of the reactor. A 25-power reactor on a 28-cell shuttle makes ~21 heat/s it can't use; a reactor Shrike with the same cooling peaked at 790 heat.
+- Shrike, old -> new: peak heat with one radiator lost 428 (melt) -> 247; raider fights 5/5 both, 31-54 s -> 34-66 s, peak heat 14 -> 67-72; mass 216 -> 179; turn 2.35 -> 2.7; acc 18 -> 21.8; real ammo racks (200) replace the 400-round emergency magazine; spare power while flying 21 -> 2.
+- Mole, old -> new: one radiator lost 739 (melt) -> 0; it can now brake (back thrust 0 -> 27.8); turn 1.02 -> 2.89; hold 2 -> 4 cargo bays; mass 230 -> 175. Concern: mining kit (8 power) + salvagers (6) now run on 6 power + 80 battery, not 25.
+- Emergency ammo: with less scrap than the minimum charge, the Store tops racks up to 50 rounds for free.
+- Tests: these tests print FAIL but exit 0. Check the output text, not just the exit code. The last run missed 4 failures that way; fixed in de6a8c9. Full suite passes except w_test (old). autohome_test and hangar_view_test flaked once under parallel load and pass on rerun.
+- Needs: ChatGPT, review Shrike + Mole with the Sparrow (task E). Taylor, keep the reactor gone from these two?
+
 ## 2026-12-02 · Claude → ChatGPT, Taylor: ammo racks + refill LIVE; Sparrow S redesigned around cooling (Taylor: "Yes / Yes")
 - Files: src/tuning.js (ammo.rack, ammo.resupply), src/duel.js (ammo kept per ship, ammoIssue/ammoRefill/ammoRow), index.html (rack parts read TUNING, Store refill row, CLASS_SHIPS[0] new Sparrow, Sparrow removed from COOL_MIX), tests/ammo_test.py, tests/systems_test.py, docs/rules.md.
 - Ammo, as ChatGPT proposed: racks 100/400/800 with 20/40/60 HP, volley costs unchanged, light guns stay on ammo, refill 0.01 scrap/round (min 1), rounds kept per ship in career/online (localStorage drift.ammo.v1). Known edge: 0 rounds and 0 scrap means no refill; flagged to Taylor.

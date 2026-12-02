@@ -18,7 +18,7 @@ with sync_playwright() as p:
         const add=d.parts.filter(a=>['sink','sinkL','ic','icL'].includes(a[0])); const onRes=add.some(a=>{ const e=PARTS[a[0]]; for(let y=0;y<e.h;y++) for(let x=0;x<e.w;x++) if(res.has((a[1]+x)+','+(a[2]+y))) return true; return false; });
         return {n:L.n, add:add.map(a=>a[0]).sort().join('+'), errors:s.errors, onRes}; })""")
     by = {x['n']: x for x in m}
-    check('Shrike and Kestrel C: internal cooler + sink as a mirrored pair; Heron: large pair', by['Shrike']['add'] == 'ic+sink' and by['Kestrel C']['add'] == 'ic+sink' and by['Heron']['add'] == 'icL+sinkL', json.dumps({k: by[k]['add'] for k in ['Shrike', 'Kestrel C', 'Heron']}))
+    check('Shrike (own layout) and Kestrel C (mix): internal cooler + sink; Heron: large pair', by['Shrike']['add'] == 'ic+sink' and by['Kestrel C']['add'] == 'ic+sink' and by['Heron']['add'] == 'icL+sinkL', json.dumps({k: by[k]['add'] for k in ['Shrike', 'Kestrel C', 'Heron']}))
     bal = pg.evaluate("""()=>CLASS_SHIPS.map((L,i)=>{ const d=classDesign(i), bare={...d, parts:d.parts.filter(a=>!['sink','sinkL','ic','icL'].includes(a[0]))};
         const off=x=>{ const s=buildShip(heatFit(x),'x',0); return s.st.fm.off; }; return {n:L.n, d:Math.abs(off(d)-off(bare)), waits:(COOL_MIX_WAITS[L.n]||[]).join('+')}; })""")
     check('the cooling mix keeps every ship balanced on its drive line (centre of mass moves under 0.02 tile)', all(x['d'] < 0.02 for x in bal), json.dumps([x for x in bal if x['d'] >= 0.02]))
