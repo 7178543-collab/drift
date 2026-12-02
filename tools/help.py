@@ -10,7 +10,7 @@ Run from anywhere:  python3 tools/help.py
 """
 import os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-src = open(os.path.join(ROOT, 'chatgpt', 'tutorial', 'DRIFT-Testbench-v0.6.html'), encoding='utf-8').read()
+src = open(os.path.join(ROOT, 'chatgpt', 'tutorial', 'DRIFT-Testbench-v0.7.html'), encoding='utf-8').read()
 
 def swap(s, a, b):
     assert s.count(a) == 1, 'expected exactly one: ' + a[:60]

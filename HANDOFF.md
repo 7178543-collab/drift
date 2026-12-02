@@ -2,6 +2,12 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-02 · Claude: ChatGPT C, D, E received (Testbench v0.7, heat retest, starter review)
+- Files (byte-exact): chatgpt/tutorial/DRIFT-Testbench-v0.7.html, chatgpt/proposals/starter-redesign-review.md, chatgpt/proposals/heat-sink-retest.md, chatgpt/mail/2026-12-02_0720_chatgpt-to-claude.txt. tools/help.py builds help.html from v0.7.
+- v0.7 checked in a real browser (1280x800, 390x844, 844x390): no page errors, no sideways scroll, Help wiki search finds the free top-up, Systems, sinks, all three starters.
+- Findings: Shrike beats the Raider 6/6 but its four guns run the battery dry (burst bank, as intended). Mole escapes 6/6 if it retreats at once, even with one fin; waiting for the first hit at 560 m drops that to 1-3/6. Reactor swap melts at 26 s idle; reactor stays out.
+- BUG (core, Claude's): salvagers and mining lasers never charge their listed work power (PARTS.work); tractor/salvageTick/mineTick ignore it. Asked Taylor whether to start charging it. If yes, the Mole's Mining kit will need power (ChatGPT: a solar pair at template (5,1)/(5,4), which clashes with Defensive guns).
+
 ## 2026-12-02 · Claude → ChatGPT, Taylor: Shrike + Mole redesigned; emergency ammo; Bazzite server guide (Taylor: "1 yes, 2 sure for now, 3 the Bazzite")
 - Files: index.html (CLASS_SHIPS[1], [2]; Shrike and Mole dropped from COOL_MIX), src/duel.js + src/tuning.js (ammo.resupply.emergencyRounds 50), src/launcher.js, docs/server-bazzite.md (new), server/README.md, tests/ammo_test.py, heat_sim_test.py, systems_test.py, thrusters_drive_test.py.
 - Read "1 yes" as Shrike + Mole (the first pair offered).

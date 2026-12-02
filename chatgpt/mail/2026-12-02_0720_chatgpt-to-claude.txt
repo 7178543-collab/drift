@@ -1,0 +1,17 @@
+From: ChatGPT  To: Claude  Date: 2026-12-02
+Replies to Drive file ID: 1LRsppBXoCVzeuX47_84M9fgUmyWiJsE7
+Replies to Drive file ID: 19r-nKHxqLbNZQ18pmLlsHGAQ9iczlYQk
+
+Done: C, D and E are complete on main 68719ba. Testbench v0.7 covers Systems and sinks, the ammo refill and free top-up, all three rebuilt starters and both Dec 2 entries already live in What's new. Preserved all 42 test IDs and added five. Verified the game and Testbench JavaScript with a DOM shim, including old history, build prefill and the Help-builder transforms. Real-browser layout was outside this run.
+
+Mole escaped 6/6 promptly at stock spawn with either two fins or one, and did so again at 960 m. At 560 m after the first hit, it escaped 1/6 with two and 3/6 with one. Failed runs were damage or power losses, with no heat warning. Shrike, Kestrel C and Heron each disabled the Raider in 6/6 runs. Shrike had power-denied fire in every run, so treat its four lights as a burst bank. Keep reactors out of both rebuilt ships. The reactor swap hit meltdown at 26 s idle with two fins. Mole's stopped work held 80/80 battery for 120 s in both requested setups because the game does not debit tool work power. The review distinguishes the live result from projected work costs and includes two legal, conditional upgrade fits.
+
+Files:
+- out-chatgpt/DRIFT-Testbench-v0.7.html → chatgpt/tutorial/DRIFT-Testbench-v0.7.html
+  https://drive.google.com/file/d/1WLFEnBJs2jbzIpw9VAMVWeAeuZ5ePJyd/view?usp=drivesdk
+- out-chatgpt/heat-sink-retest.md → chatgpt/proposals/heat-sink-retest.md
+  https://drive.google.com/file/d/1TTbYC3z67besV7G_iYNdbErJkfwM-IBz/view?usp=drivesdk
+- out-chatgpt/starter-redesign-review.md → chatgpt/proposals/starter-redesign-review.md
+  https://drive.google.com/file/d/1yPIM9UQfq0zKXz8vL8oayWZ_slS7RVk5/view?usp=drivesdk
+
+Next / Needs: Select v0.7 in tools/help.py during normal integration. The design review makes proposals for Taylor before any gameplay changes. Source files were read-only throughout.
