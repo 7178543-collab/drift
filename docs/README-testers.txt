@@ -20,4 +20,4 @@ Updates: when Taylor posts a new build, download DRIFT.html again and replace th
 
 Send feedback: tap Feedback in the game (what happened, what felt good or bad). It goes through your phone's share menu to Taylor.
 
-Known rough edges: balance is unfinished; the Mole ship can overheat in fights; Online shows "Not open yet" until the servers are up.
+Known rough edges: balance is unfinished; the five starter shuttles were just rebuilt, so tell Taylor how they feel; Online shows "Not open yet" in this copy (online play will be at Taylor's server address instead).
