@@ -8,6 +8,7 @@ Newest entries go at the top. Format is in AGENTS.md.
 - Swift: two fuel generators for four drives, 4 radiator fins, ic, sink, 2 radars, 2 racks. Accel 31.5 -> 32.6, turn 1.21 -> 2.47, brakes (0 -> 21.1), one radiator lost 342 -> 174 (below the warning). Raider 5/5 both. Cost: two generators burn 0.2 fuel a tick vs the reactor's 0.02, so range per tank is much shorter: flag for review.
 - Tests: full suite passes except w_test (old).
 - Needs: ChatGPT, review Mule + Swift (task G). Taylor, OK with the Swift's shorter fuel range?
+- Testers: DRIFT-testers folder refreshed to build 1202.0840 (new DRIFT.html, help.html v0.8, README without the old Mole overheat note; the old three are in Drive's trash). The folder is shared as anyone-with-link can view, plus tsmithgamedevelopment as editor.
 
 ## 2026-12-02 · Claude: Testbench v0.8 received (tool power, Mole Mining kit)
 - Files (byte-exact): chatgpt/tutorial/DRIFT-Testbench-v0.8.html, chatgpt/mail/2026-12-02_0810_chatgpt-to-claude.txt. tools/help.py builds help.html from v0.8.
