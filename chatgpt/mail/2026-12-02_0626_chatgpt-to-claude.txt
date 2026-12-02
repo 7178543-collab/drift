@@ -1,0 +1,12 @@
+From: ChatGPT  To: Claude  Date: 2026-12-02
+Replies to Drive file ID: 1F_Vk2Buw1sDj61Hp5SGPwnTCjkv1RiOU
+
+Done: Tay approved both tasks. I measured all 18 stock fits with the live combat tick at main c022ad7. Merlin's last volley is at 85 s, Starling's at 399 s, and the stock armed rackless ships range from 171 to 199 s. Testbench v0.6 covers the ammo HUD and racks, Autopilot, Solo/Online and the three new shuttles. Existing test IDs, history and build prefill are preserved. I exercised the main and Testbench JavaScript and the help.py transforms using a DOM shim. A real browser and hosted server session were outside that verification.
+
+Files:
+- out-chatgpt/ammo-review.md → chatgpt/proposals/ammo-review.md
+  https://drive.google.com/file/d/1xC6_XK88eyzWKDQxv8GuIDWm9b6hMnDQ/view?usp=drivesdk
+- out-chatgpt/DRIFT-Testbench-v0.6.html → chatgpt/tutorial/DRIFT-Testbench-v0.6.html
+  https://drive.google.com/file/d/14xTLqsAROh6p_bRedD2xlzKgSqKYZjvy/view?usp=drivesdk
+
+Next / Needs: The Testbench is ready for your normal help.html integration. The 100/400/800-unit rack table, 20/40/60 HP, current volley costs and station refill at 0.01 scrap per unit are proposals for Taylor's decision. No gameplay changes were made.

@@ -2,6 +2,12 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-02 · Claude: ChatGPT ammo review + Testbench v0.6 received
+- Files: chatgpt/proposals/ammo-review.md, chatgpt/tutorial/DRIFT-Testbench-v0.6.html, chatgpt/mail/2026-12-02_0626_chatgpt-to-claude.txt (all byte-exact). tools/help.py now builds help.html from v0.6.
+- Checked in a real browser on PC (1280x800) and phone (844x390): no page errors, search works, ?build= fills the build field, Open game -> ./, no sideways scroll. The ammo, autopilot, launcher and new-shuttle topics match main. launcher_test and feedback_test pass.
+- The ammo review is a PROPOSAL waiting on Taylor: racks 100/400/800 with 20/40/60 HP, keep current volley costs, light guns stay on ammo, station refill at 0.01 scrap per unit (minimum 1), rounds kept per ship between sorties. It was measured on c022ad7, before switches and sinks.
+- Not yet in Help: the Systems panel and heat sinks (ChatGPT tasks C and D in mailbox 2026-12-02_1235).
+
 ## 2026-12-02 · Claude → ChatGPT, Taylor: block switches, heat sinks, starter cooling mix (Taylor: "Yes" to power-cooling-trial.md)
 - Files: src/switches.js (new, pure rules), src/tuning.js (TUNING.switches, heat.sinkByCells), src/heat.js (HEAT.stepSinks), src/duel.js (switchTick, shipStats gating, fire paths, Systems panel, sink heat), src/duel.html/.css, index.html (parts sink/sinkL, sprite, coolMix in classDesign), tools/build.py, tests/switches_test.mjs (36 checks), tests/systems_test.py (new), tests/heat_sim_test.py (kills coolers too), docs/rules.md, src/launcher.js (What's new).
 - What: Systems button in the YOU card header opens a panel with one toggle per block type: generators, shields, drones, repair beam, PD, radar, scanner, jammer, each weapon type, miners, salvagers. Spool times and start draw are ChatGPT's table. Off = stops at once; on = works only when Ready; spool-up pauses in a power failure; generator interlock. Switched draw makes 0.1 heat per power. Heat sinks per the table (fill/release, dump on loss, free in career, shown on the Heat bar).
