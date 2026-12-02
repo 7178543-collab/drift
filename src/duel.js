@@ -218,7 +218,7 @@ function partHP(t) { if (t === 'bridge') return 30; const d = PARTS[t]; return d
 
 // Starter radiators (heat on): a design with a fuel generator and no radiator gets two, on the open edge, each with its own hull block.
 // Small generators (6 power or less, the Sparrow) get two 1x1; bigger ones get two 2x2. Idempotent: a design that has a radiator is left alone.
-function heatFit(design) {
+function heatFit1(design) {
   if (!TUNING.heat.enabled) return design;
   const tOf = p => p.t || p[0], oOf = p => p.t ? p.o : p[6];
   let gen = 0, has = false; design.parts.forEach(p => { const d = PARTS[tOf(p)]; if (!d) return; if (d.rad) has = true; if (d.fuel) gen += d.gen; });
@@ -265,6 +265,27 @@ function heatFit(design) {
   const out = { ...design, parts: design.parts.concat(added) };
   if (design.blocks && design.blocks.length) { out.blocks = design.blocks.slice(); added.forEach(([, x, y]) => { for (let dy = 0; dy < size; dy++) for (let dx = 0; dx < size; dx++) out.blocks.push([x + dx, y + dy]); }); }
   return out;
+}
+// A solid hull that fills its bay has no room outside it. Slide the whole ship up to two tiles and use the first slide that leaves room for both radiators
+// (the nose fit: hull one tile back, a radiator at each nose corner). Falls back to the ship where it is.
+function heatFit(design) {
+  if (!TUNING.heat.enabled || design.parts.some(p => PARTS[p.t || p[0]] && PARTS[p.t || p[0]].rad) || !design.parts.some(p => PARTS[p.t || p[0]] && PARTS[p.t || p[0]].fuel)) return design;
+  const first = heatFit1(design);
+  const added = d => d.parts.length - design.parts.length;
+  if (added(first) >= 2) return first;
+  const Hd = HULLS[design.hull]; if (!Hd) return first;
+  const tOf = p => p.t || p[0];
+  for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-2, 0], [2, 0], [-1, -1], [-1, 1], [1, -1], [1, 1]]) {
+    const mv = design.parts.map(p => p.t ? { ...p, x: p.x + dx, y: p.y + dy } : (q => { q = p.slice(); q[1] += dx; q[2] += dy; return q; })(p));
+    const bl = design.blocks && design.blocks.map(([x, y]) => [x + dx, y + dy]);
+    let ok = true; mv.forEach(p => { const d = PD({ t: tOf(p), o: ((p.t ? p.o : p[6]) || 0) & 3 }), x = p.t ? p.x : p[1], y = p.t ? p.y : p[2]; if (x < 0 || y < 0 || x + d.w > Hd.w || y + d.h > Hd.h) ok = false; });
+    if (bl) bl.forEach(([x, y]) => { if (x < 0 || y < 0 || x >= Hd.w || y >= Hd.h) ok = false; });
+    if (!ok) continue;
+    const moved = { ...design, parts: mv }; if (bl) moved.blocks = bl;
+    const r = heatFit1(moved);
+    if (r.parts.length - mv.length >= 2) return r;
+  }
+  return first;
 }
 function buildShip(design, name, side) {
   design = HELM.upgradeDesign(design);   // old helmS/M/L become the one 3x2 pod
@@ -319,7 +340,7 @@ function flightModel(sh) {
 }
 function shipStats(sh) {
   const s = { rcs: 0, rcsBurn: 0, mass: 0, thrust: 0, gen: 0, idle: 0, burn: 0, store: 0, shieldMax: 0, emitters: 0, tiles: 0, hp: 0, tanks: 0,
-    gunpost: false, engpost: false, scanner: false, spinalDps: 0, dps: 0, range: 0, genFuel: 0, heatEff: 1 };
+    gunpost: false, engpost: false, scanner: false, spinalDps: 0, dps: 0, range: 0, genFuel: 0, genNuke: 0, heatEff: 1 };
   sh.parts.forEach(p => {
     if (!p.alive) return; const d = PD(p);
     s.mass += d.m + d.w * d.h * HULL_MASS_PER_SLOT; s.tiles += d.w * d.h; s.hp += p.hp;
@@ -332,7 +353,7 @@ function shipStats(sh) {
     if (roleOf(p.t) === 'rcs') { s.rcs += d.rcs; s.rcsBurn += d.burn; }
   });
   s.fm = flightModel(sh);
-  sh.parts.forEach(p => { if (!p.alive) return; const d = PD(p); if (!d.gen) return; if (d.fuel && !s.tanks) return; s.gen += d.gen; if (d.fuel) s.genFuel += d.gen; });
+  sh.parts.forEach(p => { if (!p.alive) return; const d = PD(p); if (!d.gen) return; if (d.fuel && !s.tanks) return; s.gen += d.gen; if (d.fuel) { if (p.t === 'nuke') s.genNuke += d.gen; else s.genFuel += d.gen; } });
   s.gunpost = !!crewSkill(sh, 'gunner'); s.engpost = !!crewSkill(sh, 'engineer');   // a seated gunner / engineer
   s.lockR = !sh.parts.some(p => p.alive && HELM.isHelm(p.t)) ? 0 : s.scanPart ? LOCK_RANGE.scanner : s.firectl ? LOCK_RANGE.firectl : s.helmSensors ? LOCK_RANGE.sensors : LOCK_RANGE.cockpit;
   if (s.engpost) s.gen = Math.round(s.gen * (1 + 0.02 * crewSkill(sh, 'engineer')));
@@ -350,7 +371,7 @@ function radiatorsOf(sh) {   // living radiators with their open sides; recomput
 function heatTick(sh) {
   if (!TUNING.heat.enabled) { sh.heat = 0; return; }
   const st = sh.st, eff = HEAT.efficiency(sh.heat || 0);
-  const made = HEAT.sourceRate(st.genFuel, (sh.throttle > 0.05 ? st.burn : 0) + (sh.rcsFire > 0.05 ? st.rcsBurn : 0));
+  const made = HEAT.sourceRate(st.genFuel, (sh.throttle > 0.05 ? st.burn : 0) + (sh.rcsFire > 0.05 ? st.rcsBurn : 0), HEAT.nuclearUnused(st.genNuke, sh.powerOverflow || 0) / TICK);
   sh.heat = HEAT.step(sh.heat || 0, made, HEAT.coolingOf(radiatorsOf(sh)) * eff, TICK);
   const hot = HEAT.status(sh.heat);
   if (hot === 'warn' && !sh.hotWarned && sh === D.me) { sh.hotWarned = true; log('Ship is running hot. Power and thrust are falling.', 'bad'); }
@@ -824,7 +845,7 @@ function fireAll(sh, tg, shotsRec) {
   let pool = sh.battery + st.gen - st.idle - (sh.throttle > 0.05 ? st.burn : 0) - (sh.rcsFire > 0.05 ? st.rcsBurn : 0);
   if (pool < 0) { if (!sh.brown && sh === D.me) log('Power failure. Shields down until power recovers.', 'bad'); sh.brown = true; sh.shield = 0; pool = 0; }
   else sh.brown = false;
-  if (tg.dead || tg.fled) { sh.battery = Math.min(st.store, pool); return; }
+  if (tg.dead || tg.fled) { sh.powerOverflow = Math.max(0, pool - st.store); sh.battery = Math.min(st.store, pool); return; }
   const dx = tg.pos.x - sh.pos.x, dy = tg.pos.y - sh.pos.y, dd = Math.hypot(dx, dy);
   const rel = angNorm(Math.atan2(dy, dx) - sh.head);
   const tgSpeed = Math.hypot(tg.vel.x, tg.vel.y);
@@ -847,7 +868,7 @@ function fireAll(sh, tg, shotsRec) {
     }
   }
   const locked = sh.lock >= 1;
-  if (pilot) { sh.starved = starved; sh.battery = Math.min(st.store, pool); return; }   // Taylor: lock only locks; you fire (autopilot flies, never shoots)
+  if (pilot) { sh.starved = starved; sh.powerOverflow = Math.max(0, pool - st.store); sh.battery = Math.min(st.store, pool); return; }   // Taylor: lock only locks; you fire (autopilot flies, never shoots)
   for (const wt of WEAPON_ORDER) {
     const W = WEAPON[wt];
     for (const p of sh.parts) {
@@ -865,6 +886,7 @@ function fireAll(sh, tg, shotsRec) {
     }
   }
   sh.starved = starved;
+  sh.powerOverflow = Math.max(0, pool - st.store);
   sh.battery = Math.min(st.store, pool);
   if (changed) detachLoose(tg);
 }

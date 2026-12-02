@@ -9,6 +9,7 @@ def check(name, cond, info=''):
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
     pg = b.new_page(viewport={'width': 1280, 'height': 800}); errs = []
+    pg.add_init_script("try{localStorage.setItem('drift.heat','0')}catch(e){}")   # upgrade slots are checked at fixed coordinates; the nose fit slides the hull
     pg.on('pageerror', lambda e: errs.append(str(e))); pg.route('**/fonts.googleapis.com/**', lambda r: r.abort())
     pg.goto('file://' + os.path.join(ROOT, 'index.html')); pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(500)
     check('15 class ships, 5 per bay', pg.evaluate("CLASS_SHIPS.length===15 && ['shuttle','corvette','frigate'].every(h=>CLASS_SHIPS.filter(c=>c.hull===h).length===5)"))

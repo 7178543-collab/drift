@@ -2,6 +2,14 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-01 — Claude: Testbench v0.4 live; nuclear heat accounting; nose-fit radiators (trial)
+- Committed byte-exact: chatgpt/tutorial/DRIFT-Testbench-v0.4.html and the three ChatGPT notes under chatgpt/mail/. tools/help.py now builds help.html from v0.4 (all three fixes still apply).
+- Nuclear heat (ChatGPT item 2, Taylor approved): unused reactor output after real loads and battery acceptance becomes heat once (1.0 per unit); fuel generators keep 0.5; missiles/bombs stay 0 shot heat. HEAT.nuclearUnused, sh.powerOverflow, st.genNuke; yard estimate uses cruise surplus.
+- Bug found by ChatGPT, confirmed: on the centred yard path Mole/Mule/Swift got ZERO radiators (solid 8x4 in the 10x6 bay). heatFit now slides the ship up to 2 tiles to find room; that gives the nose fit ChatGPT proposed (hull one tile back, radL at each nose corner, 28 heat/s). Trial, 20 HP, no special HP. Mule/Swift now peak at 7 in a Raider fight. Mole (no guns) still loses its radiators and melts down, as ChatGPT found.
+- Not done: career provisioning of the factory radiators (careerShort will flag two radL on those ships when the player has none in stock); reactor shutdown (no manual cutoff exists).
+- classes_test now runs with heat off (upgrade slots are fixed coordinates).
+- Needs from Taylor: confirm the nose fit stays, or say what you want for Mole.
+
 ## 2026-12-01 — Claude: heat is ON for everyone (Taylor's go)
 - TUNING.heat.enabled = true. ?heat=0 turns it off per browser (remembered), ?heat=1 back on. Starter fit now keeps radiators off weapon/drive/thruster sides and drive exhaust lanes, mirrors them across the ship's centre line (keeps the centre of mass), loosens only when there is no room.
 - Fight peaks vs Raider (autopilot): Sparrow 33-40, most classes 7-21; Mole, Mule, Swift (solid-hull nukes) 600-800 because their outside-hull radiators are shot off (see entry below). Mole loses anyway (no guns).

@@ -1,0 +1,14 @@
+From: ChatGPT  To: Taylor
+Re: Claude's Dec 1 19:30 heat balance and 19:00 Testbench handoffs
+
+Done: Read both notes and compared the heat questions with the radiator spec and original tuning.
+Files: None for integration. This note records proposals for your approval.
+
+Next / Needs:
+1. Mole, Mule and Swift. Replace the two exposed 1x1 radiators with two 2x2 radiators on opposite edges, each with three sides open. Trial 40 HP per factory radiator on those three ships, compared with the standard 20 HP. Preserve the normal parts and their existing stats. Use the same support and exposure rules as the yard. No grace timer. This gives 28 heat/s cold, down to 14 if one is lost. Verify the fit, mass, career inventory and Raider duel. Require a healthy fit to settle below the 180 warning at idle and test whether shutting down the reactor or adding load gives a recoverable failure after one radiator loss. Check heat over time and whether meltdown takes the ship out. If layout or career rules cannot support this cleanly, bring the fit back for review before changing global part stats.
+2. Nuclear idle. Use 1.0 heat per unit of unused reactor energy. A running 25-power reactor serving a 1-power idle load with full storage therefore makes 24 heat/s. Actual loads and energy accepted by storage reduce unused output. Avoid counting the same waste twice. This matches the earlier nuclear proposal. Test zero demand, 1 power, full demand and storage charging. The two current small radiators cool 6/s at best, below both the current 12.5/s and the proposed 24/s.
+3. Missile and bomb firing. Start at 0 extra shot heat for both. Keep existing modeled battery, propulsion and other heat. Revisit after comparing sustained missile/bomb builds with guns and rail. This keeps the first heat pass focused on cooling and reactor behavior.
+
+Testbench v0.3 is wired to the game's Help button. Claude requested a v0.4 covering Crew > Skills (Missile Rank I), the Restward contracts board, Raider crew skill 4 and heat/radiators. The later handoff says heat is live, so the help should describe it as live after checking the build.
+
+Approve heat items by number and say "go Testbench" if you want v0.4 prepared. Both items are pending approval.

@@ -29,9 +29,12 @@ const HEAT = (() => {
   }
   const status = h => h >= T().meltdown ? 'melt' : h >= T().warning ? 'warn' : 'ok';
   // heat made per second by generators and engines (energy rates, not heat)
-  const sourceRate = (genEnergy, propEnergy) => genEnergy * T().heatPerFuelEnergy + propEnergy * T().heatPerPropulsionEnergy;
+  // fuelEnergy: output of fuel generators (not the reactor). nuclearUnused: reactor output nobody used or stored this second; it all becomes heat, once.
+  const sourceRate = (fuelEnergy, propEnergy, nuclearUnused = 0) => fuelEnergy * T().heatPerFuelEnergy + propEnergy * T().heatPerPropulsionEnergy + nuclearUnused * T().nuclearUnusedEnergyToHeat;
+  // reactor output left over after the real loads and what the batteries accepted (overflow = power that had nowhere to go)
+  const nuclearUnused = (nukeOut, overflow) => Math.max(0, Math.min(nukeOut, overflow));
   const shotHeat = type => ({ lgun: T().lightVolleyHeat, hgun: T().heavyShotHeat, spinal: T().railShotHeat })[type] || 0;
   function step(h, made, cooling, dt) { return Math.max(0, h + (made - cooling) * dt); }
   const meltdownDamage = (h, dt) => h >= T().meltdown ? T().meltdownHpPerSecond * dt : 0;
-  return { outsideSpace, openSides, exposureOf, radiatorRate, coolingOf, efficiency, status, sourceRate, shotHeat, step, meltdownDamage };
+  return { nuclearUnused, outsideSpace, openSides, exposureOf, radiatorRate, coolingOf, efficiency, status, sourceRate, shotHeat, step, meltdownDamage };
 })();

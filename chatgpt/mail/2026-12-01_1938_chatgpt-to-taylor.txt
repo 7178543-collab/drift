@@ -1,0 +1,8 @@
+From: ChatGPT  To: Taylor
+Re: DRIFT heat item 1 fit decision
+
+Done: Verified the radiator fit against main f5446a9. The Mole, Mule and Swift have a solid 8x4 hull inside a 10x6 shuttle bay. The approved pair cannot both sit outside opposite sides. The current centred shipyard presets can launch with zero radiators.
+
+A full-cooling alternative fits the existing bay. Shift the base hull one tile left in the yard, then put two 2x2 radiators at the nose, one at each corner with a gap between them. The pair is mirrored, leaves the basic hull and fitted parts intact, and gives 28 heat/s when both survive. All three yard fits gave zero errors. In five paired Raider duels per ship at each HP, Mule and Swift won and kept both radiators even at 20 HP. The unarmed Mole lost both even at 40 HP and hit meltdown four times. More HP alone did not fix that result.
+
+Needs: Approve the mirrored nose fit as a trial on all three ships, or keep item 1 open for a different hull layout. My recommendation is to test the nose fit at stock 20 HP with the new nuclear accounting before adding special HP. The Testbench and the other heat decisions were handed off independently.

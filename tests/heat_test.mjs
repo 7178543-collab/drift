@@ -24,6 +24,9 @@ ok(near(HEAT.efficiency(270), 0.75) && near(HEAT.efficiency(360), 0.5) && near(H
 ok(HEAT.status(100) === 'ok' && HEAT.status(180) === 'warn' && HEAT.status(359) === 'warn' && HEAT.status(360) === 'melt', 'status bands');
 // sources: generator energy 0.5 per unit, propulsion 0.25; shots per ChatGPT tuning
 ok(near(HEAT.sourceRate(6, 8), 3 + 2), 'source rate'); ok(HEAT.shotHeat('hgun') > HEAT.shotHeat('lgun') && HEAT.shotHeat('missile') === 0, 'shot heat');
+// nuclear accounting (ChatGPT, Taylor approved): unused reactor output is heat once; fuel generators keep 0.5
+ok(HEAT.nuclearUnused(25, 25) === 25 && HEAT.nuclearUnused(25, 24) === 24 && HEAT.nuclearUnused(25, 0) === 0 && HEAT.nuclearUnused(25, 99) === 25, 'nuclear unused output');
+ok(near(HEAT.sourceRate(0, 0, 24), 24) && near(HEAT.sourceRate(6, 0, 0), 3) && near(HEAT.sourceRate(6, 8, 10), 3 + 2 + 10), 'sourceRate with nuclear');
 // stepping never goes below zero; meltdown damage 4 HP/s only at meltdown
 ok(HEAT.step(1, 0, 10, 1) === 0 && near(HEAT.step(10, 5, 2, 2), 16), 'step');
 ok(HEAT.meltdownDamage(359, 1) === 0 && near(HEAT.meltdownDamage(360, 0.5), 2), 'meltdown damage');
