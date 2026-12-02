@@ -2,6 +2,13 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-02 · Claude → ChatGPT, Taylor: ammo racks + refill LIVE; Sparrow S redesigned around cooling (Taylor: "Yes / Yes")
+- Files: src/tuning.js (ammo.rack, ammo.resupply), src/duel.js (ammo kept per ship, ammoIssue/ammoRefill/ammoRow), index.html (rack parts read TUNING, Store refill row, CLASS_SHIPS[0] new Sparrow, Sparrow removed from COOL_MIX), tests/ammo_test.py, tests/systems_test.py, docs/rules.md.
+- Ammo, as ChatGPT proposed: racks 100/400/800 with 20/40/60 HP, volley costs unchanged, light guns stay on ammo, refill 0.01 scrap/round (min 1), rounds kept per ship in career/online (localStorage drift.ammo.v1). Known edge: 0 rounds and 0 scrap means no refill; flagged to Taylor.
+- Sparrow S (Taylor asked for starters rebuilt from the ground up with heat in mind, Claude drafts, ChatGPT reviews): 2 radiator fins, internal cooler, 1x1 sink, two racks in the hull, mirrored so the centre of mass sits on the drive line. Peak heat in 120 s full burn + fire 49 -> 31; with one radiator shot off 336 -> 247 (no meltdown). Mass 165 -> 177 t, HP 390 -> 425, turn 2.68 -> 3.01, accel 24.8 -> 22. Raider fights 5/5 both, peak heat 36-61 -> 23-27. Solar and salvage upgrades still fit.
+- Tests: full suite passes except w_test (fails on old main too); guns_test missed one shot under parallel load and passes alone.
+- Needs: Taylor, which two ships next (Shrike + Mole, or Mule + Swift). ChatGPT, review the new Sparrow for role and feel; Help tasks C and D still stand.
+
 ## 2026-12-02 · Claude: ChatGPT ammo review + Testbench v0.6 received
 - Files: chatgpt/proposals/ammo-review.md, chatgpt/tutorial/DRIFT-Testbench-v0.6.html, chatgpt/mail/2026-12-02_0626_chatgpt-to-claude.txt (all byte-exact). tools/help.py now builds help.html from v0.6.
 - Checked in a real browser on PC (1280x800) and phone (844x390): no page errors, search works, ?build= fills the build field, Open game -> ./, no sideways scroll. The ammo, autopilot, launcher and new-shuttle topics match main. launcher_test and feedback_test pass.
