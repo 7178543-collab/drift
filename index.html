@@ -7056,6 +7056,7 @@ function renderGrid(s) {
   c.fillStyle = '#1b4566';
   for (let x = 0; x <= H.w; x += 5) c.fillRect(x * cell, 0, 1, H.h * cell);
   for (let y = 0; y <= H.h; y += 5) c.fillRect(0, y * cell, H.w * cell, 1);
+  if (mirrorMode) { c.fillStyle = 'rgba(255,181,71,' + (H.h % 2 ? '0.16)' : '0.55)'); if (H.h % 2) { c.fillRect(0, (H.h - 1) / 2 * cell, H.w * cell, cell); c.fillStyle = 'rgba(255,181,71,0.45)'; c.fillRect(0, (H.h - 1) / 2 * cell, H.w * cell, 1); c.fillRect(0, (H.h + 1) / 2 * cell, H.w * cell, 1); } else c.fillRect(0, H.h / 2 * cell - 1, H.w * cell, 2); }   // Mirror's axis: the centre row (odd width) or the seam (even)
   for (const k of Object.keys(state.blocks)) { const [x, y] = k.split(',').map(Number); if (occ[y] && occ[y][x] === -1) { drawSprite(c, 'blk', 0, x * cell, y * cell, cell, cell); if (s.flagged.has(y + ',' + x)) { c.fillStyle = 'rgba(255,80,80,0.35)'; c.fillRect(x * cell, y * cell, cell, cell); } } }
   if (gdrag && gdrag.kind === 'paint') for (const k of gdrag.cells) { const [x, y] = k.split(',').map(Number); c.fillStyle = gdrag.add ? 'rgba(95,211,154,0.45)' : 'rgba(255,90,74,0.45)'; c.fillRect(x * cell, y * cell, cell, cell); }
   const mv = gdrag && gdrag.kind === 'move' && gdrag.moved ? moveDelta() : null;
