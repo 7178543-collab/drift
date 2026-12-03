@@ -2,6 +2,11 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-02 · Claude: short-landscape flight HUD (iPhone Safari) + Carson's flight feedback
+- Taylor's girlfriend's iPhone: Safari's bars leave about 280 px of height in landscape, so the HUD overlapped. New tier @media (orientation: landscape) and (max-height: 420px): smaller cards; Eject beside the YOU card; minimap beside the contact card; speed dial beside the stick; Lock and Boost share a row. minimap_test now accepts "beside" as well as "under". Tip for iPhone: Add to Home Screen gives about 390 px.
+- Survey: survey.html (GitHub Pages); answers go through the phone's share menu.
+- Carson (Android): ships feel "like a balloon in the wind"; the enemy leaves range before the shots land; he wants fighter-jet control, lock tracking and a machine gun. Facts: locked fire already leads the target; grip is capped by real side-thruster force (FLIGHT.allocate). Waiting on Taylor: what "adjustable grip" should mean.
+
 ## 2026-12-02 · Claude: tester report (Taylor): readme too long, no idea where to start, iPhone page zoom
 - Readme: rewritten as 4 numbered lines at the top (the github.io link, first flight, how to shoot, Feedback). Details below.
 - Start: the launcher has a "Start here: first flight" card. "Fly now" loads Sparrow S and starts the Raider fight; its steps are touch- or keyboard-specific.
