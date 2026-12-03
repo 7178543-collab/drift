@@ -2,6 +2,11 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-03 · Claude: sideways pod on an odd-width ship (Taylor: "Could I place the pod sideways on an odd number ship?")
+- Yes, already possible: Rotate with nothing selected turns the part you're about to place; the pod turned is 2 long x 3 wide. On a 5-wide area at rows 1-3 it mirrors onto itself (placed once), centre of mass on the centre row, a centre drive has 0 offset. Checked by script.
+- Fix: ejectPod dropped the pod's facing, so a sideways pod flew off lying lengthways. It now keeps h.o (src/duel.js). pod_home, pod_battery, helm_pod, eject_aim, pod_upgrade, odd_yard pass.
+- autohome_test failed once more (1 in 4, then 0 in 9): still intermittent, now 2 failures in about 30 runs. Worth a proper look.
+
 ## 2026-12-03 · Claude: even and odd build areas, length and width (Taylor: "an even ship like 4*6 or an odd ship like 5*6", "Both")
 - How: two buttons beside Mirror show the area ("10 long", "6 wide"); a tap switches that side between even and odd. design.odd = '' | 'w' | 'h' | 'hw'. Every hull is even, so odd = one row shorter (hullDims() in index.html), never bigger than the bay you own. The ship is re-centred; if it doesn't fit, the switch is refused with the reason.
 - Mirror follows yard(): with an odd width the axis is the centre row, and a part or block on it mirrors onto itself (the existing "twin at the same y" guard). 2-wide parts (the pod) centre on even widths, 1-wide on odd; the in-game text says so.

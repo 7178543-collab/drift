@@ -2491,7 +2491,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1203.1236';
+const DRIFT_BUILD = '1203.1538';
 
 const FEEDBACK = (() => {
   const errors = [];
@@ -4260,7 +4260,7 @@ const podOf = sh => !sh.isPod && !sh.dead && sh.parts.find(p => p.alive && HELM.
 function ejectPod(sh, why, dir) {   // dir: world angle to fire the pod out; default away from the enemy
   const h = podOf(sh); if (!h || !D || D.over) return null;
   const d = PD(h), at = localToWorld(sh, h.x + d.w / 2, h.y + d.h / 2);
-  const pod = buildShip({ parts: [{ t: h.t, x: 0, y: 0, seats: h.seats, mods: h.mods }] }, sh === D.me ? 'Your escape pod' : sh.name + ' pod', sh.side);
+  const pod = buildShip({ parts: [{ t: h.t, x: 0, y: 0, o: h.o, seats: h.seats, mods: h.mods }] }, sh === D.me ? 'Your escape pod' : sh.name + ' pod', sh.side);
   pod.isPod = true; pod.parts[0].hp = h.hp; pod.parts[0].known = true;
   pod.maxHP = pod.parts[0].max;
   pod.crew = sh.crew; pod.crewAll = sh.crewAll; pod.crewExtra = sh.crewExtra; pod.orders = { ...sh.orders };

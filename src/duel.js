@@ -860,7 +860,7 @@ const podOf = sh => !sh.isPod && !sh.dead && sh.parts.find(p => p.alive && HELM.
 function ejectPod(sh, why, dir) {   // dir: world angle to fire the pod out; default away from the enemy
   const h = podOf(sh); if (!h || !D || D.over) return null;
   const d = PD(h), at = localToWorld(sh, h.x + d.w / 2, h.y + d.h / 2);
-  const pod = buildShip({ parts: [{ t: h.t, x: 0, y: 0, seats: h.seats, mods: h.mods }] }, sh === D.me ? 'Your escape pod' : sh.name + ' pod', sh.side);
+  const pod = buildShip({ parts: [{ t: h.t, x: 0, y: 0, o: h.o, seats: h.seats, mods: h.mods }] }, sh === D.me ? 'Your escape pod' : sh.name + ' pod', sh.side);
   pod.isPod = true; pod.parts[0].hp = h.hp; pod.parts[0].known = true;
   pod.maxHP = pod.parts[0].max;
   pod.crew = sh.crew; pod.crewAll = sh.crewAll; pod.crewExtra = sh.crewExtra; pod.orders = { ...sh.orders };
