@@ -24,10 +24,11 @@ h1 { margin: 0 0 4px; font-size: 28px; letter-spacing: 0.08em; color: var(--acc)
 input[type=text], textarea { width: 100%; font: inherit; font-size: 16px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
 textarea { min-height: 80px; resize: vertical; }
 .num { color: var(--acc); font-weight: 700; margin-right: 6px; }
-.bar { position: sticky; bottom: 0; background: var(--bg); padding: 12px 0; display: flex; flex-direction: column; gap: 8px; }
+.bar { padding: 12px 0; display: flex; flex-direction: column; gap: 8px; }
 button { font: inherit; font-weight: 700; font-size: 18px; min-height: 52px; border-radius: 12px; border: 1px solid var(--ok); background: #1f6b45; color: #fff; cursor: pointer; }
 button.sec { background: transparent; color: var(--ink); border-color: var(--line); font-size: 15px; min-height: 44px; font-weight: 600; }
 .msg { min-height: 1.4em; color: var(--ok); text-align: center; font-size: 14px; }
+@media (min-width: 700px) { .opts { display: grid; grid-template-columns: 1fr 1fr; } }
 .left { color: var(--dim); font-size: 13px; text-align: center; }
 a { color: var(--acc); }
 </style>
