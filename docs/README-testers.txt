@@ -3,7 +3,8 @@ DRIFT: READ THIS (30 seconds)  ·  build 0000.0000
 1. Open https://7178543-collab.github.io/drift/ in your browser (phone or PC). Nothing to download.
 2. Tap "Start here: first flight", then "Fly now".
 3. Shoot: get close, tap LOCK, then tap Fire G1. On a PC: T to lock, 1 to fire.
-4. Something wrong or confusing? Tap Feedback in the game, or tell Taylor.
+4. After about 10 minutes: answer the 2-minute survey at https://7178543-collab.github.io/drift/survey.html (also on the start screen).
+5. Something wrong or confusing? Tap Feedback in the game, or tell Taylor.
 
 That's all you need. Phone: hold it sideways to fly. The link always has the newest build.
 
