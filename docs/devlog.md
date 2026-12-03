@@ -4,6 +4,13 @@ Source for devlog.html (GitHub Pages) and DRIFT-devlog.txt (Drive, DRIFT-testers
 Newest first. One entry per problem. Keep the fields in this order; Status is one of Fixed, Open, Watching, Not a bug.
 Write for testers: what they saw, then what changed. No file names.
 
+## 2026-12-03 · Guns fire through your own ship, whichever way you face
+- Status: Open
+- Reported by: Taylor (looking at the Hornet)
+- Area: Weapons
+- Problem: rounds and missiles pass through your own hull. Guns swing to fire at anything except a narrow wedge behind you; missiles and hold-to-aim shots fire in any direction. The shipyard lets a missile rack sit right behind another one.
+- Fix: not built yet. A proposal with three options and what each one does to every ship is waiting on Taylor's pick.
+
 ## 2026-12-03 · Didn't notice the heat, or losing a gun group
 - Status: Fixed
 - Reported by: Taylor (Duel vs Shrike: "the gun stopped firing"; "I didn't notice my heat until it was way high")

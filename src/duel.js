@@ -651,7 +651,7 @@ function startDuel(oppKey) {
   hired.forEach(r => log('A rookie ' + r.role + ', ' + r.name + ', takes an empty seat (skill ' + r.skill.toFixed(1) + ').', 'sys'));
   renderOrders(); renderHud(); renderLog();
   log('Contact. ' + them.name + ' at ' + (dist(me, them) * 4 / 1000).toFixed(1) + ' km. Its layout is hidden: hits and scans reveal it.', 'sys');
-  shootHint();
+  if (opp.race) RACE.start(); else { RACE.stop(); shootHint(); }   // the race track: no opponent, just laps
   if (!D.raf) D.raf = requestAnimationFrame(loop);
 }
 const dist = (a, b) => Math.hypot(a.pos.x - b.pos.x, a.pos.y - b.pos.y);
@@ -941,6 +941,7 @@ function combatTick() {
     else if (me.dead && them.dead) endDuel('draw', 'Both ships destroyed.');
     else if (me.dead) endDuel('lost', helmName(me) + ' was destroyed. Everyone in it was lost.' + (D.salv && D.salv.hold.length ? ' The hold went with it.' : ''));
     else if (them.dead) { rpgFightEnd('won'); if (!D.salv) { if (!D.net) log('Their bridge is gone. ' + them.name + ' is a wreck.', 'good'); startSalvage(); } salvageTick(); if (!D.over) mineTick(); }
+    else if (D.race) { }   // a race runs until you leave
     else if (me.fled) endDuel('fled', 'You broke off and escaped.');
     else if (them.fled) endDuel('won', them.name + ' ran.');
     else if (D.T >= 600 && !D.net) endDuel('draw', 'Time limit reached.');   // online: no clock, and a friend may still be fighting it   // 10 minutes: tough targets take a while with light guns
@@ -1627,7 +1628,7 @@ function steer(sh, dt) {
   const dx = tg.pos.x - sh.pos.x, dy = tg.pos.y - sh.pos.y, dd = Math.hypot(dx, dy), to = Math.atan2(dy, dx);
   const hpFrac = st.hp / sh.maxHP;
   const fleeing = sh.retreat || (sh.orders.flee > 0 && hpFrac < sh.orders.flee);
-  const pilot = sh === D.me && sh.orders.helm === 'pilot';
+  const pilot = sh === D.me && (sh.orders.helm === 'pilot' || !!D.race);   // in a race the autopilot drives through your own controls
   if (sh.boost && sh.battery > 1 && st.thrust) { driveF *= 2; vmax *= 1.6; sh.battery = Math.max(0, sh.battery - 8 * dt * (hasTrait(sh, 'pilot', 'hotshot') ? 0.7 : 1)); }
   else if (sh.boost && sh === D.me && sh.battery <= 1) sh.boost = false;
   const hx = Math.cos(sh.head), hy = Math.sin(sh.head);
@@ -2097,6 +2098,7 @@ function draw() {
     for (let gy = Math.floor(y0 / gt) * gt; gy < y0 + h / ppt + gt; gy += gt) { const sy = Math.round((gy - cam.y) * ppt + h / 2) + 0.5; c.moveTo(0, sy); c.lineTo(w, sy); }
     c.stroke();
   }
+  if (D.race) RACE.drawTrack(c, S, ppt, w, h);
   // station
   const st = STATION;
   if (st.canvas && !D.noStation) {
@@ -2323,6 +2325,7 @@ function drawOverlay(c, S, ppt) {
     }
   }
   // pod air, rescue and jump clocks: drawn everywhere, not only where there's a station (Taylor Dec 3)
+  if (D.race && !D.over) RACE.drawHud(c, c.canvas.clientWidth || c.canvas.width, c.canvas.clientHeight || c.canvas.height);
   if (me.isPod && !D.over) { const W = c.canvas.clientWidth || c.canvas.width, H = c.canvas.clientHeight || c.canvas.height; const left = Math.max(0, Math.ceil(POD_AIR - (D.T - D.ejectT))); c.fillStyle = left <= 30 ? '#ff6b6b' : '#9fb0c4'; c.textAlign = 'center'; c.font = '700 13px "IBM Plex Mono", monospace'; c.fillText('POD AIR ' + left + ' s' + (D.rescue ? '  ·  RESCUE IN ' + Math.max(0, Math.ceil(D.rescue.at - D.T)) + ' s' : '') + (D.podJump ? '  ·  JUMP IN ' + Math.max(0, Math.ceil(D.podJump.at - D.T)) + ' s' : ''), (c.canvas.clientWidth || c.canvas.width) / 2, H - 72); c.textAlign = 'left'; }   // centred above the bottom bar: on phones the stick covers the bottom-left corner
   // shells in flight; enemy shells show where they will burst so you can get clear
   for (const b of D.proj) {
@@ -2435,6 +2438,7 @@ function loop(ts) {
     const dt = real * D.speed;
     D.clock += dt;
     if (dt > 0) {
+      if (D.race) RACE.frame(dt);   // race: autopilot drives the line, the lap clock runs
       D.ships.forEach(sh => { if (!coopPuppet(sh)) steer(sh, dt); }); D.wrecks.forEach(sh => steer(sh, dt)); separate(); stepProj(dt); stepMissiles(dt); stepVolley(); stepHeld();
       D.acc += dt;
       while (D.acc >= TICK && !D.over) { D.acc -= TICK; combatTick(); renderHud(); renderOrders(); }

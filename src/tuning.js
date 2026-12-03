@@ -85,6 +85,9 @@ const TUNING = (() => {
     // Taylor Dec 3 ("1 for sure. Maybe 2 as well"): away from a station a rescue beacon calls a tug; or jump home on the pod battery.
     rescueTime: 120, rescueFee: 10,   // seconds until the tug arrives (air lasts 300); scrap it charges, if you have it
     jumpCharge: 30, jumpCost: 8 };    // seconds to charge the emergency jump (thrusters off, a hit breaks it); battery it uses
+  // Race track (Taylor Dec 3: "Build a race track. I like laguna seca"). scale: times life size; width in tiles (1 tile = 4 m).
+  // driver*: the race autopilot. Grip/brake: share of the ship's side and reverse thrust it plans on; look: seconds of track ahead it aims at.
+  const race = { scale: 1.5, width: 32, driverGrip: 0.8, driverBrake: 0.8, driverLook: 0.5 };
   const weapons = {
     burstSpread: 0.95      // a burst's rounds spread over this share of the reload (was 0.6): the light gun becomes a near-steady stream, same rounds a second
   };
@@ -113,5 +116,5 @@ const TUNING = (() => {
       systemsBlock: ['engineer', 150, 2], supportMilestone: ['engineer', 150, 2]
     }
   };
-  return { ammo, fuel, flight, weapons, salvage, pod, heat, switches, rangeProfiles, sensors, rpg };
+  return { ammo, fuel, flight, race, weapons, salvage, pod, heat, switches, rangeProfiles, sensors, rpg };
 })();
