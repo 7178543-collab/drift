@@ -1,23 +1,16 @@
-DRIFT tester copy, build 0000.0000  (solo only)
+DRIFT: READ THIS (30 seconds)  ·  build 0000.0000
 
-What this is: a build-your-own-spaceship game. Design a ship in the shipyard, then fly it and fight. Everything runs on your own device. No account, no server.
+1. Open https://7178543-collab.github.io/drift/ in your browser (phone or PC). Nothing to download.
+2. Tap "Start here: first flight", then "Fly now".
+3. Shoot: get close, tap LOCK, then tap Fire G1. On a PC: T to lock, 1 to fire.
+4. Something wrong or confusing? Tap Feedback in the game, or tell Taylor.
 
-Get it running (Android, Chrome):
-1. In Google Drive, open the DRIFT-testers folder and download BOTH files: DRIFT.html and help.html. Keep them in the same folder (Downloads is fine).
-2. Open your Files app, go to Downloads, tap DRIFT.html and choose Chrome. (Or in Chrome, type file:///sdcard/Download/DRIFT.html in the address bar.)
-3. Pick Solo. The shipyard works either way up, but flying needs the phone held sideways (it tells you to turn it). Tick "Skip this screen next time" if you like.
-4. Optional: Chrome menu, "Add to Home screen", to launch it like an app.
+That's all you need. Phone: hold it sideways to fly. The link always has the newest build.
 
-On a computer: download both files, double-click DRIFT.html. It opens in your browser.
 
-iPhone/iPad: opening a downloaded file is awkward on iOS. Tell Taylor and use a computer for now.
-
-Your progress is saved in your browser on this device. Use the same file in the same place each time. If you move or rename it, or clear your browser data, you start fresh. Do not delete the file mid-test to "update"; download the new one over the old name.
-
-First 5 minutes: pick Sparrow S from the Examples menu (top of the shipyard), tap Launch, then fight the Raider. The Help button has a wiki and flight school.
-
-Updates: when Taylor posts a new build, download DRIFT.html again and replace the old one. The start screen shows the build number at the top.
-
-Send feedback: tap Feedback in the game (what happened, what felt good or bad). It goes through your phone's share menu to Taylor.
-
-Known rough edges: balance is unfinished; the five starter shuttles were just rebuilt, so tell Taylor how they feel; Online shows "Not open yet" in this copy (online play will be at Taylor's server address instead).
+More, if you want it
+- Your progress is saved in that browser on that device. Clearing browser data starts you over.
+- iPhone: add it to your home screen from Safari's Share button to launch it like an app.
+- After the first flight you're in the shipyard: change parts, try other ships from the Examples menu. Help has a wiki and flight school.
+- Offline copy (Android/PC only): download DRIFT.html and help.html from this folder into the same place and open DRIFT.html. iPhones can't open downloaded game files; use the link.
+- Rough edges: balance is unfinished; the starter ships were just rebuilt, so say how they feel. Online play isn't open in this copy yet.

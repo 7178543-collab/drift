@@ -8,6 +8,7 @@ const LAUNCHER = (() => {
   const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
   const PATCH = [   // newest first; one line each; add a line when something players will notice ships
+    ['Dec 2', 'New "Start here: first flight" on this screen: a ready fighter, one easy enemy, and how to shoot. iPhone: the page no longer zooms when you pinch or double-tap.'],
     ['Dec 2', 'Every fight opens with a "To shoot" hint, and the group buttons now read "Fire G1". The Mole and the Gopher now carry a pair of light guns: every ship can fight back.'],
     ['Dec 2', 'Fuel now runs down while your generators run. Watch the Fuel bar; refill at the Store (free top-up if you\'re broke).'],
     ['Dec 2', 'Mule and Swift rebuilt around cooling too: no more meltdown from one lost radiator, and both can brake. All five starter shuttles now run fuel generators.'],
@@ -36,6 +37,9 @@ const LAUNCHER = (() => {
 .lc-row a.btn { color: inherit; text-decoration: none; display: flex; align-items: center; justify-content: center; }
 .lc-notes { text-align: left; background: #0d1420; border: 1px solid var(--line, #26354e); border-radius: 10px; padding: 8px 10px; font-size: 13px; max-height: 40vh; overflow: auto; display: none; }
 .lc-notes.on { display: block; } .lc-notes p { margin: 0 0 6px; } .lc-notes i { color: #ffb547; font-style: normal; margin-right: 6px; }
+.lc-first { text-align: left; background: #12261c; border: 1px solid #5fd39a; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.lc-first h2 { margin: 0; font-size: 20px; color: #5fd39a; } .lc-first ol { margin: 0; padding-left: 20px; font-size: 15px; line-height: 1.45; } .lc-first p { margin: 0; font-size: 13px; color: var(--dim, #8592a8); }
+.lc-first .btn.go { font-size: 18px; min-height: 52px; background: #1f6b45; border-color: #5fd39a; color: #fff; font-weight: 700; }
 .lc-foot { font-size: 12px; color: var(--dim, #8592a8); display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap; }
 .lc-foot label { display: flex; gap: 6px; align-items: center; }
 body.solo #net-btn { display: none !important; }`;
@@ -49,7 +53,14 @@ body.solo #net-btn { display: none !important; }`;
     const last = mem.mode;
     back.innerHTML = `<div class="lc-box" role="dialog" aria-label="DRIFT start">
   <h1>DRIFT</h1><div class="lc-sub">Build the ship. Fly the ship. · build ${typeof DRIFT_BUILD !== 'undefined' ? DRIFT_BUILD : ''}</div>
-  <button class="lc-mode solo${last === 'solo' ? ' last' : ''}" id="lc-solo" type="button"><b>Solo</b><span>Play on this device. No server, no account. Your ships and progress stay here.</span></button>
+  <button class="lc-mode solo first${mem.flown ? '' : ' last'}" id="lc-first" type="button"><b>Start here: first flight</b><span>A ready-made fighter, one easy enemy, and how to shoot. About 2 minutes.</span></button>
+  <div class="lc-first" id="lc-firstcard" hidden><h2>Your first flight</h2>
+    <ol><li>Your ship is the <b>Sparrow S</b>, a small fighter. It's loaded for you.</li>
+    <li>You'll face one <b>Raider</b>. ${touch() ? 'Hold the phone sideways. Push the round stick (bottom left) the way you want to go, toward the red dot on the radar (right side).' : 'Steer with W A S D or the arrow keys. Fly toward the red dot on the radar.'}</li>
+    <li>Within about 480 m: ${touch() ? 'tap <b>LOCK</b>, then tap <b>Fire G1</b>.' : 'press <b>T</b> to lock, then <b>1</b> to fire.'}</li></ol>
+    <button class="btn go" id="lc-fly" type="button">Fly now</button>
+    <p>Afterwards you're in the shipyard: change parts, try other ships from the Examples menu, or tap Help for flight school.</p></div>
+  <button class="lc-mode solo${last === 'solo' && mem.flown ? ' last' : ''}" id="lc-solo" type="button"><b>Solo</b><span>Play on this device. No server, no account. Your ships and progress stay here.</span></button>
   <button class="lc-mode online${last === 'online' ? ' last' : ''}" id="lc-online" type="button"${onlineOK() ? '' : ' disabled'}><b>Online</b><span>${onlineOK() ? 'Play with friends on a DRIFT server: shared world, contracts, co-op. Opens the server panel.' : 'Not open yet. Servers start soon. This copy plays solo.'}</span></button>
   <div class="lc-row"><a class="btn" id="lc-help" href="help.html?build=${typeof DRIFT_BUILD !== 'undefined' ? DRIFT_BUILD : ''}" target="_blank" rel="noopener">Help &amp; wiki</a><button class="btn" id="lc-notes-btn" type="button">What's new</button><button class="btn" id="lc-fb" type="button">Send feedback</button></div>
   <div class="lc-notes" id="lc-notes">${PATCH.map(p => '<p><i>' + p[0] + '</i>' + p[1] + '</p>').join('')}</div>
@@ -58,13 +69,25 @@ body.solo #net-btn { display: none !important; }`;
     document.body.appendChild(back);
     const go = m => { mem.skip = back.querySelector('#lc-skip').checked; setMode(m); close(); if (m === 'online' && typeof NET !== 'undefined') NET.open(); };
     back.querySelector('#lc-solo').addEventListener('click', () => go('solo'));
+    back.querySelector('#lc-first').addEventListener('click', () => { const c = back.querySelector('#lc-firstcard'); c.hidden = !c.hidden; if (!c.hidden) c.scrollIntoView({ block: 'nearest' }); });
+    back.querySelector('#lc-fly').addEventListener('click', () => { mem.flown = true; go('solo'); firstFlight(); });
     back.querySelector('#lc-online').addEventListener('click', () => go('online'));
     back.querySelector('#lc-notes-btn').addEventListener('click', () => back.querySelector('#lc-notes').classList.toggle('on'));
     back.querySelector('#lc-fb').addEventListener('click', () => { if (typeof FEEDBACK !== 'undefined') FEEDBACK.open(); });
     back.querySelector('#lc-skip').addEventListener('change', e => { mem.skip = e.target.checked; keep(); });
   }
+  const touch = () => { try { return matchMedia('(pointer: coarse)').matches; } catch (_) { return false; } };
+  // First flight (testers, Dec 2: "didn't know where to start"): load the Sparrow S and go straight into the Raider fight.
+  function firstFlight() {
+    try { const i = Math.max(0, CLASS_SHIPS.findIndex(c => c.n === 'Sparrow S')); setDesign(centred(classDesign(i))); } catch (_) {}
+    openLaunch(); const b = document.querySelector('#d-pick-list [data-opp="raider"]'); if (b) b.click();
+  }
   function open() { if (!back) build(); back.classList.add('on'); }
   function close() { if (back) back.classList.remove('on'); }
+  // iPhone Safari ignores "no zoom" in the viewport tag and zooms the whole page on a pinch or a quick double tap (testers, Dec 2).
+  // The game has its own pinch zoom on the map, so stop the page-level one: WebKit's gesture events, and two-finger moves outside the canvases.
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
+  document.addEventListener('touchmove', e => { if (e.touches.length > 1 && !(e.target.closest && e.target.closest('canvas'))) e.preventDefault(); }, { passive: false });
   addEventListener('DOMContentLoaded', () => {
     document.body.classList.toggle('solo', mem.mode === 'solo' || !onlineOK());
     const bar = document.getElementById('launch');
@@ -76,5 +99,5 @@ body.solo #net-btn { display: none !important; }`;
     if (forced || (!auto && !(mem.skip && mem.mode))) open();
     else if (mem.skip && mem.mode === 'online' && onlineOK() && !auto && typeof NET !== 'undefined') NET.open();
   });
-  return { open, close, mode: () => mem.mode || 'solo' };
+  return { open, close, firstFlight, mode: () => mem.mode || 'solo' };
 })();

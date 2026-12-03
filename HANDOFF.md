@@ -2,6 +2,13 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-02 · Claude: tester report (Taylor): readme too long, no idea where to start, iPhone page zoom
+- Readme: rewritten as 4 numbered lines at the top (the github.io link, first flight, how to shoot, Feedback). Details below.
+- Start: the launcher has a "Start here: first flight" card. "Fly now" loads Sparrow S and starts the Raider fight; its steps are touch- or keyboard-specific.
+- iPhone zoom: Safari ignores user-scalable=no. Added maximum-scale=1 (stops zoom when a text field is focused), html touch-action: manipulation (no double-tap zoom), preventDefault on WebKit gesture events, and on two-finger touchmove outside canvases. The game's own map pinch still works.
+- Game link for testers: https://7178543-collab.github.io/drift/ (GitHub Pages from main, .nojekyll). iPhones can't run a downloaded HTML file.
+- Seen in an iPhone-landscape screenshot: the speed dial sits over the Eject button. To check.
+
 ## 2026-12-02 · Claude: tester Carson couldn't find how to fire; every ship now has guns (Taylor)
 - Carson (tester): "I can't see how to fire the weapons". Taylor thinks he was in the Mole, which had no guns.
 - Fire UX: group buttons read "Fire G1 ×N"; each fight opens with a touch- or keyboard-specific "To shoot: …" hint; the lock message no longer claims the crew fires on its own unless the helm is on auto.
