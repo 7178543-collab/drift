@@ -2,6 +2,14 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-03 · Claude: which ships work with the current rules; ammo racks for 8 ships (Taylor: "How many good ships do we have", then "1 and 2")
+- Audit (yard check, 240 s autopilot fight vs the Raider, one radiator lost + 120 s flat out), all 18 class ships + 7 fixtures. Before: clean = Sparrow S, Shrike, Mule, Swift, Merlin, Starling. Ammo racks only missing: Mole, Kestrel C, Magpie, Bison, Tern, Heron, Mallet, Albatross (+ fixtures Scout, Hauler, Waspnest, Bomber, hidden). Also thin cooling: Peregrine, Prospector, Atlas; Gopher short of power; Warship cooks (271 heat/s vs 28); Needle past meltdown in a fight; Tug unarmed.
+- 2: ammoMix() in index.html (after coolMix, same rules: mirrored pairs on empty hull, never reserved upgrade cells, inner first) gives AMMO_MIX ships racks >= emergencyPerWeapon x weapons. Kestrel 6 x ammoS (600), Magpie/Bison/Tern 2 x ammoS, Heron/Albatross 2 x ammoM (800), Mallet 8 x ammoS (800). The Mole was full: two new hull blocks at the tail corners with ammoS in CLASS_SHIPS data. All 8 now have no yard warnings; upgrades still fit (Heron/Mallet/Albatross upgrade cooling warnings are older).
+- 1: Examples menu filters on CURRENT (14 ships) instead of NEWEST; NEWEST now only tags "new" (Merlin, Starling). Gopher, Peregrine, Prospector, Atlas are under Older ships.
+- Tests: new tests/current_ships_test.py. Full suite passes (66 + new) except w_test (old).
+- Hidden fixtures (Scout, Hauler, Waspnest, Bomber) not changed: not in any menu, and tests depend on their exact layouts.
+- Next (Taylor's 3/4): Peregrine/Prospector/Atlas cooling, Gopher power; Warship/Needle rebuild or leave.
+
 ## 2026-12-03 · Claude: pod rescue beacon + emergency jump (Taylor: "1 for sure. Maybe 2 as well")
 - Beacon: ejecting with no D.home sets D.rescue.at = T + TUNING.pod.rescueTime (120). At that tick the crew is saved (D.podSafe) and the tug takes min(rescueFee 10, scrap). Air (300) still ends it first if the tug is slower. At stations there's no beacon: fly in.
 - Jump: #d-podjump (src/duel.html, beside the ship card like Eject; fastTap) shows on your pod anywhere. Needs TUNING.pod.jumpCost 8 battery; charges jumpCharge 30 s with the pod thrusters off (podDry); losing pod hp breaks it; tap again to stop. Battery is paid at the end.
