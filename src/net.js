@@ -96,7 +96,7 @@ const NET = (() => {
     try {
       const s = analyse(), ready = s.cap > 0 && s.canCarry && s.chargeTicks !== Infinity && s.fuelcap > 0;
       const sel = document.getElementById('preset'), nm = sel && sel.selectedIndex >= 0 && sel.value ? sel.options[sel.selectedIndex].text : 'Custom ship';
-      return { name: nm, mass: Math.round(s.mass * 10) / 10, warpCap: ready ? s.cap : 0, design: { hull: state.hull, parts: state.parts, blocks: blockList() } };
+      return { name: nm, mass: Math.round(s.mass * 10) / 10, warpCap: ready ? s.cap : 0, design: { hull: state.hull, odd: state.odd || undefined, parts: state.parts, blocks: blockList() } };
     } catch (_) { return { name: 'Ship', mass: 100, warpCap: 0 }; }
   }
   function sendShip() { send({ t: 'ship', ...shipNow() }); }

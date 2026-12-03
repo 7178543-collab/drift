@@ -601,6 +601,7 @@ textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px sol
           <button type="button" id="mode-remove" class="danger" aria-pressed="false">Remove</button>
         </div>
         <div class="seg" role="group" aria-label="Undo"><button type="button" id="undo" title="Undo the last change (Ctrl+Z)" disabled>↶ Undo</button></div>
+        <div class="seg" role="group" aria-label="Build area size"><button type="button" id="odd-w" title="Length of the build area (nose to tail): tap to switch between even and odd">10 long</button><button type="button" id="odd-h" title="Width of the build area (what Mirror copies across): tap to switch between even and odd. Odd gives a true centre row for a single 1-wide gun or drive; even centres 2-wide parts like the pod">6 wide</button></div>
         <div class="seg" role="group" aria-label="Mirror"><button type="button" id="mode-mirror" aria-pressed="true" title="Place and remove parts in pairs, mirrored across the centre line, so the ship stays balanced">Mirror</button></div>
         <div class="seg" role="group" aria-label="Zoom">
           <button type="button" id="zoom-out" aria-label="Zoom out">&minus;</button>
@@ -1135,7 +1136,7 @@ const HELM = (() => {
     const wasArr = d.parts.every(p => Array.isArray(p)), resv = new Set((d.reserve || []).map(([x, y]) => x + ',' + y));   // reserve: cells a later upgrade will fill; refit parts avoid them
     const hull = new Set(), key = (x, y) => x + ',' + y, cellsOf = (q, x, y) => { const e = PD(q), out = []; for (let dy = 0; dy < e.h; dy++) for (let dx = 0; dx < e.w; dx++) out.push([x + dx, y + dy]); return out; };
     if (d.blocks && d.blocks.length) d.blocks.forEach(([x, y]) => hull.add(key(x, y))); else parts.forEach(q => cellsOf(q, q.x, q.y).forEach(([x, y]) => hull.add(key(x, y))));
-    const H = typeof HULLS !== 'undefined' && HULLS[d.hull] ? HULLS[d.hull] : null;
+    const H = typeof HULLS !== 'undefined' && HULLS[d.hull] ? (typeof hullDims === 'function' ? hullDims(d.hull, d.odd) : HULLS[d.hull]) : null;
     let lostMods = 0, lostParts = 0, moved = 0;
     const occ = new Map(); const mark = (q, on) => cellsOf(q, q.x, q.y).forEach(([x, y]) => { if (on) occ.set(key(x, y), q); else if (occ.get(key(x, y)) === q) occ.delete(key(x, y)); });
     parts.forEach(q => mark(q, true));
@@ -2490,7 +2491,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1203.1028';
+const DRIFT_BUILD = '1203.1236';
 
 const FEEDBACK = (() => {
   const errors = [];
@@ -2690,7 +2691,7 @@ const NET = (() => {
     try {
       const s = analyse(), ready = s.cap > 0 && s.canCarry && s.chargeTicks !== Infinity && s.fuelcap > 0;
       const sel = document.getElementById('preset'), nm = sel && sel.selectedIndex >= 0 && sel.value ? sel.options[sel.selectedIndex].text : 'Custom ship';
-      return { name: nm, mass: Math.round(s.mass * 10) / 10, warpCap: ready ? s.cap : 0, design: { hull: state.hull, parts: state.parts, blocks: blockList() } };
+      return { name: nm, mass: Math.round(s.mass * 10) / 10, warpCap: ready ? s.cap : 0, design: { hull: state.hull, odd: state.odd || undefined, parts: state.parts, blocks: blockList() } };
     } catch (_) { return { name: 'Ship', mass: 100, warpCap: 0 }; }
   }
   function sendShip() { send({ t: 'ship', ...shipNow() }); }
@@ -2831,6 +2832,7 @@ const LAUNCHER = (() => {
   const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
   const PATCH = [   // newest first; one line each; add a line when something players will notice ships
+    ['Dec 3', 'Shipyard: build areas can be even or odd, length and width. Tap "6 wide" (or "10 long") beside Mirror to switch. An odd width has a centre row: Mirror copies around it, and a single gun or drive placed on it sits dead centre.'],
     ['Dec 3', 'Escape pod: the pod battery now runs the pod thrusters instead of going flat in 12 seconds. Sitting still is free; when it runs out you can still turn but only drift. A Pod battery module adds 30 charge.'],
     ['Dec 3', 'Tractor: a wreck in the beam swings round to your nose slowly instead of whipping across, and the beam lets go when your hold is full. New Tractor button beside Hold switches it off and on. Turning on the spot no longer makes the ship drift.'],
     ['Dec 3', 'Phones: Lock, Autopilot, X-ray, the Auto switches and other buttons now answer a tap even while your other thumb is on the stick, or if the tap slides a little. Autopilot leads the bottom bar so it is never cut off; bottom buttons are a bit bigger.'],
@@ -3687,7 +3689,7 @@ function heatFit1(design) {
   const tOf = p => p.t || p[0], oOf = p => p.t ? p.o : p[6];
   let gen = 0, has = false; design.parts.forEach(p => { const d = PARTS[tOf(p)]; if (!d) return; if (d.rad) has = true; if (d.fuel) gen += d.gen; });
   if (has || !gen) return design;
-  const Hd = HULLS[design.hull], occ = new Set(), key = (x, y) => x + ',' + y;
+  const Hd = hullDims(design.hull, design.odd), occ = new Set(), key = (x, y) => x + ',' + y;
   const mark = (t, x, y, o) => { const d = PD({ t, o: (o || 0) & 3 }); for (let dy = 0; dy < d.h; dy++) for (let dx = 0; dx < d.w; dx++) occ.add(key(x + dx, y + dy)); };
   design.parts.forEach(p => mark(tOf(p), p.t ? p.x : p[1], p.t ? p.y : p[2], oOf(p)));
   (design.blocks || []).forEach(([x, y]) => occ.add(key(x, y)));
@@ -3737,7 +3739,7 @@ function heatFit(design) {
   const first = heatFit1(design);
   const added = d => d.parts.length - design.parts.length;
   if (added(first) >= 2) return first;
-  const Hd = HULLS[design.hull]; if (!Hd) return first;
+  const Hd = hullDims(design.hull, design.odd); if (!Hd) return first;
   const tOf = p => p.t || p[0];
   for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-2, 0], [2, 0], [-1, -1], [-1, 1], [1, -1], [1, 1]]) {
     const mv = design.parts.map(p => p.t ? { ...p, x: p.x + dx, y: p.y + dy } : (q => { q = p.slice(); q[1] += dx; q[2] += dy; return q; })(p));
@@ -4007,7 +4009,7 @@ const OPPONENTS = {   // hidden: old hand-built ships kept as test fixtures only
   waspnest: { n: 'Waspnest', hidden: true, d: 'Eleven light guns, shields, generators. Death by a thousand cuts.', f: () => waspnest() },
   bomber: { n: 'Bomber', hidden: true, d: 'Two bomb launchers, full crew, heavy armour. Watch for the red rings and get clear.', f: () => bomber() },
   tug: { n: 'Tug', hidden: true, d: 'Warp tug with no guns. Target practice.', f: () => tug() },
-  mirror: { n: 'Mirror', d: 'Your own current design. Find its weak spot before it finds yours.', f: () => ({ hull: state.hull, parts: state.parts.map(p => ({ ...p, seats: p.seats && p.seats.slice(), mods: p.mods && p.mods.slice() })) }) }
+  mirror: { n: 'Mirror', d: 'Your own current design. Find its weak spot before it finds yours.', f: () => ({ hull: state.hull, odd: state.odd, parts: state.parts.map(p => ({ ...p, seats: p.seats && p.seats.slice(), mods: p.mods && p.mods.slice() })) }) }
 };
 
 function startDuel(oppKey) {
@@ -6349,6 +6351,9 @@ const HULLS = {
   capital:   { n: 'Capital',    slots: 1800, w: 100, h: 36, sym: '<##=>' }
 };
 const HULL_MASS_PER_SLOT = 2;
+// Taylor Dec 3: even or odd build areas. design.odd holds 'w' (odd length) and/or 'h' (odd width); every hull is even, so odd = one
+// row shorter (never bigger than the bay you own). An odd width has a true centre row: Mirror copies around it, a part on it mirrors onto itself.
+function hullDims(hull, odd) { const H = HULLS[hull]; if (!H || !odd) return H; const ow = odd.includes('w') && H.w % 2 === 0 ? 1 : 0, oh = odd.includes('h') && H.h % 2 === 0 ? 1 : 0; return ow || oh ? { ...H, w: H.w - ow, h: H.h - oh } : H; }
 
 
 // Placeholder numbers, to be tuned in play. Power units per tick; 1 tick = 2 seconds.
@@ -6574,7 +6579,8 @@ const PRESETS = {};   // the Examples menu: the station-bay ships below
 { const m = OPPONENTS.mirror; delete OPPONENTS.mirror; CLASS_SHIPS.forEach((c, i) => { OPPONENTS['cls' + i] = { n: c.n, d: HULLS[c.hull].n + ' · ' + c.cls + '. ' + c.role, f: () => classDesign(i) }; }); OPPONENTS.mirror = m; }   // fight any station-bay ship
 CLASS_SHIPS.forEach((c, i) => { PRESETS['cls' + i] = { n: c.n + ' (' + HULLS[c.hull].n + ', ' + c.cls + ')', grp: HULLS[c.hull].n + ' bay', f: () => classDesign(i) }; });
 
-let state = { hull: 'corvette', parts: [], blocks: {} }; // parts: [{t, x, y}]; blocks: {'x,y': 1} = the hull's shape (parts sit on blocks)
+let state = { hull: 'corvette', odd: '', parts: [], blocks: {} }; // parts: [{t, x, y}]; blocks: {'x,y': 1} = the hull's shape (parts sit on blocks)
+const yard = () => hullDims(state.hull, state.odd);   // the build area you are actually using (even/odd trimmed)
 const bkey = (x, y) => x + ',' + y;
 const isBlock = (x, y) => !!state.blocks[bkey(x, y)];
 const blockList = () => Object.keys(state.blocks).map(k => k.split(',').map(Number));
@@ -6606,7 +6612,7 @@ function drawHangar() {
   if (hangarApi) { hangarApi.stop(); hangarApi = null; }
   const empty = !state.parts.length;
   $('hangar-empty').hidden = !empty; $('hangar-cv').hidden = empty;
-  $('hangar-name').textContent = HULLS[state.hull].n + ' · ' + state.parts.length + ' parts';
+  $('hangar-name').textContent = yard().n + ' · ' + state.parts.length + ' parts';
   if (empty || typeof renderHangar !== 'function') return;
   const occ = occupancy(), design = { hull: state.hull, parts: state.parts.map(p => ({ t: p.t, x: p.x, y: p.y, o: p.o & 3 }))   // o: facing, 0-3 quarter turns clockwise
     .concat(blockList().filter(([x, y]) => !occ[y] || occ[y][x] === -1).map(([x, y]) => ({ t: 'blk', x, y, o: 0 }))) };   // bare hull blocks show too
@@ -6619,7 +6625,7 @@ let placeRot = 0;   // facing for the next part you place (R or the Rotate butto
 let eraseMode = false;
 let mirrorMode = (() => { try { return localStorage.getItem('drift.mirror') !== 'off'; } catch (_) { return true; } })();
 // the twin of a part across the hull's centre line (top <-> bottom); a part turned down faces up in the mirror
-const mirrorOf = (t, x, y, o) => { const d = PD({ t, o }), H = HULLS[state.hull]; return { x, y: H.h - y - d.h, o: (o & 1) ? (4 - o) & 3 : o }; };
+const mirrorOf = (t, x, y, o) => { const d = PD({ t, o }), H = yard(); return { x, y: H.h - y - d.h, o: (o & 1) ? (4 - o) & 3 : o }; };
 let selectMode = false;
 let hullMode = false;   // tap / drag lays hull blocks (or clears empty ones); picked as the first chip in the parts list
 let moveMode = false;   // Move button: drag parts around, empty taps place nothing
@@ -6628,7 +6634,7 @@ let gdrag = null; // {kind:'move'|'box', start, cur, i, moved}
 let ghost = null;
 
 function occupancy() {
-  const H = HULLS[state.hull];
+  const H = yard();
   const occ = Array.from({ length: H.h }, () => Array(H.w).fill(-1));
   state.parts.forEach((p, i) => {
     const d = PD(p);
@@ -6643,14 +6649,14 @@ function usedSlots() { return state.parts.reduce((n, p) => n + PD(p).w * PD(p).h
 function overBudget() { return false; }   // block hulls: no slot budget, your size is your blocks
 function offHull(t, x, y, o) { const d = PD({ t, o }); for (let dy = 0; dy < d.h; dy++) for (let dx = 0; dx < d.w; dx++) if (!isBlock(x + dx, y + dy)) return true; return false; }
 function fits(t, x, y, occ, o) {
-  const H = HULLS[state.hull], d = PD({ t, o });
+  const H = yard(), d = PD({ t, o });
   if (x < 0 || y < 0 || x + d.w > H.w || y + d.h > H.h) return false;
   for (let dy = 0; dy < d.h; dy++) for (let dx = 0; dx < d.w; dx++) if (occ[y + dy][x + dx] !== -1 || !isBlock(x + dx, y + dy)) return false;
   return true;
 }
 
 function analyse() {
-  const H = HULLS[state.hull], occ = occupancy();
+  const H = yard(), occ = occupancy();
   const s = { mass: 0, thrust: 0, gen: 0, idle: 0, burn: 0, fire: 0, work: 0, store: 0,
     fuelcap: 0, fuelBurn: 0, charge: 0, cap: 0, dps: 0, hp: 0, shield: 0, crew: 0, ls: 0, cargo: 0, gunposts: 0, seats: 0, retired: 0,
     bridges: 0, used: 0, counts: {} };
@@ -6786,7 +6792,7 @@ const $ = id => document.getElementById(id);
 const fmt = n => (Math.round(n * 10) / 10).toLocaleString();
 const sign = n => '<span class="' + (n < 0 ? 'neg' : 'pos') + '">' + (n > 0 ? '+' : '') + fmt(n) + '</span>';
 
-function encode() { return 'DRIFT1.' + btoa(JSON.stringify({ h: state.hull, p: state.parts.map(p => {
+function encode() { return 'DRIFT1.' + btoa(JSON.stringify({ h: state.hull, o: state.odd || undefined, p: state.parts.map(p => {
   const a = [p.t, p.x, p.y, p.g || 0, p.r == null ? null : p.r, HELM.isHelm(p.t) && PARTS[p.t].seats ? HELM.pack(p) : null, p.o & 3];
   while (a.length > 3 && (a[a.length - 1] === null || a[a.length - 1] === 0)) a.pop();   // short codes; slot 6 = facing
   return a; }), b: blockList().flat() })); }
@@ -6794,6 +6800,7 @@ function decode(code) {
   const raw = JSON.parse(atob(code.trim().replace(/^DRIFT1\./, '')));
   if (!HULLS[raw.h] || !Array.isArray(raw.p)) throw new Error('bad');
   const d = { hull: raw.h, parts: raw.p.filter(a => PARTS[a[0]]).map(a => ({ t: a[0], x: a[1] | 0, y: a[2] | 0, g: (a[3] | 0) || undefined, r: roleOf(a[0]) === 'rcs' && a[4] != null ? a[4] & 3 : undefined, o: FIXED_FACING.has(a[0]) ? undefined : (a[6] & 3) || undefined, ...(HELM.isHelm(a[0]) ? HELM.fit(HELM.unpack({ t: a[0] }, a[5])) : {}) })) };
+  if (typeof raw.o === 'string') d.odd = raw.o.replace(/[^wh]/g, '');
   if (Array.isArray(raw.b)) { d.blocks = []; for (let k = 0; k + 1 < raw.b.length; k += 2) d.blocks.push([raw.b[k] | 0, raw.b[k + 1] | 0]); }
   return d;
 }
@@ -6991,7 +6998,7 @@ let zoom = 1, tab = 'weap', cellPx = 24;
 
 // Fit zooms to the ship itself (plus a 2-slot margin), not the whole canvas, then centres on it.
 function shipBox() {
-  const H = HULLS[state.hull];
+  const H = yard();
   if (!state.parts.length) return { x0: 0, y0: 0, x1: H.w, y1: H.h };
   let x0 = H.w, y0 = H.h, x1 = 0, y1 = 0;
   state.parts.forEach(p => { const d = PD(p); x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x + d.w); y1 = Math.max(y1, p.y + d.h); });
@@ -6999,7 +7006,7 @@ function shipBox() {
 }
 let fitBox = null;
 function cellSize() {
-  const H = HULLS[state.hull], v = $('viewport');
+  const H = yard(), v = $('viewport');
   const b = fitBox || { x0: 0, y0: 0, x1: H.w, y1: H.h };
   const w = v.clientWidth - 28, h = v.clientHeight - 44;
   const fit = Math.floor(Math.min(w / (b.x1 - b.x0), h / (b.y1 - b.y0)));
@@ -7036,7 +7043,7 @@ function drawSprite(c, t, o, X, Y, W, H) {
   c.save(); c.translate(X + W / 2, Y + H / 2); c.rotate(o * Math.PI / 2); c.drawImage(SPRITES[t], -w / 2, -h / 2, w, h); c.restore();
 }
 function renderGrid(s) {
-  const H = HULLS[state.hull], occ = occupancy(), cv = $('grid');
+  const H = yard(), occ = occupancy(), cv = $('grid');
   const cell = cellPx = cellSize(), dpr = Math.min(window.devicePixelRatio || 1, Math.sqrt(24e6 / (H.w * H.h * cell * cell)));   // cap the canvas at ~24M pixels
   cv.style.width = H.w * cell + 'px'; cv.style.height = H.h * cell + 'px';
   cv.width = Math.round(H.w * cell * dpr); cv.height = Math.round(H.h * cell * dpr);
@@ -7153,7 +7160,7 @@ function renderDetails(s) {
   const sustain = s.combat >= 0 ? 'indefinitely' : (s.store > 0 ? Math.floor(s.store / -s.combat) + ' ticks (' + Math.floor(s.store / -s.combat) * 2 + ' s)' : 'no reserve');
   const endurance = s.fuelBurn > 0 ? (s.fuelcap ? fmt(s.fuelcap / s.fuelBurn / 3600) + ' h at full output' : '0 h') : (s.gen > 0 ? 'unlimited (solar)' : '—');
   const rows = [
-    ['Mass', fmt(s.mass) + ' t'], ['Speed', s.speed], ['Blocks filled', s.used + ' of ' + s.blocks + ' (yard ' + HULLS[state.hull].w + '×' + HULLS[state.hull].h + ')'], ...flightRows(s),
+    ['Mass', fmt(s.mass) + ' t'], ['Speed', s.speed], ['Blocks filled', s.used + ' of ' + s.blocks + ' (yard ' + yard().w + '×' + yard().h + ')'], ...flightRows(s),
     ['Generation', fmt(s.gen) + ' a tick'], ['Flying (idle + drives)', sign(s.cruise)], ['All weapons firing', sign(s.combat)],
     ['Battery store', fmt(s.store)], ['Full fire lasts', sustain],
     ['Warp rating', s.cap ? s.cap.toLocaleString() + ' t' : 'none'],
@@ -7238,6 +7245,7 @@ function render() {
   $('mode-place').setAttribute('aria-pressed', !eraseMode && !selectMode && !hullMode && !moveMode); $('mode-move').setAttribute('aria-pressed', moveMode);
   $('mode-select').setAttribute('aria-pressed', selectMode);
   $('mode-remove').setAttribute('aria-pressed', eraseMode); $('mode-mirror').setAttribute('aria-pressed', mirrorMode);
+  { const Y = yard(); $('odd-w').textContent = Y.w + ' long'; $('odd-h').textContent = Y.h + ' wide'; $('odd-w').setAttribute('aria-pressed', (state.odd || '').includes('w')); $('odd-h').setAttribute('aria-pressed', (state.odd || '').includes('h')); }
   $('seltools').hidden = !(sel.size || selectMode);
   ['sel-none', 'sel-del', 'sel-rot'].forEach(id => $(id).disabled = !sel.size);
   renderPartInfo();
@@ -7255,10 +7263,10 @@ function undo() {
 }
 function setDesign(d) { d = HELM.upgradeDesign(d); d = heatFit(d); d = { ...d, parts: d.parts.filter(p => PARTS[Array.isArray(p) ? p[0] : p.t]) };   // drop parts that no longer exist (a deleted gun design)
   const blocks = {}; if (d.blocks && d.blocks.length) d.blocks.forEach(([x, y]) => { blocks[bkey(x, y)] = 1; }); else Object.assign(blocks, blocksUnder(d.parts));
-  state = { hull: d.hull, blocks, parts: d.parts.map(p => Array.isArray(p) ? HELM.fit(HELM.unpack({ t: p[0], x: p[1], y: p[2], g: p[3] || undefined, r: p[4] == null ? undefined : p[4], o: (p[6] & 3) || undefined }, p[5])) : HELM.fit(p)) }; aimThrusters(); ghost = null; sel.clear(); render(); refit(); }
+  state = { hull: d.hull, odd: d.odd || '', blocks, parts: d.parts.map(p => Array.isArray(p) ? HELM.fit(HELM.unpack({ t: p[0], x: p[1], y: p[2], g: p[3] || undefined, r: p[4] == null ? undefined : p[4], o: (p[6] & 3) || undefined }, p[5])) : HELM.fit(p)) }; aimThrusters(); ghost = null; sel.clear(); render(); refit(); }
 // ---- thrusters: which way each one pushes (shared physics in FLIGHT) ----
 const yardMass = p => { const d = PD(p); return d.m + d.w * d.h * HULL_MASS_PER_SLOT; };
-function yardOpen(occ) { const H = HULLS[state.hull]; return (x, y) => x < 0 || y < 0 || x >= H.w || y >= H.h || (occ[y][x] === -1 && !isBlock(x, y)); }   // an empty hull block still blocks exhaust
+function yardOpen(occ) { const H = yard(); return (x, y) => x < 0 || y < 0 || x >= H.w || y >= H.h || (occ[y][x] === -1 && !isBlock(x, y)); }   // an empty hull block still blocks exhaust
 function yardFlight(occ) { const h = state.parts.find(p => HELM.isHelm(p.t)); return FLIGHT.model(state.parts, yardOpen(occ || occupancy()), yardMass, FLIGHT.extras(HELM.count(h, 'gyro'), 0, false, 3)); }
 function aimThrusters() {   // thrusters with no direction yet (older designs, fresh placements) point away from an open side
   if (!state.parts.some(p => roleOf(p.t) === 'rcs' && p.r == null)) return;
@@ -7287,24 +7295,24 @@ $('hull').addEventListener('change', e => {
     if (BAY_PRICE[k] && scrap() >= BAY_PRICE[k] && confirm('Buy the ' + n + ' bay for ' + BAY_PRICE[k] + ' scrap? You have ' + scrap() + '.')) { buyBay(k); renderBays(); e.target.value = k; setMsg('<strong>' + HULLS[k].n + ' bay bought.</strong> ' + scrap() + ' scrap left.'); }
     else { e.target.value = state.hull; setMsg('<strong>' + HULLS[k].n + ' bay locked.</strong> ' + (BAY_PRICE[k] ? 'It costs ' + BAY_PRICE[k] + ' scrap; you have ' + scrap() + '. Scrap banked salvage in Ship details.' : 'Build a station with a ' + HULLS[k].n.toLowerCase() + ' bay part in the Station bay, and commission it.')); return; }
   }
-  const H = HULLS[e.target.value];
+  const H = hullDims(e.target.value, state.odd);
   state.hull = e.target.value; sel.clear();
   state.parts = state.parts.filter(p => p.x + PD(p).w <= H.w && p.y + PD(p).h <= H.h);
   for (const k of Object.keys(state.blocks)) { const [x, y] = k.split(',').map(Number); if (x >= H.w || y >= H.h) delete state.blocks[k]; }
   render(); refit();
 });
 function centredBlocks(d) {   // a decoded design (object parts + blocks) moved to the middle of its hull
-  const H = HULLS[d.hull], pts = (d.blocks || []).concat(d.parts.flatMap(p => { const q = PD(p); return [[p.x, p.y], [p.x + q.w - 1, p.y + q.h - 1]]; })); if (!pts.length) return d;
+  const H = hullDims(d.hull, d.odd), pts = (d.blocks || []).concat(d.parts.flatMap(p => { const q = PD(p); return [[p.x, p.y], [p.x + q.w - 1, p.y + q.h - 1]]; })); if (!pts.length) return d;
   const x0 = Math.min(...pts.map(p => p[0])), x1 = Math.max(...pts.map(p => p[0])) + 1, y0 = Math.min(...pts.map(p => p[1])), y1 = Math.max(...pts.map(p => p[1])) + 1;
   const ox = Math.floor((H.w - (x1 - x0)) / 2) - x0, oy = Math.floor((H.h - (y1 - y0)) / 2) - y0;
   return { ...d, blocks: d.blocks && d.blocks.map(([x, y]) => [x + ox, y + oy]), parts: d.parts.map(p => ({ ...p, x: p.x + ox, y: p.y + oy })) };
 }
 function centred(d) {
-  const H = HULLS[d.hull]; if (!d.parts.length) return d;
+  const H = hullDims(d.hull, d.odd); if (!d.parts.length) return d;
   let x0 = 1e9, y0 = 1e9, x1 = 0, y1 = 0;
   d.parts.forEach(([t, x, y]) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x + PARTS[t].w); y1 = Math.max(y1, y + PARTS[t].h); });
   const ox = Math.floor((H.w - (x1 - x0)) / 2) - x0, oy = Math.floor((H.h - (y1 - y0)) / 2) - y0;
-  return { hull: d.hull, blocks: d.blocks && d.blocks.map(([x, y]) => [x + ox, y + oy]), parts: d.parts.map(([t, x, y, ...rest]) => [t, x + ox, y + oy, ...rest]) };   // keep group and thruster direction
+  return { hull: d.hull, odd: d.odd, blocks: d.blocks && d.blocks.map(([x, y]) => [x + ox, y + oy]), parts: d.parts.map(([t, x, y, ...rest]) => [t, x + ox, y + oy, ...rest]) };   // keep group and thruster direction
 }
 $('preset').addEventListener('change', e => { if (e.target.value === '__older') { showOlder = !showOlder; fillPresets(); $('preset').value = ''; return; } if (PRESETS[e.target.value]) setDesign(centred(PRESETS[e.target.value].f())); e.target.value = ''; });
 ['mousedown', 'touchstart', 'focus'].forEach(ev => $('preset').addEventListener(ev, fillPresets));
@@ -7317,6 +7325,20 @@ $('mode-place').addEventListener('click', () => { eraseMode = false; selectMode 
 $('mode-select').addEventListener('click', () => { eraseMode = false; selectMode = true; hullMode = false; moveMode = false; render(); partMsg(); });
 $('mode-move').addEventListener('click', () => { eraseMode = false; selectMode = false; hullMode = false; moveMode = true; render(); partMsg(); });
 $('mode-remove').addEventListener('click', () => { eraseMode = true; selectMode = false; hullMode = false; moveMode = false; sel.clear(); render(); partMsg(); });
+// Taylor Dec 3: even or odd build area, length and width. The ship is moved to the middle of the new area; if it doesn't fit, nothing changes.
+function setOdd(axis) {
+  const cur = state.odd || '', next = cur.includes(axis) ? cur.replace(axis, '') : (cur + axis).split('').sort().join('');
+  const N = hullDims(state.hull, next), d = { hull: state.hull, odd: next, parts: state.parts.map(p => ({ ...p })), blocks: blockList() };
+  const pts = d.blocks.concat(d.parts.flatMap(p => { const q = PD(p); return [[p.x, p.y], [p.x + q.w - 1, p.y + q.h - 1]]; }));
+  const span = k => pts.length ? Math.max(...pts.map(q => q[k])) - Math.min(...pts.map(q => q[k])) + 1 : 0;
+  if (span(0) > N.w || span(1) > N.h) { setMsg('<strong>Doesn’t fit.</strong> Your ship is ' + span(0) + ' long and ' + span(1) + ' wide; a ' + N.w + ' × ' + N.h + ' area needs it ' + (span(0) > N.w ? 'one row shorter' : 'one row narrower') + '. Remove a row of blocks first.'); return; }
+  const c = centredBlocks(d), blocks = {}; c.blocks.forEach(([x, y]) => { blocks[bkey(x, y)] = 1; });
+  state.odd = next; state.parts.forEach((p, i) => { p.x = c.parts[i].x; p.y = c.parts[i].y; }); state.blocks = blocks; sel.clear(); ghost = null;
+  render(); refit();
+  setMsg('<strong>Build area ' + N.w + ' long × ' + N.h + ' wide.</strong> ' + (N.h % 2 ? 'Odd width: there is a centre row, and Mirror copies around it. A part on the centre row mirrors onto itself: the spot for a single 1-wide gun or drive.' : 'Even width: the centre line runs between two rows, so Mirror builds in pairs, and 2-wide parts like the pod sit dead centre.'));
+}
+$('odd-w').addEventListener('click', () => setOdd('w'));
+$('odd-h').addEventListener('click', () => setOdd('h'));
 $('mode-mirror').addEventListener('click', () => { mirrorMode = !mirrorMode; try { localStorage.setItem('drift.mirror', mirrorMode ? 'on' : 'off'); } catch (_) {} render(); setMsg(mirrorMode ? '<strong>Mirror on.</strong> Parts go in and come out in pairs, top and bottom, so the ship stays balanced.' : '<strong>Mirror off.</strong> One part per tap.'); });
 $('zoom-in').addEventListener('click', () => { const v = $('viewport').getBoundingClientRect(); zoomAt(zoom * 1.25, v.left + v.width / 2, v.top + v.height / 2); });
 $('zoom-out').addEventListener('click', () => { const v = $('viewport').getBoundingClientRect(); zoomAt(zoom / 1.25, v.left + v.width / 2, v.top + v.height / 2); });
@@ -7327,13 +7349,13 @@ $('groups').addEventListener('click', e => {
   const b = e.target.closest('[data-part]'); if (!b) return;
   selected = b.dataset.part; placeRot = 0; eraseMode = false; selectMode = false; hullMode = false; moveMode = false; sel.clear(); render(); partMsg();
 });
-const slotAt = e => { const r = $('grid').getBoundingClientRect(); const H = HULLS[state.hull]; const x = Math.floor((e.clientX - r.left) / cellPx), y = Math.floor((e.clientY - r.top) / cellPx); return x >= 0 && y >= 0 && x < H.w && y < H.h ? { x, y } : null; };
+const slotAt = e => { const r = $('grid').getBoundingClientRect(); const H = yard(); const x = Math.floor((e.clientX - r.left) / cellPx), y = Math.floor((e.clientY - r.top) / cellPx); return x >= 0 && y >= 0 && x < H.w && y < H.h ? { x, y } : null; };
 // ---- selection, multi-select and moving ----
 function moveDelta() { return { dx: gdrag.cur.x - gdrag.start.x, dy: gdrag.cur.y - gdrag.start.y }; }
 function boxOf(g) { return { x0: Math.min(g.start.x, g.cur.x), y0: Math.min(g.start.y, g.cur.y), x1: Math.max(g.start.x, g.cur.x), y1: Math.max(g.start.y, g.cur.y) }; }
 const wholeShip = () => sel.size && sel.size === state.parts.length;
 function canMove(dx, dy) {
-  const H = HULLS[state.hull], occ = occupancy(), whole = wholeShip();
+  const H = yard(), occ = occupancy(), whole = wholeShip();
   if (whole) for (const k of Object.keys(state.blocks)) { const [x, y] = k.split(',').map(Number); if (x + dx < 0 || y + dy < 0 || x + dx >= H.w || y + dy >= H.h) return false; }
   for (const i of sel) {
     const p = state.parts[i], d = PD(p);
@@ -7412,7 +7434,7 @@ function pickUp() {
 
 // can part i sit at (x, y) with facing o, ignoring the parts in `skip`?
 function freeFor(i, x, y, o, skip) {
-  const H = HULLS[state.hull], d = PD({ t: state.parts[i].t, o }), occ = occupancy();
+  const H = yard(), d = PD({ t: state.parts[i].t, o }), occ = occupancy();
   if (x < 0 || y < 0 || x + d.w > H.w || y + d.h > H.h) return false;
   for (let yy = 0; yy < d.h; yy++) for (let xx = 0; xx < d.w; xx++) { const q = occ[y + yy][x + xx]; if ((q !== -1 && q !== i && !skip.has(q)) || !isBlock(x + xx, y + yy)) return false; }
   return true;
@@ -7448,7 +7470,7 @@ function rotateSel() {
 }
 $('sel-rot').addEventListener('click', rotateSel);
 function paintBlocks(cells, add) {   // mirror mode paints the twin cells too; never clears a block a part sits on
-  const occ = occupancy(), H = HULLS[state.hull], all = new Set(cells);
+  const occ = occupancy(), H = yard(), all = new Set(cells);
   if (mirrorMode) for (const k of cells) { const [x, y] = k.split(',').map(Number); all.add(bkey(x, H.h - 1 - y)); }
   let n = 0, kept = 0;
   for (const k of all) { const [x, y] = k.split(',').map(Number); if (x < 0 || y < 0 || x >= H.w || y >= H.h) continue;
@@ -7469,7 +7491,7 @@ function deleteSel() {
   if (!sel.size) return; const n = sel.size;
   state.parts = state.parts.filter((_, i) => !sel.has(i)); sel.clear(); render(); setMsg('Deleted ' + n + ' part' + (n > 1 ? 's' : '') + '.');
 }
-const slotAtClamped = e => { const r = $('grid').getBoundingClientRect(), H = HULLS[state.hull]; return { x: clamp(Math.floor((e.clientX - r.left) / cellPx), 0, H.w - 1), y: clamp(Math.floor((e.clientY - r.top) / cellPx), 0, H.h - 1) }; };
+const slotAtClamped = e => { const r = $('grid').getBoundingClientRect(), H = yard(); return { x: clamp(Math.floor((e.clientX - r.left) / cellPx), 0, H.w - 1), y: clamp(Math.floor((e.clientY - r.top) / cellPx), 0, H.h - 1) }; };
 // ---- moving around the build view: scroll/pinch to zoom, drag empty space (or two fingers, or right/middle mouse) to pan ----
 function zoomAt(z, cx, cy) {
   const g = $('grid'), v = $('viewport'), r = g.getBoundingClientRect();
@@ -7581,7 +7603,7 @@ $('grid').addEventListener('pointerup', e => {
     setMsg('<strong>Bought ' + n.toLowerCase() + ' for ' + c + ' scrap.</strong> ' + scrap() + ' scrap left.');
   }
   if (fits(selected, x, y, occ, placeRot)) { const np = placeRot ? { t: selected, x, y, o: placeRot } : { t: selected, x, y }; if (moving && HELM.isHelm(selected)) { Object.assign(np, moving); moving = null; } state.parts.push(HELM.fit(np)); placeTwin(selected, x, y, placeRot); aimThrusters(); render(); partMsg(); if (twinMsg) setMsg(twinMsg); if (selected === 'rcs') { const n = yardFlight().thr.filter(q => q.p === state.parts[state.parts.length - 1] && q.ok).length; setMsg('<strong>Thruster placed: it can push ' + n + ' way' + (n === 1 ? '' : 's') + '.</strong> It pushes away from each open side. A blocked side does nothing.'); } }
-  else if (overBudget(selected)) { render(); setMsg('<strong>Out of slots.</strong> This hull allows ' + HULLS[state.hull].slots + ' filled slots; ' + PARTS[selected].n + ' needs ' + PARTS[selected].w * PARTS[selected].h + ' more. Remove something or pick a bigger hull.'); }
+  else if (overBudget(selected)) { render(); setMsg('<strong>Out of slots.</strong> This hull allows ' + yard().slots + ' filled slots; ' + PARTS[selected].n + ' needs ' + PARTS[selected].w * PARTS[selected].h + ' more. Remove something or pick a bigger hull.'); }
   else if (offHull(selected, x, y, placeRot)) { render(); setMsg('<strong>No hull there.</strong> Parts sit on hull blocks. Pick <b>Hull block</b> at the top of the parts list and lay blocks first.'); }
   else { render(); setMsg('<strong>Doesn’t fit there.</strong> ' + PARTS[selected].n + ' needs ' + PARTS[selected].w + '×' + PARTS[selected].h + ' free hull blocks around where you tap.'); }
 });

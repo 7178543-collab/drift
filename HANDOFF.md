@@ -2,6 +2,13 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-03 · Claude: even and odd build areas, length and width (Taylor: "an even ship like 4*6 or an odd ship like 5*6", "Both")
+- How: two buttons beside Mirror show the area ("10 long", "6 wide"); a tap switches that side between even and odd. design.odd = '' | 'w' | 'h' | 'hw'. Every hull is even, so odd = one row shorter (hullDims() in index.html), never bigger than the bay you own. The ship is re-centred; if it doesn't fit, the switch is refused with the reason.
+- Mirror follows yard(): with an odd width the axis is the centre row, and a part or block on it mirrors onto itself (the existing "twin at the same y" guard). 2-wide parts (the pod) centre on even widths, 1-wide on odd; the in-game text says so.
+- Plumbing: all 17 HULLS[state.hull] in the shipyard now go through yard(); centred/centredBlocks, the radiator fitter (src/duel.js) and HELM refit (src/helm.js) use hullDims(d.hull, d.odd). encode() writes o, decode() reads it (old codes = even), career ship saves (src/net.js) keep it. chatgpt/hangar.js still draws the full hull frame (ChatGPT's file, cosmetic).
+- Tests: new tests/odd_yard_test.py (refuses a too-wide ship, centre-row block/part mirror, twins across it, both axes, save code, reload, back to even, odd ship with one centre drive has 0 drive offset and launches). Full suite (65): all pass except w_test (old, known) and thrusters_test once under 6-way parallel load (passes alone).
+- Needs: Taylor to try it on the phone.
+
 ## 2026-12-03 · Claude: pod battery runs the pod thrusters (Taylor: "why do they drain in seconds", picked option 2)
 - Was: a lone pod got 12 store (hard-coded), 0 gen, and paid the pod part's idle 1/s, so it browned out 12 s after ejecting ("Power failure. Shields down"). Nothing in a pod used power; air (POD_AIR 300 s) was the only real clock.
 - Now: TUNING.pod { store: 12, thrusterDraw: 0.4 }. A lone pod pays no helm idle. Pod thrusters (FLIGHT.extras entries tagged pod: true) add thruster-seconds to sh.podUse in steer() (one thruster flat out = 1/s); fireAll charges podUse × thrusterDraw. At 0 charge the pod thrusters' upper bound is 0 (the gyro is free, so it still turns). Logs "Pod battery low" once at 25%, then "Pod battery flat". Ships are unchanged.

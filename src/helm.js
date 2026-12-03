@@ -41,7 +41,7 @@ const HELM = (() => {
     const wasArr = d.parts.every(p => Array.isArray(p)), resv = new Set((d.reserve || []).map(([x, y]) => x + ',' + y));   // reserve: cells a later upgrade will fill; refit parts avoid them
     const hull = new Set(), key = (x, y) => x + ',' + y, cellsOf = (q, x, y) => { const e = PD(q), out = []; for (let dy = 0; dy < e.h; dy++) for (let dx = 0; dx < e.w; dx++) out.push([x + dx, y + dy]); return out; };
     if (d.blocks && d.blocks.length) d.blocks.forEach(([x, y]) => hull.add(key(x, y))); else parts.forEach(q => cellsOf(q, q.x, q.y).forEach(([x, y]) => hull.add(key(x, y))));
-    const H = typeof HULLS !== 'undefined' && HULLS[d.hull] ? HULLS[d.hull] : null;
+    const H = typeof HULLS !== 'undefined' && HULLS[d.hull] ? (typeof hullDims === 'function' ? hullDims(d.hull, d.odd) : HULLS[d.hull]) : null;
     let lostMods = 0, lostParts = 0, moved = 0;
     const occ = new Map(); const mark = (q, on) => cellsOf(q, q.x, q.y).forEach(([x, y]) => { if (on) occ.set(key(x, y), q); else if (occ.get(key(x, y)) === q) occ.delete(key(x, y)); });
     parts.forEach(q => mark(q, true));

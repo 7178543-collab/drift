@@ -289,7 +289,7 @@ function heatFit1(design) {
   const tOf = p => p.t || p[0], oOf = p => p.t ? p.o : p[6];
   let gen = 0, has = false; design.parts.forEach(p => { const d = PARTS[tOf(p)]; if (!d) return; if (d.rad) has = true; if (d.fuel) gen += d.gen; });
   if (has || !gen) return design;
-  const Hd = HULLS[design.hull], occ = new Set(), key = (x, y) => x + ',' + y;
+  const Hd = hullDims(design.hull, design.odd), occ = new Set(), key = (x, y) => x + ',' + y;
   const mark = (t, x, y, o) => { const d = PD({ t, o: (o || 0) & 3 }); for (let dy = 0; dy < d.h; dy++) for (let dx = 0; dx < d.w; dx++) occ.add(key(x + dx, y + dy)); };
   design.parts.forEach(p => mark(tOf(p), p.t ? p.x : p[1], p.t ? p.y : p[2], oOf(p)));
   (design.blocks || []).forEach(([x, y]) => occ.add(key(x, y)));
@@ -339,7 +339,7 @@ function heatFit(design) {
   const first = heatFit1(design);
   const added = d => d.parts.length - design.parts.length;
   if (added(first) >= 2) return first;
-  const Hd = HULLS[design.hull]; if (!Hd) return first;
+  const Hd = hullDims(design.hull, design.odd); if (!Hd) return first;
   const tOf = p => p.t || p[0];
   for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-2, 0], [2, 0], [-1, -1], [-1, 1], [1, -1], [1, 1]]) {
     const mv = design.parts.map(p => p.t ? { ...p, x: p.x + dx, y: p.y + dy } : (q => { q = p.slice(); q[1] += dx; q[2] += dy; return q; })(p));
@@ -609,7 +609,7 @@ const OPPONENTS = {   // hidden: old hand-built ships kept as test fixtures only
   waspnest: { n: 'Waspnest', hidden: true, d: 'Eleven light guns, shields, generators. Death by a thousand cuts.', f: () => waspnest() },
   bomber: { n: 'Bomber', hidden: true, d: 'Two bomb launchers, full crew, heavy armour. Watch for the red rings and get clear.', f: () => bomber() },
   tug: { n: 'Tug', hidden: true, d: 'Warp tug with no guns. Target practice.', f: () => tug() },
-  mirror: { n: 'Mirror', d: 'Your own current design. Find its weak spot before it finds yours.', f: () => ({ hull: state.hull, parts: state.parts.map(p => ({ ...p, seats: p.seats && p.seats.slice(), mods: p.mods && p.mods.slice() })) }) }
+  mirror: { n: 'Mirror', d: 'Your own current design. Find its weak spot before it finds yours.', f: () => ({ hull: state.hull, odd: state.odd, parts: state.parts.map(p => ({ ...p, seats: p.seats && p.seats.slice(), mods: p.mods && p.mods.slice() })) }) }
 };
 
 function startDuel(oppKey) {
