@@ -72,8 +72,11 @@ const TUNING = (() => {
     gripDefault: 1.0,      // grip slider default: share of the side thrust that grip may use to kill sideways slide (0 = off, 1 = all of it)
     driveForceMul: 1.0,    // main drive push (acceleration) on top of the parts' own thrust; every ship, AI too
     cruiseSpeedMul: 1.0,   // the flight computer's cruise speed (there is no hard speed cap)
-    spinCapMul: 1.0        // the fastest a pilot lets the ship spin (base 2.6 rad/s at crew skill 5)
+    spinCapMul: 1.0,       // the fastest a pilot lets the ship spin (base 2.6 rad/s at crew skill 5)
+    turnHold: 1.0          // with grip on and no thrust asked: share of full thrust the computer may use to cancel the push a turn makes (0 = off; Taylor Dec 3)
   };
+  // Salvage tractor beam (Taylor Dec 3: it whipped the wreck across when he turned)
+  const salvage = { beamSwing: 0.25 };   // rad/s: how fast the held wreck swings round to your nose when you turn
   const weapons = {
     burstSpread: 0.95      // a burst's rounds spread over this share of the reload (was 0.6): the light gun becomes a near-steady stream, same rounds a second
   };
@@ -102,5 +105,5 @@ const TUNING = (() => {
       systemsBlock: ['engineer', 150, 2], supportMilestone: ['engineer', 150, 2]
     }
   };
-  return { ammo, fuel, flight, weapons, heat, switches, rangeProfiles, sensors, rpg };
+  return { ammo, fuel, flight, weapons, salvage, heat, switches, rangeProfiles, sensors, rpg };
 })();

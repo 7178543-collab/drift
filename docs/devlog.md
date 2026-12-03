@@ -4,6 +4,34 @@ Source for devlog.html (GitHub Pages) and DRIFT-devlog.txt (Drive, DRIFT-testers
 Newest first. One entry per problem. Keep the fields in this order; Status is one of Fixed, Open, Watching, Not a bug.
 Write for testers: what they saw, then what changed. No file names.
 
+## 2026-12-03 · Tractor felt like it was pushing the ship
+- Status: Fixed
+- Reported by: Taylor (Duel vs Atlas, salvaging)
+- Area: Salvage
+- Problem: with a wreck in the tractor beam, turning felt like something was shoving the ship around. The beam never pushed the ship. Two things made it feel that way: the wreck was yanked round to your nose and whipped across the screen as you turned, and turning on the spot made the ship itself slide off a few metres a second.
+- Fix: the wreck now swings round to your nose slowly when you turn, and turning on the spot no longer makes the ship drift (see the next entry). Both have sliders in the dev Tune panel (Salvage: Tractor swing speed; Flight: Turn-hold).
+
+## 2026-12-03 · Turning on the spot made the ship drift
+- Status: Fixed
+- Reported by: found while checking the tractor report above
+- Area: Flight
+- Problem: spinning in place with grip on left most ships sliding at about 5 to 7 m/s once the turn stopped, mostly forwards or backwards, which grip doesn't correct.
+- Fix: with grip on and your hands off the move controls, the ship now holds the speed it had before the turn: a spin on the spot ends where it started. Coasting and turning while moving work as before.
+
+## 2026-12-03 · No way to switch the tractor off when the hold was full
+- Status: Fixed
+- Reported by: Taylor
+- Area: Salvage
+- Problem: once the cargo hold was full the beam kept holding the wreck, and there was no button to let it go.
+- Fix: the beam lets the wreck go by itself when nothing left on it fits in your hold, and says so. A new Tractor button next to Hold switches the beam off and on; it reads "Tractor: hold full" when there's no room. Drop something from Hold and the beam grabs again.
+
+## 2026-12-03 · Start screen title cut off on sideways phones
+- Status: Fixed
+- Reported by: found in testing
+- Area: Phone layout
+- Problem: on a sideways phone the start screen was taller than the screen and its top, including the DRIFT title, sat above the edge where you couldn't scroll to it.
+- Fix: the start screen scrolls from the top now, so the title and every button can be reached.
+
 ## 2026-12-03 · Lock and Autopilot often ignore taps on phones
 - Status: Fixed
 - Reported by: Taylor (older Android phone)

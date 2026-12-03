@@ -675,12 +675,20 @@ function startSalvage() {
 }
 // Taylor: the salvager is a beam. In range it pulls the wreck in and holds it just off your nose, matching your speed,
 // so the crew can cut while you move. More salvagers pull harder; a heavy wreck comes slowly.
+// Taylor Dec 3: when you turn, the wreck swings round to your nose at TUNING.salvage.beamSwing rad/s instead of whipping across.
+// The beam lets go on its own when nothing left on the wreck fits in your hold, and the Tractor button switches it off and on.
+const salvFits = () => { const S = D.salv, w = D.them; if (!S || !S.cap || !w) return false; const room = S.cap - S.used; return w.parts.some(p => p.alive && PD(p).w * PD(p).h * SALV.m3PerCell <= room); };
+const beamState = () => { const S = D.salv; if (!S || !D.me || !D.me.parts.some(p => p.alive && p.t === 'salv') || !D.them || !D.them.parts.some(p => p.alive)) return 'none'; return S.beamOff ? 'off' : salvFits() ? 'on' : 'full'; };
 function tractor(w, dt) {
-  const me = D.me; w.beam = false; if (me.dead || me.fled || me.isPod || me.brown) return;
+  const me = D.me; w.beam = false; if (me.dead || me.fled || me.isPod || me.brown) { w.tAng = null; return; }
   const tools = me.parts.filter(p => p.alive && p.t === 'salv' && SWITCH.ready(p)).length; if (!tools || !w.parts.some(p => p.alive)) return;
-  if (dist(me, w) > SALV.beam + w.radius + me.radius) return;
+  const bs = beamState(); if (D.salv && D.salv.shownBs !== bs) renderHold();   // keep the Tractor button's label in step (hold emptied, wreck stripped)
+  if (bs !== 'on') { if (bs === 'full' && D.salv && !D.salv.warned.beamFull && dist(me, w) <= SALV.beam + w.radius + me.radius) { D.salv.warned.beamFull = true; log('Hold full: the tractor lets the wreck go. Drop something to grab it again, or fly home.', 'sys'); renderHold(); } w.tAng = null; return; }
+  if (dist(me, w) > SALV.beam + w.radius + me.radius) { w.tAng = null; return; }
   w.beam = true;
-  const off = me.radius + w.radius + 3, tx = me.pos.x + Math.cos(me.head) * off, ty = me.pos.y + Math.sin(me.head) * off;
+  if (w.tAng == null) w.tAng = Math.atan2(w.pos.y - me.pos.y, w.pos.x - me.pos.x);   // grab it where it is, then bring it round to your nose
+  w.tAng += clamp(angNorm(me.head - w.tAng), -TUNING.salvage.beamSwing * dt, TUNING.salvage.beamSwing * dt);
+  const off = me.radius + w.radius + 3, tx = me.pos.x + Math.cos(w.tAng) * off, ty = me.pos.y + Math.sin(w.tAng) * off;
   const wm = w.parts.filter(p => p.alive).reduce((a, p) => a + partMass(p), 0) || 1, a = clamp(tools * SALV.pull / wm, 1, 30);
   const ex = tx - w.pos.x, ey = ty - w.pos.y, e = Math.hypot(ex, ey), sp = e > 0.01 ? Math.min(25, Math.sqrt(2 * a * e) * 0.7, e * 2) / e : 0;   // reel it in and stop it on the spot, no bounce
   const wx = me.vel.x + ex * sp, wy = me.vel.y + ey * sp;
@@ -722,8 +730,9 @@ function salvageTick() {
 const holdVol = t => PARTS[t].w * PARTS[t].h * SALV.m3PerCell;
 function renderHold() {
   const b = dEl('d-hold'), pnl = dEl('d-holdp'), S = D && D.salv; if (!b || !pnl) return;
-  if (!S || D.over) { b.hidden = true; pnl.hidden = true; return; }
+  if (!S || D.over) { b.hidden = true; pnl.hidden = true; if (dEl('d-beam')) dEl('d-beam').hidden = true; return; }
   b.hidden = false; b.textContent = 'Hold ' + Math.round(S.used) + '/' + S.cap;
+  const tb = dEl('d-beam'); if (tb) { const bs = beamState(); S.shownBs = bs; tb.hidden = bs === 'none'; tb.textContent = { on: 'Tractor: on', off: 'Tractor: off', full: 'Tractor: hold full' }[bs] || 'Tractor'; tb.setAttribute('aria-pressed', bs === 'on'); }
   const n = {}; S.hold.forEach(t => { n[t] = (n[t] || 0) + 1; });
   const rows = Object.entries(n).sort((a, b) => PARTS[b[0]].m - PARTS[a[0]].m);
   const ores = Object.entries(S.ore || {}).filter(([, t]) => t >= 0.5);
@@ -734,7 +743,7 @@ function renderHold() {
 function dropHold(t) {
   if (t.startsWith('ore:') && D && D.salv && !D.over) { const k = t.slice(4), S = D.salv; S.used -= S.ore[k] || 0; delete S.ore[k]; S.warned.mineFull = false; log('Dumped the ' + ORE[k].n.toLowerCase() + '.', 'sys'); renderHold(); return; }
   const S = D && D.salv, i = S ? S.hold.indexOf(t) : -1; if (i < 0 || D.over) return;
-  S.hold.splice(i, 1); S.used -= holdVol(t); S.warned.full = false; if (!S.hold.includes(t)) netReport({ t: 'dropped', part: t });
+  S.hold.splice(i, 1); S.used -= holdVol(t); S.warned.full = false; S.warned.beamFull = false; if (!S.hold.includes(t)) netReport({ t: 'dropped', part: t });
   log('Dropped ' + PARTS[t].n.toLowerCase() + ' overboard. Hold ' + S.used + ' of ' + S.cap + ' m³.', 'sys');
   renderHold();
 }
@@ -1638,9 +1647,25 @@ function steer(sh, dt) {
     } else if (!I.thrust && !I.strafe && !(I.dir && I.dir.m > 0) && autoBrake > 0 && v > 0) {      // auto-brake bleeds off speed when you let go
       const k = Math.min(fm.Fsum * autoBrake, stopF) / v; Fx = -vl.x * k; Fy = -vl.y * k; braking = true;
     }
+    // Turn-hold (Taylor Dec 3: "felt like it was pushing my ship"). A ship whose thrusters can't make a clean twist (thrusters
+    // only at the back, say) pushes itself every time it turns, and nothing took that push back out. With grip on and no
+    // thrust asked for, the computer holds the velocity you let go of the controls with (fixed in space), minus what grip would
+    // bleed off sideways anyway, and steers back to it: a spin no longer creeps, and coasting and grip behave as before.
+    const hands = I.thrust || I.strafe || (I.dir && I.dir.m > 0) || braking || I.boost;
+    const gripF = GRIP >= 1 ? big : Math.max(0.1, Math.min(fm.caps.port, fm.caps.stbd)) / M_PER_TILE * M / K * GRIP;   // grip uses up to GRIP of the side thrust
+    let holdY = null;
+    if (!ASSIST || hands || !(TUNING.flight.turnHold > 0)) sh.holdV = null;
+    else {
+      if (!sh.holdV) sh.holdV = { x: sh.vel.x, y: sh.vel.y };
+      const sx = -hy, sy = hx, hs = sh.holdV.x * sx + sh.holdV.y * sy, cut = clamp(hs, -gripF / M * K * dt, gripF / M * K * dt);
+      sh.holdV.x -= sx * cut; sh.holdV.y -= sy * cut;                    // grip's own job: the held velocity's sideways part bleeds off
+      const hlx = sh.holdV.x * hx + sh.holdV.y * hy, lim = big * TUNING.flight.turnHold;
+      Fx = clamp(-(vl.x - hlx) / dt * M / K, -lim, lim); holdY = hs - cut;
+      if (Fx > 0 && st.thrust && fm.T) { main = Math.min(1, Fx / (fm.T * FLIGHT.DRIVE_MUL)); Fx = 0; }   // most ships can only push forward with the drives
+    }
     if (I.strafe) Fy = I.strafe * big;
-    else if (ASSIST && !braking && v > 0.05) { const side = Math.max(0.1, Math.min(fm.caps.port, fm.caps.stbd)) / M_PER_TILE * M / K * GRIP;   // grip: kill the sideways slide,
-      Fy = clamp(-vl.y / dt * M / K, -(GRIP >= 1 ? big : side), GRIP >= 1 ? big : side); }                                                 // using up to GRIP of the side thrust
+    else if (holdY != null) Fy = clamp(-(vl.y - holdY) / dt * M / K, -gripF, gripF);
+    else if (ASSIST && !braking && v > 0.05) Fy = clamp(-vl.y / dt * M / K, -gripF, gripF);   // grip: kill the sideways slide
     const lim = speedLimit / M_PER_TILE;
     if (lim > 0 && !sh.boost && v >= lim * 0.98) {   // speed limiter: drives won't push you faster; thrusters bleed off any excess
       if (vl.x > 0) { main = 0; if (Fx > 0) Fx = 0; }
@@ -2806,6 +2831,7 @@ function initDuelInput() {
   dEl('d-back').addEventListener('click', () => { if (D && D.net && !D.over && !D.replay) { if (D.salv) leaveSalvage(); else endDuel('fled', 'You left ' + D.net.name + '.'); }   // online: leaving the view ends the flight (hold kept aboard)
     dEl('duel').hidden = true; if (typeof renderTray === 'function') { renderTray(); render(); } });   // store counts may have changed
   dEl('d-leave').addEventListener('click', leaveSalvage);
+  fastTap(dEl('d-beam'), () => { const S = D && D.salv; if (!S || D.over) return; const bs = beamState(); if (bs === 'full') { log('Hold full: the tractor stays off. Drop something (Hold) or fly home to bank it.', 'sys'); return; } S.beamOff = !S.beamOff; if (S.beamOff && D.them) D.them.tAng = null; log(S.beamOff ? 'Tractor off. The wreck drifts free.' : 'Tractor on.', 'sys'); renderHold(); });
   dEl('d-hold').addEventListener('click', () => { const pnl = dEl('d-holdp'); pnl.hidden = !pnl.hidden; dEl('d-hold').setAttribute('aria-expanded', String(!pnl.hidden)); renderHold(); });
   dEl('d-holdp').addEventListener('click', e => { const b = e.target.closest('[data-drop]'); if (b) dropHold(b.dataset.drop); });
   dEl('d-res-yard').addEventListener('click', () => { dEl('duel').hidden = true; if (D && D.net && typeof NET !== 'undefined') NET.open(); });

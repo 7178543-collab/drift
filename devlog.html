@@ -40,15 +40,39 @@ footer { color: var(--dim); font-size: 13px; text-align: center; margin-top: 20p
 <main>
   <h1>DRIFT dev log</h1>
   <p class="sub">Bugs you reported, and what we did about each one. Newest first.</p>
-  <div class="sum"><span><b>24</b> reports</span>·<span><b>22</b> fixed</span>·<span><b>2</b> still open or being watched</span></div>
+  <div class="sum"><span><b>28</b> reports</span>·<span><b>26</b> fixed</span>·<span><b>2</b> still open or being watched</span></div>
   <div class="box"><p><b>Found something?</b> Tap <b>Feedback</b> in the game (it sends your build number with it) or tell Taylor. <a href="./">Play DRIFT</a> · <a href="survey.html">2-minute survey</a></p></div>
   <div class="tools" role="toolbar" aria-label="Filter">
     <button type="button" data-f="all" aria-pressed="true">All</button>
     <button type="button" data-f="open" aria-pressed="false">Open (2)</button>
-    <button type="button" data-f="fixed" aria-pressed="false">Fixed (22)</button>
+    <button type="button" data-f="fixed" aria-pressed="false">Fixed (26)</button>
     <input type="search" id="q" placeholder="Search: iPhone, lock, heat…" aria-label="Search">
   </div>
   <div id="list">
+<article class="e" data-s="fixed" data-q="tractor felt like it was pushing the ship salvage taylor (duel vs atlas, salvaging) with a wreck in the tractor beam, turning felt like something was shoving the ship around. the beam never pushed the ship. two things made it feel that way: the wreck was yanked round to your nose and whipped across the screen as you turned, and turning on the spot made the ship itself slide off a few metres a second. the wreck now swings round to your nose slowly when you turn, and turning on the spot no longer makes the ship drift (see the next entry). both have sliders in the dev tune panel (salvage: tractor swing speed; flight: turn-hold).">
+  <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-12-03">Dec 3, 2026</time><span class="area">Salvage</span></div>
+  <h2>Tractor felt like it was pushing the ship</h2>
+  <p class="who">Reported by Taylor (Duel vs Atlas, salvaging)</p>
+  <dl><dt>What happened</dt><dd>With a wreck in the tractor beam, turning felt like something was shoving the ship around. The beam never pushed the ship. Two things made it feel that way: the wreck was yanked round to your nose and whipped across the screen as you turned, and turning on the spot made the ship itself slide off a few metres a second.</dd><dt>What we did</dt><dd>The wreck now swings round to your nose slowly when you turn, and turning on the spot no longer makes the ship drift (see the next entry). Both have sliders in the dev Tune panel (Salvage: Tractor swing speed; Flight: Turn-hold).</dd></dl>
+</article>
+<article class="e" data-s="fixed" data-q="turning on the spot made the ship drift flight found while checking the tractor report above spinning in place with grip on left most ships sliding at about 5 to 7 m/s once the turn stopped, mostly forwards or backwards, which grip doesn&#x27;t correct. with grip on and your hands off the move controls, the ship now holds the speed it had before the turn: a spin on the spot ends where it started. coasting and turning while moving work as before.">
+  <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-12-03">Dec 3, 2026</time><span class="area">Flight</span></div>
+  <h2>Turning on the spot made the ship drift</h2>
+  <p class="who">Reported by found while checking the tractor report above</p>
+  <dl><dt>What happened</dt><dd>Spinning in place with grip on left most ships sliding at about 5 to 7 m/s once the turn stopped, mostly forwards or backwards, which grip doesn&#x27;t correct.</dd><dt>What we did</dt><dd>With grip on and your hands off the move controls, the ship now holds the speed it had before the turn: a spin on the spot ends where it started. Coasting and turning while moving work as before.</dd></dl>
+</article>
+<article class="e" data-s="fixed" data-q="no way to switch the tractor off when the hold was full salvage taylor once the cargo hold was full the beam kept holding the wreck, and there was no button to let it go. the beam lets the wreck go by itself when nothing left on it fits in your hold, and says so. a new tractor button next to hold switches the beam off and on; it reads &quot;tractor: hold full&quot; when there&#x27;s no room. drop something from hold and the beam grabs again.">
+  <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-12-03">Dec 3, 2026</time><span class="area">Salvage</span></div>
+  <h2>No way to switch the tractor off when the hold was full</h2>
+  <p class="who">Reported by Taylor</p>
+  <dl><dt>What happened</dt><dd>Once the cargo hold was full the beam kept holding the wreck, and there was no button to let it go.</dd><dt>What we did</dt><dd>The beam lets the wreck go by itself when nothing left on it fits in your hold, and says so. A new Tractor button next to Hold switches the beam off and on; it reads &quot;Tractor: hold full&quot; when there&#x27;s no room. Drop something from Hold and the beam grabs again.</dd></dl>
+</article>
+<article class="e" data-s="fixed" data-q="start screen title cut off on sideways phones phone layout found in testing on a sideways phone the start screen was taller than the screen and its top, including the drift title, sat above the edge where you couldn&#x27;t scroll to it. the start screen scrolls from the top now, so the title and every button can be reached.">
+  <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-12-03">Dec 3, 2026</time><span class="area">Phone layout</span></div>
+  <h2>Start screen title cut off on sideways phones</h2>
+  <p class="who">Reported by found in testing</p>
+  <dl><dt>What happened</dt><dd>On a sideways phone the start screen was taller than the screen and its top, including the DRIFT title, sat above the edge where you couldn&#x27;t scroll to it.</dd><dt>What we did</dt><dd>The start screen scrolls from the top now, so the title and every button can be reached.</dd></dl>
+</article>
 <article class="e" data-s="fixed" data-q="lock and autopilot often ignore taps on phones controls taylor (older android phone) lock, autopilot, x-ray, follow, zoom and the auto switches only answered a full &quot;click&quot;. phone browsers drop that click when another finger is on the screen (your thumb on the stick) or when the finger slides a little, so taps went missing mid-fight. fire and boost were fine because they react on touch-down. those buttons now act on the tap itself, whatever your other thumb is doing, and a small slide still counts. weapon group buttons forgive more wobble before they switch to aiming. bottom buttons on short phones are a bit taller. checked with a test that holds one finger on the stick while tapping with another.">
   <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-12-03">Dec 3, 2026</time><span class="area">Controls</span></div>
   <h2>Lock and Autopilot often ignore taps on phones</h2>

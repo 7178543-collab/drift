@@ -8,6 +8,7 @@ const LAUNCHER = (() => {
   const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
   const PATCH = [   // newest first; one line each; add a line when something players will notice ships
+    ['Dec 3', 'Tractor: a wreck in the beam swings round to your nose slowly instead of whipping across, and the beam lets go when your hold is full. New Tractor button beside Hold switches it off and on. Turning on the spot no longer makes the ship drift.'],
     ['Dec 3', 'Phones: Lock, Autopilot, X-ray, the Auto switches and other buttons now answer a tap even while your other thumb is on the stick, or if the tap slides a little. Autopilot leads the bottom bar so it is never cut off; bottom buttons are a bit bigger.'],
     ['Dec 2', 'Weapon groups have an Auto switch: with a lock, that group fires on its own while you fire or aim the others by hand. Light gun fires a near-steady stream. Thrusters push twice as hard, grip has a strength slider (Flight button), lock range 15% longer. Compact flight screen on short phones.'],
     ['Dec 2', 'New "Start here: first flight" on this screen: a ready fighter, one easy enemy, and how to shoot. iPhone: the page no longer zooms when you pinch or double-tap.'],
@@ -24,9 +25,9 @@ const LAUNCHER = (() => {
     ['Nov 30', 'Pods, crew RPG, restward contracts board, first quest.']
   ];
   const css = `
-.lc-back { position: fixed; inset: 0; z-index: 300; background: radial-gradient(ellipse at 50% 30%, #17243a 0%, #0a0f18 70%); display: none; align-items: center; justify-content: center; padding: 12px; overflow: auto; }
+.lc-back { position: fixed; inset: 0; z-index: 300; background: radial-gradient(ellipse at 50% 30%, #17243a 0%, #0a0f18 70%); display: none; padding: 12px; overflow: auto; }
 .lc-back.on { display: flex; }
-.lc-box { width: min(460px, 100%); display: flex; flex-direction: column; gap: 10px; text-align: center; }
+.lc-box { margin: auto; width: min(460px, 100%); display: flex; flex-direction: column; gap: 10px; text-align: center; }
 .lc-box h1 { margin: 0; font-size: 44px; letter-spacing: 0.3em; text-indent: 0.3em; color: #ffb547; font-weight: 700; }
 .lc-box .lc-sub { color: var(--dim, #8592a8); font-size: 14px; margin-bottom: 6px; }
 .lc-mode { display: flex; flex-direction: column; gap: 2px; align-items: stretch; padding: 14px 12px; border-radius: 12px; border: 1px solid var(--line, #26354e); background: #131d2d; color: #e6e9ee; font: inherit; cursor: pointer; text-align: left; }

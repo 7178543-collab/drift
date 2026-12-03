@@ -46,7 +46,10 @@ with sync_playwright() as p:
     # mining: Magpie at Nearfield Iron, park by a rock, fill some ore, leave, sell at a station
     r = pg.evaluate("""r => { localStorage.removeItem('drift.net.hold'); localStorage.removeItem('drift.net.ore'); setDesign(centred(classDesign(7)));
       startPlace(r); setSpeed(0); const me = D.me, out = { rocks: D.rocks.length, types: [...new Set(D.rocks.map(k => k.type))] }; combatTick();
-      const R = D.rocks[0], left0 = R.left; me.vel = {x: 20, y: 0}; me.pos = { x: R.x - R.r - me.radius - 5, y: R.y }; combatTick(); out.fastNoMine = !D.salv.ore || !oreTons(D.salv.ore);
+      const R = D.rocks.find(k => k.type === 'iron_ore') || D.rocks[0], left0 = R.left;
+      // rocks and the wreck are placed at random: keep the others clear of the parking spot so we mine R and only R
+      const P = { x: R.x - R.r - me.radius - 5, y: R.y }; D.rocks.forEach(k => { if (k !== R && Math.hypot(k.x - P.x, k.y - P.y) - k.r - me.radius < MINE.reach + 20) k.y += (k.y >= R.y ? 1 : -1) * 400; });
+      if (D.them) D.them.pos = { x: P.x - 3000, y: P.y }; me.vel = {x: 20, y: 0}; me.pos = { x: R.x - R.r - me.radius - 5, y: R.y }; combatTick(); out.fastNoMine = !D.salv.ore || !oreTons(D.salv.ore);
       for (let i = 0; i < 20; i++) { me.vel = {x:0,y:0}; me.pos = { x: R.x - R.r - me.radius - 5, y: R.y }; combatTick(); }
       out.ore = oreTons(D.salv.ore); out.taken = left0 - R.left; out.used = D.salv.used; out.mining = !!D.mining;
       leaveSalvage(); out.aboard = oreTons(netOre()); out.why = D.over.why; return out; }""", room('rest_nearfield_iron'))

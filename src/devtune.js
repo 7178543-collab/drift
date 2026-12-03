@@ -14,7 +14,11 @@ const DEVTUNE = (() => {
       ['flight.rcsForceMul', 'Thruster power', 0.25, 5, 0.05, 'Side/brake/turn thrusters. 2 = today\'s live value.'],
       ['flight.driveForceMul', 'Main drive power', 0.25, 4, 0.05, 'Forward acceleration from the drives.'],
       ['flight.cruiseSpeedMul', 'Cruise speed', 0.25, 4, 0.05, 'Speed the flight computer cruises at. No hard cap.'],
-      ['flight.spinCapMul', 'Max spin rate', 0.25, 4, 0.05, 'How fast the pilot lets the ship rotate. Grip has its own slider in the Flight panel.']
+,
+      ['flight.turnHold', 'Turn-hold (grip on)', 0, 1, 0.05, 'How hard the computer cancels the push a turn makes. 0 = off (old behaviour).']
+    ]],
+    ['Salvage', [
+      ['salvage.beamSwing', 'Tractor swing speed', 0.05, 2, 0.05, 'How fast a held wreck swings round to your nose (rad/s).']
     ]],
     ['Weapons', [
       ['weapons.burstSpread', 'Light gun burst spread', 0.05, 1, 0.05, 'Share of the reload a burst spreads over. 1 = steady stream.']

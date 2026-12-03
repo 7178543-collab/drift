@@ -2,6 +2,16 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-03 · Claude: tractor "felt like it was pushing my ship", and no way to turn it off when the hold is full (Taylor)
+- Finding: the beam applies no force to the player ship. Two things felt like a push. (1) The wreck was snapped to the nose and whipped round at about 15 tiles/s on a turn. (2) A flight bug: a spin on the spot left 5.7-7.5 m/s of drift (FLIGHT.allocate trades force error for torque at spin start/stop, and grip only fixed the sideways part).
+- Fix 1, turn-hold (src/duel.js steer, pilot branch): with ASSIST on and no move input, sh.holdV keeps the pre-turn velocity in world space (cut only by ideal grip) and the ship steers to it on both axes; a forward correction uses the drives (most ships can't push forward with thrusters). TUNING.flight.turnHold 1.0 (0 = old behaviour), Tune slider "Turn-hold". Kestrel spin drift 0 (was 6.0), Sparrow S 0.1 (was 7.5). Coasting unchanged.
+- Fix 2, slow swing (tractor()): the hold point starts at the wreck's bearing (w.tAng) and turns to the nose at TUNING.salvage.beamSwing 0.25 rad/s (new TUNING.salvage, Tune slider "Tractor swing speed").
+- Fix 3, off switch: beamState() on/off/full/none. When nothing on the wreck fits in the hold the beam lets go and logs it once (reset by dropHold). New #d-beam button beside Hold (fastTap) toggles D.salv.beamOff; on "hold full" it explains and doesn't toggle. The label stays in step via S.shownBs. The Systems salvager switch still works but also stops cutting.
+- Also: start screen (.lc-back) was centred with flex, so on 844x390 its top (the DRIFT title) was above the screen and couldn't be scrolled to; .lc-box margin:auto now. devtune_test caught it (5-tap title toggle).
+- Tests: new tests/tractor_turn_test.py (turn-hold on/off, coasting, swing rate, comes to the nose, full-hold release + log, button labels/toggle, no salvager no button). places_test's mining check was flaky (about 1 run in 4: a random neighbouring rock or the wreck sat closer to the parking spot than the chosen rock); it now picks an iron rock and moves the others and the wreck clear. Same checks, no tolerance changed. autohome_test failed once in 16 runs ("Tug with no thrusters is no faster": 144 vs 84 m/s); not reproduced since, worth a look if it recurs. Pass: flight, helm, pilot, feel, stick, thrusters, thrusters_drive, drive_turn, controls, aim, autofire, tractor, salvage, salvage_pick, hold, tool_power, tap, limiter, eject_aim, pod_home, places, devtune, devlog, launcher.
+- Not done: Taylor's second screenshot shows "Power failure" in the ejected pod (battery 0/12). Not looked at.
+- Needs: Taylor to try the feel; the two Tune sliders are there if 0.25 rad/s swing is too slow.
+
 ## 2026-12-03 · Claude: dev log of reported bugs and fixes (Taylor: "make it available on Drive and GitHub")
 - Files: docs/devlog.md (source, 24 entries Nov 29 - Dec 3), tools/devlog.py (builds devlog.html + out-testers/DRIFT-devlog.txt; tools/testers.py runs it), devlog.html (new, GitHub Pages), src/launcher.js ("Bugs & fixes" on the start screen), docs/README-testers.txt (line 6), AGENTS.md (standing rule), tests/devlog_test.py.
 - Page: https://7178543-collab.github.io/drift/devlog.html. Filters All / Open / Fixed, search, light and dark, phone-first. ?show=open opens on the open ones.
