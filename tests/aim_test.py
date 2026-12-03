@@ -53,6 +53,7 @@ with sync_playwright() as p:
     moved = pg.evaluate("D.aim && {x:D.aim.x,y:D.aim.y}")
     pg.wait_for_timeout(300); pg.evaluate("stepHeld(); 0")
     held = pg.evaluate("D.volley.length + D.me.parts.filter(p=>p.g===%d&&WEAPON_ORDER.includes(p.t)&&p.cd>0).length" % g)
+    pg.evaluate("()=>{ const pt=screenToWorld(D.aim.x,D.aim.y); D.me.head=Math.atan2(pt.y-D.me.pos.y,pt.x-D.me.pos.x); D.me.omega=0; }")   # Dec 3 line of fire: face the aim point so the gun can bear
     pg.mouse.up(); pg.wait_for_timeout(100)
     r = pg.evaluate("({gone:!D.aim, queued:D.volley.length + D.shots.length, cd:D.me.parts.filter(p=>p.g===%d&&WEAPON_ORDER.includes(p.t)).map(p=>p.cd)})" % g)
     check('holding a group button pops the aim circle', shown)
@@ -60,7 +61,7 @@ with sync_playwright() as p:
     check('holding alone does not fire', held == 0, str(held))
     check('letting go fires the group there once and ends the aim', r['gone'] and all(c > 0 for c in r['cd']), json.dumps(r))
     # let go while reloading: the shot waits for the reload instead of being dropped
-    r = pg.evaluate("""(g)=>{ const me=D.me; me.battery=1e4; const guns=me.parts.filter(p=>p.g===g&&WEAPON_ORDER.includes(p.t)); guns.forEach(p=>p.cd=1);
+    r = pg.evaluate("""(g)=>{ const me=D.me; me.head=0; me.omega=0; me.battery=1e4;   /* Dec 3 line of fire: nose toward the aim point */ const guns=me.parts.filter(p=>p.g===g&&WEAPON_ORDER.includes(p.t)); guns.forEach(p=>p.cd=1);
         const s=worldToScreen({x:me.pos.x+30,y:me.pos.y}); D.volley=[]; releaseAim({g, x:s.x, y:s.y});
         const queued=!!(D.queued&&D.queued[g]), v0=D.volley.length; guns.forEach(p=>p.cd=0); stepQueued();
         return {queued, v0, after:D.volley.length, left:!!(D.queued&&D.queued[g])}; }""", g)

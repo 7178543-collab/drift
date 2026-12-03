@@ -5,11 +5,11 @@ Newest first. One entry per problem. Keep the fields in this order; Status is on
 Write for testers: what they saw, then what changed. No file names.
 
 ## 2026-12-03 · Guns fire through your own ship, whichever way you face
-- Status: Open
+- Status: Fixed
 - Reported by: Taylor (looking at the Hornet)
 - Area: Weapons
-- Problem: rounds and missiles pass through your own hull. Guns swing to fire at anything except a narrow wedge behind you; missiles and hold-to-aim shots fire in any direction. The shipyard lets a missile rack sit right behind another one.
-- Fix: not built yet. A proposal with three options and what each one does to every ship is waiting on Taylor's pick.
+- Problem: rounds and missiles passed through your own hull. Guns swung to fire at anything except a narrow wedge behind you, and missiles and hold-to-aim shots fired in any direction.
+- Fix: a gun now fires only where the straight line from it to the target clears your own ship. There's no other limit, so put guns where they can see. Tapping a group or holding to aim fires only the guns that can bear; if none can, the button says "No line". A gun whose view was blocked by a part can fire through the gap once that part is shot off. Missiles shoot straight out of their open side (up, down, forward or back, whichever is nearest the target) and then turn and home.
 
 ## 2026-12-03 · Didn't notice the heat, or losing a gun group
 - Status: Fixed

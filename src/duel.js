@@ -396,6 +396,29 @@ function rebuildGrid(sh) {
   sh.grid = g;
 }
 function cellAt(sh, x, y) { return (x < 0 || y < 0 || x >= sh.W || y >= sh.H) ? -1 : sh.grid[y][x]; }
+// Line of fire (Taylor Dec 3, option B: "guns shouldn't shoot through or over your own ship"; no cone; only the guns that bear fire).
+// A gun can fire at a point only if the straight line from it to that point leaves your ship without crossing another live cell.
+// Missiles shoot straight out of an open side (the one nearest the target) and then turn to home.
+function canBear(sh, p, wx, wy) {
+  const c = partCentre(p), t = worldToLocal(sh, wx, wy), dx = t.x - c.x, dy = t.y - c.y, L = Math.hypot(dx, dy), k = sh.parts.indexOf(p);
+  if (L < 0.01) return false;
+  const ux = dx / L, uy = dy / L, end = Math.min(L, sh.W + sh.H);
+  for (let s = 0.25; s < end; s += 0.25) {
+    const x = Math.floor(c.x + ux * s), y = Math.floor(c.y + uy * s);
+    if (x < 0 || y < 0 || x >= sh.W || y >= sh.H) return true;
+    const o = sh.grid[y][x]; if (o !== -1 && o !== k) return false;
+  }
+  return true;
+}
+function launchDir(sh, p, wx, wy) {   // world heading a missile leaves this rack on, or null when every side is covered
+  const c = partCentre(p), want = Math.atan2(wy - sh.pos.y, wx - sh.pos.x); let best = null, bd = 9;
+  for (const [ux, uy] of FLIGHT.DIRS) {
+    const far = localToWorld(sh, c.x + ux * (sh.W + sh.H), c.y + uy * (sh.H + sh.W)); if (!canBear(sh, p, far.x, far.y)) continue;
+    const a = sh.head + Math.atan2(uy, ux), d = Math.abs(angNorm(a - want)); if (d < bd) { bd = d; best = a; }
+  }
+  return best;
+}
+const hasLine = (sh, p, wx, wy) => WEAPON[p.t].kind === 'missile' ? launchDir(sh, p, wx, wy) != null : WEAPON[p.t].kind === 'turret' ? canBear(sh, p, wx, wy) : true;
 function openBehind(sh, p) { const d = PD(p); for (let dy = 0; dy < d.h; dy++) if (cellAt(sh, p.x - 1, p.y + dy) !== -1) return false; return true; }
 
 const partMass = p => { const d = PD(p); return d.m + d.w * d.h * HULL_MASS_PER_SLOT; };
@@ -1007,7 +1030,7 @@ function fireAll(sh, tg, shotsRec) {
       if (!p.alive || p.t !== wt || !SWITCH.ready(p)) continue;
       if (pilot && (!D.auto[p.g] || (D.aim && D.aim.g === p.g) || (D.queued && D.queued[p.g]))) continue;   // a queued hand shot isn't stolen by auto-fire   // your group: auto switched off, or you're aiming it by hand
       if (dd > W.range) continue;
-      if (W.kind === 'turret' && Math.abs(rel) > (W.arc || 2.4)) continue;
+      if (!hasLine(sh, p, tg.pos.x, tg.pos.y)) continue;   // its line to them crosses your own ship
       if (W.every && (p.cd || 0) > 0) continue;
       const cost = volleyCost(wt);
       if (pool < cost) { starved++; continue; }
@@ -1184,7 +1207,7 @@ function fireBomb(sh, p, aim) {
 function launchMissile(sh, tg, p, aim) {
   const W = WEAPON[p.t], c = partCentre(p), from = localToWorld(sh, c.x, c.y);
   p.known = true;
-  const at = aim || tg.pos, h = Math.atan2(at.y - from.y, at.x - from.x);
+  const at = aim || tg.pos, side = launchDir(sh, p, at.x, at.y), h = side != null ? side : Math.atan2(at.y - from.y, at.x - from.x);   // straight out of its open side, then it homes
   D.msl.push({ side: sh.side, owner: sh, x: from.x, y: from.y, h, aim: aim ? { ...aim } : null, tgt: aim ? null : tg,
     speed: MSL.speed * (sh === D.me ? RPG.mult(rpgState(), 'speed', 'msl') : 1), fuel: W.range / MSL.speed * (sh === D.me ? RPG.mult(rpgState(), 'lifetime', 'msl') : 1), dmg: PD(p).dps * DMG * (W.every || 1), W, wt: p.t, trail: [], g: p.g, held: !!(aim && sh === D.me && D.aim && D.aim.fired && D.aim.g === p.g) });
 }
@@ -1345,14 +1368,14 @@ function fireGroup(g, aim) {
     if (!SWITCH.ready(p)) { off++; continue; }
     if (p.cd > 0) { cool++; continue; }
     if (dd > W.range) { far++; continue; }
-    if (W.kind === 'turret' && Math.abs(rel) > (W.arc || 2.4)) { arc++; continue; }
+    if (!hasLine(sh, p, tg.pos.x, tg.pos.y)) { arc++; continue; }   // only the guns that bear fire
     const cost = volleyCost(p.t); if (sh.battery < cost) { poor++; continue; }
     if (!takeAmmo(sh, p.t)) { dry++; continue; }
     sh.battery -= cost; heatShot(sh, p.t); p.cd = W.every; p.known = true;
     D.volley.push({ at: D.clock + n * 0.06, sh, p });
     n++;
   }
-  if (!n) { flashGroup(g, cool ? 'Reloading' : far ? 'Out of range' : arc ? 'No arc' : dry ? 'No ammo' : off && !poor ? 'Offline' : 'No power'); return; }
+  if (!n) { flashGroup(g, cool ? 'Reloading' : far ? 'Out of range' : arc ? 'No line' : dry ? 'No ammo' : off && !poor ? 'Offline' : 'No power'); return; }
   sh.actT = D.clock + ACT_LOCK;
   if (poor) log('Power ran short: ' + poor + ' gun' + (poor > 1 ? 's' : '') + ' in group ' + g + ' didn’t fire.', 'bad');
   renderOrders();
@@ -1360,18 +1383,19 @@ function fireGroup(g, aim) {
 function fireAimed(g, aim) {
   const sh = D.me, guns = sh.parts.filter(p => p.alive && p.g === g && WEAPON_ORDER.includes(p.t));
   if (!guns.length || D.clock < sh.actT) return;
-  let n = 0, cool = 0, poor = 0, dry = 0, off = 0;
+  let n = 0, cool = 0, poor = 0, dry = 0, off = 0, blocked = 0;
   for (const p of guns) {
     const W = WEAPON[p.t];
     if (!SWITCH.ready(p)) { off++; continue; }
     if (p.cd > 0) { cool++; continue; }
+    if (!hasLine(sh, p, aim.x, aim.y)) { blocked++; continue; }   // Taylor Dec 3: only the guns that bear fire
     const cost = volleyCost(p.t); if (sh.battery < cost) { poor++; continue; }
     if (!takeAmmo(sh, p.t)) { dry++; continue; }
     sh.battery -= cost; heatShot(sh, p.t); p.cd = W.every; p.known = true;
     D.volley.push({ at: D.clock + n * 0.06, sh, p, aim: { x: aim.x, y: aim.y } });
     n++;
   }
-  if (!n) { flashGroup(g, cool ? 'Reloading' : dry ? 'No ammo' : off && !poor ? 'Offline' : 'No power'); return; }
+  if (!n) { flashGroup(g, cool ? 'Reloading' : blocked ? 'No line' : dry ? 'No ammo' : off && !poor ? 'Offline' : 'No power'); return; }
   sh.actT = D.clock + ACT_LOCK;
   const far = guns.filter(p => Math.hypot(aim.x - sh.pos.x, aim.y - sh.pos.y) > WEAPON[p.t].range).length;
   if (far) log('Aimed past their range: ' + far + ' gun' + (far > 1 ? 's' : '') + ' fall short.', 'sys');
@@ -1442,6 +1466,7 @@ function stepVolley() {
     const sh = v.sh, tg = other(sh);
     // Taylor Dec 3: aimed rounds still fly once the enemy is a wreck (they used to spend ammo and vanish); only lock-fired ones need a live target
     if (!v.p.alive || sh.dead || sh.fled || (!v.aim && (tg.dead || tg.fled))) continue;
+    if (WEAPON[v.p.t].kind === 'turret' && !(v.aim ? canBear(sh, v.p, v.aim.x, v.aim.y) : canBear(sh, v.p, tg.pos.x, tg.pos.y))) continue;   // turned since: your own hull is in the way
     const dd = dist(sh, tg);
     if (v.aim ? aimedShot(sh, tg, v.p, v.aim, D.pendingShots, v.round) : shoot(sh, tg, v.p, v.p.t, dd, Math.hypot(tg.vel.x, tg.vel.y), D.pendingShots, v.round)) detachLoose(tg);
   }

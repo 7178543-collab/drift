@@ -8,6 +8,7 @@ const LAUNCHER = (() => {
   const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
   const PATCH = [   // newest first; one line each; add a line when something players will notice ships
+    ['Dec 3', 'Line of fire: guns only fire where their line to the target clears your own ship (no more shooting through or behind yourself); only the guns that bear fire ("No line" when none can). Missiles launch straight out of their open side, then home.'],
     ['Dec 3', 'Race track: pick "Race track · Laguna Seca" at the bottom of the opponent list. An 11-turn time trial with the Corkscrew; laps count through every gate; Autopilot drives the racing line.'],
     ['Dec 3', 'New ship: Hornet (shuttle, Examples menu). Sixteen missile racks and two shields; the strongest small attack ship so far.'],
     ['Dec 3', 'Ammo racks hold twice as much: 200/800/1600 rounds. The camera keeps up with your ship at any speed. Aimed guns keep firing after the enemy is a wreck. Heat, Ammo and Fuel each get their own line so the numbers fit; Heat pulses red when you run hot; a group whose guns are all shot off says "guns lost".'],

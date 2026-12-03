@@ -15,7 +15,7 @@ with sync_playwright() as p:
         const me=D.me, tg=D.them; me.orders.helm='pilot'; tg.pos={x:me.pos.x+120,y:me.pos.y}; tg.vel={x:0,y:0}; tg.dead=true;
         const g=me.parts.find(p=>WEAPON_ORDER.includes(p.t)).g; me.battery=1e4; me.actT=0; me.ammo=500;
         const a0=me.ammo, n0=D.shots.length, m0=(D.msl||[]).length;
-        fireGroup(g,{x:me.pos.x+80,y:me.pos.y+60}); for(let i=0;i<40;i++){ D.clock+=0.05; stepVolley(); }
+        fireGroup(g,{x:me.pos.x+100,y:me.pos.y});   /* ahead: the nose gun can see it (Dec 3 line of fire) */ for(let i=0;i<40;i++){ D.clock+=0.05; stepVolley(); }
         const out={g, spent:a0-me.ammo, shots:D.shots.length-n0+(D.msl||[]).length-m0}; D.over={kind:'draw'}; return out; }""")
     check('an aimed group still fires after the enemy is dead', r['shots'] > 0, json.dumps(r))
     check('every round paid for leaves the gun', r['spent'] > 0 and r['shots'] >= 1, json.dumps(r))

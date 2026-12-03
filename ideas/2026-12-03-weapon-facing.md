@@ -2,7 +2,7 @@
 
 Taylor, after seeing the Hornet: "I thought guns couldn't or shouldn't shoot through or over your own ship. Most of the missiles on the Hornet face the back of another missile. Also now that I think of it all guns shoot all the time no matter what way you're facing." Asked for: "Write it up first."
 
-Nothing here is built yet. Pick an option (or change one) and I'll build it, then rerun the duel bench and the race on every ship.
+**Decided (Taylor, Dec 3):** "B. 2 shoot straight. 3 I don't think they should have a cone. 4 only the guns that bear." Built as: a gun fires wherever its straight line to the target clears your own ship, with no arc or cone. Missiles shoot straight out of their open side, then home. Only the guns that bear fire. See HANDOFF for the results.
 
 ## How it works today
 

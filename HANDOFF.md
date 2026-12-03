@@ -2,6 +2,14 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-03 · Claude: line of fire built (Taylor picked B: "2 shoot straight, 3 no cone, 4 only the guns that bear")
+- Rules (src/duel.js, next to cellAt): canBear(sh, p, wx, wy) marches the line from the part centre to the point through sh.grid; any other live cell blocks it, and a destroyed part's cells don't. launchDir() is the world heading of the open side (fwd/back/port/stbd) nearest the target, or null. hasLine(): turrets use canBear, missiles use launchDir, everything else passes (railgun and bombs keep their own rules).
+- Used in fireAll (AI/auto: replaces the 137 deg turret arc), fireGroup (replaces the arc; flash "No line"), fireAimed (skips guns that can't bear; flash "No line"), stepVolley (a burst round whose line is blocked by then is held) and launchMissile (starts on the launch side's heading, then homes as before).
+- Shipyard: a weapon passes with a clear line out of any side, back included. Light gun text updated.
+- Tests: new line_of_fire_test.py. aim_test, gundesign_test and fire_after_kill_test now aim where the gun can see (they aimed through the hull).
+- Duel bench after (6 each): Hornet still 30/30 (Merlin, Shrike, Mallet, Heron, Peregrine): missiles launch from any open side and home, so the rule barely touches it. Merlin beats Shrike 6/6 in 33 s (was 26). Shrike beats Raider in 54 s (was 34). The Mole vs the Raider is now 1-1 with 4 draws: its guns can't see forward and the AI points its nose at the target. Heron vs Mallet: 0-4, 2 draws.
+- Open: (1) the AI should turn to bring its guns to bear (broadside) instead of always pointing its nose; (2) the Mole's guns need moving; (3) missile balance (no shot heat, nothing shoots them down) is untouched; (4) missile rack sprites still face forward, while the Hornet's flank racks now launch up and down.
+
 ## 2026-12-03 · Claude: race track (Laguna Seca layout) + every ship tested on it; weapon-facing proposal (Taylor: "Build a race track. I like laguna seca. Test the ships on it", "Write it up first")
 - Files: src/race.js (new; tools/build.py splices it into the duel script after duel.js), src/duel.js hooks (startDuel -> RACE.start/stop, loop -> RACE.frame, steer pilot flag in a race, draw -> track + lap HUD, end conditions skip in a race), src/duel.css (#duel.racing hides the contact card), src/tuning.js TUNING.race {scale 1.5, width 32 tiles, driverGrip/Brake 0.8, driverLook 0.5}, tests/race_test.py.
 - Track: 45 control points in metres (approximation of Laguna Seca, anticlockwise, T1 to T11, Rahal straight, Corkscrew), Catmull-Rom, resampled every 2 tiles: 5.3 km at 1.5x. 16 gates; a gate counts only on the track (within width/2); missing one voids the lap. Opponent 'race' is last in the picker (tests click the first one, the Raider); the Tug is parked far away as fled and D.ships = [me].

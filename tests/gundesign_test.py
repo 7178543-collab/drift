@@ -37,7 +37,7 @@ with sync_playwright() as p:
       const s1=spot('cg_gat'); if(s1) state.parts.push({t:'cg_gat',x:s1[0],y:s1[1],g:1}); const s2=spot('cg_can'); if(s2) state.parts.push({t:'cg_can',x:s2[0],y:s2[1],g:2});
       out.fitted=[!!s1,!!s2];
       setSpeed && 0; startDuel('tug'); setSpeed(0); const me=D.me, tg=D.them; tg.shield=0; tg.pos={x:me.pos.x+120,y:me.pos.y}; tg.vel={x:0,y:0}; me.battery=1e5;
-      const gp=me.parts.find(q=>q.t==='cg_gat'), cp=me.parts.find(q=>q.t==='cg_can');
+      const gp=me.parts.find(q=>q.t==='cg_gat'), cp=me.parts.find(q=>q.t==='cg_can'); for(let a=0;a<6.3;a+=0.1){ const q={x:me.pos.x+120*Math.cos(a),y:me.pos.y+120*Math.sin(a)}; if(canBear(me,gp,q.x,q.y)){ tg.pos=q; break; } }   // Dec 3 line of fire: put the target where the gun can see it
       const n0=D.shots.length, hp0=tg.st.hp; aimedShot(me,tg,gp,{...tg.pos},[]); for(let k=0;k<30;k++){ D.clock+=0.1; stepVolley(); }
       out.gatRounds=D.shots.length-n0; const n1=D.shots.length; aimedShot(me,tg,cp,{...tg.pos},[]); out.canRounds=D.shots.length-n1;
       D.over={kind:'draw'};
