@@ -1603,9 +1603,10 @@ function steer(sh, dt) {
   // Newtonian: drives push forward only; each thruster pushes one way at its own spot, so it also twists the ship.
   // A flight computer turns what you ask for (turn, brake, slide) into thruster throttles; what the layout can't do doesn't happen.
   const fm = st.fm, M = Math.max(1, fm.M), K = FLIGHT.K, skP = crewSkill(sh, 'pilot');
-  let driveF = st.thrust * MAIN_ACC * (st.engpost ? 0.9 + 0.015 * crewSkill(sh, 'engineer') : 0.85);   // effective drive force
-  let vmax = Math.min(14, st.thrust / M * 9) * SPD;
-  const wmax = 2.6 * (0.85 + 0.03 * (skP || 3));                       // the fastest the pilot will let it spin (rad/s)
+  const TF = TUNING.flight;
+  let driveF = st.thrust * MAIN_ACC * (st.engpost ? 0.9 + 0.015 * crewSkill(sh, 'engineer') : 0.85) * TF.driveForceMul;   // effective drive force
+  let vmax = Math.min(14, st.thrust / M * 9) * SPD * TF.cruiseSpeedMul;
+  const wmax = 2.6 * (0.85 + 0.03 * (skP || 3)) * TF.spinCapMul;      // the fastest the pilot will let it spin (rad/s)
   const dx = tg.pos.x - sh.pos.x, dy = tg.pos.y - sh.pos.y, dd = Math.hypot(dx, dy), to = Math.atan2(dy, dx);
   const hpFrac = st.hp / sh.maxHP;
   const fleeing = sh.retreat || (sh.orders.flee > 0 && hpFrac < sh.orders.flee);

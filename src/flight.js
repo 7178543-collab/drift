@@ -11,7 +11,8 @@ const FLIGHT = (() => {
   const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
   const EXH = ['left', 'up', 'right', 'down'];   // exhaust side (design frame) for each push in DIRS
   const DIR_NAME = ['forward', 'starboard', 'back', 'port'];
-  const RCS_MUL = 1.5 * (typeof TUNING !== 'undefined' && TUNING.flight ? TUNING.flight.rcsForceMul : 1);   // thruster force units relative to the part's `rcs` stat; TUNING.flight.rcsForceMul on top (Taylor Dec 2)
+  // thruster force units relative to the part's `rcs` stat; TUNING.flight.rcsForceMul on top (Taylor Dec 2). Read on every model() so the dev Tune panel works live.
+  const rcsMul = () => 1.5 * (typeof TUNING !== 'undefined' && TUNING.flight ? TUNING.flight.rcsForceMul : 1);
   const DRIVE_TRIM = 0.5;       // drives may sit this far (tiles) off the centre of mass; the trim tabs absorb it
   const K = 17.6;               // force / mass → tiles/s² (same as the duel's 2.2 * SPD)
   const DRIVE_MUL = 0.5 * 0.85; // a drive's force in solver units: the duel's MAIN_ACC (0.5) × untrained-crew factor (0.85)
@@ -26,7 +27,7 @@ const FLIGHT = (() => {
     let I = 0;
     live.forEach(p => { const d = PD(p), m = massOf(p), rx = p.x + d.w / 2 - com.x, ry = p.y + d.h / 2 - com.y; I += m * (rx * rx + ry * ry + (d.w * d.w + d.h * d.h) / 12); });
     I = Math.max(I, 1);
-    const thr = [], drives = [];
+    const thr = [], drives = [], RCS_MUL = rcsMul();
     live.forEach(p => {
       const d = PD(p);
       if (roleOf(p.t) === 'rcs') {
@@ -117,5 +118,5 @@ const FLIGHT = (() => {
     if (alone && podF) for (const [ux, uy] of DIRS) out.push({ fx: ux * podF, fy: uy * podF, F: podF });
     return out;
   }
-  return { DIRS, DIR_NAME, RCS_MUL, DRIVE_TRIM, DRIVE_MUL, K, model, allocate, caps, autoDir, extras, driveOpen };
+  return { DIRS, DIR_NAME, get RCS_MUL() { return rcsMul(); }, DRIVE_TRIM, DRIVE_MUL, K, model, allocate, caps, autoDir, extras, driveOpen };
 })();

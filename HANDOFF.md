@@ -2,6 +2,13 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-03 · Claude: dev Tune panel (Taylor: "adjust or slide and have it automatically update")
+- Files: src/devtune.js (new, spliced by tools/build.py), src/tuning.js (flight.driveForceMul, cruiseSpeedMul, spinCapMul, all 1.0), src/flight.js (thruster force reads TUNING on every model(), so it changes live), src/duel.js (steer uses the three new multipliers), tests/devtune_test.py (new).
+- How: open the game once with ?dev=1 (remembered on that device; ?dev=0 hides it). A TUNE tab on the left edge opens sliders + number boxes for thruster power, main drive power, cruise speed, max spin, light-gun burst spread, the four lock ranges, heat warning/meltdown/fuel heat/gun heat, ammo and fuel prices. Changes write straight into TUNING and apply on the next tick, mid-flight, to every ship (AI too). Saved per device (localStorage drift.devtune.v1), re-applied at load. Reset per row and Reset all. "Copy values" gives "TUNING.x = y (was z)" lines to paste to Claude, who commits them as the new defaults.
+- Defaults unchanged: all new multipliers are 1.0. Local only: in Online mode the server's numbers still rule.
+- Tests: devtune_test passes; autofire, flight, thrusters, thrusters_drive, helm, pilot, feel, aim, drive_turn, stick, launcher, feedback, starters, minimap pass.
+- Needs: nothing. Add a slider: one line in DEVTUNE GROUPS (path into TUNING, label, min, max, step, hint).
+
 ## 2026-12-02 · Claude: Taylor "Go A": grip slider + stronger thrusters, near-steady light gun, per-group Auto, lock +15%
 - TUNING.flight.rcsForceMul 2.0 (FLIGHT RCS_MUL = 1.5 × it): starters slide-correct at about 10-11 m/s² (was 5.4). Grip has a strength slider (Flight panel, 10%..Full, drift.grip) capped by real side thrust.
 - TUNING.weapons.burstSpread 0.95 (was 0.6 in code): the light gun's 10 rounds spread over about 1.7 s of its 2 s reload. Rounds, damage, heat and ammo per second are unchanged.
