@@ -1,6 +1,7 @@
 // ======================= DEVTUNE: Taylor's live tuning panel (Dec 3: "adjust or slide and have it automatically update")
 // Sliders over chosen TUNING numbers. A change writes straight into TUNING, so the next tick of the game uses it: no reload.
-// Turn it on once with ?dev=1 (remembered on this device; ?dev=0 hides it again). Overrides are saved per device in
+// Turn it on once with ?dev=1 (remembered on this device; ?dev=0 hides it again), or tap the big DRIFT title on the start
+// screen 5 times quickly (same switch, for links that can't carry ?dev=1, like the prototype page). Overrides are saved per device in
 // localStorage drift.devtune.v1 and applied at load, so a test keeps its numbers between sessions. They only change this
 // browser: the code defaults in src/tuning.js stay as they are until Claude commits new ones. "Copy values" gives the
 // changed numbers as text to paste to Claude. Every ship uses the same numbers, so AI ships change with yours.
@@ -141,7 +142,18 @@ const DEVTUNE = (() => {
   }
   const open = () => { if (!panel) build(); panel.classList.add('on'); tab.style.display = 'none'; refresh(); };
   const close = () => { if (!panel) return; panel.classList.remove('on'); tab.style.display = ''; };
+  const setOn = on => {
+    try { localStorage.setItem(ON_KEY, on ? '1' : '0'); } catch (_) {}
+    if (on) { if (!tab) build(); tab.style.display = ''; } else if (tab) { close(); tab.style.display = 'none'; }
+  };
+  let taps = [];   // 5 quick taps on the start screen's DRIFT title switches the panel on or off
+  document.addEventListener('click', e => {
+    if (!e.target.closest || !e.target.closest('.lc-box h1')) return;
+    const now = Date.now(); taps = taps.filter(t => now - t < 3000); taps.push(now);
+    if (taps.length >= 5) { taps = []; const on = !(tab && tab.style.display !== 'none'); setOn(on);
+      const sub = document.querySelector('.lc-sub'); if (sub) { const was = sub.textContent; sub.textContent = on ? 'Dev tuning on: TUNE tab on the left edge' : 'Dev tuning off'; setTimeout(() => { sub.textContent = was; }, 2500); } }
+  });
   function init() { if (enabled() && !tab) build(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
-  return { GROUPS, DEFAULTS, overrides: () => ({ ...over }), apply, reset, resetAll, copyText, open, close, enabled };
+  return { GROUPS, DEFAULTS, overrides: () => ({ ...over }), apply, reset, resetAll, copyText, open, close, enabled, setOn };
 })();
