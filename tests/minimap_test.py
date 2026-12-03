@@ -19,10 +19,10 @@ with sync_playwright() as p:
           const box=e=>e.getBoundingClientRect(), mini=box(c), them=box(document.querySelector('.card.them')), me=box(document.querySelector('.card.me')), gauge=box(document.getElementById('d-gauge'));
           const onscreen=[...document.querySelectorAll('#d-eject:not([hidden]), #d-lockbtn, #d-boost, #d-helm, #d-flysetb')].every(e=>{const b=box(e); return b.right<=innerWidth+1&&b.bottom<=innerHeight+1&&b.left>=-1&&b.top>=-1;});
           const over=(a,b)=>a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom;
-          return {drawn:n>50, R0, R1, below: mini.top>=them.bottom-1, onscreen, gaugeClear: !over(gauge, me)}; })()""")
+          return {drawn:n>50, R0, R1, below: mini.top>=them.bottom-1 || mini.right<=them.left+1, onscreen, gaugeClear: !over(gauge, me)}; })()""")
         check(label + ': minimap draws', r['drawn'])
         check(label + ': a radar part widens it', r['R1'] > r['R0'], json.dumps(r))
-        check(label + ': minimap sits under the contact card', r['below'])
+        check(label + ': minimap sits under or beside the contact card (beside on short landscape phones)', r['below'])
         check(label + ': key buttons on screen', r['onscreen'])
         check(label + ': speed gauge clear of the YOU card', r['gaugeClear'])
         # Taylor 2026-12-01: the camera follows your ship from the start, big enough to read; the enemy may be off-screen (minimap shows it)

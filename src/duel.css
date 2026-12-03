@@ -255,3 +255,41 @@
 .card.me h3 { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .card.me h3 .sysbtn { padding: 1px 8px; min-height: 0; line-height: 1.4; font-size: 11px; letter-spacing: 0; }
 .card.me h3 .sysbtn[hidden] { display: none; }
+
+/* Short landscape phones (iPhone Safari with its address and tab bars is about 280 px tall; home-screen app about 390; testers, Dec 2).
+   Everything gets smaller; the speed dial sits beside the stick; Eject sits beside the YOU card; the contact card and
+   minimap sit side by side; Lock and Boost share a row under the Fire buttons; the log fills the gap between the cards. */
+@media (orientation: landscape) and (max-height: 420px) {
+  .hud-top { padding: 2px 6px; gap: 4px; }
+  .hud-top .btn, .hud-top .seg button { min-height: 28px; font-size: 12px; }
+  .d-title b { font-size: 12px; } .d-title span { font-size: 10px; }
+  .hud-cards { top: 33px; left: 6px; right: 6px; }
+  .card { width: 150px; padding: 3px 6px; gap: 2px; }
+  .card h3 { font-size: 9px; } .card h3 .btn.sysbtn { min-height: 20px; font-size: 10px; padding: 0 6px; }
+  .mbar { grid-template-columns: 34px 1fr; font-size: 9px; gap: 4px; } .mbar .tr { height: 9px; } .mbar b { font-size: 8px; line-height: 9px; }
+  .card .note { font-size: 9px; } #d-crew { display: none; }
+  .mecol { flex-direction: row; align-items: center; gap: 6px; }
+  .mecol .btn.eject { margin-left: 0; min-width: 56px; min-height: 30px; font-size: 11px; }
+  .themcol { flex-direction: row-reverse; align-items: flex-start; }
+  .card.them { width: 140px; }
+  #d-mini { width: 66px; height: 66px; }
+  .d-log { left: 236px; right: 222px; width: auto; transform: none; top: 34px; font-size: 10px; }
+  .d-log li:nth-last-child(n+3) { display: none; }
+  .flypad { bottom: 4px; padding: 0 6px; }
+  .flyleft { flex-direction: row; align-items: flex-end; gap: 6px; }
+  .flyleft .stickbox { order: -1; }
+  .flyleft .flyset { position: absolute; bottom: 100%; left: 6px; }
+  .flyrow.gaugerow { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .gauge { padding: 2px 6px 2px 2px; gap: 4px; } .gauge canvas { width: 32px; height: 32px; } .gauge .spd b { font-size: 16px; } .gauge .spd small { font-size: 9px; }
+  .duel .btn.small { min-height: 28px; font-size: 11px; }
+  .stick { width: 88px; height: 88px; } .stick i { width: 36px; height: 36px; margin: -18px 0 0 -18px; }
+  .flybtns, .flycol { gap: 4px; }
+  .flycol { display: grid; grid-template-columns: 1fr 1fr; width: 176px; }
+  .flycol .grprow { grid-column: 1 / -1; flex-wrap: wrap; gap: 4px; }
+  .duel .btn.grp { min-height: 40px; font-size: 12px; padding: 0 4px; min-width: 0; }
+  .duel .btn.lockbtn, .duel .btn.boost { min-height: 36px; min-width: 72px; font-size: 13px; }
+  .duel .btn.fire { min-width: 120px; min-height: 40px; }
+  .hud-bottom { bottom: 4px; left: 196px; right: 184px; }
+  .hud-bottom .btn, .hud-bottom .seg button { min-height: 30px; font-size: 11px; }
+  .d-sheet { bottom: 40px; max-height: calc(100% - 44px); }
+}
