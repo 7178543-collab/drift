@@ -12,7 +12,7 @@ with sync_playwright() as p:
     pg.add_init_script("try{localStorage.setItem('drift.heat','0')}catch(e){}")   # upgrade slots are checked at fixed coordinates; the nose fit slides the hull
     pg.on('pageerror', lambda e: errs.append(str(e))); pg.route('**/fonts.googleapis.com/**', lambda r: r.abort())
     pg.goto('file://' + os.path.join(ROOT, 'index.html')); pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(500)
-    check('19 class ships: 9 shuttle (Hornet added Dec 3), 5 corvette, 5 frigate', pg.evaluate("CLASS_SHIPS.length===19 && CLASS_SHIPS.filter(c=>c.hull==='shuttle').length===9 && ['corvette','frigate'].every(h=>CLASS_SHIPS.filter(c=>c.hull===h).length===5)"))
+    check('20 class ships: 10 shuttle (Hornet, Wren added Dec 3), 5 corvette, 5 frigate', pg.evaluate("CLASS_SHIPS.length===20 && CLASS_SHIPS.filter(c=>c.hull==='shuttle').length===10 && ['corvette','frigate'].every(h=>CLASS_SHIPS.filter(c=>c.hull===h).length===5)"))
     r = pg.evaluate("""()=>CLASS_SHIPS.map((L,i)=>{ const out={n:L.n, steps:[]};
       for(let u=0;u<=L.ups.length;u++){ const base=classDesign(i,0), c=centred(base), ox=c.parts[0][1]-base.parts[0][1], oy=c.parts[0][2]-base.parts[0][2];
         setDesign(c); let placed=true;

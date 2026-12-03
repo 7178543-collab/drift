@@ -2,6 +2,12 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-03 · Claude: one starter ship, the Wren; every other ship shelved (Taylor: "Shelf all ships and start with one general ship as a good starter ship. Not lacking in anything just leaving the player wanting more")
+- CLASS_SHIPS += Wren (shuttle, 8x4 body plus two radiator fins, 191 t, 30 cells). 2 nose light guns, ammoS (200), salv x2, cargo x2, gen, tank, batt x2, rad fins x2, ic, sink, 2 drives, 4 corner thrusters, pod (sensors, batt, armour, gyro). Every part is in ECON.FREE, so career can fly it with an empty store. Upgrades: Spare batteries (batt x2), Missile shoulders (missile x2, bought in career).
+- Shelved: CURRENT = {Wren}, so the Examples menu shows only it and everything else is under Older ships. The fresh-game default, First Flight, the first-flight help text and the online hint now use the Wren. Opponents and pirates are unchanged (fights, not your ship); tenderDesign still uses classDesign(0) (Sparrow S) for the dead tender.
+- Checks: yard clean, nothing added by coolMix/ammoMix, both upgrades clean. Race 60.0 s (Starling 59.4, Merlin 51.9). Duels (AI vs AI, 6 each): beats Raider 6/0 and Sparrow S 6/0, Starling 1 win 5 draws, loses to Shrike 2-4 and Merlin 0-6. Heat: 4 min nonstop fire peaks at 105 (warning 180) with both fins; with one fin lost it passes meltdown in about 2 min, like the old Sparrow S.
+- Tests: current_ships_test rewritten for the Wren; classes 20/10, bays 20 presets/23 opponents, starters (fresh game = Wren); helm_test pinned to the Sparrow S (its flight-feel numbers were set on that ship).
+
 ## 2026-12-03 · Claude: line of fire built (Taylor picked B: "2 shoot straight, 3 no cone, 4 only the guns that bear")
 - Rules (src/duel.js, next to cellAt): canBear(sh, p, wx, wy) marches the line from the part centre to the point through sh.grid; any other live cell blocks it, and a destroyed part's cells don't. launchDir() is the world heading of the open side (fwd/back/port/stbd) nearest the target, or null. hasLine(): turrets use canBear, missiles use launchDir, everything else passes (railgun and bombs keep their own rules).
 - Used in fireAll (AI/auto: replaces the 137 deg turret arc), fireGroup (replaces the arc; flash "No line"), fireAimed (skips guns that can't bear; flash "No line"), stepVolley (a burst round whose line is blocked by then is held) and launchMissile (starts on the launch side's heading, then homes as before).

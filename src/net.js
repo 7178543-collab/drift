@@ -6,7 +6,7 @@ const NET = (() => {
   const KEY = 'drift.net.v1';
   let wantFly = null, questDone = false, quest = null, ws = null, me = null, room = null, travel = null, tick = null, back = null, board = null;
   // what to do for each step of the first quest (the server keeps the real state; see server.js)
-  const HINT = ['Take the Sparrow S out of the bay.',
+  const HINT = ['Take the Wren out of the bay.',
     'Fly here, then stop alongside the dead tender, 0.7 km out.',
     'Cut its battery and fuel tank loose into your hold.',
     'Bring both back to the hangar mouth to bank them.',

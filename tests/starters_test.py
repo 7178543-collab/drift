@@ -14,7 +14,7 @@ with sync_playwright() as p:
     pg.on('pageerror', lambda e: errs.append(str(e))); pg.route('**/fonts.googleapis.com/**', lambda r: r.abort())
     pg.goto('file://' + os.path.join(ROOT, 'index.html')); pg.wait_for_timeout(400)
     pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(400)
-    check('fresh game opens on the Sparrow S', pg.evaluate("Object.keys(state.blocks).length===heatFit(classDesign(0)).blocks.length && state.parts.some(p=>p.t==='pod')"))
+    check('fresh game opens on the Wren (Dec 3)', pg.evaluate("Object.keys(state.blocks).length===heatFit(classDesign(CLASS_SHIPS.findIndex(c=>c.n==='Wren'))).blocks.length && state.parts.some(p=>p.t==='pod')"))
     caps = pg.evaluate("Object.entries(HULLS).filter(([k])=>!['bay','space'].includes(k)).map(([,h])=>+(h.slots/(h.w*h.h)).toFixed(2))")
     check('slot caps are 45-55% of the grid', all(0.45 <= c <= 0.55 for c in caps), str(caps))
     st = pg.evaluate("""()=>['scout','hauler','warship'].map(k=>{ setDesign(centred(FIXTURES[k].f())); const s=analyse(), c=s.fm.caps;

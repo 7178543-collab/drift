@@ -1,10 +1,9 @@
-# Taylor Dec 3: "How many good ships do we have... ships that work with the current rules" -> "1 and 2":
-# the Examples menu shows the ships that work with the current rules (CURRENT); the station-bay ships drawn before ammo racks get racks.
+# Taylor Dec 3: "Shelf all ships and start with one general ship as a good starter ship. Not lacking in anything, just leaving the player wanting more."
+# The Examples menu offers only the Wren; every other ship waits under Older ships. New players and First Flight get the Wren.
 import os, json
 from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ok = True
-RACKED = ['Mole', 'Kestrel C', 'Magpie', 'Bison', 'Tern', 'Heron', 'Mallet', 'Albatross']
 def check(name, cond, info=''):
     global ok; ok &= bool(cond); print(('OK  ' if cond else 'BAD ') + name, info)
 with sync_playwright() as p:
@@ -12,20 +11,23 @@ with sync_playwright() as p:
     pg = b.new_page(viewport={'width': 1280, 'height': 800}); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e))); pg.route('**/*google*/**', lambda r: r.abort())
     pg.goto('file://' + os.path.join(ROOT, 'index.html')); pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(500)
-    r = pg.evaluate("""()=>[...CURRENT].map(n=>{ const i=CLASS_SHIPS.findIndex(c=>c.n===n); if(i<0) return {n, missing:true}; setDesign(centred(classDesign(i))); const a=analyse();
-        const weap=state.parts.filter(q=>TUNING.ammo.cost[q.t]).length, cap=state.parts.reduce((s,q)=>s+(PARTS[q.t].ammo||0),0);
-        return {n, issues:a.issues.filter(x=>x[0]!=='ok'&&x[0]!=='i').map(x=>x[0]+': '+x[1].slice(0,60)), weap, cap, need:weap*TUNING.ammo.emergencyPerWeapon}; })""")
-    check('there are 15 current ships (Hornet added Dec 3)', len(r) == 15, str([x['n'] for x in r]))
-    bad = [x for x in r if x.get('missing') or x['issues']]
-    check('every current ship passes the shipyard check with no warnings', not bad, json.dumps(bad)[:400])
-    short = [x for x in r if x['n'] in RACKED and x.get('cap', 0) < x.get('need', 0)]   # Shrike and Merlin were designed with 200 rounds for 4 guns on purpose
-    check('the 8 ships given racks today hold at least their old emergency magazine', not short, json.dumps(short)[:300])
+    check('the one current ship is the Wren', pg.evaluate("[...CURRENT].join()") == 'Wren')
+    check('a fresh game opens on the Wren', pg.evaluate("state.parts.filter(q=>q.t==='lgun').length===2 && state.parts.some(q=>q.t==='salv') && state.hull==='shuttle'"))
+    r = pg.evaluate("""()=>{ const i=CLASS_SHIPS.findIndex(c=>c.n==='Wren'); const d=classDesign(i); setDesign(centred(d)); const a=analyse(), has=t=>state.parts.some(q=>q.t===t);
+        return {added:d.parts.length-CLASS_SHIPS[i].parts.length, issues:a.issues.filter(x=>x[0]!=='ok'&&x[0]!=='i').map(x=>x[0]+': '+x[1].slice(0,70)), career:careerShort(state.parts).map(s=>s.t),
+          kit:['lgun','ammoS','gen','batt','tank','rad','ic','sink','drive','rcs','salv','cargo','pod'].filter(t=>!has(t))}; }""")
+    check('Wren passes the shipyard check with no warnings and needs no added cooling', not r['issues'] and r['added'] == 0, json.dumps(r))
+    check('nothing missing: guns, ammo, power, fuel, cooling, thrust, salvage, cargo, pod', not r['kit'], json.dumps(r['kit']))
+    check('every Wren part is free in Career', not r['career'], json.dumps(r['career']))
+    r = pg.evaluate("""()=>{ const i=CLASS_SHIPS.findIndex(c=>c.n==='Wren'); return [1,2].map(k=>{ setDesign(centred(classDesign(i,k))); return analyse().issues.filter(x=>x[0]==='e'||x[0]==='w').length; }); }""")
+    check('both upgrades fit with no warnings (room to grow)', r == [0, 0], json.dumps(r))
     r = pg.evaluate("()=>{ const all=[]; for (const h of ['shuttle','corvette','frigate']) { state.hull=h; fillPresets(); all.push(...[...document.getElementById('preset').options].map(o=>o.textContent)); } return all; }")
     names = [o.split(' · ')[0] for o in r if ' · ' in o]
-    check('Examples menu lists only current ships, and offers the older ones', names and all(pg.evaluate("n=>CURRENT.has(n)", n) for n in names) and any('Older ships' in o for o in r), json.dumps(r)[:300])
-    check('Gopher, Peregrine, Prospector and Atlas wait under Older ships', not any(n in names for n in ['Gopher', 'Peregrine', 'Prospector', 'Atlas']))
-    r = pg.evaluate("()=>{ const i=CLASS_SHIPS.findIndex(c=>c.n==='Mole'); const d=classDesign(i,1); setDesign(centred(d)); return analyse().issues.filter(x=>x[0]==='e'||x[0]==='w').map(x=>x[1].slice(0,60)); }")
-    check('the Mole with its Mining kit still fits (racks never take upgrade cells)', not r, json.dumps(r))
+    check('Examples menu lists only the Wren and offers the shelved ships', names == ['Wren'] and sum('Older ships' in o for o in r) == 3, json.dumps(r)[:300])
+    r = pg.evaluate("()=>{ showOlder=true; state.hull='shuttle'; fillPresets(); const n=[...document.getElementById('preset').options].filter(o=>o.textContent.includes(' · ')).length; showOlder=false; fillPresets(); return n; }")
+    check('the shelved ships are still there under Older ships', r >= 9, str(r))
+    r = pg.evaluate("()=>{ const i=CLASS_SHIPS.findIndex(c=>c.n==='Wren'); return RACE.bench(classDesign(i),1,200); }")
+    check('the Wren laps the race track on autopilot', len(r['laps']) == 1 and r['laps'][0] < 90, json.dumps(r))
     check('no page errors', not errs, str(errs[:3]))
     b.close()
 print('PASS' if ok else 'FAIL')

@@ -42,6 +42,7 @@ with sync_playwright() as p:
         pg.screenshot(path=f'{SHOTS}/helm_{name}.png')
         pg.reload(); pg.wait_for_timeout(300); r['slider_kept'] = pg.evaluate('autoBrake') == 0.4
         pg.evaluate("localStorage.removeItem('drift.autobrake')")
+        pg.evaluate("setDesign(centred(classDesign(CLASS_SHIPS.findIndex(c=>c.n==='Sparrow S'))))")   # the flight-feel numbers were set on the Sparrow S (the starter is the Wren since Dec 3)
         pg.click('#launch'); pg.wait_for_timeout(300); pg.locator('#d-pick-list button').first.click(); pg.wait_for_timeout(300)
         pg.evaluate('setSpeed(0)'); phys = pg.evaluate(PHYS); r.update(phys)
         r['errors'] = errs

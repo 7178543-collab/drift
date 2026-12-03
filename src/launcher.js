@@ -8,6 +8,7 @@ const LAUNCHER = (() => {
   const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
   const PATCH = [   // newest first; one line each; add a line when something players will notice ships
+    ['Dec 3', 'One starter ship: the Wren. Two guns, salvage, cargo, its own cooling, every part free in Career, room for spare batteries or missiles. The other ships are shelved under Older ships in the shipyard menu.'],
     ['Dec 3', 'Line of fire: guns only fire where their line to the target clears your own ship (no more shooting through or behind yourself); only the guns that bear fire ("No line" when none can). Missiles launch straight out of their open side, then home.'],
     ['Dec 3', 'Race track: pick "Race track · Laguna Seca" at the bottom of the opponent list. An 11-turn time trial with the Corkscrew; laps count through every gate; Autopilot drives the racing line.'],
     ['Dec 3', 'New ship: Hornet (shuttle, Examples menu). Sixteen missile racks and two shields; the strongest small attack ship so far.'],
@@ -66,7 +67,7 @@ body.solo #net-btn { display: none !important; }`;
   <h1>DRIFT</h1><div class="lc-sub">Build the ship. Fly the ship. · build ${typeof DRIFT_BUILD !== 'undefined' ? DRIFT_BUILD : ''}</div>
   <button class="lc-mode solo first${mem.flown ? '' : ' last'}" id="lc-first" type="button"><b>Start here: first flight</b><span>A ready-made fighter, one easy enemy, and how to shoot. About 2 minutes.</span></button>
   <div class="lc-first" id="lc-firstcard" hidden><h2>Your first flight</h2>
-    <ol><li>Your ship is the <b>Sparrow S</b>, a small fighter. It's loaded for you.</li>
+    <ol><li>Your ship is the <b>Wren</b>, an all-round starter. It's loaded for you.</li>
     <li>You'll face one <b>Raider</b>. ${touch() ? 'Hold the phone sideways. Push the round stick (bottom left) the way you want to go, toward the red dot on the radar (right side).' : 'Steer with W A S D or the arrow keys. Fly toward the red dot on the radar.'}</li>
     <li>Within about 480 m: ${touch() ? 'tap <b>LOCK</b>, then tap <b>Fire G1</b>.' : 'press <b>T</b> to lock, then <b>1</b> to fire.'}</li></ol>
     <button class="btn go" id="lc-fly" type="button">Fly now</button>
@@ -88,9 +89,9 @@ body.solo #net-btn { display: none !important; }`;
     back.querySelector('#lc-skip').addEventListener('change', e => { mem.skip = e.target.checked; keep(); });
   }
   const touch = () => { try { return matchMedia('(pointer: coarse)').matches; } catch (_) { return false; } };
-  // First flight (testers, Dec 2: "didn't know where to start"): load the Sparrow S and go straight into the Raider fight.
+  // First flight (testers, Dec 2: "didn't know where to start"): load the starter (the Wren since Dec 3) and go straight into the Raider fight.
   function firstFlight() {
-    try { const i = Math.max(0, CLASS_SHIPS.findIndex(c => c.n === 'Sparrow S')); setDesign(centred(classDesign(i))); } catch (_) {}
+    try { const i = Math.max(0, CLASS_SHIPS.findIndex(c => c.n === 'Wren')); setDesign(centred(classDesign(i))); } catch (_) {}
     openLaunch(); const b = document.querySelector('#d-pick-list [data-opp="raider"]'); if (b) b.click();
   }
   function open() { if (!back) build(); back.classList.add('on'); }
