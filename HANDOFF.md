@@ -2,6 +2,12 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-03 · Claude: pod away from a station (Taylor: "warp to the far side of an area then my ship dies... will the pod make it back?")
+- Answer: no. D.home is set only at stations (startPlace) and in solo duels (700 tiles away). At wreck/ore/ruin/gate/anomaly places (88 of 94) the pod can't be saved: the air runs out at 300 s.
+- Bug fixed: pod autopilot with D.home null threw in steer() every frame (D.home.x). homing now needs D.home; with no home your pod flees to podClear range, then thr 0. The air-out message now says there was no station; the saved message names the station you reached (D.net.name) instead of always Taylor's Rest.
+- Test: pod_home_test new check (ore place, autopilot pod, no errors, honest ending). pod_battery, autohome, places, online_fly, helm_pod, eject_aim, thrusters, salvage, autofire, pilot pass.
+- Needs: Taylor to pick how a pod is recovered out there (options in chat: rescue beacon, emergency jump, limp to a gate). Dev log entry is Open.
+
 ## 2026-12-03 · Claude: sideways pod on an odd-width ship (Taylor: "Could I place the pod sideways on an odd number ship?")
 - Yes, already possible: Rotate with nothing selected turns the part you're about to place; the pod turned is 2 long x 3 wide. On a 5-wide area at rows 1-3 it mirrors onto itself (placed once), centre of mass on the centre row, a centre drive has 0 offset. Checked by script.
 - Fix: ejectPod dropped the pod's facing, so a sideways pod flew off lying lengthways. It now keeps h.o (src/duel.js). pod_home, pod_battery, helm_pod, eject_aim, pod_upgrade, odd_yard pass.

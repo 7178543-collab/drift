@@ -930,8 +930,8 @@ function combatTick() {
   if (!D.over) {
     if (me.isPod) {   // only the pod is left: fly it home to the station, or don't make it
       if (me.dead) endDuel('lost', 'Your escape pod was destroyed. All hands lost.');
-      else if (D.home && Math.hypot(me.pos.x - D.home.x, me.pos.y - D.home.y) < HOME_R) { D.podSafe = true; endDuel('lost', 'Your ship is lost, but you flew the pod back to Taylor’s Rest. Your crew made it. The wreck is still out there.'); }
-      else if (D.T - D.ejectT >= POD_AIR) endDuel('lost', 'The pod’s air ran out before you reached Taylor’s Rest. All hands lost.');
+      else if (D.home && Math.hypot(me.pos.x - D.home.x, me.pos.y - D.home.y) < HOME_R) { D.podSafe = true; endDuel('lost', 'Your ship is lost, but you flew the pod back to ' + (D.net && D.net.station ? D.net.name : 'Taylor’s Rest') + '. Your crew made it. The wreck is still out there.'); }
+      else if (D.T - D.ejectT >= POD_AIR) endDuel('lost', D.home ? 'The pod’s air ran out before you reached the station. All hands lost.' : 'The pod’s air ran out. There was no station here to fly to. All hands lost.');
       else if (D.T - D.ejectT >= POD_AIR - 30 && !D.airWarn) { D.airWarn = true; log('Pod air: 30 seconds left.', 'bad'); }
     }
     else if (me.dead && them.dead) endDuel('draw', 'Both ships destroyed.');
@@ -1679,13 +1679,14 @@ function steer(sh, dt) {
     let des = sh.head, thr = 0, course = null;
     // autopilot after a kill: park by the wreck while there's something to cut and room for it, then fly home and stop there
     const S = D.salv, wreckLeft = S && tg.dead && tg.parts.some(p => p.alive) && (!S.cap || S.used < S.cap);
-    const homing = sh === D.me && (sh.isPod || (tg.dead && !wreckLeft && D.home && (S ? S.hold.length : true)));
+    const homing = sh === D.me && !!D.home && (sh.isPod || (tg.dead && !wreckLeft && (S ? S.hold.length : true)));   // no station here (D.home null): nowhere to fly home to
     const parking = sh === D.me && !sh.isPod && tg.dead && wreckLeft;
     const aStop = Math.max(fm.caps.back, fm.caps.fwd * 0.6, 1) / M_PER_TILE * 0.5;   // how hard we can slow down (flip and burn if need be), with margin
     let goal = null;
     if (homing) goal = { x: D.home.x, y: D.home.y, r: HOME_R * 0.4, v: { x: 0, y: 0 } };
     else if (parking) goal = { x: tg.pos.x, y: tg.pos.y, r: tg.radius + (sh.parts.some(p => p.alive && p.t === 'salv') ? sh.radius + SALV.beam * 0.5 : SALV.reach * 0.5), v: tg.vel };   // a beam pulls it in from range
     if (goal) { const hx2 = goal.x - sh.pos.x, hy2 = goal.y - sh.pos.y; des = Math.atan2(hy2, hx2); sh.homeD = Math.hypot(hx2, hy2); }
+    else if (sh.isPod && sh === D.me) { if (!tg.dead && dd < podClear(tg)) { des = to + Math.PI; thr = 1; } else thr = 0; }   // your pod with no home in reach: keep clear of their guns, then sit and save charge
     else if (tg.dead) thr = 0;
     else if (fleeing) { des = to + Math.PI; thr = 1; if (dd > (sh.isPod ? podClear(tg) : 900)) { sh.fled = true; log((sh === D.me ? 'You' : sh.name) + ' cleared the area.', sh === D.me ? 'sys' : 'good'); } }
     else { const d = sh === D.me && HELM_MODES[sh.orders.helm] ? helmDecide(sh, tg, st, dd, to) : aiDecide(sh, tg, st, dd, to); des = d.des; thr = d.thr; if (d.course != null) course = d.course; const gv = d.relK != null ? { x: tg.vel.x * d.relK, y: tg.vel.y * d.relK } : tg.vel; if (d.gap != null) goal = { gap: d.gap, v: gv, ai: true }; else if (d.rel) goal = { gap: 1e9, v: gv, ai: true }; }   // relK < 1: two ships matching each other don't drag the whole fight off across the map

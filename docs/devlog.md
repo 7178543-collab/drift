@@ -4,6 +4,20 @@ Source for devlog.html (GitHub Pages) and DRIFT-devlog.txt (Drive, DRIFT-testers
 Newest first. One entry per problem. Keep the fields in this order; Status is one of Fixed, Open, Watching, Not a bug.
 Write for testers: what they saw, then what changed. No file names.
 
+## 2026-12-03 · Pod autopilot froze the game away from a station
+- Status: Fixed
+- Reported by: found while checking Taylor's question ("what if my ship dies on the far side of an area?")
+- Area: Escape pod
+- Problem: at a place with no station (wrecks, ore fields, gates and so on), switching the escape pod to autopilot crashed the flight screen, because autopilot looked for a home station that isn't there.
+- Fix: pod autopilot now gets clear of enemy guns and then sits still to save charge. The ending message no longer says "before you reached Taylor's Rest" when there was no station to reach.
+
+## 2026-12-03 · Escape pod can't be saved away from a station
+- Status: Open
+- Reported by: Taylor (question)
+- Area: Escape pod
+- Problem: the pod only survives by flying to a station in the same place. Everywhere else (most of the map) it drifts until its 300 seconds of air run out, so ejecting there always loses the crew.
+- Fix: waiting on Taylor to pick how a pod gets home from out there (rescue beacon, a short emergency jump, or limping to a gate).
+
 ## 2026-12-03 · Escape pod battery went flat in 12 seconds and did nothing
 - Status: Fixed
 - Reported by: Taylor (screenshot after ejecting)
