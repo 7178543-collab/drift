@@ -4,6 +4,13 @@ Source for devlog.html (GitHub Pages) and DRIFT-devlog.txt (Drive, DRIFT-testers
 Newest first. One entry per problem. Keep the fields in this order; Status is one of Fixed, Open, Watching, Not a bug.
 Write for testers: what they saw, then what changed. No file names.
 
+## 2026-12-03 · Escape pod battery went flat in 12 seconds and did nothing
+- Status: Fixed
+- Reported by: Taylor (screenshot after ejecting)
+- Area: Escape pod
+- Problem: every escape pod lost 1 charge a second whatever you did, so it showed "Power failure" 12 seconds after you ejected. The battery didn't run anything a pod has, and the warning talked about shields the pod doesn't have.
+- Fix: the pod battery now runs the pod's thrusters. Sitting still costs nothing; pushing costs charge. When it's flat you can still turn (the gyro is free) but you can only drift, and you get a "battery low" warning first. Autopilot gets home on a few charge out of 12. Air (300 seconds) is still how long you live. A Pod battery module adds 30 charge, so it's worth fitting now.
+
 ## 2026-12-03 · Tractor felt like it was pushing the ship
 - Status: Fixed
 - Reported by: Taylor (Duel vs Atlas, salvaging)

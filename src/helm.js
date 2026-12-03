@@ -7,8 +7,8 @@ const HELM = (() => {
   const ROLES = ['pilot', 'gunner', 'engineer'];
   const MODS = {
     gyro:    { n: 'Gyro', d: 'Spins the ship with no thrusters: slow, but it always works. Also steers the pod after you eject.', tq: 90 },
-    podrcs:  { n: 'Pod thrusters', d: 'Little thrusters on the pod itself. Only used after you eject: the pod can push any way.', f: 18 },
-    batt:    { n: 'Pod battery', d: '+30 battery store, docked or ejected.', store: 30 },
+    podrcs:  { n: 'Pod thrusters', d: 'Little thrusters on the pod itself. Only used after you eject: the pod can push any way. They run off the pod battery.', f: 18 },
+    batt:    { n: 'Pod battery', d: '+30 battery store, docked or ejected. After you eject it runs the pod thrusters (the pod has 12 of its own).', store: 30 },
     armour:  { n: 'Pod armour', d: '+50 hit points on the pod. The pod is where the crew are.', hp: 50 },
     sensors: { n: 'Sensors', d: 'Works like a scanner: reads the enemy layout at close range.' },
     firectl: { n: 'Fire control', d: 'Target locks take 20% less time.' },

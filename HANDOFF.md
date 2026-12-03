@@ -2,6 +2,15 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-03 · Claude: pod battery runs the pod thrusters (Taylor: "why do they drain in seconds", picked option 2)
+- Was: a lone pod got 12 store (hard-coded), 0 gen, and paid the pod part's idle 1/s, so it browned out 12 s after ejecting ("Power failure. Shields down"). Nothing in a pod used power; air (POD_AIR 300 s) was the only real clock.
+- Now: TUNING.pod { store: 12, thrusterDraw: 0.4 }. A lone pod pays no helm idle. Pod thrusters (FLIGHT.extras entries tagged pod: true) add thruster-seconds to sh.podUse in steer() (one thruster flat out = 1/s); fireAll charges podUse × thrusterDraw. At 0 charge the pod thrusters' upper bound is 0 (the gyro is free, so it still turns). Logs "Pod battery low" once at 25%, then "Pod battery flat". Ships are unchanged.
+- Measured (waspnest pod, ~700 tiles from home): autopilot home uses 2-3 of 12. Holding the stick at home the whole way overshoots at ~95 m/s, goes flat at 50 s and drifts back at 12 m/s, saved at 152 s. Enemy pods use the same rules.
+- Tune: new sliders "Pod thruster drain" and "Pod base battery" (group renamed "Salvage & pod"). Helm mod text for Pod thrusters / Pod battery says what the battery is for now.
+- Tests: new tests/pod_battery_test.py (no drain at rest, drain rate, flat = no push but turns, low warning once, autopilot home with >6 left, batt mod 42). The first build commented out s.dps in shipStats by mistake; helm_pod, autofire, stick, thrusters caught it, fixed. Pass: those plus aim, ammo, contracts_ui, controls, gundesign, limiter, modyard, online_fly, pod_home, pod_upgrade, eject_aim, quest, reactor, recoil_zoom, starter_guns, systems, tool_power, volley, autohome, devtune, flight, helm, thrusters_drive, tractor, tractor_turn, feel, pilot, places, salvage, hold, launcher, devlog, laws_check.
+- Also: the stepMissiles NaN crash I saw after an eject was my own test passing a bad stick input ({x,y} instead of {a,m}); not a game bug.
+- Needs: Taylor to try a hand-flown trip home; 0.4 is a guess at "steering budget".
+
 ## 2026-12-03 · Claude: tractor "felt like it was pushing my ship", and no way to turn it off when the hold is full (Taylor)
 - Finding: the beam applies no force to the player ship. Two things felt like a push. (1) The wreck was snapped to the nose and whipped round at about 15 tiles/s on a turn. (2) A flight bug: a spin on the spot left 5.7-7.5 m/s of drift (FLIGHT.allocate trades force error for torque at spin start/stop, and grip only fixed the sideways part).
 - Fix 1, turn-hold (src/duel.js steer, pilot branch): with ASSIST on and no move input, sh.holdV keeps the pre-turn velocity in world space (cut only by ideal grip) and the ship steers to it on both axes; a forward correction uses the drives (most ships can't push forward with thrusters). TUNING.flight.turnHold 1.0 (0 = old behaviour), Tune slider "Turn-hold". Kestrel spin drift 0 (was 6.0), Sparrow S 0.1 (was 7.5). Coasting unchanged.

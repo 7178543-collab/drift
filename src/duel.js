@@ -412,8 +412,8 @@ function shipStats(sh) {
     s.mass += d.m + d.w * d.h * HULL_MASS_PER_SLOT; s.tiles += d.w * d.h; s.hp += p.hp;
     const rdy = SWITCH.ready(p);   // a switched-off or spooling block does not work (src/switches.js)
     if (roleOf(p.t) === 'tank') s.tanks++; if (p.t === 'scanner' && rdy) { s.scanner = true; s.scanPart = true; } if (p.t === 'drones' && rdy) s.drones = (s.drones || 0) + 1;
-    if (HELM.isHelm(p.t)) { s.helmSensors = HELM.count(p, 'sensors') > 0; s.store += HELM.count(p, 'batt') * HELM.MODS.batt.store + (sh.isPod ? 12 : 0); if (HELM.count(p, 'sensors')) s.scanner = true; s.firectl = HELM.count(p, 'firectl') > 0; s.gyros = HELM.count(p, 'gyro'); s.podF = HELM.count(p, 'podrcs') * HELM.MODS.podrcs.f; }
-    s.store += d.store || 0; if (rdy) { s.shieldMax += d.shield || 0; if (d.shield) s.emitters++; s.idle += d.idle || 0; } s.dps += d.dps || 0;
+    if (HELM.isHelm(p.t)) { s.helmSensors = HELM.count(p, 'sensors') > 0; s.store += HELM.count(p, 'batt') * HELM.MODS.batt.store + (sh.isPod ? TUNING.pod.store : 0); if (HELM.count(p, 'sensors')) s.scanner = true; s.firectl = HELM.count(p, 'firectl') > 0; s.gyros = HELM.count(p, 'gyro'); s.podF = HELM.count(p, 'podrcs') * HELM.MODS.podrcs.f; }
+    s.store += d.store || 0; if (rdy) { s.shieldMax += d.shield || 0; if (d.shield) s.emitters++; if (!(sh.isPod && HELM.isHelm(p.t))) s.idle += d.idle || 0; } s.dps += d.dps || 0;   // a lone pod pays no helm idle: its battery is for its thrusters, air is its own clock
     if (SWITCH.can(p.t)) { const sd = SWITCH.spoolDraw(p); s.idle += sd; s.swDraw += sd + (rdy ? d.idle || 0 : 0); }
     if (p.t === 'spinal') s.spinalDps += d.dps;
     if (WEAPON[p.t]) s.range = Math.max(s.range, WEAPON[p.t].range);
@@ -964,8 +964,11 @@ const helmName = sh => { const h = sh.parts.find(p => HELM.isHelm(p.t)); return 
 function fireAll(sh, tg, shotsRec) {
   if (sh.dead || sh.fled) return;
   const st = sh.st;
-  let pool = sh.battery + st.gen - st.idle - (sh.throttle > 0.05 ? st.burn : 0) - (sh.rcsFire > 0.05 ? st.rcsBurn : 0) - toolDraw(sh);
-  if (pool < 0) { if (!sh.brown && sh === D.me) log('Power failure. Shields down until power recovers.', 'bad'); sh.brown = true; sh.shield = 0; pool = 0; }
+  const podDraw = sh.isPod ? (sh.podUse || 0) * TUNING.pod.thrusterDraw : 0; sh.podUse = 0;
+  let pool = sh.battery + st.gen - st.idle - (sh.throttle > 0.05 ? st.burn : 0) - (sh.rcsFire > 0.05 ? st.rcsBurn : 0) - toolDraw(sh) - podDraw;
+  if (sh.isPod && sh === D.me && !sh.podLowSaid && st.store && pool > 0 && pool <= st.store * 0.25) { sh.podLowSaid = true; log('Pod battery low: save the thrusters for braking at the station.', 'bad'); }
+  if (pool <= 0 && sh.isPod) { if (!sh.brown && sh === D.me) log('Pod battery flat: the pod thrusters are dead. The gyro still turns you, but you can only drift now.', 'bad'); sh.brown = true; pool = 0; }
+  else if (pool < 0) { if (!sh.brown && sh === D.me) log('Power failure. Shields down until power recovers.', 'bad'); sh.brown = true; sh.shield = 0; pool = 0; }
   else sh.brown = false;
   if (tg.dead || tg.fled) { sh.powerOverflow = Math.max(0, pool - st.store); sh.battery = Math.min(st.store, pool); return; }
   const dx = tg.pos.x - sh.pos.x, dy = tg.pos.y - sh.pos.y, dd = Math.hypot(dx, dy);
@@ -1716,15 +1719,16 @@ function steer(sh, dt) {
   const dScale = st.thrust ? driveF / (st.thrust * FLIGHT.DRIVE_MUL) : 0;        // engineer skill and boost on top of the solver's drive force
   const useDrives = main > 0 || !fm.thrTurns;                                      // coasting: thrusters turn the ship; no thrusters: the drives must
   // Taylor 2026-12-01: thrusters drive too. A thruster pushes every way it has a free nozzle, forward included, so its forward push adds to the drives
-  fm.act.forEach((q, i) => { fm.ub[i] = q.drive ? (useDrives && st.thrust ? 1 : 0) : 1; if (fm.u[i] > fm.ub[i]) fm.u[i] = fm.ub[i]; });
+  const podDry = sh.isPod && sh.battery <= 0;                                       // flat pod battery: its thrusters are dead, the gyro still turns it
+  fm.act.forEach((q, i) => { fm.ub[i] = q.drive ? (useDrives && st.thrust ? 1 : 0) : q.pod && podDry ? 0 : 1; if (fm.u[i] > fm.ub[i]) fm.u[i] = fm.ub[i]; });
   const tqWant = (wantW - sh.omega) * fm.I / (K * 0.12), fxWant = Fx + main * fm.T * FLIGHT.DRIVE_MUL;
   if (!fxWant && !Fy && Math.abs(wantW - sh.omega) < 1e-4) fm.u.fill(0);           // nothing asked: everything off (no leftover trickle)
   else FLIGHT.allocate(fm, fxWant, Fy, tqWant);
-  let gfx = 0, gfy = 0, gtq = 0, use = 0, nT = 0, dU = 0, nD = 0;
+  let gfx = 0, gfy = 0, gtq = 0, use = 0, nT = 0, dU = 0, nD = 0, pU = 0, nP = 0;
   fm.act.forEach((q, i) => {
     const u = fm.u[i], k = q.drive ? dScale : 1;
     gfx += q.fx * u * k; gfy += q.fy * u * k; gtq += q.tq * u * k;
-    if (q.drive) { dU += u; nD++; } else { use += u; nT++; }
+    if (q.drive) { dU += u; nD++; } else { use += u; nT++; } if (q.pod) { pU += u; nP++; }
     if (q.p) { if (q.drive || q.side) q.p.fire = u; else { (q.p.fireDirs || (q.p.fireDirs = [0, 0, 0, 0]))[q.r] = u; } }
   });
   const got = { fx: gfx, fy: gfy, tq: gtq, use: nT ? use / nT : 0 };
@@ -1734,7 +1738,7 @@ function steer(sh, dt) {
   sh.head += sh.omega * dt;
   const axl = got.fx / M * K, ayl = got.fy / M * K;
   const ax = axl * hx - ayl * hy, ay = axl * hy + ayl * hx;
-  sh.throttle = main; sh.rcsFire = got.use;
+  sh.throttle = main; sh.rcsFire = got.use; if (nP) sh.podUse = (sh.podUse || 0) + pU * dt;   // pod thruster-seconds (one pushing flat out = 1 a second) since the last combat tick
   sh.vel.x += ax * dt; sh.vel.y += ay * dt;
   // no drag and no speed cap: you keep what you build. vmax is only the flight computer's cruise speed.
   sh.pos.x += sh.vel.x * dt; sh.pos.y += sh.vel.y * dt;

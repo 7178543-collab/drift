@@ -883,6 +883,10 @@ const TUNING = (() => {
   };
   // Salvage tractor beam (Taylor Dec 3: it whipped the wreck across when he turned)
   const salvage = { beamSwing: 0.25 };   // rad/s: how fast the held wreck swings round to your nose when you turn
+  // Taylor Dec 3 (option 2): the escape pod's battery runs its little thrusters. Air (300 s) is how long you live; the battery is how much you can steer.
+  // The gyro is free, so a flat pod can still turn, it just can't push. Each Pod battery mod adds HELM batt.store (30).
+  // 0.4: autopilot gets home on 2-3 of the base 12; 12 charge = 30 s of one thruster flat out.
+  const pod = { store: 12, thrusterDraw: 0.4 };   // store: base charge of a lone pod; thrusterDraw: charge per second per pod thruster at full
   const weapons = {
     burstSpread: 0.95      // a burst's rounds spread over this share of the reload (was 0.6): the light gun becomes a near-steady stream, same rounds a second
   };
@@ -911,7 +915,7 @@ const TUNING = (() => {
       systemsBlock: ['engineer', 150, 2], supportMilestone: ['engineer', 150, 2]
     }
   };
-  return { ammo, fuel, flight, weapons, salvage, heat, switches, rangeProfiles, sensors, rpg };
+  return { ammo, fuel, flight, weapons, salvage, pod, heat, switches, rangeProfiles, sensors, rpg };
 })();
 // ======================= RPG: crew levels, XP, skill picks, respec (direction.md section 17)
 // Pure rules: plain data in, plain data out. No DOM, no canvas, no camera. All numbers come from TUNING.rpg.
@@ -1097,8 +1101,8 @@ const HELM = (() => {
   const ROLES = ['pilot', 'gunner', 'engineer'];
   const MODS = {
     gyro:    { n: 'Gyro', d: 'Spins the ship with no thrusters: slow, but it always works. Also steers the pod after you eject.', tq: 90 },
-    podrcs:  { n: 'Pod thrusters', d: 'Little thrusters on the pod itself. Only used after you eject: the pod can push any way.', f: 18 },
-    batt:    { n: 'Pod battery', d: '+30 battery store, docked or ejected.', store: 30 },
+    podrcs:  { n: 'Pod thrusters', d: 'Little thrusters on the pod itself. Only used after you eject: the pod can push any way. They run off the pod battery.', f: 18 },
+    batt:    { n: 'Pod battery', d: '+30 battery store, docked or ejected. After you eject it runs the pod thrusters (the pod has 12 of its own).', store: 30 },
     armour:  { n: 'Pod armour', d: '+50 hit points on the pod. The pod is where the crew are.', hp: 50 },
     sensors: { n: 'Sensors', d: 'Works like a scanner: reads the enemy layout at close range.' },
     firectl: { n: 'Fire control', d: 'Target locks take 20% less time.' },
@@ -1311,7 +1315,7 @@ const FLIGHT = (() => {
   function extras(gyros, podF, alone, rg) {
     const out = [];
     if (gyros) { out.push({ tq: gyros * HELM.MODS.gyro.tq, F: gyros * HELM.MODS.gyro.tq / Math.max(1, rg) }, { tq: -gyros * HELM.MODS.gyro.tq, F: gyros * HELM.MODS.gyro.tq / Math.max(1, rg) }); }
-    if (alone && podF) for (const [ux, uy] of DIRS) out.push({ fx: ux * podF, fy: uy * podF, F: podF });
+    if (alone && podF) for (const [ux, uy] of DIRS) out.push({ fx: ux * podF, fy: uy * podF, F: podF, pod: true });   // pod: true -> runs off the pod battery
     return out;
   }
   return { DIRS, DIR_NAME, get RCS_MUL() { return rcsMul(); }, DRIVE_TRIM, DRIVE_MUL, K, model, allocate, caps, autoDir, extras, driveOpen };
@@ -2486,7 +2490,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1203.1000';
+const DRIFT_BUILD = '1203.1028';
 
 const FEEDBACK = (() => {
   const errors = [];
@@ -2827,6 +2831,7 @@ const LAUNCHER = (() => {
   const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
   const PATCH = [   // newest first; one line each; add a line when something players will notice ships
+    ['Dec 3', 'Escape pod: the pod battery now runs the pod thrusters instead of going flat in 12 seconds. Sitting still is free; when it runs out you can still turn but only drift. A Pod battery module adds 30 charge.'],
     ['Dec 3', 'Tractor: a wreck in the beam swings round to your nose slowly instead of whipping across, and the beam lets go when your hold is full. New Tractor button beside Hold switches it off and on. Turning on the spot no longer makes the ship drift.'],
     ['Dec 3', 'Phones: Lock, Autopilot, X-ray, the Auto switches and other buttons now answer a tap even while your other thumb is on the stick, or if the tap slides a little. Autopilot leads the bottom bar so it is never cut off; bottom buttons are a bit bigger.'],
     ['Dec 2', 'Weapon groups have an Auto switch: with a lock, that group fires on its own while you fire or aim the others by hand. Light gun fires a near-steady stream. Thrusters push twice as hard, grip has a strength slider (Flight button), lock range 15% longer. Compact flight screen on short phones.'],
@@ -2938,12 +2943,13 @@ const DEVTUNE = (() => {
     ['Flight', [
       ['flight.rcsForceMul', 'Thruster power', 0.25, 5, 0.05, 'Side/brake/turn thrusters. 2 = today\'s live value.'],
       ['flight.driveForceMul', 'Main drive power', 0.25, 4, 0.05, 'Forward acceleration from the drives.'],
-      ['flight.cruiseSpeedMul', 'Cruise speed', 0.25, 4, 0.05, 'Speed the flight computer cruises at. No hard cap.'],
-,
+      ['flight.cruiseSpeedMul', 'Cruise speed', 0.25, 4, 0.05, 'Speed the flight computer cruises at. No hard cap.'],,
       ['flight.turnHold', 'Turn-hold (grip on)', 0, 1, 0.05, 'How hard the computer cancels the push a turn makes. 0 = off (old behaviour).']
     ]],
-    ['Salvage', [
-      ['salvage.beamSwing', 'Tractor swing speed', 0.05, 2, 0.05, 'How fast a held wreck swings round to your nose (rad/s).']
+    ['Salvage & pod', [
+      ['salvage.beamSwing', 'Tractor swing speed', 0.05, 2, 0.05, 'How fast a held wreck swings round to your nose (rad/s).'],
+      ['pod.thrusterDraw', 'Pod thruster drain', 0, 2, 0.05, 'Pod battery used per second per pod thruster at full. 0 = free.'],
+      ['pod.store', 'Pod base battery', 0, 60, 1, 'Charge a pod has with no Pod battery mod.']
     ]],
     ['Weapons', [
       ['weapons.burstSpread', 'Light gun burst spread', 0.05, 1, 0.05, 'Share of the reload a burst spreads over. 1 = steady stream.']
@@ -3804,8 +3810,8 @@ function shipStats(sh) {
     s.mass += d.m + d.w * d.h * HULL_MASS_PER_SLOT; s.tiles += d.w * d.h; s.hp += p.hp;
     const rdy = SWITCH.ready(p);   // a switched-off or spooling block does not work (src/switches.js)
     if (roleOf(p.t) === 'tank') s.tanks++; if (p.t === 'scanner' && rdy) { s.scanner = true; s.scanPart = true; } if (p.t === 'drones' && rdy) s.drones = (s.drones || 0) + 1;
-    if (HELM.isHelm(p.t)) { s.helmSensors = HELM.count(p, 'sensors') > 0; s.store += HELM.count(p, 'batt') * HELM.MODS.batt.store + (sh.isPod ? 12 : 0); if (HELM.count(p, 'sensors')) s.scanner = true; s.firectl = HELM.count(p, 'firectl') > 0; s.gyros = HELM.count(p, 'gyro'); s.podF = HELM.count(p, 'podrcs') * HELM.MODS.podrcs.f; }
-    s.store += d.store || 0; if (rdy) { s.shieldMax += d.shield || 0; if (d.shield) s.emitters++; s.idle += d.idle || 0; } s.dps += d.dps || 0;
+    if (HELM.isHelm(p.t)) { s.helmSensors = HELM.count(p, 'sensors') > 0; s.store += HELM.count(p, 'batt') * HELM.MODS.batt.store + (sh.isPod ? TUNING.pod.store : 0); if (HELM.count(p, 'sensors')) s.scanner = true; s.firectl = HELM.count(p, 'firectl') > 0; s.gyros = HELM.count(p, 'gyro'); s.podF = HELM.count(p, 'podrcs') * HELM.MODS.podrcs.f; }
+    s.store += d.store || 0; if (rdy) { s.shieldMax += d.shield || 0; if (d.shield) s.emitters++; if (!(sh.isPod && HELM.isHelm(p.t))) s.idle += d.idle || 0; } s.dps += d.dps || 0;   // a lone pod pays no helm idle: its battery is for its thrusters, air is its own clock
     if (SWITCH.can(p.t)) { const sd = SWITCH.spoolDraw(p); s.idle += sd; s.swDraw += sd + (rdy ? d.idle || 0 : 0); }
     if (p.t === 'spinal') s.spinalDps += d.dps;
     if (WEAPON[p.t]) s.range = Math.max(s.range, WEAPON[p.t].range);
@@ -4356,8 +4362,11 @@ const helmName = sh => { const h = sh.parts.find(p => HELM.isHelm(p.t)); return 
 function fireAll(sh, tg, shotsRec) {
   if (sh.dead || sh.fled) return;
   const st = sh.st;
-  let pool = sh.battery + st.gen - st.idle - (sh.throttle > 0.05 ? st.burn : 0) - (sh.rcsFire > 0.05 ? st.rcsBurn : 0) - toolDraw(sh);
-  if (pool < 0) { if (!sh.brown && sh === D.me) log('Power failure. Shields down until power recovers.', 'bad'); sh.brown = true; sh.shield = 0; pool = 0; }
+  const podDraw = sh.isPod ? (sh.podUse || 0) * TUNING.pod.thrusterDraw : 0; sh.podUse = 0;
+  let pool = sh.battery + st.gen - st.idle - (sh.throttle > 0.05 ? st.burn : 0) - (sh.rcsFire > 0.05 ? st.rcsBurn : 0) - toolDraw(sh) - podDraw;
+  if (sh.isPod && sh === D.me && !sh.podLowSaid && st.store && pool > 0 && pool <= st.store * 0.25) { sh.podLowSaid = true; log('Pod battery low: save the thrusters for braking at the station.', 'bad'); }
+  if (pool <= 0 && sh.isPod) { if (!sh.brown && sh === D.me) log('Pod battery flat: the pod thrusters are dead. The gyro still turns you, but you can only drift now.', 'bad'); sh.brown = true; pool = 0; }
+  else if (pool < 0) { if (!sh.brown && sh === D.me) log('Power failure. Shields down until power recovers.', 'bad'); sh.brown = true; sh.shield = 0; pool = 0; }
   else sh.brown = false;
   if (tg.dead || tg.fled) { sh.powerOverflow = Math.max(0, pool - st.store); sh.battery = Math.min(st.store, pool); return; }
   const dx = tg.pos.x - sh.pos.x, dy = tg.pos.y - sh.pos.y, dd = Math.hypot(dx, dy);
@@ -5108,15 +5117,16 @@ function steer(sh, dt) {
   const dScale = st.thrust ? driveF / (st.thrust * FLIGHT.DRIVE_MUL) : 0;        // engineer skill and boost on top of the solver's drive force
   const useDrives = main > 0 || !fm.thrTurns;                                      // coasting: thrusters turn the ship; no thrusters: the drives must
   // Taylor 2026-12-01: thrusters drive too. A thruster pushes every way it has a free nozzle, forward included, so its forward push adds to the drives
-  fm.act.forEach((q, i) => { fm.ub[i] = q.drive ? (useDrives && st.thrust ? 1 : 0) : 1; if (fm.u[i] > fm.ub[i]) fm.u[i] = fm.ub[i]; });
+  const podDry = sh.isPod && sh.battery <= 0;                                       // flat pod battery: its thrusters are dead, the gyro still turns it
+  fm.act.forEach((q, i) => { fm.ub[i] = q.drive ? (useDrives && st.thrust ? 1 : 0) : q.pod && podDry ? 0 : 1; if (fm.u[i] > fm.ub[i]) fm.u[i] = fm.ub[i]; });
   const tqWant = (wantW - sh.omega) * fm.I / (K * 0.12), fxWant = Fx + main * fm.T * FLIGHT.DRIVE_MUL;
   if (!fxWant && !Fy && Math.abs(wantW - sh.omega) < 1e-4) fm.u.fill(0);           // nothing asked: everything off (no leftover trickle)
   else FLIGHT.allocate(fm, fxWant, Fy, tqWant);
-  let gfx = 0, gfy = 0, gtq = 0, use = 0, nT = 0, dU = 0, nD = 0;
+  let gfx = 0, gfy = 0, gtq = 0, use = 0, nT = 0, dU = 0, nD = 0, pU = 0, nP = 0;
   fm.act.forEach((q, i) => {
     const u = fm.u[i], k = q.drive ? dScale : 1;
     gfx += q.fx * u * k; gfy += q.fy * u * k; gtq += q.tq * u * k;
-    if (q.drive) { dU += u; nD++; } else { use += u; nT++; }
+    if (q.drive) { dU += u; nD++; } else { use += u; nT++; } if (q.pod) { pU += u; nP++; }
     if (q.p) { if (q.drive || q.side) q.p.fire = u; else { (q.p.fireDirs || (q.p.fireDirs = [0, 0, 0, 0]))[q.r] = u; } }
   });
   const got = { fx: gfx, fy: gfy, tq: gtq, use: nT ? use / nT : 0 };
@@ -5126,7 +5136,7 @@ function steer(sh, dt) {
   sh.head += sh.omega * dt;
   const axl = got.fx / M * K, ayl = got.fy / M * K;
   const ax = axl * hx - ayl * hy, ay = axl * hy + ayl * hx;
-  sh.throttle = main; sh.rcsFire = got.use;
+  sh.throttle = main; sh.rcsFire = got.use; if (nP) sh.podUse = (sh.podUse || 0) + pU * dt;   // pod thruster-seconds (one pushing flat out = 1 a second) since the last combat tick
   sh.vel.x += ax * dt; sh.vel.y += ay * dt;
   // no drag and no speed cap: you keep what you build. vmax is only the flight computer's cruise speed.
   sh.pos.x += sh.vel.x * dt; sh.pos.y += sh.vel.y * dt;

@@ -115,7 +115,7 @@ const FLIGHT = (() => {
   function extras(gyros, podF, alone, rg) {
     const out = [];
     if (gyros) { out.push({ tq: gyros * HELM.MODS.gyro.tq, F: gyros * HELM.MODS.gyro.tq / Math.max(1, rg) }, { tq: -gyros * HELM.MODS.gyro.tq, F: gyros * HELM.MODS.gyro.tq / Math.max(1, rg) }); }
-    if (alone && podF) for (const [ux, uy] of DIRS) out.push({ fx: ux * podF, fy: uy * podF, F: podF });
+    if (alone && podF) for (const [ux, uy] of DIRS) out.push({ fx: ux * podF, fy: uy * podF, F: podF, pod: true });   // pod: true -> runs off the pod battery
     return out;
   }
   return { DIRS, DIR_NAME, get RCS_MUL() { return rcsMul(); }, DRIVE_TRIM, DRIVE_MUL, K, model, allocate, caps, autoDir, extras, driveOpen };

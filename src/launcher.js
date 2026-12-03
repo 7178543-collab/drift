@@ -8,6 +8,7 @@ const LAUNCHER = (() => {
   const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
   const PATCH = [   // newest first; one line each; add a line when something players will notice ships
+    ['Dec 3', 'Escape pod: the pod battery now runs the pod thrusters instead of going flat in 12 seconds. Sitting still is free; when it runs out you can still turn but only drift. A Pod battery module adds 30 charge.'],
     ['Dec 3', 'Tractor: a wreck in the beam swings round to your nose slowly instead of whipping across, and the beam lets go when your hold is full. New Tractor button beside Hold switches it off and on. Turning on the spot no longer makes the ship drift.'],
     ['Dec 3', 'Phones: Lock, Autopilot, X-ray, the Auto switches and other buttons now answer a tap even while your other thumb is on the stick, or if the tap slides a little. Autopilot leads the bottom bar so it is never cut off; bottom buttons are a bit bigger.'],
     ['Dec 2', 'Weapon groups have an Auto switch: with a lock, that group fires on its own while you fire or aim the others by hand. Light gun fires a near-steady stream. Thrusters push twice as hard, grip has a strength slider (Flight button), lock range 15% longer. Compact flight screen on short phones.'],

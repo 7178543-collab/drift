@@ -77,6 +77,10 @@ const TUNING = (() => {
   };
   // Salvage tractor beam (Taylor Dec 3: it whipped the wreck across when he turned)
   const salvage = { beamSwing: 0.25 };   // rad/s: how fast the held wreck swings round to your nose when you turn
+  // Taylor Dec 3 (option 2): the escape pod's battery runs its little thrusters. Air (300 s) is how long you live; the battery is how much you can steer.
+  // The gyro is free, so a flat pod can still turn, it just can't push. Each Pod battery mod adds HELM batt.store (30).
+  // 0.4: autopilot gets home on 2-3 of the base 12; 12 charge = 30 s of one thruster flat out.
+  const pod = { store: 12, thrusterDraw: 0.4 };   // store: base charge of a lone pod; thrusterDraw: charge per second per pod thruster at full
   const weapons = {
     burstSpread: 0.95      // a burst's rounds spread over this share of the reload (was 0.6): the light gun becomes a near-steady stream, same rounds a second
   };
@@ -105,5 +109,5 @@ const TUNING = (() => {
       systemsBlock: ['engineer', 150, 2], supportMilestone: ['engineer', 150, 2]
     }
   };
-  return { ammo, fuel, flight, weapons, salvage, heat, switches, rangeProfiles, sensors, rpg };
+  return { ammo, fuel, flight, weapons, salvage, pod, heat, switches, rangeProfiles, sensors, rpg };
 })();
