@@ -461,7 +461,7 @@ textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px sol
 /* Eject sits clear of every edge so you can drag it any way: right side, between the contact panel and the fire buttons */
 .mecol { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; max-width: 48%; }
 .mecol .card { max-width: none; }
-.mecol .btn.eject { pointer-events: auto; margin-left: 24px; min-width: 84px; min-height: 46px; font-weight: 700; letter-spacing: 0.06em; }
+.mecol .btn.eject, .mecol #d-podjump { pointer-events: auto; margin-left: 24px; min-width: 84px; min-height: 46px; font-weight: 700; letter-spacing: 0.06em; }
 .mecol .btn.eject.aiming { box-shadow: 0 0 0 30px rgba(255,107,107,0.12), 0 0 0 31px rgba(255,107,107,0.5); }
 .duel .btn.eject[aria-pressed="true"] { background: #ff6b6b; color: #1a0505; }
 .duel .btn.eject { background: #3a0f0f; border-color: #ff6b6b; color: #ffb3b3; touch-action: none; }
@@ -531,7 +531,7 @@ textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px sol
   .mbar { grid-template-columns: 34px 1fr; font-size: 9px; gap: 4px; } .mbar .tr { height: 9px; } .mbar b { font-size: 8px; line-height: 9px; }
   .card .note { font-size: 9px; } #d-crew { display: none; }
   .mecol { flex-direction: row; align-items: center; gap: 6px; }
-  .mecol .btn.eject { margin-left: 0; min-width: 56px; min-height: 30px; font-size: 11px; }
+  .mecol .btn.eject, .mecol #d-podjump { margin-left: 0; min-width: 56px; min-height: 30px; font-size: 11px; }
   .themcol { flex-direction: row-reverse; align-items: flex-start; }
   .card.them { width: 140px; }
   #d-mini { width: 66px; height: 66px; }
@@ -563,6 +563,10 @@ textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px sol
   .hud-bottom #d-helm { order: -2; } .hud-bottom #d-helm-mode { order: -1; }
 }
 @media (orientation: landscape) and (max-height: 540px) { .hud-bottom .zgrid { display: none; } .hud-bottom .zoomlabel { min-width: 34px; } }
+
+/* Taylor Dec 3: pod emergency jump */
+#d-podjump.short { opacity: 0.55; }
+#d-podjump[aria-pressed="true"] { border-color: #ffb547; color: #ffb547; }
 </style>
 </head>
 <body>
@@ -691,6 +695,7 @@ textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px sol
       <div class="note" id="d-crew"></div>
       <div class="warn" id="d-starved" hidden></div>
     </div>
+      <button class="btn" id="d-podjump" type="button" hidden aria-pressed="false" title="Emergency jump home: uses most of the pod battery, takes a while to charge with the thrusters off, and a hit breaks it.">Jump home</button>
       <button class="btn eject" id="d-eject" type="button" hidden title="Eject the helm pod (X). Hold and drag the way you want to go, let go to launch. Or tap, then touch anywhere.">Eject</button>
     </div>
     <div class="themcol">
@@ -887,7 +892,10 @@ const TUNING = (() => {
   // Taylor Dec 3 (option 2): the escape pod's battery runs its little thrusters. Air (300 s) is how long you live; the battery is how much you can steer.
   // The gyro is free, so a flat pod can still turn, it just can't push. Each Pod battery mod adds HELM batt.store (30).
   // 0.4: autopilot gets home on 2-3 of the base 12; 12 charge = 30 s of one thruster flat out.
-  const pod = { store: 12, thrusterDraw: 0.4 };   // store: base charge of a lone pod; thrusterDraw: charge per second per pod thruster at full
+  const pod = { store: 12, thrusterDraw: 0.4,   // store: base charge of a lone pod; thrusterDraw: charge per second per pod thruster at full
+    // Taylor Dec 3 ("1 for sure. Maybe 2 as well"): away from a station a rescue beacon calls a tug; or jump home on the pod battery.
+    rescueTime: 120, rescueFee: 10,   // seconds until the tug arrives (air lasts 300); scrap it charges, if you have it
+    jumpCharge: 30, jumpCost: 8 };    // seconds to charge the emergency jump (thrusters off, a hit breaks it); battery it uses
   const weapons = {
     burstSpread: 0.95      // a burst's rounds spread over this share of the reload (was 0.6): the light gun becomes a near-steady stream, same rounds a second
   };
@@ -2491,7 +2499,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1203.1543';
+const DRIFT_BUILD = '1203.1553';
 
 const FEEDBACK = (() => {
   const errors = [];
@@ -2832,6 +2840,7 @@ const LAUNCHER = (() => {
   const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
   const PATCH = [   // newest first; one line each; add a line when something players will notice ships
+    ['Dec 3', 'Escape pod away from a station: a rescue beacon brings a tug in 2 minutes (stay alive), or tap Jump to jump home on 8 pod charge (30 s, thrusters off, a hit breaks it).'],
     ['Dec 3', 'Shipyard: build areas can be even or odd, length and width. Tap "6 wide" (or "10 long") beside Mirror to switch. An odd width has a centre row: Mirror copies around it, and a single gun or drive placed on it sits dead centre.'],
     ['Dec 3', 'Escape pod: the pod battery now runs the pod thrusters instead of going flat in 12 seconds. Sitting still is free; when it runs out you can still turn but only drift. A Pod battery module adds 30 charge.'],
     ['Dec 3', 'Tractor: a wreck in the beam swings round to your nose slowly instead of whipping across, and the beam lets go when your hold is full. New Tractor button beside Hold switches it off and on. Turning on the spot no longer makes the ship drift.'],
@@ -2951,7 +2960,10 @@ const DEVTUNE = (() => {
     ['Salvage & pod', [
       ['salvage.beamSwing', 'Tractor swing speed', 0.05, 2, 0.05, 'How fast a held wreck swings round to your nose (rad/s).'],
       ['pod.thrusterDraw', 'Pod thruster drain', 0, 2, 0.05, 'Pod battery used per second per pod thruster at full. 0 = free.'],
-      ['pod.store', 'Pod base battery', 0, 60, 1, 'Charge a pod has with no Pod battery mod.']
+      ['pod.store', 'Pod base battery', 0, 60, 1, 'Charge a pod has with no Pod battery mod.'],
+      ['pod.rescueTime', 'Rescue tug time', 10, 300, 5, 'Seconds until the tug picks up your pod away from a station (air lasts 300).'],
+      ['pod.jumpCost', 'Pod jump cost', 0, 40, 1, 'Pod battery the emergency jump home uses.'],
+      ['pod.jumpCharge', 'Pod jump charge time', 5, 120, 5, 'Seconds the jump charges, thrusters off.']
     ]],
     ['Weapons', [
       ['weapons.burstSpread', 'Light gun burst spread', 0.05, 1, 0.05, 'Share of the reload a burst spreads over. 1 = steady stream.']
@@ -4279,6 +4291,7 @@ function ejectPod(sh, why, dir) {   // dir: world angle to fire the pod out; def
   D.ships[D.ships.indexOf(sh)] = pod;
   if (sh === D.me) D.me = pod; else D.them = pod;
   D.ejectT = D.T;
+  if (pod === D.me && !D.home) { D.rescue = { at: D.T + TUNING.pod.rescueTime }; log('Rescue beacon on: no station here, so a tug is on its way (about ' + TUNING.pod.rescueTime + ' s). Stay alive and clear of their guns. Or charge Jump home if the battery allows.', 'sys'); }
   bakeSkin(pod);
   spark(at, '#ffd27a', 22); spark(at, '#ff7a2a', 14);   // the charge that blows the pod clear
   log((sh === D.me || pod === D.me ? 'EJECT. ' : sh.name + ' ejects. ') + (why || '') + ' The pod is away' + (kick === EJECT_BOOST ? ' on its booster' : '') + '.', pod === D.me ? 'bad' : 'good');
@@ -4331,6 +4344,9 @@ function combatTick() {
     if (me.isPod) {   // only the pod is left: fly it home to the station, or don't make it
       if (me.dead) endDuel('lost', 'Your escape pod was destroyed. All hands lost.');
       else if (D.home && Math.hypot(me.pos.x - D.home.x, me.pos.y - D.home.y) < HOME_R) { D.podSafe = true; endDuel('lost', 'Your ship is lost, but you flew the pod back to ' + (D.net && D.net.station ? D.net.name : 'Taylor’s Rest') + '. Your crew made it. The wreck is still out there.'); }
+      else if (D.podJump && me.parts[0] && me.parts[0].hp < D.podJump.hp) { D.podJump = null; log('Hit! The jump charge broke. Tap Jump home to start again.', 'bad'); }
+      else if (D.podJump && D.T >= D.podJump.at) { me.battery = Math.max(0, me.battery - TUNING.pod.jumpCost); D.podSafe = true; endDuel('lost', 'Your ship is lost, but the pod jumped home on its battery. Your crew made it. The wreck is still out there.'); }
+      else if (D.rescue && D.T >= D.rescue.at) { const fee = Math.min(TUNING.pod.rescueFee, scrap()); if (fee) scrap(-fee); D.podSafe = true; endDuel('lost', 'Your ship is lost, but a rescue tug picked up your pod. Your crew made it' + (fee ? ' (the tug charged ' + fee + ' scrap)' : '') + '. The wreck is still out there.'); }
       else if (D.T - D.ejectT >= POD_AIR) endDuel('lost', D.home ? 'The pod’s air ran out before you reached the station. All hands lost.' : 'The pod’s air ran out. There was no station here to fly to. All hands lost.');
       else if (D.T - D.ejectT >= POD_AIR - 30 && !D.airWarn) { D.airWarn = true; log('Pod air: 30 seconds left.', 'bad'); }
     }
@@ -5120,7 +5136,7 @@ function steer(sh, dt) {
   const dScale = st.thrust ? driveF / (st.thrust * FLIGHT.DRIVE_MUL) : 0;        // engineer skill and boost on top of the solver's drive force
   const useDrives = main > 0 || !fm.thrTurns;                                      // coasting: thrusters turn the ship; no thrusters: the drives must
   // Taylor 2026-12-01: thrusters drive too. A thruster pushes every way it has a free nozzle, forward included, so its forward push adds to the drives
-  const podDry = sh.isPod && sh.battery <= 0;                                       // flat pod battery: its thrusters are dead, the gyro still turns it
+  const podDry = sh.isPod && (sh.battery <= 0 || (sh === D.me && !!D.podJump));   // flat, or holding charge for the emergency jump                                       // flat pod battery: its thrusters are dead, the gyro still turns it
   fm.act.forEach((q, i) => { fm.ub[i] = q.drive ? (useDrives && st.thrust ? 1 : 0) : q.pod && podDry ? 0 : 1; if (fm.u[i] > fm.ub[i]) fm.u[i] = fm.ub[i]; });
   const tqWant = (wantW - sh.omega) * fm.I / (K * 0.12), fxWant = Fx + main * fm.T * FLIGHT.DRIVE_MUL;
   if (!fxWant && !Fy && Math.abs(wantW - sh.omega) < 1e-4) fm.u.fill(0);           // nothing asked: everything off (no leftover trickle)
@@ -5716,8 +5732,9 @@ function drawOverlay(c, S, ppt) {
       c.fillText('SALVAGE · hold ' + Sv.used + '/' + Sv.cap + ' m³' + (Sv.cur ? ' · cutting ' + PD(Sv.cur.p).n.toLowerCase() + ' ' + Math.min(99, Math.round(Sv.cur.prog / Sv.cur.need * 100)) + '%' : ''), (c.canvas.clientWidth || c.canvas.width) / 2, (c.canvas.clientHeight || c.canvas.height) - 62);   // centred above the bottom bar, clear of the flight stack
       c.textAlign = 'left';
     }
-    if (podMode && me.isPod) { const left = Math.max(0, Math.ceil(POD_AIR - (D.T - D.ejectT))); c.fillStyle = left <= 30 ? '#ff6b6b' : '#9fb0c4'; c.fillText('POD AIR ' + left + ' s', 12, H - 14); }
   }
+  // pod air, rescue and jump clocks: drawn everywhere, not only where there's a station (Taylor Dec 3)
+  if (me.isPod && !D.over) { const W = c.canvas.clientWidth || c.canvas.width, H = c.canvas.clientHeight || c.canvas.height; const left = Math.max(0, Math.ceil(POD_AIR - (D.T - D.ejectT))); c.fillStyle = left <= 30 ? '#ff6b6b' : '#9fb0c4'; c.textAlign = 'center'; c.font = '700 13px "IBM Plex Mono", monospace'; c.fillText('POD AIR ' + left + ' s' + (D.rescue ? '  ·  RESCUE IN ' + Math.max(0, Math.ceil(D.rescue.at - D.T)) + ' s' : '') + (D.podJump ? '  ·  JUMP IN ' + Math.max(0, Math.ceil(D.podJump.at - D.T)) + ' s' : ''), (c.canvas.clientWidth || c.canvas.width) / 2, H - 72); c.textAlign = 'left'; }   // centred above the bottom bar: on phones the stick covers the bottom-left corner
   // shells in flight; enemy shells show where they will burst so you can get clear
   for (const b of D.proj) {
     const [x, y] = S(b.x, b.y), mine = b.side === me.side;
@@ -5928,6 +5945,7 @@ function renderHud() {
   dEl('d-tgt').textContent = !kinds.length ? 'No auto weapons' : kinds.map(([t, n]) => n + ' ' + (dist(me, them) > WEAPON[t].range ? 'out' : me.lock >= 1 ? Math.round(hitChance(me, them, t) * 100) + '%' : '–')).join(' · ');
   dEl('d-boost').setAttribute('aria-pressed', !!me.boost);
   dEl('d-eject').hidden = !podOf(me) || !!D.over || !!D.replay;
+  { const jb = dEl('d-podjump'); if (jb) { jb.hidden = !me.isPod || !!D.over || !!D.replay; const need = TUNING.pod.jumpCost; jb.textContent = D.podJump ? 'Jump ' + Math.max(0, Math.ceil(D.podJump.at - D.T)) + ' s' : 'Jump · ' + need; /* short: it sits beside the ship card on phones */ jb.classList.toggle('short', !D.podJump && me.battery < need); jb.setAttribute('aria-pressed', !!D.podJump); } }
   if (!D.ejectArm || !podOf(me) || D.over || D.replay) armEject(false);
   dEl('d-flypad').hidden = me.orders.helm !== 'pilot' || !!D.over;
   dEl('d-starved').textContent = me.starved ? me.starved + ' gun' + (me.starved > 1 ? 's' : '') + ' held: not enough power' : '';
@@ -6236,6 +6254,11 @@ function initDuelInput() {
   dEl('d-back').addEventListener('click', () => { if (D && D.net && !D.over && !D.replay) { if (D.salv) leaveSalvage(); else endDuel('fled', 'You left ' + D.net.name + '.'); }   // online: leaving the view ends the flight (hold kept aboard)
     dEl('duel').hidden = true; if (typeof renderTray === 'function') { renderTray(); render(); } });   // store counts may have changed
   dEl('d-leave').addEventListener('click', leaveSalvage);
+  // Taylor Dec 3: the pod's emergency jump home. Costs TUNING.pod.jumpCost battery at the end; thrusters are off while it charges; a hit breaks it.
+  fastTap(dEl('d-podjump'), () => { const me = D && D.me; if (!me || !me.isPod || D.over || D.replay) return;
+    if (D.podJump) { D.podJump = null; log('Jump stopped. Thrusters back on.', 'sys'); renderHud(); return; }
+    const need = TUNING.pod.jumpCost; if (me.battery < need) { log('Not enough charge to jump home: it needs ' + need + ', the pod has ' + Math.floor(me.battery) + '.' + (D.rescue ? ' Wait for the rescue tug.' : ''), 'bad'); return; }
+    D.podJump = { at: D.T + TUNING.pod.jumpCharge, hp: me.parts[0] ? me.parts[0].hp : 0 }; log('Jump home charging: ' + TUNING.pod.jumpCharge + ' s. Thrusters are off while it charges, and a hit breaks it. Tap Jump again to stop.', 'sys'); renderHud(); });
   fastTap(dEl('d-beam'), () => { const S = D && D.salv; if (!S || D.over) return; const bs = beamState(); if (bs === 'full') { log('Hold full: the tractor stays off. Drop something (Hold) or fly home to bank it.', 'sys'); return; } S.beamOff = !S.beamOff; if (S.beamOff && D.them) D.them.tAng = null; log(S.beamOff ? 'Tractor off. The wreck drifts free.' : 'Tractor on.', 'sys'); renderHold(); });
   dEl('d-hold').addEventListener('click', () => { const pnl = dEl('d-holdp'); pnl.hidden = !pnl.hidden; dEl('d-hold').setAttribute('aria-expanded', String(!pnl.hidden)); renderHold(); });
   dEl('d-holdp').addEventListener('click', e => { const b = e.target.closest('[data-drop]'); if (b) dropHold(b.dataset.drop); });

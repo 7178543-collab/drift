@@ -40,12 +40,12 @@ footer { color: var(--dim); font-size: 13px; text-align: center; margin-top: 20p
 <main>
   <h1>DRIFT dev log</h1>
   <p class="sub">Bugs you reported, and what we did about each one. Newest first.</p>
-  <div class="sum"><span><b>31</b> reports</span>·<span><b>28</b> fixed</span>·<span><b>3</b> still open or being watched</span></div>
+  <div class="sum"><span><b>31</b> reports</span>·<span><b>29</b> fixed</span>·<span><b>2</b> still open or being watched</span></div>
   <div class="box"><p><b>Found something?</b> Tap <b>Feedback</b> in the game (it sends your build number with it) or tell Taylor. <a href="./">Play DRIFT</a> · <a href="survey.html">2-minute survey</a></p></div>
   <div class="tools" role="toolbar" aria-label="Filter">
     <button type="button" data-f="all" aria-pressed="true">All</button>
-    <button type="button" data-f="open" aria-pressed="false">Open (3)</button>
-    <button type="button" data-f="fixed" aria-pressed="false">Fixed (28)</button>
+    <button type="button" data-f="open" aria-pressed="false">Open (2)</button>
+    <button type="button" data-f="fixed" aria-pressed="false">Fixed (29)</button>
     <input type="search" id="q" placeholder="Search: iPhone, lock, heat…" aria-label="Search">
   </div>
   <div id="list">
@@ -55,11 +55,11 @@ footer { color: var(--dim); font-size: 13px; text-align: center; margin-top: 20p
   <p class="who">Reported by found while checking Taylor&#x27;s question (&quot;what if my ship dies on the far side of an area?&quot;)</p>
   <dl><dt>What happened</dt><dd>At a place with no station (wrecks, ore fields, gates and so on), switching the escape pod to autopilot crashed the flight screen, because autopilot looked for a home station that isn&#x27;t there.</dd><dt>What we did</dt><dd>Pod autopilot now gets clear of enemy guns and then sits still to save charge. The ending message no longer says &quot;before you reached Taylor&#x27;s Rest&quot; when there was no station to reach.</dd></dl>
 </article>
-<article class="e" data-s="open" data-q="escape pod can&#x27;t be saved away from a station escape pod taylor (question) the pod only survives by flying to a station in the same place. everywhere else (most of the map) it drifts until its 300 seconds of air run out, so ejecting there always loses the crew. waiting on taylor to pick how a pod gets home from out there (rescue beacon, a short emergency jump, or limping to a gate).">
-  <div class="meta"><span class="pill open">Open</span><time datetime="2026-12-03">Dec 3, 2026</time><span class="area">Escape pod</span></div>
+<article class="e" data-s="fixed" data-q="escape pod can&#x27;t be saved away from a station escape pod taylor (question) the pod only survived by flying to a station in the same place. everywhere else (most of the map) it drifted until its 300 seconds of air ran out, so ejecting there always lost the crew. the air countdown wasn&#x27;t even shown there. away from a station, ejecting turns on a rescue beacon. a tug picks you up after 2 minutes (it charges 10 scrap if you have it), so stay alive and out of their guns. or tap jump (next to your ship card) to jump home on the pod battery: it needs 8 charge, takes 30 seconds with the thrusters off, and a hit breaks the charge. the air, rescue and jump countdowns now show above the bottom buttons.">
+  <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-12-03">Dec 3, 2026</time><span class="area">Escape pod</span></div>
   <h2>Escape pod can&#x27;t be saved away from a station</h2>
   <p class="who">Reported by Taylor (question)</p>
-  <dl><dt>What happened</dt><dd>The pod only survives by flying to a station in the same place. Everywhere else (most of the map) it drifts until its 300 seconds of air run out, so ejecting there always loses the crew.</dd><dt>Where it stands</dt><dd>Waiting on Taylor to pick how a pod gets home from out there (rescue beacon, a short emergency jump, or limping to a gate).</dd></dl>
+  <dl><dt>What happened</dt><dd>The pod only survived by flying to a station in the same place. Everywhere else (most of the map) it drifted until its 300 seconds of air ran out, so ejecting there always lost the crew. The air countdown wasn&#x27;t even shown there.</dd><dt>What we did</dt><dd>Away from a station, ejecting turns on a rescue beacon. A tug picks you up after 2 minutes (it charges 10 scrap if you have it), so stay alive and out of their guns. Or tap Jump (next to your ship card) to jump home on the pod battery: it needs 8 charge, takes 30 seconds with the thrusters off, and a hit breaks the charge. The air, rescue and jump countdowns now show above the bottom buttons.</dd></dl>
 </article>
 <article class="e" data-s="fixed" data-q="escape pod battery went flat in 12 seconds and did nothing escape pod taylor (screenshot after ejecting) every escape pod lost 1 charge a second whatever you did, so it showed &quot;power failure&quot; 12 seconds after you ejected. the battery didn&#x27;t run anything a pod has, and the warning talked about shields the pod doesn&#x27;t have. the pod battery now runs the pod&#x27;s thrusters. sitting still costs nothing; pushing costs charge. when it&#x27;s flat you can still turn (the gyro is free) but you can only drift, and you get a &quot;battery low&quot; warning first. autopilot gets home on a few charge out of 12. air (300 seconds) is still how long you live. a pod battery module adds 30 charge, so it&#x27;s worth fitting now.">
   <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-12-03">Dec 3, 2026</time><span class="area">Escape pod</span></div>

@@ -31,7 +31,7 @@ with sync_playwright() as p:
         return {over:D.over && D.over.why, safe:!!D.podSafe}; }""")
     check('reaching the station by hand saves the crew', r['safe'], json.dumps(r))
     # Taylor Dec 3: "What if I warp to the far side of an area then my ship dies?" Away from a station there is no home (D.home null).
-    # Pod autopilot there used to throw every frame (D.home.x); now it keeps clear of their guns, then the air runs out with an honest message.
+    # Pod autopilot there used to throw every frame (D.home.x); now it keeps clear of their guns and waits for the rescue tug.
     import json as _j
     W = _j.load(open(os.path.join(ROOT, 'server/data/world.json')))
     P = {q['id']: q for s_ in W['systems'] for q in s_['places']}
@@ -39,7 +39,7 @@ with sync_playwright() as p:
     far = next(k for k, v in P.items() if v['kind'] == 'ore' and v['contents'].get('pirates', 0) == 0)
     r = pg.evaluate("r=>{ " + RUN + """ setDesign(FIXTURES.waspnest.f()); startPlace(r); setSpeed(0); const pod=ejectPod(D.me,'test'); D.me.orders.helm='auto'; run(320);
         return {home:D.home, pod:!!pod, over:D.over && D.over.why, safe:!!D.podSafe}; }""", room(far))
-    check('no station here: pod autopilot runs without errors, and the air ends it honestly', r['pod'] and r['home'] is None and not r['safe'] and 'no station here' in (r['over'] or '') and not errs, json.dumps(r))
+    check('no station here: pod autopilot runs without errors, and the rescue tug picks it up (tests/pod_rescue_test.py)', r['pod'] and r['home'] is None and r['safe'] and 'rescue tug' in (r['over'] or '') and not errs, json.dumps(r))
     pg.evaluate("()=>{ " + SETUP + " ejectPod(D.me,'test'); draw(); 0 }")
     check('no errors', not errs, str(errs[:3]))
     b.close()

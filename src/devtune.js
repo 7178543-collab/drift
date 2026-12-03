@@ -19,7 +19,10 @@ const DEVTUNE = (() => {
     ['Salvage & pod', [
       ['salvage.beamSwing', 'Tractor swing speed', 0.05, 2, 0.05, 'How fast a held wreck swings round to your nose (rad/s).'],
       ['pod.thrusterDraw', 'Pod thruster drain', 0, 2, 0.05, 'Pod battery used per second per pod thruster at full. 0 = free.'],
-      ['pod.store', 'Pod base battery', 0, 60, 1, 'Charge a pod has with no Pod battery mod.']
+      ['pod.store', 'Pod base battery', 0, 60, 1, 'Charge a pod has with no Pod battery mod.'],
+      ['pod.rescueTime', 'Rescue tug time', 10, 300, 5, 'Seconds until the tug picks up your pod away from a station (air lasts 300).'],
+      ['pod.jumpCost', 'Pod jump cost', 0, 40, 1, 'Pod battery the emergency jump home uses.'],
+      ['pod.jumpCharge', 'Pod jump charge time', 5, 120, 5, 'Seconds the jump charges, thrusters off.']
     ]],
     ['Weapons', [
       ['weapons.burstSpread', 'Light gun burst spread', 0.05, 1, 0.05, 'Share of the reload a burst spreads over. 1 = steady stream.']

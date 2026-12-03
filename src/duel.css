@@ -204,7 +204,7 @@
 /* Eject sits clear of every edge so you can drag it any way: right side, between the contact panel and the fire buttons */
 .mecol { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; max-width: 48%; }
 .mecol .card { max-width: none; }
-.mecol .btn.eject { pointer-events: auto; margin-left: 24px; min-width: 84px; min-height: 46px; font-weight: 700; letter-spacing: 0.06em; }
+.mecol .btn.eject, .mecol #d-podjump { pointer-events: auto; margin-left: 24px; min-width: 84px; min-height: 46px; font-weight: 700; letter-spacing: 0.06em; }
 .mecol .btn.eject.aiming { box-shadow: 0 0 0 30px rgba(255,107,107,0.12), 0 0 0 31px rgba(255,107,107,0.5); }
 .duel .btn.eject[aria-pressed="true"] { background: #ff6b6b; color: #1a0505; }
 .duel .btn.eject { background: #3a0f0f; border-color: #ff6b6b; color: #ffb3b3; touch-action: none; }
@@ -274,7 +274,7 @@
   .mbar { grid-template-columns: 34px 1fr; font-size: 9px; gap: 4px; } .mbar .tr { height: 9px; } .mbar b { font-size: 8px; line-height: 9px; }
   .card .note { font-size: 9px; } #d-crew { display: none; }
   .mecol { flex-direction: row; align-items: center; gap: 6px; }
-  .mecol .btn.eject { margin-left: 0; min-width: 56px; min-height: 30px; font-size: 11px; }
+  .mecol .btn.eject, .mecol #d-podjump { margin-left: 0; min-width: 56px; min-height: 30px; font-size: 11px; }
   .themcol { flex-direction: row-reverse; align-items: flex-start; }
   .card.them { width: 140px; }
   #d-mini { width: 66px; height: 66px; }
@@ -306,3 +306,7 @@
   .hud-bottom #d-helm { order: -2; } .hud-bottom #d-helm-mode { order: -1; }
 }
 @media (orientation: landscape) and (max-height: 540px) { .hud-bottom .zgrid { display: none; } .hud-bottom .zoomlabel { min-width: 34px; } }
+
+/* Taylor Dec 3: pod emergency jump */
+#d-podjump.short { opacity: 0.55; }
+#d-podjump[aria-pressed="true"] { border-color: #ffb547; color: #ffb547; }

@@ -12,11 +12,11 @@ Write for testers: what they saw, then what changed. No file names.
 - Fix: pod autopilot now gets clear of enemy guns and then sits still to save charge. The ending message no longer says "before you reached Taylor's Rest" when there was no station to reach.
 
 ## 2026-12-03 · Escape pod can't be saved away from a station
-- Status: Open
+- Status: Fixed
 - Reported by: Taylor (question)
 - Area: Escape pod
-- Problem: the pod only survives by flying to a station in the same place. Everywhere else (most of the map) it drifts until its 300 seconds of air run out, so ejecting there always loses the crew.
-- Fix: waiting on Taylor to pick how a pod gets home from out there (rescue beacon, a short emergency jump, or limping to a gate).
+- Problem: the pod only survived by flying to a station in the same place. Everywhere else (most of the map) it drifted until its 300 seconds of air ran out, so ejecting there always lost the crew. The air countdown wasn't even shown there.
+- Fix: away from a station, ejecting turns on a rescue beacon. A tug picks you up after 2 minutes (it charges 10 scrap if you have it), so stay alive and out of their guns. Or tap Jump (next to your ship card) to jump home on the pod battery: it needs 8 charge, takes 30 seconds with the thrusters off, and a hit breaks the charge. The air, rescue and jump countdowns now show above the bottom buttons.
 
 ## 2026-12-03 · Escape pod battery went flat in 12 seconds and did nothing
 - Status: Fixed

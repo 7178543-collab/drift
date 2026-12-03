@@ -2,6 +2,14 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-03 · Claude: pod rescue beacon + emergency jump (Taylor: "1 for sure. Maybe 2 as well")
+- Beacon: ejecting with no D.home sets D.rescue.at = T + TUNING.pod.rescueTime (120). At that tick the crew is saved (D.podSafe) and the tug takes min(rescueFee 10, scrap). Air (300) still ends it first if the tug is slower. At stations there's no beacon: fly in.
+- Jump: #d-podjump (src/duel.html, beside the ship card like Eject; fastTap) shows on your pod anywhere. Needs TUNING.pod.jumpCost 8 battery; charges jumpCharge 30 s with the pod thrusters off (podDry); losing pod hp breaks it; tap again to stop. Battery is paid at the end.
+- HUD: the POD AIR line was drawn inside the if (D.home) block, so it never showed away from stations. It is now drawn on its own, centred above the bottom bar (the stick covered the bottom-left), with RESCUE IN / JUMP IN.
+- Tests: new tests/pod_rescue_test.py (beacon, fee, free when broke, too slow vs air, none at a station, jump button/cost/thrusters off/finish/short charge/hit breaks/stop, no button with a ship). pod_home's no-station check now expects the tug. Note: the RUN helper in pod tests ticks D.T twice a second (it also D.T++s); the new test doesn't. Full suite (66) passes except w_test (old).
+- Tune: rescueTime, rescueFee, jumpCharge, jumpCost in TUNING.pod; rescueTime, jumpCost and jumpCharge are on the Tune panel.
+- Needs: Taylor to try both.
+
 ## 2026-12-03 · Claude: pod away from a station (Taylor: "warp to the far side of an area then my ship dies... will the pod make it back?")
 - Answer: no. D.home is set only at stations (startPlace) and in solo duels (700 tiles away). At wreck/ore/ruin/gate/anomaly places (88 of 94) the pod can't be saved: the air runs out at 300 s.
 - Bug fixed: pod autopilot with D.home null threw in steer() every frame (D.home.x). homing now needs D.home; with no home your pod flees to podClear range, then thr 0. The air-out message now says there was no station; the saved message names the station you reached (D.net.name) instead of always Taylor's Rest.

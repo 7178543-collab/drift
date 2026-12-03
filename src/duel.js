@@ -879,6 +879,7 @@ function ejectPod(sh, why, dir) {   // dir: world angle to fire the pod out; def
   D.ships[D.ships.indexOf(sh)] = pod;
   if (sh === D.me) D.me = pod; else D.them = pod;
   D.ejectT = D.T;
+  if (pod === D.me && !D.home) { D.rescue = { at: D.T + TUNING.pod.rescueTime }; log('Rescue beacon on: no station here, so a tug is on its way (about ' + TUNING.pod.rescueTime + ' s). Stay alive and clear of their guns. Or charge Jump home if the battery allows.', 'sys'); }
   bakeSkin(pod);
   spark(at, '#ffd27a', 22); spark(at, '#ff7a2a', 14);   // the charge that blows the pod clear
   log((sh === D.me || pod === D.me ? 'EJECT. ' : sh.name + ' ejects. ') + (why || '') + ' The pod is away' + (kick === EJECT_BOOST ? ' on its booster' : '') + '.', pod === D.me ? 'bad' : 'good');
@@ -931,6 +932,9 @@ function combatTick() {
     if (me.isPod) {   // only the pod is left: fly it home to the station, or don't make it
       if (me.dead) endDuel('lost', 'Your escape pod was destroyed. All hands lost.');
       else if (D.home && Math.hypot(me.pos.x - D.home.x, me.pos.y - D.home.y) < HOME_R) { D.podSafe = true; endDuel('lost', 'Your ship is lost, but you flew the pod back to ' + (D.net && D.net.station ? D.net.name : 'Taylor’s Rest') + '. Your crew made it. The wreck is still out there.'); }
+      else if (D.podJump && me.parts[0] && me.parts[0].hp < D.podJump.hp) { D.podJump = null; log('Hit! The jump charge broke. Tap Jump home to start again.', 'bad'); }
+      else if (D.podJump && D.T >= D.podJump.at) { me.battery = Math.max(0, me.battery - TUNING.pod.jumpCost); D.podSafe = true; endDuel('lost', 'Your ship is lost, but the pod jumped home on its battery. Your crew made it. The wreck is still out there.'); }
+      else if (D.rescue && D.T >= D.rescue.at) { const fee = Math.min(TUNING.pod.rescueFee, scrap()); if (fee) scrap(-fee); D.podSafe = true; endDuel('lost', 'Your ship is lost, but a rescue tug picked up your pod. Your crew made it' + (fee ? ' (the tug charged ' + fee + ' scrap)' : '') + '. The wreck is still out there.'); }
       else if (D.T - D.ejectT >= POD_AIR) endDuel('lost', D.home ? 'The pod’s air ran out before you reached the station. All hands lost.' : 'The pod’s air ran out. There was no station here to fly to. All hands lost.');
       else if (D.T - D.ejectT >= POD_AIR - 30 && !D.airWarn) { D.airWarn = true; log('Pod air: 30 seconds left.', 'bad'); }
     }
@@ -1720,7 +1724,7 @@ function steer(sh, dt) {
   const dScale = st.thrust ? driveF / (st.thrust * FLIGHT.DRIVE_MUL) : 0;        // engineer skill and boost on top of the solver's drive force
   const useDrives = main > 0 || !fm.thrTurns;                                      // coasting: thrusters turn the ship; no thrusters: the drives must
   // Taylor 2026-12-01: thrusters drive too. A thruster pushes every way it has a free nozzle, forward included, so its forward push adds to the drives
-  const podDry = sh.isPod && sh.battery <= 0;                                       // flat pod battery: its thrusters are dead, the gyro still turns it
+  const podDry = sh.isPod && (sh.battery <= 0 || (sh === D.me && !!D.podJump));   // flat, or holding charge for the emergency jump                                       // flat pod battery: its thrusters are dead, the gyro still turns it
   fm.act.forEach((q, i) => { fm.ub[i] = q.drive ? (useDrives && st.thrust ? 1 : 0) : q.pod && podDry ? 0 : 1; if (fm.u[i] > fm.ub[i]) fm.u[i] = fm.ub[i]; });
   const tqWant = (wantW - sh.omega) * fm.I / (K * 0.12), fxWant = Fx + main * fm.T * FLIGHT.DRIVE_MUL;
   if (!fxWant && !Fy && Math.abs(wantW - sh.omega) < 1e-4) fm.u.fill(0);           // nothing asked: everything off (no leftover trickle)
@@ -2316,8 +2320,9 @@ function drawOverlay(c, S, ppt) {
       c.fillText('SALVAGE · hold ' + Sv.used + '/' + Sv.cap + ' m³' + (Sv.cur ? ' · cutting ' + PD(Sv.cur.p).n.toLowerCase() + ' ' + Math.min(99, Math.round(Sv.cur.prog / Sv.cur.need * 100)) + '%' : ''), (c.canvas.clientWidth || c.canvas.width) / 2, (c.canvas.clientHeight || c.canvas.height) - 62);   // centred above the bottom bar, clear of the flight stack
       c.textAlign = 'left';
     }
-    if (podMode && me.isPod) { const left = Math.max(0, Math.ceil(POD_AIR - (D.T - D.ejectT))); c.fillStyle = left <= 30 ? '#ff6b6b' : '#9fb0c4'; c.fillText('POD AIR ' + left + ' s', 12, H - 14); }
   }
+  // pod air, rescue and jump clocks: drawn everywhere, not only where there's a station (Taylor Dec 3)
+  if (me.isPod && !D.over) { const W = c.canvas.clientWidth || c.canvas.width, H = c.canvas.clientHeight || c.canvas.height; const left = Math.max(0, Math.ceil(POD_AIR - (D.T - D.ejectT))); c.fillStyle = left <= 30 ? '#ff6b6b' : '#9fb0c4'; c.textAlign = 'center'; c.font = '700 13px "IBM Plex Mono", monospace'; c.fillText('POD AIR ' + left + ' s' + (D.rescue ? '  ·  RESCUE IN ' + Math.max(0, Math.ceil(D.rescue.at - D.T)) + ' s' : '') + (D.podJump ? '  ·  JUMP IN ' + Math.max(0, Math.ceil(D.podJump.at - D.T)) + ' s' : ''), (c.canvas.clientWidth || c.canvas.width) / 2, H - 72); c.textAlign = 'left'; }   // centred above the bottom bar: on phones the stick covers the bottom-left corner
   // shells in flight; enemy shells show where they will burst so you can get clear
   for (const b of D.proj) {
     const [x, y] = S(b.x, b.y), mine = b.side === me.side;
@@ -2528,6 +2533,7 @@ function renderHud() {
   dEl('d-tgt').textContent = !kinds.length ? 'No auto weapons' : kinds.map(([t, n]) => n + ' ' + (dist(me, them) > WEAPON[t].range ? 'out' : me.lock >= 1 ? Math.round(hitChance(me, them, t) * 100) + '%' : '–')).join(' · ');
   dEl('d-boost').setAttribute('aria-pressed', !!me.boost);
   dEl('d-eject').hidden = !podOf(me) || !!D.over || !!D.replay;
+  { const jb = dEl('d-podjump'); if (jb) { jb.hidden = !me.isPod || !!D.over || !!D.replay; const need = TUNING.pod.jumpCost; jb.textContent = D.podJump ? 'Jump ' + Math.max(0, Math.ceil(D.podJump.at - D.T)) + ' s' : 'Jump · ' + need; /* short: it sits beside the ship card on phones */ jb.classList.toggle('short', !D.podJump && me.battery < need); jb.setAttribute('aria-pressed', !!D.podJump); } }
   if (!D.ejectArm || !podOf(me) || D.over || D.replay) armEject(false);
   dEl('d-flypad').hidden = me.orders.helm !== 'pilot' || !!D.over;
   dEl('d-starved').textContent = me.starved ? me.starved + ' gun' + (me.starved > 1 ? 's' : '') + ' held: not enough power' : '';
@@ -2836,6 +2842,11 @@ function initDuelInput() {
   dEl('d-back').addEventListener('click', () => { if (D && D.net && !D.over && !D.replay) { if (D.salv) leaveSalvage(); else endDuel('fled', 'You left ' + D.net.name + '.'); }   // online: leaving the view ends the flight (hold kept aboard)
     dEl('duel').hidden = true; if (typeof renderTray === 'function') { renderTray(); render(); } });   // store counts may have changed
   dEl('d-leave').addEventListener('click', leaveSalvage);
+  // Taylor Dec 3: the pod's emergency jump home. Costs TUNING.pod.jumpCost battery at the end; thrusters are off while it charges; a hit breaks it.
+  fastTap(dEl('d-podjump'), () => { const me = D && D.me; if (!me || !me.isPod || D.over || D.replay) return;
+    if (D.podJump) { D.podJump = null; log('Jump stopped. Thrusters back on.', 'sys'); renderHud(); return; }
+    const need = TUNING.pod.jumpCost; if (me.battery < need) { log('Not enough charge to jump home: it needs ' + need + ', the pod has ' + Math.floor(me.battery) + '.' + (D.rescue ? ' Wait for the rescue tug.' : ''), 'bad'); return; }
+    D.podJump = { at: D.T + TUNING.pod.jumpCharge, hp: me.parts[0] ? me.parts[0].hp : 0 }; log('Jump home charging: ' + TUNING.pod.jumpCharge + ' s. Thrusters are off while it charges, and a hit breaks it. Tap Jump again to stop.', 'sys'); renderHud(); });
   fastTap(dEl('d-beam'), () => { const S = D && D.salv; if (!S || D.over) return; const bs = beamState(); if (bs === 'full') { log('Hold full: the tractor stays off. Drop something (Hold) or fly home to bank it.', 'sys'); return; } S.beamOff = !S.beamOff; if (S.beamOff && D.them) D.them.tAng = null; log(S.beamOff ? 'Tractor off. The wreck drifts free.' : 'Tractor on.', 'sys'); renderHold(); });
   dEl('d-hold').addEventListener('click', () => { const pnl = dEl('d-holdp'); pnl.hidden = !pnl.hidden; dEl('d-hold').setAttribute('aria-expanded', String(!pnl.hidden)); renderHold(); });
   dEl('d-holdp').addEventListener('click', e => { const b = e.target.closest('[data-drop]'); if (b) dropHold(b.dataset.drop); });
