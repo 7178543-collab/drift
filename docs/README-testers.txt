@@ -5,6 +5,7 @@ DRIFT: READ THIS (30 seconds)  ·  build 0000.0000
 3. Shoot: get close, tap LOCK, then tap Fire G1. On a PC: T to lock, 1 to fire.
 4. After about 10 minutes: answer the 2-minute survey at https://7178543-collab.github.io/drift/survey.html (also on the start screen).
 5. Something wrong or confusing? Tap Feedback in the game, or tell Taylor.
+6. Bugs already reported and what we did about them: https://7178543-collab.github.io/drift/devlog.html (also DRIFT-devlog.txt in this folder).
 
 That's all you need. Phone: hold it sideways to fly. The link always has the newest build.
 

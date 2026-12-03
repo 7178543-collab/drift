@@ -2,6 +2,13 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-03 · Claude: dev log of reported bugs and fixes (Taylor: "make it available on Drive and GitHub")
+- Files: docs/devlog.md (source, 24 entries Nov 29 - Dec 3), tools/devlog.py (builds devlog.html + out-testers/DRIFT-devlog.txt; tools/testers.py runs it), devlog.html (new, GitHub Pages), src/launcher.js ("Bugs & fixes" on the start screen), docs/README-testers.txt (line 6), AGENTS.md (standing rule), tests/devlog_test.py.
+- Page: https://7178543-collab.github.io/drift/devlog.html. Filters All / Open / Fixed, search, light and dark, phone-first. ?show=open opens on the open ones.
+- Drive: DRIFT-devlog.txt in DRIFT-testers (plain text, links to the page). Update: run tools/devlog.py, upload the new txt, trash the old one.
+- Rule (AGENTS.md): every reported bug gets an entry; status updated when fixed.
+- Needs: nothing.
+
 ## 2026-12-03 · Claude: phone taps fixed (Taylor: "Lock, Autopilot not very responsive" on his older phone)
 - Cause 1: Lock, Autopilot, Follow, X-ray, zoom, the group Auto chips, Systems, Reactor, Flight, Retreat, Orders and the stick-style buttons used 'click'. Mobile browsers drop the click when another finger is down (thumb on the stick) or the finger slides. Reproduced with real CDP multi-touch on the old build (tests/tap_test.py fails there).
 - Fix: fastTap() in src/duel.js acts on touch/pen pointerup inside the button (30 px slack, 18 px outside the edge), whatever other fingers do, and swallows the click that follows; mouse/keyboard keep click. Group button tap slack 8 px/250 ms -> 24 px/400 ms.

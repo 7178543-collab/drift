@@ -45,3 +45,7 @@ To change a file you don't own, write the request in `HANDOFF.md` instead of edi
 - Why: the same rule code has to run headless on a server (about 100 players per world copy, server authoritative) and may be ported to another engine later. New code that mixes them makes both harder.
 - Every tunable number goes in one tuning table, not typed into rule code.
 
+## Standing rule: dev log of reported bugs (Taylor, 2026-12-03)
+- Every bug a tester, Taylor or ChatGPT reports gets an entry at the top of `docs/devlog.md` (format at the top of that file), and its status is updated when it's fixed. Write for testers: what they saw, then what changed.
+- Then run `python3 tools/devlog.py`: it rebuilds `devlog.html` (GitHub Pages: https://7178543-collab.github.io/drift/devlog.html) and `out-testers/DRIFT-devlog.txt`. Commit both sources with the fix.
+- Drive copy: upload the new DRIFT-devlog.txt to DRIFT-testers and trash the previous one (a file this connector made).

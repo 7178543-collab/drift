@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DRIFT Dev Log</title>
+<meta name="description" content="Bugs DRIFT testers reported, and what we did about each one.">
+<style>
+:root { --bg: #0a0f18; --card: #131d2d; --line: #26354e; --ink: #e6e9ee; --dim: #8592a8; --acc: #ffb547; --ok: #5fd39a; --warn: #ffcf5a; --bad: #ff6b6b; --info: #6ab0ff; }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --bg: #f4f6fa; --card: #ffffff; --line: #cfd7e4; --ink: #1a2230; --dim: #5a6578; --acc: #b86b00; --ok: #1f8a57; --warn: #9a6a00; --bad: #c0392b; --info: #2b6cb0; } }
+:root[data-theme="light"] { --bg: #f4f6fa; --card: #ffffff; --line: #cfd7e4; --ink: #1a2230; --dim: #5a6578; --acc: #b86b00; --ok: #1f8a57; --warn: #9a6a00; --bad: #c0392b; --info: #2b6cb0; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-text-size-adjust: 100%; }
+main { max-width: 720px; margin: 0 auto; padding: 20px 16px 60px; }
+h1 { margin: 0 0 2px; font-size: 28px; letter-spacing: 0.08em; color: var(--acc); }
+.sub { color: var(--dim); margin: 0 0 14px; }
+.sum { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; }
+.sum b { font-variant-numeric: tabular-nums; }
+.box { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 0 0 14px; font-size: 15px; }
+.box p { margin: 0; }
+.tools { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 14px; position: sticky; top: 0; background: var(--bg); padding: 8px 0; z-index: 1; }
+.tools button { font: inherit; font-size: 14px; font-weight: 600; min-height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
+.tools button[aria-pressed="true"] { border-color: var(--acc); color: var(--acc); }
+.tools input { flex: 1 1 160px; min-width: 0; font: inherit; font-size: 16px; min-height: 40px; padding: 0 12px; border-radius: 20px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
+.e { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 0 0 10px; }
+.e h2 { margin: 6px 0 2px; font-size: 18px; line-height: 1.3; }
+.meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--dim); }
+.pill { font-weight: 700; font-size: 12px; padding: 2px 9px; border-radius: 10px; border: 1px solid currentColor; }
+.pill.fixed { color: var(--ok); } .pill.open { color: var(--bad); } .pill.watching { color: var(--warn); } .pill.not-a-bug { color: var(--info); }
+.area { border-left: 1px solid var(--line); padding-left: 8px; }
+.who { margin: 0 0 6px; color: var(--dim); font-size: 14px; }
+dl { margin: 0; } dt { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--dim); margin-top: 6px; }
+dd { margin: 2px 0 0; }
+.none { color: var(--dim); text-align: center; display: none; }
+a { color: var(--acc); overflow-wrap: anywhere; }
+footer { color: var(--dim); font-size: 13px; text-align: center; margin-top: 20px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>DRIFT dev log</h1>
+  <p class="sub">Bugs you reported, and what we did about each one. Newest first.</p>
+  <div class="sum"><span><b>24</b> reports</span>·<span><b>22</b> fixed</span>·<span><b>2</b> still open or being watched</span></div>
+  <div class="box"><p><b>Found something?</b> Tap <b>Feedback</b> in the game (it sends your build number with it) or tell Taylor. <a href="./">Play DRIFT</a> · <a href="survey.html">2-minute survey</a></p></div>
+  <div class="tools" role="toolbar" aria-label="Filter">
+    <button type="button" data-f="all" aria-pressed="true">All</button>
+    <button type="button" data-f="open" aria-pressed="false">Open (2)</button>
+    <button type="button" data-f="fixed" aria-pressed="false">Fixed (22)</button>
+    <input type="search" id="q" placeholder="Search: iPhone, lock, heat…" aria-label="Search">
+  </div>
+  <div id="list">
+<article class="e" data-s="fixed" data-q="lock and autopilot often ignore taps on phones controls taylor (older android phone) lock, autopilot, x-ray, follow, zoom and the auto switches only answered a full &quot;click&quot;. phone browsers drop that click when another finger is on the screen (your thumb on the stick) or when the finger slides a little, so taps went missing mid-fight. fire and boost were fine because they react on touch-down. those buttons now act on the tap itself, whatever your other thumb is doing, and a small slide still counts. weapon group buttons forgive more wobble before they switch to aiming. bottom buttons on short phones are a bit taller. checked with a test that holds one finger on the stick while tapping with another.">
+  <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-12-03">Dec 3, 2026</time><span class="area">Controls</span></div>
+  <h2>Lock and Autopilot often ignore taps on phones</h2>
+  <p class="who">Reported by Taylor (older Android phone)</p>
+  <dl><dt>What happened</dt><dd>Lock, Autopilot, X-ray, Follow, zoom and the Auto switches only answered a full &quot;click&quot;. Phone browsers drop that click when another finger is on the screen (your thumb on the stick) or when the finger slides a little, so taps went missing mid-fight. Fire and Boost were fine because they react on touch-down.</dd><dt>What we did</dt><dd>Those buttons now act on the tap itself, whatever your other thumb is doing, and a small slide still counts. Weapon group buttons forgive more wobble before they switch to aiming. Bottom buttons on short phones are a bit taller. Checked with a test that holds one finger on the stick while tapping with another.</dd></dl>
+</article>
+<article class="e" data-s="fixed" data-q="autopilot button half hidden under lock phone layout found while checking the report above on phones about 800 px wide, the bottom bar ran under the lock button. only &quot;autopi&quot; showed, and tapping the middle of the button hit empty space. autopilot now leads the bottom bar on touch screens, and the zoom readout is shorter on short phones, so autopilot, zoom, follow and x-ray all fit. checked at six common phone sizes.">
+  <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-12-03">Dec 3, 2026</time><span class="area">Phone layout</span></div>
+  <h2>Autopilot button half hidden under LOCK</h2>
+  <p class="who">Reported by found while checking the report above</p>
+  <dl><dt>What happened</dt><dd>On phones about 800 px wide, the bottom bar ran under the LOCK button. Only &quot;Autopi&quot; showed, and tapping the middle of the button hit empty space.</dd><dt>What we did</dt><dd>Autopilot now leads the bottom bar on touch screens, and the zoom readout is shorter on short phones, so Autopilot, zoom, Follow and X-ray all fit. Checked at six common phone sizes.</dd></dl>
+</article>
+<article class="e" data-s="watching" data-q="thrusters were doubled for every ship, ai included balance claude (side effect of the flight fix below) stronger thrusters also make every ship turn faster, enemies too. nobody has checked yet whether fights still feel fair. waiting for a balance pass. taylor can now try values himself with the dev tune panel.">
+  <div class="meta"><span class="pill watching">Watching</span><time datetime="2026-12-02">Dec 2, 2026</time><span class="area">Balance</span></div>
+  <h2>Thrusters were doubled for every ship, AI included</h2>
+  <p class="who">Reported by Claude (side effect of the flight fix below)</p>
+  <dl><dt>What happened</dt><dd>Stronger thrusters also make every ship turn faster, enemies too. Nobody has checked yet whether fights still feel fair.</dd><dt>Where it stands</dt><dd>Waiting for a balance pass. Taylor can now try values himself with the dev Tune panel.</dd></dl>
+</article>
+<article class="e" data-s="fixed" data-q="ships drift &quot;like a balloon in the wind&quot; flight carson (tester, android) ships slid sideways for a long time after a turn and felt floaty. thrusters push twice as hard, so starters kill a slide about twice as fast. grip has a strength slider in the flight panel.">
+  <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-12-02">Dec 2, 2026</time><span class="area">Flight</span></div>
+  <h2>Ships drift &quot;like a balloon in the wind&quot;</h2>
+  <p class="who">Reported by Carson (tester, Android)</p>
+  <dl><dt>What happened</dt><dd>Ships slid sideways for a long time after a turn and felt floaty.</dd><dt>What we did</dt><dd>Thrusters push twice as hard, so starters kill a slide about twice as fast. Grip has a strength slider in the Flight panel.</dd></dl>
+</article>
+<article class="e" data-s="fixed" data-q="enemy leaves range before the shots land weapons carson (tester, android) by the time a burst arrived the enemy was often out of range, and holding a lock was hard work. lock range is 15% longer. the light gun fires a near-steady stream instead of short bursts. each weapon group has an auto switch that fires at your lock every reload while you fly. locked shots already lead the target.">
+  <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-12-02">Dec 2, 2026</time><span class="area">Weapons</span></div>
+  <h2>Enemy leaves range before the shots land</h2>
+  <p class="who">Reported by Carson (tester, Android)</p>
+  <dl><dt>What happened</dt><dd>By the time a burst arrived the enemy was often out of range, and holding a lock was hard work.</dd><dt>What we did</dt><dd>Lock range is 15% longer. The light gun fires a near-steady stream instead of short bursts. Each weapon group has an Auto switch that fires at your lock every reload while you fly. Locked shots already lead the target.</dd></dl>
+</article>
+<article class="e" data-s="fixed" data-q="flight screen overlaps on iphone (safari, sideways) phone layout a tester on iphone (via taylor) with safari&#x27;s address and tab bars, a sideways iphone leaves about 280 px of height. the cards, buttons and speed dial piled on top of each other, and the speed dial covered eject. a compact layout for short screens: smaller cards, eject beside your ship card, minimap beside the contact card, speed dial beside the stick, lock and boost on one row. tip: add to home screen gives the game more room.">
+  <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-12-02">Dec 2, 2026</time><span class="area">Phone layout</span></div>
+  <h2>Flight screen overlaps on iPhone (Safari, sideways)</h2>
+  <p class="who">Reported by a tester on iPhone (via Taylor)</p>
+  <dl><dt>What happened</dt><dd>With Safari&#x27;s address and tab bars, a sideways iPhone leaves about 280 px of height. The cards, buttons and speed dial piled on top of each other, and the speed dial covered Eject.</dd><dt>What we did</dt><dd>A compact layout for short screens: smaller cards, Eject beside your ship card, minimap beside the contact card, speed dial beside the stick, Lock and Boost on one row. Tip: Add to Home Screen gives the game more room.</dd></dl>
+</article>
+<article class="e" data-s="fixed" data-q="survey buttons covered the questions survey found in testing on a sideways phone the pinned send buttons hid the questions behind them. the send buttons sit at the end of the survey now. wide screens show the answers in two columns.">
+  <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-12-02">Dec 2, 2026</time><span class="area">Survey</span></div>
+  <h2>Survey buttons covered the questions</h2>
+  <p class="who">Reported by found in testing</p>
+  <dl><dt>What happened</dt><dd>On a sideways phone the pinned Send buttons hid the questions behind them.</dd><dt>What we did</dt><dd>The Send buttons sit at the end of the survey now. Wide screens show the answers in two columns.</dd></dl>
+</article>
+<article class="e" data-s="fixed" data-q="iphone page zooms in on pinch or double-tap phone layout testers (via taylor) safari zoomed the whole page, and you had to zoom back out before you could play. the page no longer zooms on pinch, double-tap or when a text box gets focus. pinching the map still zooms the map.">
+  <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-12-02">Dec 2, 2026</time><span class="area">Phone layout</span></div>
+  <h2>iPhone page zooms in on pinch or double-tap</h2>
+  <p class="who">Reported by testers (via Taylor)</p>
+  <dl><dt>What happened</dt><dd>Safari zoomed the whole page, and you had to zoom back out before you could play.</dd><dt>What we did</dt><dd>The page no longer zooms on pinch, double-tap or when a text box gets focus. Pinching the map still zooms the map.</dd></dl>
+</article>
+<article class="e" data-s="fixed" data-q="readme too long, no idea where to start getting started testers (via taylor) the tester notes were long, and new players landed in the shipyard without knowing what to do. a 30-second readme (four numbered steps) and a &quot;start here: first flight&quot; card on the start screen that puts you in a ready fighter against one easy enemy.">
+  <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-12-02">Dec 2, 2026</time><span class="area">Getting started</span></div>
+  <h2>Readme too long, no idea where to start</h2>
+  <p class="who">Reported by testers (via Taylor)</p>
+  <dl><dt>What happened</dt><dd>The tester notes were long, and new players landed in the shipyard without knowing what to do.</dd><dt>What we did</dt><dd>A 30-second readme (four numbered steps) and a &quot;Start here: first flight&quot; card on the start screen that puts you in a ready fighter against one easy enemy.</dd></dl>
+</article>
+<article class="e" data-s="fixed" data-q="downloaded game file won&#x27;t run on iphone getting started testers (via taylor) iphones can&#x27;t open a downloaded html game file. the game lives at a web link (https://7178543-collab.github.io/drift/), which always has the newest build. nothing to download.">
+  <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-12-02">Dec 2, 2026</time><span class="area">Getting started</span></div>
+  <h2>Downloaded game file won&#x27;t run on iPhone</h2>
+  <p class="who">Reported by testers (via Taylor)</p>
+  <dl><dt>What happened</dt><dd>IPhones can&#x27;t open a downloaded HTML game file.</dd><dt>What we did</dt><dd>The game lives at a web link (<a href="https://7178543-collab.github.io/drift/">https://7178543-collab.github.io/drift/</a>), which always has the newest build. Nothing to download.</dd></dl>
+</article>
+<article class="e" data-s="fixed" data-q="can&#x27;t find how to fire weapons carson (tester) carson couldn&#x27;t find how to shoot. he was most likely in the mole, which had no guns at all. every fight opens with a &quot;to shoot&quot; hint for touch or keyboard, and the buttons read &quot;fire g1&quot;. the mole and the gopher now carry a pair of light guns, so every ship can fight back.">
+  <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-12-02">Dec 2, 2026</time><span class="area">Weapons</span></div>
+  <h2>Can&#x27;t find how to fire</h2>
+  <p class="who">Reported by Carson (tester)</p>
+  <dl><dt>What happened</dt><dd>Carson couldn&#x27;t find how to shoot. He was most likely in the Mole, which had no guns at all.</dd><dt>What we did</dt><dd>Every fight opens with a &quot;To shoot&quot; hint for touch or keyboard, and the buttons read &quot;Fire G1&quot;. The Mole and the Gopher now carry a pair of light guns, so every ship can fight back.</dd></dl>
+</article>
+<article class="e" data-s="fixed" data-q="fuel was never used up systems chatgpt (ship review) the fuel number never went down in flight, so range was meaningless. generators burn fuel while they run. watch the fuel bar; refill at the store (a free top-up if you&#x27;re broke).">
+  <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-12-02">Dec 2, 2026</time><span class="area">Systems</span></div>
+  <h2>Fuel was never used up</h2>
+  <p class="who">Reported by ChatGPT (ship review)</p>
+  <dl><dt>What happened</dt><dd>The Fuel number never went down in flight, so range was meaningless.</dd><dt>What we did</dt><dd>Generators burn fuel while they run. Watch the Fuel bar; refill at the Store (a free top-up if you&#x27;re broke).</dd></dl>
+</article>
+<article class="e" data-s="fixed" data-q="heat label could show &quot;nan&quot; display found while building fuel the heat readout could show nan instead of a number. it always shows a number now.">
+  <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-12-02">Dec 2, 2026</time><span class="area">Display</span></div>
+  <h2>Heat label could show &quot;NaN&quot;</h2>
+  <p class="who">Reported by found while building fuel</p>
+  <dl><dt>What happened</dt><dd>The heat readout could show NaN instead of a number.</dd><dt>What we did</dt><dd>It always shows a number now.</dd></dl>
+</article>
+<article class="e" data-s="fixed" data-q="salvagers and mining lasers used no power systems chatgpt (heat retest) tools listed a power cost but never actually drew it, so they were free to run. they use power while they work and pause in a brown-out. the mole&#x27;s mining kit brings two solar panels to run its lasers.">
+  <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-12-02">Dec 2, 2026</time><span class="area">Systems</span></div>
+  <h2>Salvagers and mining lasers used no power</h2>
+  <p class="who">Reported by ChatGPT (heat retest)</p>
+  <dl><dt>What happened</dt><dd>Tools listed a power cost but never actually drew it, so they were free to run.</dd><dt>What we did</dt><dd>They use power while they work and pause in a brown-out. The Mole&#x27;s Mining kit brings two solar panels to run its lasers.</dd></dl>
+</article>
+<article class="e" data-s="fixed" data-q="starter ships melt down after losing one radiator ships chatgpt (heat reviews) sparrow s, shrike, mole, mule and swift ran hot, and losing a single radiator in a fight could melt them down. all five rebuilt around cooling (fuel generators instead of reactors, two radiator fins, a cooler and a heat sink). they run far cooler, survive losing a radiator, and can all brake.">
+  <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-12-02">Dec 2, 2026</time><span class="area">Ships</span></div>
+  <h2>Starter ships melt down after losing one radiator</h2>
+  <p class="who">Reported by ChatGPT (heat reviews)</p>
+  <dl><dt>What happened</dt><dd>Sparrow S, Shrike, Mole, Mule and Swift ran hot, and losing a single radiator in a fight could melt them down.</dd><dt>What we did</dt><dd>All five rebuilt around cooling (fuel generators instead of reactors, two radiator fins, a cooler and a heat sink). They run far cooler, survive losing a radiator, and can all brake.</dd></dl>
+</article>
+<article class="e" data-s="fixed" data-q="no ammo and no scrap meant no refill store claude with 0 rounds and 0 scrap you couldn&#x27;t buy ammo, so you were stuck. if you can&#x27;t afford the minimum charge, the store tops your racks up to 50 rounds for free.">
+  <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-12-02">Dec 2, 2026</time><span class="area">Store</span></div>
+  <h2>No ammo and no scrap meant no refill</h2>
+  <p class="who">Reported by Claude</p>
+  <dl><dt>What happened</dt><dd>With 0 rounds and 0 scrap you couldn&#x27;t buy ammo, so you were stuck.</dd><dt>What we did</dt><dd>If you can&#x27;t afford the minimum charge, the Store tops your racks up to 50 rounds for free.</dd></dl>
+</article>
+<article class="e" data-s="watching" data-q="gopher runs hot under sustained fire ships claude (after giving it guns) the gopher peaks at 180 heat in two minutes of steady fire, and the shipyard shows a power warning. not changed yet. it isn&#x27;t a starter ship; queued for a review.">
+  <div class="meta"><span class="pill watching">Watching</span><time datetime="2026-12-02">Dec 2, 2026</time><span class="area">Ships</span></div>
+  <h2>Gopher runs hot under sustained fire</h2>
+  <p class="who">Reported by Claude (after giving it guns)</p>
+  <dl><dt>What happened</dt><dd>The Gopher peaks at 180 heat in two minutes of steady fire, and the shipyard shows a power warning.</dd><dt>Where it stands</dt><dd>Not changed yet. It isn&#x27;t a starter ship; queued for a review.</dd></dl>
+</article>
+<article class="e" data-s="fixed" data-q="some ships got zero radiators ships chatgpt mole, mule and swift filled their bay so tightly that no radiator could fit, so they had no cooling at all. the fitter slides the ship to make room. they all get radiators now (and were later rebuilt anyway).">
+  <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-12-01">Dec 1, 2026</time><span class="area">Ships</span></div>
+  <h2>Some ships got zero radiators</h2>
+  <p class="who">Reported by ChatGPT</p>
+  <dl><dt>What happened</dt><dd>Mole, Mule and Swift filled their bay so tightly that no radiator could fit, so they had no cooling at all.</dd><dt>What we did</dt><dd>The fitter slides the ship to make room. They all get radiators now (and were later rebuilt anyway).</dd></dl>
+</article>
+<article class="e" data-s="fixed" data-q="autopilot hard to turn off controls taylor getting out of autopilot took several taps through a menu. one tap turns it on, one tap turns it off. a separate button changes the autopilot mode.">
+  <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-12-01">Dec 1, 2026</time><span class="area">Controls</span></div>
+  <h2>Autopilot hard to turn off</h2>
+  <p class="who">Reported by Taylor</p>
+  <dl><dt>What happened</dt><dd>Getting out of autopilot took several taps through a menu.</dd><dt>What we did</dt><dd>One tap turns it on, one tap turns it off. A separate button changes the autopilot mode.</dd></dl>
+</article>
+<article class="e" data-s="fixed" data-q="reactor could shut down with flat batteries systems chatgpt the safety check looked at battery size, not charge, so you could shut the reactor down and leave the ship dead. it checks the actual charge.">
+  <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-12-01">Dec 1, 2026</time><span class="area">Systems</span></div>
+  <h2>Reactor could shut down with flat batteries</h2>
+  <p class="who">Reported by ChatGPT</p>
+  <dl><dt>What happened</dt><dd>The safety check looked at battery size, not charge, so you could shut the reactor down and leave the ship dead.</dd><dt>What we did</dt><dd>It checks the actual charge.</dd></dl>
+</article>
+<article class="e" data-s="fixed" data-q="shipyard taps missed or landed in the wrong spot shipyard taylor a small finger wobble cancelled a tap, parts landed off the finger, and on a sideways phone you couldn&#x27;t see why a tap failed. wobble is forgiven, parts are placed centred on the finger, and a failed tap pops up the reason.">
+  <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-11-30">Nov 30, 2026</time><span class="area">Shipyard</span></div>
+  <h2>Shipyard taps missed or landed in the wrong spot</h2>
+  <p class="who">Reported by Taylor</p>
+  <dl><dt>What happened</dt><dd>A small finger wobble cancelled a tap, parts landed off the finger, and on a sideways phone you couldn&#x27;t see why a tap failed.</dd><dt>What we did</dt><dd>Wobble is forgiven, parts are placed centred on the finger, and a failed tap pops up the reason.</dd></dl>
+</article>
+<article class="e" data-s="fixed" data-q="custom thrusters pushed in directions they had no ports for modules chatgpt (audit) a thruster designed with one port still pushed all four ways, and rounding gave designed parts a small free boost. designed thrusters push only where they have ports, and parts keep their exact numbers.">
+  <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-11-30">Nov 30, 2026</time><span class="area">Modules</span></div>
+  <h2>Custom thrusters pushed in directions they had no ports for</h2>
+  <p class="who">Reported by ChatGPT (audit)</p>
+  <dl><dt>What happened</dt><dd>A thruster designed with one port still pushed all four ways, and rounding gave designed parts a small free boost.</dd><dt>What we did</dt><dd>Designed thrusters push only where they have ports, and parts keep their exact numbers.</dd></dl>
+</article>
+<article class="e" data-s="fixed" data-q="multi-barrel guns made too little heat gun yard chatgpt heat from a multi-barrel volley was counted once instead of once per barrel. it counts every barrel.">
+  <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-11-30">Nov 30, 2026</time><span class="area">Gun yard</span></div>
+  <h2>Multi-barrel guns made too little heat</h2>
+  <p class="who">Reported by ChatGPT</p>
+  <dl><dt>What happened</dt><dd>Heat from a multi-barrel volley was counted once instead of once per barrel.</dd><dt>What we did</dt><dd>It counts every barrel.</dd></dl>
+</article>
+<article class="e" data-s="fixed" data-q="shots lost when you let go during a reload weapons taylor releasing a weapon group while it was still reloading dropped the shot and just flashed &quot;reloading&quot;. with auto-fire on, that was most releases. the shot is queued. the button flashes &quot;queued&quot; and fires at your circle as soon as the guns are loaded.">
+  <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-11-29">Nov 29, 2026</time><span class="area">Weapons</span></div>
+  <h2>Shots lost when you let go during a reload</h2>
+  <p class="who">Reported by Taylor</p>
+  <dl><dt>What happened</dt><dd>Releasing a weapon group while it was still reloading dropped the shot and just flashed &quot;Reloading&quot;. With auto-fire on, that was most releases.</dd><dt>What we did</dt><dd>The shot is queued. The button flashes &quot;Queued&quot; and fires at your circle as soon as the guns are loaded.</dd></dl>
+</article>
+  </div>
+  <p class="none" id="none">Nothing matches.</p>
+  <footer>Updated Dec 3, 2026 · made from docs/devlog.md in the DRIFT repo</footer>
+</main>
+<script>
+(() => {
+  const btns = [...document.querySelectorAll('.tools button')], q = document.getElementById('q'), es = [...document.querySelectorAll('.e')];
+  let f = 'all';
+  try { const m = /[?&]show=(open|fixed)/.exec(location.search); if (m) f = m[1]; } catch (_) {}
+  const run = () => {
+    const t = q.value.trim().toLowerCase(); let n = 0;
+    es.forEach(e => { const s = e.dataset.s, okF = f === 'all' || (f === 'open' ? (s === 'open' || s === 'watching') : s === f), okQ = !t || e.dataset.q.includes(t);
+      e.hidden = !(okF && okQ); if (!e.hidden) n++; });
+    btns.forEach(b => b.setAttribute('aria-pressed', b.dataset.f === f));
+    document.getElementById('none').style.display = n ? 'none' : 'block';
+  };
+  btns.forEach(b => b.addEventListener('click', () => { f = b.dataset.f; run(); }));
+  q.addEventListener('input', run); run();
+})();
+</script>
+</body>
+</html>

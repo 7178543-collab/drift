@@ -1,0 +1,173 @@
+# DRIFT dev log: reported bugs and fixes
+
+Source for devlog.html (GitHub Pages) and DRIFT-devlog.txt (Drive, DRIFT-testers). Build both with `python3 tools/devlog.py`.
+Newest first. One entry per problem. Keep the fields in this order; Status is one of Fixed, Open, Watching, Not a bug.
+Write for testers: what they saw, then what changed. No file names.
+
+## 2026-12-03 · Lock and Autopilot often ignore taps on phones
+- Status: Fixed
+- Reported by: Taylor (older Android phone)
+- Area: Controls
+- Problem: Lock, Autopilot, X-ray, Follow, zoom and the Auto switches only answered a full "click". Phone browsers drop that click when another finger is on the screen (your thumb on the stick) or when the finger slides a little, so taps went missing mid-fight. Fire and Boost were fine because they react on touch-down.
+- Fix: those buttons now act on the tap itself, whatever your other thumb is doing, and a small slide still counts. Weapon group buttons forgive more wobble before they switch to aiming. Bottom buttons on short phones are a bit taller. Checked with a test that holds one finger on the stick while tapping with another.
+
+## 2026-12-03 · Autopilot button half hidden under LOCK
+- Status: Fixed
+- Reported by: found while checking the report above
+- Area: Phone layout
+- Problem: on phones about 800 px wide, the bottom bar ran under the LOCK button. Only "Autopi" showed, and tapping the middle of the button hit empty space.
+- Fix: Autopilot now leads the bottom bar on touch screens, and the zoom readout is shorter on short phones, so Autopilot, zoom, Follow and X-ray all fit. Checked at six common phone sizes.
+
+## 2026-12-02 · Thrusters were doubled for every ship, AI included
+- Status: Watching
+- Reported by: Claude (side effect of the flight fix below)
+- Area: Balance
+- Problem: stronger thrusters also make every ship turn faster, enemies too. Nobody has checked yet whether fights still feel fair.
+- Fix: waiting for a balance pass. Taylor can now try values himself with the dev Tune panel.
+
+## 2026-12-02 · Ships drift "like a balloon in the wind"
+- Status: Fixed
+- Reported by: Carson (tester, Android)
+- Area: Flight
+- Problem: ships slid sideways for a long time after a turn and felt floaty.
+- Fix: thrusters push twice as hard, so starters kill a slide about twice as fast. Grip has a strength slider in the Flight panel.
+
+## 2026-12-02 · Enemy leaves range before the shots land
+- Status: Fixed
+- Reported by: Carson (tester, Android)
+- Area: Weapons
+- Problem: by the time a burst arrived the enemy was often out of range, and holding a lock was hard work.
+- Fix: lock range is 15% longer. The light gun fires a near-steady stream instead of short bursts. Each weapon group has an Auto switch that fires at your lock every reload while you fly. Locked shots already lead the target.
+
+## 2026-12-02 · Flight screen overlaps on iPhone (Safari, sideways)
+- Status: Fixed
+- Reported by: a tester on iPhone (via Taylor)
+- Area: Phone layout
+- Problem: with Safari's address and tab bars, a sideways iPhone leaves about 280 px of height. The cards, buttons and speed dial piled on top of each other, and the speed dial covered Eject.
+- Fix: a compact layout for short screens: smaller cards, Eject beside your ship card, minimap beside the contact card, speed dial beside the stick, Lock and Boost on one row. Tip: Add to Home Screen gives the game more room.
+
+## 2026-12-02 · Survey buttons covered the questions
+- Status: Fixed
+- Reported by: found in testing
+- Area: Survey
+- Problem: on a sideways phone the pinned Send buttons hid the questions behind them.
+- Fix: the Send buttons sit at the end of the survey now. Wide screens show the answers in two columns.
+
+## 2026-12-02 · iPhone page zooms in on pinch or double-tap
+- Status: Fixed
+- Reported by: testers (via Taylor)
+- Area: Phone layout
+- Problem: Safari zoomed the whole page, and you had to zoom back out before you could play.
+- Fix: the page no longer zooms on pinch, double-tap or when a text box gets focus. Pinching the map still zooms the map.
+
+## 2026-12-02 · Readme too long, no idea where to start
+- Status: Fixed
+- Reported by: testers (via Taylor)
+- Area: Getting started
+- Problem: the tester notes were long, and new players landed in the shipyard without knowing what to do.
+- Fix: a 30-second readme (four numbered steps) and a "Start here: first flight" card on the start screen that puts you in a ready fighter against one easy enemy.
+
+## 2026-12-02 · Downloaded game file won't run on iPhone
+- Status: Fixed
+- Reported by: testers (via Taylor)
+- Area: Getting started
+- Problem: iPhones can't open a downloaded HTML game file.
+- Fix: the game lives at a web link (https://7178543-collab.github.io/drift/), which always has the newest build. Nothing to download.
+
+## 2026-12-02 · Can't find how to fire
+- Status: Fixed
+- Reported by: Carson (tester)
+- Area: Weapons
+- Problem: Carson couldn't find how to shoot. He was most likely in the Mole, which had no guns at all.
+- Fix: every fight opens with a "To shoot" hint for touch or keyboard, and the buttons read "Fire G1". The Mole and the Gopher now carry a pair of light guns, so every ship can fight back.
+
+## 2026-12-02 · Fuel was never used up
+- Status: Fixed
+- Reported by: ChatGPT (ship review)
+- Area: Systems
+- Problem: the Fuel number never went down in flight, so range was meaningless.
+- Fix: generators burn fuel while they run. Watch the Fuel bar; refill at the Store (a free top-up if you're broke).
+
+## 2026-12-02 · Heat label could show "NaN"
+- Status: Fixed
+- Reported by: found while building fuel
+- Area: Display
+- Problem: the heat readout could show NaN instead of a number.
+- Fix: it always shows a number now.
+
+## 2026-12-02 · Salvagers and mining lasers used no power
+- Status: Fixed
+- Reported by: ChatGPT (heat retest)
+- Area: Systems
+- Problem: tools listed a power cost but never actually drew it, so they were free to run.
+- Fix: they use power while they work and pause in a brown-out. The Mole's Mining kit brings two solar panels to run its lasers.
+
+## 2026-12-02 · Starter ships melt down after losing one radiator
+- Status: Fixed
+- Reported by: ChatGPT (heat reviews)
+- Area: Ships
+- Problem: Sparrow S, Shrike, Mole, Mule and Swift ran hot, and losing a single radiator in a fight could melt them down.
+- Fix: all five rebuilt around cooling (fuel generators instead of reactors, two radiator fins, a cooler and a heat sink). They run far cooler, survive losing a radiator, and can all brake.
+
+## 2026-12-02 · No ammo and no scrap meant no refill
+- Status: Fixed
+- Reported by: Claude
+- Area: Store
+- Problem: with 0 rounds and 0 scrap you couldn't buy ammo, so you were stuck.
+- Fix: if you can't afford the minimum charge, the Store tops your racks up to 50 rounds for free.
+
+## 2026-12-02 · Gopher runs hot under sustained fire
+- Status: Watching
+- Reported by: Claude (after giving it guns)
+- Area: Ships
+- Problem: the Gopher peaks at 180 heat in two minutes of steady fire, and the shipyard shows a power warning.
+- Fix: not changed yet. It isn't a starter ship; queued for a review.
+
+## 2026-12-01 · Some ships got zero radiators
+- Status: Fixed
+- Reported by: ChatGPT
+- Area: Ships
+- Problem: Mole, Mule and Swift filled their bay so tightly that no radiator could fit, so they had no cooling at all.
+- Fix: the fitter slides the ship to make room. They all get radiators now (and were later rebuilt anyway).
+
+## 2026-12-01 · Autopilot hard to turn off
+- Status: Fixed
+- Reported by: Taylor
+- Area: Controls
+- Problem: getting out of autopilot took several taps through a menu.
+- Fix: one tap turns it on, one tap turns it off. A separate button changes the autopilot mode.
+
+## 2026-12-01 · Reactor could shut down with flat batteries
+- Status: Fixed
+- Reported by: ChatGPT
+- Area: Systems
+- Problem: the safety check looked at battery size, not charge, so you could shut the reactor down and leave the ship dead.
+- Fix: it checks the actual charge.
+
+## 2026-11-30 · Shipyard taps missed or landed in the wrong spot
+- Status: Fixed
+- Reported by: Taylor
+- Area: Shipyard
+- Problem: a small finger wobble cancelled a tap, parts landed off the finger, and on a sideways phone you couldn't see why a tap failed.
+- Fix: wobble is forgiven, parts are placed centred on the finger, and a failed tap pops up the reason.
+
+## 2026-11-30 · Custom thrusters pushed in directions they had no ports for
+- Status: Fixed
+- Reported by: ChatGPT (audit)
+- Area: Modules
+- Problem: a thruster designed with one port still pushed all four ways, and rounding gave designed parts a small free boost.
+- Fix: designed thrusters push only where they have ports, and parts keep their exact numbers.
+
+## 2026-11-30 · Multi-barrel guns made too little heat
+- Status: Fixed
+- Reported by: ChatGPT
+- Area: Gun yard
+- Problem: heat from a multi-barrel volley was counted once instead of once per barrel.
+- Fix: it counts every barrel.
+
+## 2026-11-29 · Shots lost when you let go during a reload
+- Status: Fixed
+- Reported by: Taylor
+- Area: Weapons
+- Problem: releasing a weapon group while it was still reloading dropped the shot and just flashed "Reloading". With auto-fire on, that was most releases.
+- Fix: the shot is queued. The button flashes "Queued" and fires at your circle as soon as the guns are loaded.
