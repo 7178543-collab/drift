@@ -293,9 +293,16 @@
   .flycol .grprow { grid-column: 1 / -1; flex-direction: column; gap: 4px; }
   .duel .btn.gauto { min-width: 44px; min-height: 40px; }
   .duel .btn.grp { min-height: 40px; font-size: 12px; padding: 0 4px; min-width: 0; }
-  .duel .btn.lockbtn, .duel .btn.boost { min-height: 36px; min-width: 72px; font-size: 13px; }
+  .duel .btn.lockbtn, .duel .btn.boost { min-height: 40px; min-width: 72px; font-size: 13px; }
   .duel .btn.fire { min-width: 120px; min-height: 40px; }
   .hud-bottom { bottom: 4px; left: 196px; right: 184px; }
-  .hud-bottom .btn, .hud-bottom .seg button { min-height: 30px; font-size: 11px; }
+  .hud-bottom .btn, .hud-bottom .seg button { min-height: 36px; font-size: 11px; }   /* was 30: too small to hit on an older phone (Taylor Dec 3) */
   .d-sheet { bottom: 40px; max-height: calc(100% - 44px); }
 }
+
+/* Touch screens: Autopilot (and its mode button) lead the bottom bar, so they are never cut off at its right end under LOCK
+   (Taylor Dec 3: on an 800 px wide phone only "Autopi" showed and taps on the rest hit empty space). Zoom, Follow, X-ray follow; the bar still scrolls. */
+@media (pointer: coarse), (max-width: 760px), (orientation: landscape) and (max-height: 540px) {
+  .hud-bottom #d-helm { order: -2; } .hud-bottom #d-helm-mode { order: -1; }
+}
+@media (orientation: landscape) and (max-height: 540px) { .hud-bottom .zgrid { display: none; } .hud-bottom .zoomlabel { min-width: 34px; } }

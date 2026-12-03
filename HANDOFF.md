@@ -2,6 +2,13 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-03 · Claude: phone taps fixed (Taylor: "Lock, Autopilot not very responsive" on his older phone)
+- Cause 1: Lock, Autopilot, Follow, X-ray, zoom, the group Auto chips, Systems, Reactor, Flight, Retreat, Orders and the stick-style buttons used 'click'. Mobile browsers drop the click when another finger is down (thumb on the stick) or the finger slides. Reproduced with real CDP multi-touch on the old build (tests/tap_test.py fails there).
+- Fix: fastTap() in src/duel.js acts on touch/pen pointerup inside the button (30 px slack, 18 px outside the edge), whatever other fingers do, and swallows the click that follows; mouse/keyboard keep click. Group button tap slack 8 px/250 ms -> 24 px/400 ms.
+- Cause 2: on ~800 px wide phones Autopilot was half under LOCK at the right end of the scrolling bottom bar ("Autopi"); taps on its middle hit the canvas. Fix: Autopilot + its mode lead the bar on touch screens; the zoom label drops "grid N m" on short landscape phones; short-phone bottom buttons 30 -> 36 px, Lock/Boost 36 -> 40.
+- Tests: new tap_test (thumb-on-stick taps, wobble taps, nothing covering Autopilot/Lock/Boost/Auto/X-ray/Follow/zoom at 640x360..915x412, mouse single toggle); autofire, minimap, stick, controls, pilot, eject_aim, systems, recoil_zoom, helm, aim, flight, devtune, launcher, rotate, guns, volley, lock_hit pass.
+- Needs: nothing. Other screens (shipyard, Store) still use click; fine with one finger.
+
 ## 2026-12-03 · Claude: dev Tune panel (Taylor: "adjust or slide and have it automatically update")
 - Files: src/devtune.js (new, spliced by tools/build.py), src/tuning.js (flight.driveForceMul, cruiseSpeedMul, spinCapMul, all 1.0), src/flight.js (thruster force reads TUNING on every model(), so it changes live), src/duel.js (steer uses the three new multipliers), tests/devtune_test.py (new).
 - How: open the game once with ?dev=1 (remembered on that device; ?dev=0 hides it), or tap the big DRIFT title on the start screen 5 times quickly (toggles; for the prototype link, which cannot carry ?dev=1). A TUNE tab on the left edge opens sliders + number boxes for thruster power, main drive power, cruise speed, max spin, light-gun burst spread, the four lock ranges, heat warning/meltdown/fuel heat/gun heat, ammo and fuel prices. Changes write straight into TUNING and apply on the next tick, mid-flight, to every ship (AI too). Saved per device (localStorage drift.devtune.v1), re-applied at load. Reset per row and Reset all. "Copy values" gives "TUNING.x = y (was z)" lines to paste to Claude, who commits them as the new defaults.

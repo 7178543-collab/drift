@@ -2150,7 +2150,7 @@ function draw() {
   drawOverlay(c, S, ppt);
   // scale readout
   drawMini();
-  { const gm = gridStep(ppt); dEl('d-zoom').textContent = (ppt >= 16 ? (ppt / 16).toFixed(ppt >= 32 ? 0 : 1) + '×' : '1:' + Math.round(16 / ppt)) + ' · grid ' + (gm >= 1000 ? gm / 1000 + ' km' : gm + ' m'); }
+  { const gm = gridStep(ppt); const zl = dEl('d-zoom'); zl.innerHTML = (ppt >= 16 ? (ppt / 16).toFixed(ppt >= 32 ? 0 : 1) + '×' : '1:' + Math.round(16 / ppt)) + '<span class="zgrid"> · grid ' + (gm >= 1000 ? gm / 1000 + ' km' : gm + ' m') + '</span>'; }   // the grid size hides on short phones (bar space, Dec 3)
 }
 
 const MINI = { base: 1000, perRadar: 1000 };   // tiles. 4 km bare, +4 km for each working radar part
@@ -2638,18 +2638,18 @@ function initDuelInput() {
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   cv.addEventListener('wheel', e => { e.preventDefault(); D.cam.ppt = clamp(D.cam.ppt * (e.deltaY < 0 ? 1.15 : 1 / 1.15), 0.03, 48); }, { passive: false });
 
-  dEl('d-zin').addEventListener('click', () => { D.cam.ppt = clamp(D.cam.ppt * 1.5, 0.03, 48); });
-  dEl('d-zout').addEventListener('click', () => { D.cam.ppt = clamp(D.cam.ppt / 1.5, 0.03, 48); });
-  dEl('d-follow').addEventListener('click', () => { D.cam.mode = { both: 'me', me: 'free', free: 'both' }[D.cam.mode]; D.cam.panT = 0; renderOrders(); });
-  dEl('d-xray').addEventListener('click', () => { D.xray = !D.xray; renderOrders(); });
-  dEl('d-helm').addEventListener('click', () => { const o = D.me.orders; o.helm = o.helm === 'pilot' ? (D.lastAuto || 'follow') : 'pilot'; if (o.helm !== 'pilot') D.lastAuto = o.helm; log(o.helm === 'pilot' ? 'You have the helm.' : 'Autopilot on: ' + HELM_SHORT[o.helm] + '. It flies; you still lock and fire.', 'sys'); renderOrders(); renderHud(); });   // one tap on, one tap off
-  dEl('d-helm-mode').addEventListener('click', () => { const o = D.me.orders, k = Object.keys(HELM_SHORT); if (o.helm === 'pilot') return; o.helm = k[(k.indexOf(o.helm) + 1) % k.length]; D.lastAuto = o.helm; log('Autopilot: ' + HELM_SHORT[o.helm] + '.', 'sys'); renderOrders(); renderHud(); });
+  fastTap(dEl('d-zin'), () => { D.cam.ppt = clamp(D.cam.ppt * 1.5, 0.03, 48); });
+  fastTap(dEl('d-zout'), () => { D.cam.ppt = clamp(D.cam.ppt / 1.5, 0.03, 48); });
+  fastTap(dEl('d-follow'), () => { D.cam.mode = { both: 'me', me: 'free', free: 'both' }[D.cam.mode]; D.cam.panT = 0; renderOrders(); });
+  fastTap(dEl('d-xray'), () => { D.xray = !D.xray; renderOrders(); });
+  fastTap(dEl('d-helm'), () => { const o = D.me.orders; o.helm = o.helm === 'pilot' ? (D.lastAuto || 'follow') : 'pilot'; if (o.helm !== 'pilot') D.lastAuto = o.helm; log(o.helm === 'pilot' ? 'You have the helm.' : 'Autopilot on: ' + HELM_SHORT[o.helm] + '. It flies; you still lock and fire.', 'sys'); renderOrders(); renderHud(); });   // one tap on, one tap off
+  fastTap(dEl('d-helm-mode'), () => { const o = D.me.orders, k = Object.keys(HELM_SHORT); if (o.helm === 'pilot') return; o.helm = k[(k.indexOf(o.helm) + 1) % k.length]; D.lastAuto = o.helm; log('Autopilot: ' + HELM_SHORT[o.helm] + '.', 'sys'); renderOrders(); renderHud(); });
   [1, 2, 3].forEach(g => {   // each group button gets an Auto switch beside it
     const b = dEl('d-g' + g), w = document.createElement('div'), a = document.createElement('button');
     w.className = 'gpair'; a.className = 'btn gauto'; a.id = 'd-ga' + g; a.type = 'button'; a.textContent = 'Auto'; a.setAttribute('aria-pressed', 'false');
     a.title = 'Auto: with a lock, this group fires at the locked ship every time it reloads. You can still fire or aim it by hand.';
     b.parentNode.insertBefore(w, b); w.appendChild(b); w.appendChild(a);
-    a.addEventListener('click', () => toggleGroupAuto(g));
+    fastTap(a, () => toggleGroupAuto(g));
   });
   if (matchMedia('(pointer: coarse)').matches) [1, 2, 3].forEach(g => dEl('d-grprow').appendChild(dEl('d-g' + g).parentNode)); // phone: groups sit by the thumb
   // Group buttons: tap = auto-fire on/off; hold and drag = a circle you steer, it fires there when you let go.
@@ -2673,7 +2673,7 @@ function initDuelInput() {
       const a = D && D.aim; if (!a || a.id !== e.pointerId) return;
       D.aim = null;
       if (cancel) return;
-      const tap = a.moved < 8 && performance.now() - a.t0 < 250;
+      const tap = a.moved < 24 && performance.now() - a.t0 < 400;   // generous: worn or cracked screens jitter (Taylor Dec 3)
       if (tap) tapGroup(g); else releaseAim(a);
     };
     b.addEventListener('pointerup', e => end(e, false));
@@ -2682,7 +2682,7 @@ function initDuelInput() {
     b.addEventListener('contextmenu', e => { e.preventDefault(); });
   });
   dEl('d-fire').addEventListener('pointerdown', e => { e.preventDefault(); pilotFire(); });
-  dEl('d-lockbtn').addEventListener('click', () => toggleLock());
+  fastTap(dEl('d-lockbtn'), () => toggleLock());
   dEl('d-full').addEventListener('click', () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else goLandscape(); });
   { // Eject: tap launches away from the enemy; hold and drag to pick the direction, release to go
     const b = dEl('d-eject');
@@ -2713,9 +2713,9 @@ function initDuelInput() {
     dEl('d-eject-away').addEventListener('click', () => { if (!D || D.over || D.replay || !podOf(D.me)) return armEject(false); armEject(false); ejectPod(D.me, 'You pulled the handle.'); renderHud(); });
     dEl('d-eject-cancel').addEventListener('click', () => armEject(false));
   }
-  dEl('d-sys').addEventListener('click', () => { const pn = dEl('d-syspanel'); pn.hidden = !pn.hidden; if (D && D.me) renderHud(); });
+  fastTap(dEl('d-sys'), () => { const pn = dEl('d-syspanel'); pn.hidden = !pn.hidden; if (D && D.me) renderHud(); });
   dEl('d-syspanel').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) toggleSystem(b.dataset.t); });
-  dEl('d-reactor').addEventListener('click', () => { if (!D || D.over || !D.me) return; if (D.me.reactorOn !== false && !(D.me.battery > 1 || D.me.parts.some(p => p.alive && p.t !== 'nuke' && PD(p).gen && (!PD(p).fuel || D.me.st.tanks)))) { log('Reactor stays on: your batteries are empty and nothing else makes power, so shutting down would leave the ship dead.', 'bad'); return; } D.me.reactorOn = D.me.reactorOn === false; log(D.me.reactorOn ? 'Reactor starting. Full output in ' + TUNING.heat.nuclearSpoolSeconds + ' s.' : 'Reactor shutting down. You run on batteries.', D.me.reactorOn ? 'good' : 'bad'); renderHud(); });
+  fastTap(dEl('d-reactor'), () => { if (!D || D.over || !D.me) return; if (D.me.reactorOn !== false && !(D.me.battery > 1 || D.me.parts.some(p => p.alive && p.t !== 'nuke' && PD(p).gen && (!PD(p).fuel || D.me.st.tanks)))) { log('Reactor stays on: your batteries are empty and nothing else makes power, so shutting down would leave the ship dead.', 'bad'); return; } D.me.reactorOn = D.me.reactorOn === false; log(D.me.reactorOn ? 'Reactor starting. Full output in ' + TUNING.heat.nuclearSpoolSeconds + ' s.' : 'Reactor shutting down. You run on batteries.', D.me.reactorOn ? 'good' : 'bad'); renderHud(); });
   addEventListener('keydown', e => { if (e.code === 'KeyX' && D && !D.over && !D.replay && !dEl('duel').hidden && podOf(D.me)) { ejectPod(D.me, 'You pulled the handle.'); renderHud(); } });
   const bst = dEl('d-boost');
   bst.addEventListener('pointerdown', e => { e.preventDefault(); D.input.boost = true; renderHud(); });
@@ -2728,9 +2728,9 @@ function initDuelInput() {
     const stk = dEl('d-stick'), knob = dEl('d-knob'), modeB = dEl('d-stickmode'), asB = dEl('d-assist');
     const showMode = () => { modeB.textContent = 'Stick: ' + (STICK_MODE === 'car' ? 'car' : 'screen'); stk.classList.toggle('car', STICK_MODE === 'car'); asB.textContent = 'Grip: ' + (ASSIST ? 'on' : 'off'); asB.setAttribute('aria-pressed', ASSIST); };
     showMode();
-    modeB.addEventListener('click', () => { STICK_MODE = STICK_MODE === 'car' ? 'screen' : 'car'; try { localStorage.setItem('drift.stick', STICK_MODE); } catch (_) {} showMode();
+    fastTap(modeB, () => { STICK_MODE = STICK_MODE === 'car' ? 'screen' : 'car'; try { localStorage.setItem('drift.stick', STICK_MODE); } catch (_) {} showMode();
       log(STICK_MODE === 'car' ? 'Car stick: left and right turn, up is throttle, down brakes then reverses.' : 'Screen stick: push the way you want to go. Push against your motion to brake.', 'sys'); });
-    asB.addEventListener('click', () => { ASSIST = !ASSIST; try { localStorage.setItem('drift.assist', ASSIST ? 'on' : 'off'); } catch (_) {} showMode();
+    fastTap(asB, () => { ASSIST = !ASSIST; try { localStorage.setItem('drift.assist', ASSIST ? 'on' : 'off'); } catch (_) {} showMode();
       log(ASSIST ? 'Grip on: thrusters kill sideways slide.' : 'Grip off: you drift. Q E or the stick slide you sideways.', 'sys'); });
     let sid = null;
     const set = e => {
@@ -2760,7 +2760,7 @@ function initDuelInput() {
     ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => stk.addEventListener(ev, e => { if (e.pointerId === sid) off(); }));
     stk.addEventListener('contextmenu', e => e.preventDefault());
   }
-  dEl('d-flysetb').addEventListener('click', () => { const p = dEl('d-flyset'), b = dEl('d-flysetb'); p.hidden = !p.hidden; b.setAttribute('aria-expanded', !p.hidden); b.setAttribute('aria-pressed', !p.hidden); });
+  fastTap(dEl('d-flysetb'), () => { const p = dEl('d-flyset'), b = dEl('d-flysetb'); p.hidden = !p.hidden; b.setAttribute('aria-expanded', !p.hidden); b.setAttribute('aria-pressed', !p.hidden); });
   const ab = dEl('d-ab');
   const setAB = v => { autoBrake = v / 100; ab.value = v; dEl('d-abv').textContent = v ? v + '%' : 'Off'; try { localStorage.setItem(AB_KEY, v); } catch (_) {} };
   ab.addEventListener('input', () => setAB(+ab.value));
@@ -2798,8 +2798,8 @@ function initDuelInput() {
     else if (e.key === 'Shift') D.input.boost = false;
     else if (D.aim && D.aim.key === e.code) { const a = D.aim; D.aim = null; if (a.fired) { releaseHeld(a.g); return; } releaseAim(a); }   // release fires at the mouse (a quick tap too)
   });
-  dEl('d-retreat').addEventListener('click', () => { D.me.retreat = !D.me.retreat; dEl('d-retreat').setAttribute('aria-pressed', D.me.retreat); log(D.me.retreat ? 'Breaking off. Get 3.6 km clear to escape.' : 'Retreat cancelled.', 'sys'); });
-  dEl('d-open-orders').addEventListener('click', () => { dEl('d-orders').hidden = !dEl('d-orders').hidden; });
+  fastTap(dEl('d-retreat'), () => { D.me.retreat = !D.me.retreat; dEl('d-retreat').setAttribute('aria-pressed', D.me.retreat); log(D.me.retreat ? 'Breaking off. Get 3.6 km clear to escape.' : 'Retreat cancelled.', 'sys'); });
+  fastTap(dEl('d-open-orders'), () => { dEl('d-orders').hidden = !dEl('d-orders').hidden; });
   dEl('d-close-orders').addEventListener('click', () => { dEl('d-orders').hidden = true; });
   dEl('d-orders').addEventListener('click', e => { const b = e.target.closest('[data-o]'); if (!b) return; const v = b.dataset.v; D.me.orders[b.dataset.o] = b.dataset.o === 'flee' ? Number(v) : v; renderOrders(); });
   dEl('d-speed').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (b) setSpeed(Number(b.dataset.s)); });
@@ -2825,6 +2825,21 @@ function goLandscape() {
   if (req && !document.fullscreenElement) {
     try { const p = req.call(el, { navigationUI: 'hide' }); if (p && p.then) p.then(() => { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); }).catch(() => {}); } catch (_) {}
   }
+}
+// Phone taps (Taylor Dec 3, older phone): a browser drops a button's click when another finger is down (a thumb on the stick)
+// or the finger slides a little. fastTap acts on touch/pen pointerup inside the button (with slack) whatever other fingers do,
+// and swallows the click that may follow. Mouse and keyboard keep the normal click.
+function fastTap(el, fn) {
+  let st = null, until = 0;
+  el.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') st = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
+  el.addEventListener('pointercancel', e => { if (st && st.id === e.pointerId) st = null; });
+  el.addEventListener('pointerup', e => {
+    if (!st || st.id !== e.pointerId) return; const s = st; st = null;
+    const r = el.getBoundingClientRect(), pad = 18;
+    if (Math.hypot(e.clientX - s.x, e.clientY - s.y) > 30 || e.clientX < r.left - pad || e.clientX > r.right + pad || e.clientY < r.top - pad || e.clientY > r.bottom + pad) return;
+    until = performance.now() + 700; fn(e);
+  });
+  el.addEventListener('click', e => { if (performance.now() < until) { until = 0; e.stopImmediatePropagation(); return; } fn(e); });
 }
 function openCrew() {
   let el = document.getElementById('crew-sheet');
