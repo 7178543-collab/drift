@@ -2,6 +2,12 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-03 · Claude: ammo racks doubled; camera keeps up at speed; aimed guns fire after the kill (Taylor screenshots)
+- Racks: TUNING.ammo.rack capacity 200 / 800 / 1600 (was 100/400/800). ammoMix sizes fits with nominal old sizes (NOM) so the 8 racked ships keep their layouts and now carry double. Refills cost the same per round. ammo_test updated (400 per scout rack, 12 t full-rack mass).
+- Camera: updateCamera adds the target's own frame-to-frame move (cam.prevT) before the ease, so Follow no longer lags speed/4 (302 px off-centre at 827 m/s, now 3 px). Switching Follow modes or Free still eases.
+- Guns: stepVolley dropped every queued round once the target was dead, after fireAimed had already taken ammo and heat. Aimed rounds now fly with a dead/fled target; lock-fired ones still need a live target.
+- Tests: new camera_follow_test.py and fire_after_kill_test.py (both fail on the old build).
+
 ## 2026-12-03 · Claude: which ships work with the current rules; ammo racks for 8 ships (Taylor: "How many good ships do we have", then "1 and 2")
 - Audit (yard check, 240 s autopilot fight vs the Raider, one radiator lost + 120 s flat out), all 18 class ships + 7 fixtures. Before: clean = Sparrow S, Shrike, Mule, Swift, Merlin, Starling. Ammo racks only missing: Mole, Kestrel C, Magpie, Bison, Tern, Heron, Mallet, Albatross (+ fixtures Scout, Hauler, Waspnest, Bomber, hidden). Also thin cooling: Peregrine, Prospector, Atlas; Gopher short of power; Warship cooks (271 heat/s vs 28); Needle past meltdown in a fight; Tug unarmed.
 - 2: ammoMix() in index.html (after coolMix, same rules: mirrored pairs on empty hull, never reserved upgrade cells, inner first) gives AMMO_MIX ships racks >= emergencyPerWeapon x weapons. Kestrel 6 x ammoS (600), Magpie/Bison/Tern 2 x ammoS, Heron/Albatross 2 x ammoM (800), Mallet 8 x ammoS (800). The Mole was full: two new hull blocks at the tail corners with ammoS in CLASS_SHIPS data. All 8 now have no yard warnings; upgrades still fit (Heron/Mallet/Albatross upgrade cooling warnings are older).

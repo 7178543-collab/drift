@@ -1439,7 +1439,8 @@ function stepVolley() {
   D.volley = D.volley.filter(v => v.at > D.clock);
   for (const v of due) {
     const sh = v.sh, tg = other(sh);
-    if (!v.p.alive || sh.dead || tg.dead || tg.fled) continue;
+    // Taylor Dec 3: aimed rounds still fly once the enemy is a wreck (they used to spend ammo and vanish); only lock-fired ones need a live target
+    if (!v.p.alive || sh.dead || sh.fled || (!v.aim && (tg.dead || tg.fled))) continue;
     const dd = dist(sh, tg);
     if (v.aim ? aimedShot(sh, tg, v.p, v.aim, D.pendingShots, v.round) : shoot(sh, tg, v.p, v.p.t, dd, Math.hypot(tg.vel.x, tg.vel.y), D.pendingShots, v.round)) detachLoose(tg);
   }
@@ -2471,6 +2472,10 @@ function updateCamera(dt) {
   else if (cam.mode === 'me') { tx = D.me.pos.x; ty = D.me.pos.y; }
   // a finger-pan leaves follow for a look around; 4 s after the last pan it comes back to your ship (Follow: off from the button stays off)
   if (cam.mode === 'free' && cam.panT && performance.now() - cam.panT > 4000) { cam.mode = 'me'; cam.panT = 0; renderOrders(); }
+  // Taylor Dec 3 (screenshot at 827 m/s, ship at the screen edge): a plain ease-in lags by speed/4, so fast ships left the screen.
+  // Carry the camera along with the target's own movement, and ease only the leftover offset (mode switches, pans).
+  if (cam.mode !== 'free' && cam.prevT && cam.prevT.mode === cam.mode) { cam.x += tx - cam.prevT.x; cam.y += ty - cam.prevT.y; }
+  cam.prevT = cam.mode === 'free' ? null : { x: tx, y: ty, mode: cam.mode };
   const k = Math.min(1, dt * 4); cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
 }
 

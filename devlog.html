@@ -40,15 +40,27 @@ footer { color: var(--dim); font-size: 13px; text-align: center; margin-top: 20p
 <main>
   <h1>DRIFT dev log</h1>
   <p class="sub">Bugs you reported, and what we did about each one. Newest first.</p>
-  <div class="sum"><span><b>31</b> reports</span>·<span><b>29</b> fixed</span>·<span><b>2</b> still open or being watched</span></div>
+  <div class="sum"><span><b>33</b> reports</span>·<span><b>31</b> fixed</span>·<span><b>2</b> still open or being watched</span></div>
   <div class="box"><p><b>Found something?</b> Tap <b>Feedback</b> in the game (it sends your build number with it) or tell Taylor. <a href="./">Play DRIFT</a> · <a href="survey.html">2-minute survey</a></p></div>
   <div class="tools" role="toolbar" aria-label="Filter">
     <button type="button" data-f="all" aria-pressed="true">All</button>
     <button type="button" data-f="open" aria-pressed="false">Open (2)</button>
-    <button type="button" data-f="fixed" aria-pressed="false">Fixed (29)</button>
+    <button type="button" data-f="fixed" aria-pressed="false">Fixed (31)</button>
     <input type="search" id="q" placeholder="Search: iPhone, lock, heat…" aria-label="Search">
   </div>
   <div id="list">
+<article class="e" data-s="fixed" data-q="guns stopped firing once the enemy was dead weapons taylor (duel vs shrike, screenshots after the kill) after the enemy became a wreck, holding a group and aiming did nothing. the guns still used up ammo and heat, but no rounds came out. aimed shots now fly whether or not anything is alive to hit. tapping a group still needs a lock, and there is nothing left to lock on to, so hold the button and drag to aim.">
+  <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-12-03">Dec 3, 2026</time><span class="area">Weapons</span></div>
+  <h2>Guns stopped firing once the enemy was dead</h2>
+  <p class="who">Reported by Taylor (Duel vs Shrike, screenshots after the kill)</p>
+  <dl><dt>What happened</dt><dd>After the enemy became a wreck, holding a group and aiming did nothing. The guns still used up ammo and heat, but no rounds came out.</dd><dt>What we did</dt><dd>Aimed shots now fly whether or not anything is alive to hit. Tapping a group still needs a lock, and there is nothing left to lock on to, so hold the button and drag to aim.</dd></dl>
+</article>
+<article class="e" data-s="fixed" data-q="camera couldn&#x27;t keep up at high speed camera taylor (screenshot at 827 m/s, his ship at the left edge) with follow: you, the camera eased toward your ship at a fixed rate, so it fell behind by about a quarter of a second of travel. at 800+ m/s that put your ship at or past the edge of the screen. the camera now moves with your ship each frame and only eases when you switch what it follows. your ship stays in the middle at any speed.">
+  <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-12-03">Dec 3, 2026</time><span class="area">Camera</span></div>
+  <h2>Camera couldn&#x27;t keep up at high speed</h2>
+  <p class="who">Reported by Taylor (screenshot at 827 m/s, his ship at the left edge)</p>
+  <dl><dt>What happened</dt><dd>With Follow: you, the camera eased toward your ship at a fixed rate, so it fell behind by about a quarter of a second of travel. At 800+ m/s that put your ship at or past the edge of the screen.</dd><dt>What we did</dt><dd>The camera now moves with your ship each frame and only eases when you switch what it follows. Your ship stays in the middle at any speed.</dd></dl>
+</article>
 <article class="e" data-s="fixed" data-q="pod autopilot froze the game away from a station escape pod found while checking taylor&#x27;s question (&quot;what if my ship dies on the far side of an area?&quot;) at a place with no station (wrecks, ore fields, gates and so on), switching the escape pod to autopilot crashed the flight screen, because autopilot looked for a home station that isn&#x27;t there. pod autopilot now gets clear of enemy guns and then sits still to save charge. the ending message no longer says &quot;before you reached taylor&#x27;s rest&quot; when there was no station to reach.">
   <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-12-03">Dec 3, 2026</time><span class="area">Escape pod</span></div>
   <h2>Pod autopilot froze the game away from a station</h2>

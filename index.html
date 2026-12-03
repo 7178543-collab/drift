@@ -820,7 +820,8 @@ const TUNING = (() => {
     emergencyPerWeapon: 100,        // old designs with guns and no rack get this much per weapon in the pod, massless, so they still shoot
     cost: { lgun: 1, hgun: 3, missile: 2, spinal: 4, bomb: 3 },  // units used per volley / shot
     // chatgpt/proposals/ammo-review.md, Taylor approved Dec 2: 100 units per occupied cell; bigger racks are tougher
-    rack: { ammoS: { capacity: 100, hp: 20 }, ammoM: { capacity: 400, hp: 40 }, ammoL: { capacity: 800, hp: 60 } },
+    // Taylor Dec 3: "Let's double the amount of ammo in the ammo rack" (was 100/400/800)
+    rack: { ammoS: { capacity: 200, hp: 20 }, ammoM: { capacity: 800, hp: 40 }, ammoL: { capacity: 1600, hp: 60 } },
     // Career and Online keep your rounds between flights; refill at the station. Sandbox starts every flight full.
     resupply: { pricePerRoundScrap: 0.01, minChargeScrap: 1, emergencyRounds: 50 }   // emergencyRounds: free top-up to this many when you can't afford the minimum charge
   };
@@ -2499,7 +2500,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1203.1611';
+const DRIFT_BUILD = '1203.1615';
 
 const FEEDBACK = (() => {
   const errors = [];
@@ -2840,6 +2841,7 @@ const LAUNCHER = (() => {
   const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
   const PATCH = [   // newest first; one line each; add a line when something players will notice ships
+    ['Dec 3', 'Ammo racks hold twice as much: 200/800/1600 rounds. The camera keeps up with your ship at any speed. Aimed guns keep firing after the enemy is a wreck.'],
     ['Dec 3', 'Ships: Kestrel C, Magpie, Bison, Tern, Heron, Mallet, Albatross and the Mole now carry ammo racks (as many rounds as before, but in racks you can refill). The shipyard Examples list shows the 14 ships built for the current rules; the rest are under Older ships.'],
     ['Dec 3', 'Escape pod away from a station: a rescue beacon brings a tug in 2 minutes (stay alive), or tap Jump to jump home on 8 pod charge (30 s, thrusters off, a hit breaks it).'],
     ['Dec 3', 'Shipyard: build areas can be even or odd, length and width. Tap "6 wide" (or "10 long") beside Mirror to switch. An odd width has a centre row: Mirror copies around it, and a single gun or drive placed on it sits dead centre.'],
@@ -4852,7 +4854,8 @@ function stepVolley() {
   D.volley = D.volley.filter(v => v.at > D.clock);
   for (const v of due) {
     const sh = v.sh, tg = other(sh);
-    if (!v.p.alive || sh.dead || tg.dead || tg.fled) continue;
+    // Taylor Dec 3: aimed rounds still fly once the enemy is a wreck (they used to spend ammo and vanish); only lock-fired ones need a live target
+    if (!v.p.alive || sh.dead || sh.fled || (!v.aim && (tg.dead || tg.fled))) continue;
     const dd = dist(sh, tg);
     if (v.aim ? aimedShot(sh, tg, v.p, v.aim, D.pendingShots, v.round) : shoot(sh, tg, v.p, v.p.t, dd, Math.hypot(tg.vel.x, tg.vel.y), D.pendingShots, v.round)) detachLoose(tg);
   }
@@ -5884,6 +5887,10 @@ function updateCamera(dt) {
   else if (cam.mode === 'me') { tx = D.me.pos.x; ty = D.me.pos.y; }
   // a finger-pan leaves follow for a look around; 4 s after the last pan it comes back to your ship (Follow: off from the button stays off)
   if (cam.mode === 'free' && cam.panT && performance.now() - cam.panT > 4000) { cam.mode = 'me'; cam.panT = 0; renderOrders(); }
+  // Taylor Dec 3 (screenshot at 827 m/s, ship at the screen edge): a plain ease-in lags by speed/4, so fast ships left the screen.
+  // Carry the camera along with the target's own movement, and ease only the leftover offset (mode switches, pans).
+  if (cam.mode !== 'free' && cam.prevT && cam.prevT.mode === cam.mode) { cam.x += tx - cam.prevT.x; cam.y += ty - cam.prevT.y; }
+  cam.prevT = cam.mode === 'free' ? null : { x: tx, y: ty, mode: cam.mode };
   const k = Math.min(1, dt * 4); cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
 }
 
@@ -6597,7 +6604,8 @@ function ammoMix(name, design) {
   if (!AMMO_MIX.has(name)) return design;
   const key = (x, y) => x + ',' + y, blk = new Set(design.blocks.map(([x, y]) => key(x, y))), used = new Set(), res = new Set((design.reserve || []).map(([x, y]) => key(x, y)));
   let weapons = 0, have = 0;
-  design.parts.forEach(a => { const e = PD({ t: a[0], o: (a[6] | 0) & 3 }); if (TUNING.ammo.cost[a[0]]) weapons++; have += PARTS[a[0]].ammo || 0; for (let dy = 0; dy < e.h; dy++) for (let dx = 0; dx < e.w; dx++) used.add(key(a[1] + dx, a[2] + dy)); });
+  const NOM = { ammoS: 100, ammoM: 400, ammoL: 800 };   // the rack sizes these layouts were planned with (racks hold double since Dec 3), so the layouts don't shift
+  design.parts.forEach(a => { const e = PD({ t: a[0], o: (a[6] | 0) & 3 }); if (TUNING.ammo.cost[a[0]]) weapons++; have += NOM[a[0]] || 0; for (let dy = 0; dy < e.h; dy++) for (let dx = 0; dx < e.w; dx++) used.add(key(a[1] + dx, a[2] + dy)); });
   const need = weapons * TUNING.ammo.emergencyPerWeapon; if (have >= need) return design;
   let H = 0, W = 0; design.blocks.forEach(([x, y]) => { H = Math.max(H, y + 1); W = Math.max(W, x + 1); });
   const fits = (x, y, n) => { for (let dy = 0; dy < n; dy++) for (let dx = 0; dx < n; dx++) { const k = key(x + dx, y + dy); if (!blk.has(k) || used.has(k) || res.has(k)) return false; } return true; };
@@ -6606,8 +6614,8 @@ function ammoMix(name, design) {
   const pair = n => { const c = []; for (let y = 0; y + n <= H; y++) for (let x = 0; x + n <= W; x++) { const my = H - n - y; if (my - y >= n && fits(x, y, n) && fits(x, my, n)) c.push({ x, y, my, s: inner(x, y, n) * 100 + inner(x, my, n) * 100 - Math.abs(x + n / 2 - W / 2) }); } return c.sort((a, b) => b.s - a.s)[0]; };
   const add = [];
   while (have < need) {
-    const big = need - have > 2 * PARTS.ammoS.ammo ? pair(2) : null, p = big || pair(1); if (!p) break;
-    const t = big ? 'ammoM' : 'ammoS', n = big ? 2 : 1; take(p.x, p.y, n); take(p.x, p.my, n); add.push([t, p.x, p.y], [t, p.x, p.my]); have += 2 * PARTS[t].ammo;
+    const big = need - have > 2 * NOM.ammoS ? pair(2) : null, p = big || pair(1); if (!p) break;
+    const t = big ? 'ammoM' : 'ammoS', n = big ? 2 : 1; take(p.x, p.y, n); take(p.x, p.my, n); add.push([t, p.x, p.y], [t, p.x, p.my]); have += 2 * NOM[t];
   }
   AMMO_MIX_SHORT[name] = Math.max(0, need - have);
   return add.length ? { ...design, parts: design.parts.concat(add) } : design;

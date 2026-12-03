@@ -4,6 +4,20 @@ Source for devlog.html (GitHub Pages) and DRIFT-devlog.txt (Drive, DRIFT-testers
 Newest first. One entry per problem. Keep the fields in this order; Status is one of Fixed, Open, Watching, Not a bug.
 Write for testers: what they saw, then what changed. No file names.
 
+## 2026-12-03 · Guns stopped firing once the enemy was dead
+- Status: Fixed
+- Reported by: Taylor (Duel vs Shrike, screenshots after the kill)
+- Area: Weapons
+- Problem: after the enemy became a wreck, holding a group and aiming did nothing. The guns still used up ammo and heat, but no rounds came out.
+- Fix: aimed shots now fly whether or not anything is alive to hit. Tapping a group still needs a lock, and there is nothing left to lock on to, so hold the button and drag to aim.
+
+## 2026-12-03 · Camera couldn't keep up at high speed
+- Status: Fixed
+- Reported by: Taylor (screenshot at 827 m/s, his ship at the left edge)
+- Area: Camera
+- Problem: with Follow: you, the camera eased toward your ship at a fixed rate, so it fell behind by about a quarter of a second of travel. At 800+ m/s that put your ship at or past the edge of the screen.
+- Fix: the camera now moves with your ship each frame and only eases when you switch what it follows. Your ship stays in the middle at any speed.
+
 ## 2026-12-03 · Pod autopilot froze the game away from a station
 - Status: Fixed
 - Reported by: found while checking Taylor's question ("what if my ship dies on the far side of an area?")

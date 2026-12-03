@@ -8,7 +8,8 @@ const TUNING = (() => {
     emergencyPerWeapon: 100,        // old designs with guns and no rack get this much per weapon in the pod, massless, so they still shoot
     cost: { lgun: 1, hgun: 3, missile: 2, spinal: 4, bomb: 3 },  // units used per volley / shot
     // chatgpt/proposals/ammo-review.md, Taylor approved Dec 2: 100 units per occupied cell; bigger racks are tougher
-    rack: { ammoS: { capacity: 100, hp: 20 }, ammoM: { capacity: 400, hp: 40 }, ammoL: { capacity: 800, hp: 60 } },
+    // Taylor Dec 3: "Let's double the amount of ammo in the ammo rack" (was 100/400/800)
+    rack: { ammoS: { capacity: 200, hp: 20 }, ammoM: { capacity: 800, hp: 40 }, ammoL: { capacity: 1600, hp: 60 } },
     // Career and Online keep your rounds between flights; refill at the station. Sandbox starts every flight full.
     resupply: { pricePerRoundScrap: 0.01, minChargeScrap: 1, emergencyRounds: 50 }   // emergencyRounds: free top-up to this many when you can't afford the minimum charge
   };
