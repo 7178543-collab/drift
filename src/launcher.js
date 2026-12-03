@@ -8,6 +8,7 @@ const LAUNCHER = (() => {
   const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
   const PATCH = [   // newest first; one line each; add a line when something players will notice ships
+    ['Dec 2', 'Weapon groups have an Auto switch: with a lock, that group fires on its own while you fire or aim the others by hand. Light gun fires a near-steady stream. Thrusters push twice as hard, grip has a strength slider (Flight button), lock range 15% longer. Compact flight screen on short phones.'],
     ['Dec 2', 'New "Start here: first flight" on this screen: a ready fighter, one easy enemy, and how to shoot. iPhone: the page no longer zooms when you pinch or double-tap.'],
     ['Dec 2', 'Every fight opens with a "To shoot" hint, and the group buttons now read "Fire G1". The Mole and the Gopher now carry a pair of light guns: every ship can fight back.'],
     ['Dec 2', 'Fuel now runs down while your generators run. Watch the Fuel bar; refill at the Store (free top-up if you\'re broke).'],

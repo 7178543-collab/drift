@@ -34,9 +34,9 @@ with sync_playwright() as p:
     a = pg.evaluate("""()=>{ const A={'0,0':'rcs_port','1,0':'rcs_core','2,0':'rcs_core','3,0':'rcs_core','0,1':'rcs_core','1,1':'rcs_core','2,1':'rcs_core','3,1':'rcs_core','0,2':'rcs_core','1,2':'rcs_frame','2,2':'rcs_frame','3,2':'rcs_frame','0,3':'rcs_frame'};
       MODLIB.save([{id:'a',name:'RCS-A',kind:'rcs',cls:'S',cells:A},{id:'s',name:'Sun',kind:'solar',cls:'S',cells:{'0,0':'solar_cell'}}]);
       const mk=t=>FLIGHT.model([{t,x:0,y:0,alive:true}],()=>true,p=>PARTS[p.t].m).thr.filter(q=>q.ok).map(q=>[q.ux,q.uy,q.F]);
-      const out={a:mk('cm_a'), stock:mk('rcs').length, m:PARTS.cm_a.m, sun:[PARTS.cm_s.m,PARTS.cm_s.gen]};
+      const out={mul:TUNING.flight.rcsForceMul, a:mk('cm_a'), stock:mk('rcs').length, m:PARTS.cm_a.m, sun:[PARTS.cm_s.m,PARTS.cm_s.gen]};
       localStorage.removeItem('drift.mods'); registerMods(); return out; }""")
-    check('one-sided thruster pushes only where it has ports', len(a['a']) == 2 and a['stock'] == 4 and all(abs(f - 33) < 1e-9 for *_, f in a['a']), json.dumps(a))
+    check('one-sided thruster pushes only where it has ports', len(a['a']) == 2 and a['stock'] == 4 and all(abs(f - 33 * a['mul']) < 1e-9 for *_, f in a['a']), json.dumps(a))
     check('designed parts keep exact mass and output', a['m'] == 2.625 and a['sun'] == [0.125, 0.0625], json.dumps([a['m'], a['sun']]))
     # UI: open, load stock reactor, break it, fix it, save
     pg.click('#mods-btn'); pg.wait_for_timeout(200)

@@ -11,7 +11,7 @@ const FLIGHT = (() => {
   const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
   const EXH = ['left', 'up', 'right', 'down'];   // exhaust side (design frame) for each push in DIRS
   const DIR_NAME = ['forward', 'starboard', 'back', 'port'];
-  const RCS_MUL = 1.5;          // thruster force units relative to the part's `rcs` stat (keeps old braking feel per thruster)
+  const RCS_MUL = 1.5 * (typeof TUNING !== 'undefined' && TUNING.flight ? TUNING.flight.rcsForceMul : 1);   // thruster force units relative to the part's `rcs` stat; TUNING.flight.rcsForceMul on top (Taylor Dec 2)
   const DRIVE_TRIM = 0.5;       // drives may sit this far (tiles) off the centre of mass; the trim tabs absorb it
   const K = 17.6;               // force / mass → tiles/s² (same as the duel's 2.2 * SPD)
   const DRIVE_MUL = 0.5 * 0.85; // a drive's force in solver units: the duel's MAIN_ACC (0.5) × untrained-crew factor (0.85)

@@ -63,8 +63,16 @@ const TUNING = (() => {
     strength: { cockpit: 3.75, sensors: 5.625, firectl: 6.875, scanner: 8.125 },
     maxErrorTiles: { cockpit: 24, sensors: 20, firectl: 16, scanner: 12 },
     contactRangeMultiplier: 2.0, signatureTestHullTiles: 32,
-    lockRange: { cockpit: 120, sensors: 180, firectl: 220, scanner: 260 },   // same as the live game
+    lockRange: { cockpit: 138, sensors: 207, firectl: 253, scanner: 299 },   // Taylor Dec 2: 15% longer (was 120 / 180 / 220 / 260)
     lockRangeFraction: 1 / 3, widthRatioLimits: [0.5, 2.0]
+  };
+  // Flying and shooting feel (Taylor Dec 2, after tester Carson: ships drift "like a balloon in the wind"; "go A").
+  const flight = {
+    rcsForceMul: 2.0,      // thruster blocks push twice as hard as before: starters slide-correct at ~11 m/s² instead of ~5.4 (grip can't beat real thrust)
+    gripDefault: 1.0       // grip slider default: share of the side thrust that grip may use to kill sideways slide (0 = off, 1 = all of it)
+  };
+  const weapons = {
+    burstSpread: 0.95      // a burst's rounds spread over this share of the reload (was 0.6): the light gun becomes a near-steady stream, same rounds a second
   };
   // Crew progression (direction.md section 17). XP to reach level L from 1 is 250(L-1) + 90(L-1)^2.
   const rpg = {
@@ -91,5 +99,5 @@ const TUNING = (() => {
       systemsBlock: ['engineer', 150, 2], supportMilestone: ['engineer', 150, 2]
     }
   };
-  return { ammo, fuel, heat, switches, rangeProfiles, sensors, rpg };
+  return { ammo, fuel, flight, weapons, heat, switches, rangeProfiles, sensors, rpg };
 })();

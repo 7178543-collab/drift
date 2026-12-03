@@ -2,6 +2,14 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-02 · Claude: Taylor "Go A": grip slider + stronger thrusters, near-steady light gun, per-group Auto, lock +15%
+- TUNING.flight.rcsForceMul 2.0 (FLIGHT RCS_MUL = 1.5 × it): starters slide-correct at about 10-11 m/s² (was 5.4). Grip has a strength slider (Flight panel, 10%..Full, drift.grip) capped by real side thrust.
+- TUNING.weapons.burstSpread 0.95 (was 0.6 in code): the light gun's 10 rounds spread over about 1.7 s of its 2 s reload. Rounds, damage, heat and ammo per second are unchanged.
+- Per-group Auto (Taylor): an Auto switch beside each group button. With a lock, Auto groups fire at it each reload; you can still fire other groups by hand or hold-aim them elsewhere, and a held group skips Auto. Off by default, saved in drift.gauto. Autopilot still fires everything.
+- Lock range 138/207/253/299 tiles. The AI fights at 0.8 × lock range (was 0.9), so it doesn't hover just outside the bigger lock (thrusters_test tug duel).
+- HUD: Heat/Ammo/Fuel two to a line everywhere (on desktop they were squashed). New tests/autofire_test.py; aim_test and modyard_test follow the new numbers.
+- For ChatGPT later: a balance pass on the doubled thrusters (turn rates went up for every ship, AI included).
+
 ## 2026-12-02 · Claude: short-landscape flight HUD (iPhone Safari) + Carson's flight feedback
 - Taylor's girlfriend's iPhone: Safari's bars leave about 280 px of height in landscape, so the HUD overlapped. New tier @media (orientation: landscape) and (max-height: 420px): smaller cards; Eject beside the YOU card; minimap beside the contact card; speed dial beside the stick; Lock and Boost share a row. minimap_test now accepts "beside" as well as "under". Tip for iPhone: Add to Home Screen gives about 390 px.
 - Survey: survey.html (GitHub Pages); answers go through the phone's share menu.

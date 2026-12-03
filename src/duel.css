@@ -16,7 +16,7 @@
 .card { width: 210px; max-width: 48%; background: rgba(8,11,16,0.86); border: 1px solid #1f2630; border-radius: 4px; padding: 8px 10px; display: flex; flex-direction: column; gap: 5px; }
 .card h3 { margin: 0; font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em; color: #8a93a3; font-weight: 600; }
 .card.me h3 { color: #e8923a; } .card.them h3 { color: #ff5a4a; }
-.mrow2 { display: flex; gap: 8px; } .mrow2 .mbar { flex: 1; min-width: 0; }
+.mrow2 { display: flex; gap: 8px; flex-wrap: wrap; row-gap: 4px; } .mrow2 .mbar { flex: 1 1 40%; min-width: 0; }   /* Heat, Ammo, Fuel: two a line so the bars keep their width */
 @media (max-width: 640px), (orientation: landscape) and (max-height: 540px) { .mrow2 { flex-wrap: wrap; row-gap: 4px; } .mrow2 .mbar { flex: 1 1 40%; } }   /* Heat, Ammo, Fuel: two a line on a narrow phone */
 @media (orientation: landscape) and (max-height: 540px) { #d-crew { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }   /* crew on one line there, so the Fuel row doesn't push Eject onto the speed dial */ .mrow2:not(:has(.mbar:not([hidden]))) { display: none; }
 .mbar { display: grid; grid-template-columns: 48px 1fr; align-items: center; gap: 6px; font-size: 11px; color: #8a93a3; }
@@ -172,6 +172,11 @@
   background-image: linear-gradient(90deg, rgba(232,146,58,0.22) var(--fill, 100%), transparent var(--fill, 100%)); }
 .duel .btn.grp.ready { border-color: #ffb547; color: #ffb547; }
 .duel .btn.grp.auto { border-color: #5fd39a; color: #5fd39a; border-style: dashed; }
+.gpair { display: flex; gap: 3px; align-items: stretch; } .gpair[hidden] { display: none; }
+.duel .grprow .gpair { flex: 1; } .gpair .btn.grp { flex: 1; }
+.duel .btn.gauto { min-width: 46px; padding: 0 6px; font-size: 11px; font-weight: 700; color: #8a93a3; touch-action: manipulation; }
+.duel .btn.gauto[aria-pressed="true"] { color: #0b0f15; background: #5fd39a; border-color: #5fd39a; }
+.duel .btn.gauto[hidden] { display: none; }
 .duel .btn#d-brake[aria-pressed="true"] { background: #6ab0ff; color: #04101c; border-color: #6ab0ff; }
 
 .duel .grprow:empty { display: none; }
@@ -285,7 +290,8 @@
   .stick { width: 88px; height: 88px; } .stick i { width: 36px; height: 36px; margin: -18px 0 0 -18px; }
   .flybtns, .flycol { gap: 4px; }
   .flycol { display: grid; grid-template-columns: 1fr 1fr; width: 176px; }
-  .flycol .grprow { grid-column: 1 / -1; flex-wrap: wrap; gap: 4px; }
+  .flycol .grprow { grid-column: 1 / -1; flex-direction: column; gap: 4px; }
+  .duel .btn.gauto { min-width: 44px; min-height: 40px; }
   .duel .btn.grp { min-height: 40px; font-size: 12px; padding: 0 4px; min-width: 0; }
   .duel .btn.lockbtn, .duel .btn.boost { min-height: 36px; min-width: 72px; font-size: 13px; }
   .duel .btn.fire { min-width: 120px; min-height: 40px; }

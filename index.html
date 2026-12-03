@@ -273,7 +273,7 @@ textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px sol
 .card { width: 210px; max-width: 48%; background: rgba(8,11,16,0.86); border: 1px solid #1f2630; border-radius: 4px; padding: 8px 10px; display: flex; flex-direction: column; gap: 5px; }
 .card h3 { margin: 0; font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em; color: #8a93a3; font-weight: 600; }
 .card.me h3 { color: #e8923a; } .card.them h3 { color: #ff5a4a; }
-.mrow2 { display: flex; gap: 8px; } .mrow2 .mbar { flex: 1; min-width: 0; }
+.mrow2 { display: flex; gap: 8px; flex-wrap: wrap; row-gap: 4px; } .mrow2 .mbar { flex: 1 1 40%; min-width: 0; }   /* Heat, Ammo, Fuel: two a line so the bars keep their width */
 @media (max-width: 640px), (orientation: landscape) and (max-height: 540px) { .mrow2 { flex-wrap: wrap; row-gap: 4px; } .mrow2 .mbar { flex: 1 1 40%; } }   /* Heat, Ammo, Fuel: two a line on a narrow phone */
 @media (orientation: landscape) and (max-height: 540px) { #d-crew { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }   /* crew on one line there, so the Fuel row doesn't push Eject onto the speed dial */ .mrow2:not(:has(.mbar:not([hidden]))) { display: none; }
 .mbar { display: grid; grid-template-columns: 48px 1fr; align-items: center; gap: 6px; font-size: 11px; color: #8a93a3; }
@@ -429,6 +429,11 @@ textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px sol
   background-image: linear-gradient(90deg, rgba(232,146,58,0.22) var(--fill, 100%), transparent var(--fill, 100%)); }
 .duel .btn.grp.ready { border-color: #ffb547; color: #ffb547; }
 .duel .btn.grp.auto { border-color: #5fd39a; color: #5fd39a; border-style: dashed; }
+.gpair { display: flex; gap: 3px; align-items: stretch; } .gpair[hidden] { display: none; }
+.duel .grprow .gpair { flex: 1; } .gpair .btn.grp { flex: 1; }
+.duel .btn.gauto { min-width: 46px; padding: 0 6px; font-size: 11px; font-weight: 700; color: #8a93a3; touch-action: manipulation; }
+.duel .btn.gauto[aria-pressed="true"] { color: #0b0f15; background: #5fd39a; border-color: #5fd39a; }
+.duel .btn.gauto[hidden] { display: none; }
 .duel .btn#d-brake[aria-pressed="true"] { background: #6ab0ff; color: #04101c; border-color: #6ab0ff; }
 
 .duel .grprow:empty { display: none; }
@@ -542,7 +547,8 @@ textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px sol
   .stick { width: 88px; height: 88px; } .stick i { width: 36px; height: 36px; margin: -18px 0 0 -18px; }
   .flybtns, .flycol { gap: 4px; }
   .flycol { display: grid; grid-template-columns: 1fr 1fr; width: 176px; }
-  .flycol .grprow { grid-column: 1 / -1; flex-wrap: wrap; gap: 4px; }
+  .flycol .grprow { grid-column: 1 / -1; flex-direction: column; gap: 4px; }
+  .duel .btn.gauto { min-width: 44px; min-height: 40px; }
   .duel .btn.grp { min-height: 40px; font-size: 12px; padding: 0 4px; min-width: 0; }
   .duel .btn.lockbtn, .duel .btn.boost { min-height: 36px; min-width: 72px; font-size: 13px; }
   .duel .btn.fire { min-width: 120px; min-height: 40px; }
@@ -707,13 +713,14 @@ textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px sol
     <button class="btn grp" id="d-g3" type="button" aria-pressed="false">G3</button>
     <button class="btn" id="d-open-orders" type="button">Orders</button>
     <button class="btn danger" id="d-retreat" type="button" aria-pressed="false">Retreat</button>
-    <span class="keyhint">W forward · A D turn · S brake, then reverse · Q E slide · Shift boost · T or click the enemy: lock · 1 2 3: fire that group (at the lock, or at the mouse) · hold 1 2 3: aim line, let go to fire · missiles follow the mouse while held · Space fires the rail down your nose · click a spot to drop a bomb · right-drag pan · scroll zoom</span>
+    <span class="keyhint">W forward · A D turn · S brake, then reverse · Q E slide · Shift boost · T or click the enemy: lock · 1 2 3: fire that group (at the lock, or at the mouse) · Auto beside a group: it fires at your lock by itself · hold 1 2 3: aim line, let go to fire · missiles follow the mouse while held · Space fires the rail down your nose · click a spot to drop a bomb · right-drag pan · scroll zoom</span>
   </div>
 
   <div class="flypad" id="d-flypad">
     <div class="flyleft">
       <div class="flyset" id="d-flyset" hidden>
       <label class="abrake">Auto-brake <input type="range" id="d-ab" min="0" max="100" step="5" value="0" aria-label="Auto-brake strength"><span id="d-abv">Off</span></label>
+      <label class="abrake">Grip <input type="range" id="d-grip" min="10" max="100" step="10" value="100" aria-label="Grip strength: how much of the side thrust is used to stop sideways slide"><span id="d-gripv">Full</span></label>
       <label class="abrake">Speed limit <input type="range" id="d-lim" min="0" max="5" step="1" value="5" aria-label="Speed limit"><span id="d-limv">Max</span></label>
         <div class="flyrow touchonly">
           <button class="btn small" id="d-stickmode" type="button" aria-label="Stick style">Stick: screen</button>
@@ -854,8 +861,16 @@ const TUNING = (() => {
     strength: { cockpit: 3.75, sensors: 5.625, firectl: 6.875, scanner: 8.125 },
     maxErrorTiles: { cockpit: 24, sensors: 20, firectl: 16, scanner: 12 },
     contactRangeMultiplier: 2.0, signatureTestHullTiles: 32,
-    lockRange: { cockpit: 120, sensors: 180, firectl: 220, scanner: 260 },   // same as the live game
+    lockRange: { cockpit: 138, sensors: 207, firectl: 253, scanner: 299 },   // Taylor Dec 2: 15% longer (was 120 / 180 / 220 / 260)
     lockRangeFraction: 1 / 3, widthRatioLimits: [0.5, 2.0]
+  };
+  // Flying and shooting feel (Taylor Dec 2, after tester Carson: ships drift "like a balloon in the wind"; "go A").
+  const flight = {
+    rcsForceMul: 2.0,      // thruster blocks push twice as hard as before: starters slide-correct at ~11 m/s² instead of ~5.4 (grip can't beat real thrust)
+    gripDefault: 1.0       // grip slider default: share of the side thrust that grip may use to kill sideways slide (0 = off, 1 = all of it)
+  };
+  const weapons = {
+    burstSpread: 0.95      // a burst's rounds spread over this share of the reload (was 0.6): the light gun becomes a near-steady stream, same rounds a second
   };
   // Crew progression (direction.md section 17). XP to reach level L from 1 is 250(L-1) + 90(L-1)^2.
   const rpg = {
@@ -882,7 +897,7 @@ const TUNING = (() => {
       systemsBlock: ['engineer', 150, 2], supportMilestone: ['engineer', 150, 2]
     }
   };
-  return { ammo, fuel, heat, switches, rangeProfiles, sensors, rpg };
+  return { ammo, fuel, flight, weapons, heat, switches, rangeProfiles, sensors, rpg };
 })();
 // ======================= RPG: crew levels, XP, skill picks, respec (direction.md section 17)
 // Pure rules: plain data in, plain data out. No DOM, no canvas, no camera. All numbers come from TUNING.rpg.
@@ -1178,7 +1193,7 @@ const FLIGHT = (() => {
   const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
   const EXH = ['left', 'up', 'right', 'down'];   // exhaust side (design frame) for each push in DIRS
   const DIR_NAME = ['forward', 'starboard', 'back', 'port'];
-  const RCS_MUL = 1.5;          // thruster force units relative to the part's `rcs` stat (keeps old braking feel per thruster)
+  const RCS_MUL = 1.5 * (typeof TUNING !== 'undefined' && TUNING.flight ? TUNING.flight.rcsForceMul : 1);   // thruster force units relative to the part's `rcs` stat; TUNING.flight.rcsForceMul on top (Taylor Dec 2)
   const DRIVE_TRIM = 0.5;       // drives may sit this far (tiles) off the centre of mass; the trim tabs absorb it
   const K = 17.6;               // force / mass → tiles/s² (same as the duel's 2.2 * SPD)
   const DRIVE_MUL = 0.5 * 0.85; // a drive's force in solver units: the duel's MAIN_ACC (0.5) × untrained-crew factor (0.85)
@@ -2456,7 +2471,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1202.1951';
+const DRIFT_BUILD = '1202.2023';
 
 const FEEDBACK = (() => {
   const errors = [];
@@ -2797,6 +2812,7 @@ const LAUNCHER = (() => {
   const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
   const PATCH = [   // newest first; one line each; add a line when something players will notice ships
+    ['Dec 2', 'Weapon groups have an Auto switch: with a lock, that group fires on its own while you fire or aim the others by hand. Light gun fires a near-steady stream. Thrusters push twice as hard, grip has a strength slider (Flight button), lock range 15% longer. Compact flight screen on short phones.'],
     ['Dec 2', 'New "Start here: first flight" on this screen: a ready fighter, one easy enemy, and how to shoot. iPhone: the page no longer zooms when you pinch or double-tap.'],
     ['Dec 2', 'Every fight opens with a "To shoot" hint, and the group buttons now read "Fire G1". The Mole and the Gopher now carry a pair of light guns: every ship can fight back.'],
     ['Dec 2', 'Fuel now runs down while your generators run. Watch the Fuel bar; refill at the Store (free top-up if you\'re broke).'],
@@ -3282,7 +3298,7 @@ const ACT_LOCK = 0.5; // seconds between your trigger presses (a whole volley is
 const AIM_GAIN = 2.5; // the aim circle moves this much faster than your thumb
 // A burst weapon splits each volley into rounds fired one after another, each hit-tested on its own.
 function queueBurst(sh, p, aim) {
-  const W = WEAPON[p.t], n = W.burst || 1, gap = (W.every || 1) * 0.6 / n;
+  const W = WEAPON[p.t], n = W.burst || 1, gap = (W.every || 1) * TUNING.weapons.burstSpread / n;   // spread over most of the reload: a near-steady stream
   for (let k = 1; k < n; k++) D.volley.push({ at: D.clock + k * gap, sh, p, aim: aim ? { x: aim.x, y: aim.y } : null, round: true });
 }
 // ---------- recoil (direction.md: recoil pushes your own ship) ----------
@@ -3464,6 +3480,8 @@ let speedLimit = 0;   // m/s, 0 = max (no limit) (Taylor: adjustable speed limit
 const LIM_KEY = 'drift.speedlimit';
 // one-thumb stick: 'screen' = point where to go on screen; 'car' = left/right turns, up/down is throttle
 let STICK_MODE = 'screen', ASSIST = true;   // assist (grip): thrusters kill sideways slide so you go where the nose points
+let GRIP = TUNING.flight.gripDefault;   // grip strength 0.1..1: the share of the side thrusters grip may use (Taylor Dec 2: adjustable)
+const GRIP_KEY = 'drift.grip';
 try { STICK_MODE = localStorage.getItem('drift.stick') === 'car' ? 'car' : 'screen'; ASSIST = localStorage.getItem('drift.assist') !== 'off'; } catch (_) {}
 const PRIORITY_KINDS = { any: null, weap: ['weap'], prop: ['prop'], power: ['power'] };
 
@@ -3827,7 +3845,7 @@ function startDuel(oppKey) {
   me.orders.range = 'long'; me.orders.helm = 'pilot';
   if (keepOrders) me.orders = Object.assign({}, keepOrders);
   D = { me, them, ships: [me, them], wrecks: [], ejectT: -1, home: { x: -700, y: (Math.random() - 0.5) * 300 }, oppKey, xp: { sec: 0, blockAt: 0, blockDealt: 0, blocks: 0, gunner: 0, engineer: 0, pilot: 0, done: false }, T: 0, clock: 0, acc: 0, speed: 1, shots: [], parts: [], log: [], frames: [],
-    lost: [[], []], pendingShots: [], proj: [], msl: [], volley: [], mouse: null, input: { turn: 0, thrust: 0, strafe: 0, boost: false }, over: null, replay: null, cam: { x: 250, y: 0, ppt: 2, mode: 'me' }, xray: false, pending: [], auto: { 1: true, 2: true, 3: true } };
+    lost: [[], []], pendingShots: [], proj: [], msl: [], volley: [], mouse: null, input: { turn: 0, thrust: 0, strafe: 0, boost: false }, over: null, replay: null, cam: { x: 250, y: 0, ppt: 2, mode: 'me' }, xray: false, pending: [], auto: groupAutoSaved() };
   me.locking = false; me.lock = 0; them.lock = 0;
   const roster = loadCrew(), hired = hireForSeats(me, roster), seated = seatCrew(me, roster);
   me.crew = seated.crew; me.crewAll = seated.all; me.crewExtra = seated.extra; them.crew = aiCrew(them, AI_SKILL[oppKey]); them.crewAll = []; them.crewExtra = {};
@@ -4177,7 +4195,7 @@ function fireAll(sh, tg, shotsRec) {
     }
   }
   const locked = sh.lock >= 1;
-  if (pilot) { sh.starved = starved; sh.powerOverflow = Math.max(0, pool - st.store); sh.battery = Math.min(st.store, pool); return; }   // Taylor: lock only locks; you fire (autopilot flies, never shoots)
+  if (pilot && !(locked && [1, 2, 3].some(g => D.auto[g]))) { sh.starved = starved; sh.powerOverflow = Math.max(0, pool - st.store); sh.battery = Math.min(st.store, pool); return; }   // flying by hand: only groups you set to Auto fire on their own, and only at a lock (Taylor Dec 2)
   for (const wt of WEAPON_ORDER) {
     const W = WEAPON[wt];
     for (const p of sh.parts) {
@@ -4217,7 +4235,7 @@ function updateLock(sh, dt) {
   const tg = other(sh), want = sh === D.me && sh.orders.helm !== 'auto' ? sh.locking : true;
   const ok = want && !tg.dead && !tg.fled && dist(sh, tg) <= (sh.st.lockR || 0), prev = sh.lock || 0;
   sh.lock = ok ? Math.min(1, prev + dt / lockTime(sh, tg)) : Math.max(0, prev - dt * 0.8);
-  if (sh === D.me && prev < 1 && sh.lock >= 1) log(sh.orders.helm === 'auto' ? 'Target locked. Your crew fires on its own.' : touchUI() ? 'Target locked. Tap Fire G1 to shoot.' : 'Target locked. Press 1 (or tap Fire G1) to shoot.', 'good');   // Carson, Dec 2: couldn't see how to fire
+  if (sh === D.me && prev < 1 && sh.lock >= 1) log(sh.orders.helm === 'auto' ? 'Target locked. Your crew fires on its own.' : [1, 2, 3].some(g => D.auto[g] && sh.parts.some(p => p.alive && p.g === g && WEAPON[p.t])) ? 'Target locked. Your Auto groups are firing; tap the others to shoot.' : touchUI() ? 'Target locked. Tap Fire G1 to shoot.' : 'Target locked. Press 1 (or tap Fire G1) to shoot.', 'good');   // Carson, Dec 2: couldn't see how to fire
   if (sh === D.me && prev >= 1 && sh.lock < 1) log('Lock lost: they are past your ' + Math.round(sh.st.lockR) + '-tile lock range. Hold a group and drag to aim.', 'sys');
 }
 
@@ -4491,6 +4509,16 @@ function playerBomb(pt) {
   sh.battery -= PARTS.bomb.fire; sh.actT = D.clock + ACT_LOCK; fireBomb(sh, p, pt); renderHud(); return true;
 }
 function groupKinds(g) { return [...new Set(D.me.parts.filter(p => p.g === g && WEAPON[p.t]).map(p => PD(p).n.toLowerCase() + 's'))].join(', '); }
+// Per-group Auto (Taylor Dec 2): with a lock, a group on Auto fires at the locked ship every time it reloads. Tapping a group still
+// fires it by hand, and holding it to aim takes it off the lock while you hold. So: autocannon on the lock, missiles where you point.
+const GAUTO_KEY = 'drift.gauto';
+function groupAutoSaved() { try { const v = JSON.parse(localStorage.getItem(GAUTO_KEY)); if (v && typeof v === 'object') return { 1: !!v[1], 2: !!v[2], 3: !!v[3] }; } catch (_) {} return { 1: false, 2: false, 3: false }; }
+function toggleGroupAuto(g) {
+  if (!D || !D.me) return;
+  D.auto[g] = !D.auto[g]; try { localStorage.setItem(GAUTO_KEY, JSON.stringify(D.auto)); } catch (_) {}
+  log(D.auto[g] ? 'G' + g + ' Auto: fires at your lock each time it reloads' + (D.me.lock >= 1 ? '.' : ', once you have a lock.') + ' You can still fire or aim it by hand.' : 'G' + g + ' Auto off: it fires only when you tell it.', 'sys');
+  renderOrders();
+}
 function setAuto(g) {
   if (!D || !D.me) return;
   log(D.me.orders.helm === 'auto' ? 'Autopilot fires group ' + g + ' (' + groupKinds(g) + ') for you.' : 'Group ' + g + ' fires on its own while you hold a lock. Hold the button and drag to aim it by hand.', 'sys'); renderOrders();
@@ -4737,7 +4765,7 @@ function helmDecide(sh, tg, st, dd, to) {
 }
 function aiDecide(sh, tg, st, dd, to) {
   // guns only fire with a lock, so fight inside lock range too (the Sparrow's small helm locks at 120, its guns reach 360)
-  const myR = Math.min(RANGES[sh.orders.range], Math.max(40, st.range * 0.8), Math.max(40, (st.lockR || 0) * 0.9)), thR = Math.min(tg.st.range || 0, tg.st.lockR || Infinity);
+  const myR = Math.min(RANGES[sh.orders.range], Math.max(40, st.range * 0.8), Math.max(40, (st.lockR || 0) * 0.8)), thR = Math.min(tg.st.range || 0, tg.st.lockR || Infinity);
   const spinal = st.spinalDps > 0 && st.spinalDps >= st.dps * 0.5;
   const phi = Math.atan2(sh.pos.y - tg.pos.y, sh.pos.x - tg.pos.x);   // where I sit around them
   const offNose = angNorm(phi - tg.head);                              // 0 = straight down their nose
@@ -4822,7 +4850,8 @@ function steer(sh, dt) {
       const k = Math.min(fm.Fsum * autoBrake, stopF) / v; Fx = -vl.x * k; Fy = -vl.y * k; braking = true;
     }
     if (I.strafe) Fy = I.strafe * big;
-    else if (ASSIST && !braking && v > 0.05) Fy = clamp(-vl.y / dt * M / K, -big, big);   // grip: kill the sideways slide
+    else if (ASSIST && !braking && v > 0.05) { const side = Math.max(0.1, Math.min(fm.caps.port, fm.caps.stbd)) / M_PER_TILE * M / K * GRIP;   // grip: kill the sideways slide,
+      Fy = clamp(-vl.y / dt * M / K, -(GRIP >= 1 ? big : side), GRIP >= 1 ? big : side); }                                                 // using up to GRIP of the side thrust
     const lim = speedLimit / M_PER_TILE;
     if (lim > 0 && !sh.boost && v >= lim * 0.98) {   // speed limiter: drives won't push you faster; thrusters bleed off any excess
       if (vl.x > 0) { main = 0; if (Fx > 0) Fx = 0; }
@@ -5697,7 +5726,9 @@ function renderOrders() {
     b.hidden = !D.me.parts.some(p => p.g === g && WEAPON[p.t]);
     const gs = D.me.parts.filter(p => p.alive && p.g === g && WEAPON_ORDER.includes(p.t)), cd = gs.length ? Math.min(...gs.map(p => p.cd || 0)) : 0;
     b.textContent = b.dataset.flash || ('Fire G' + g + ' ×' + n + (cd > 0 ? ' ' + cd : ''));
-    b.classList.toggle('ready', !cd && n > 0); b.classList.toggle('auto', false); b.setAttribute('aria-pressed', 'false');
+    b.classList.toggle('ready', !cd && n > 0); b.classList.toggle('auto', !!D.auto[g] && o.helm !== 'auto'); b.setAttribute('aria-pressed', 'false');
+    const ab = dEl('d-ga' + g); if (ab) { ab.hidden = b.hidden || o.helm === 'auto'; ab.setAttribute('aria-pressed', String(!!D.auto[g])); ab.textContent = D.auto[g] ? 'Auto ✓' : 'Auto'; }
+    const pr = b.parentNode; if (pr && pr.classList.contains('gpair')) pr.hidden = b.hidden;
   }
   dEl('d-xray').setAttribute('aria-pressed', D.xray);
   dEl('d-follow').textContent = { both: 'Follow: both', me: 'Follow: you', free: 'Follow: off' }[D.cam.mode];
@@ -5824,7 +5855,14 @@ function initDuelInput() {
   dEl('d-xray').addEventListener('click', () => { D.xray = !D.xray; renderOrders(); });
   dEl('d-helm').addEventListener('click', () => { const o = D.me.orders; o.helm = o.helm === 'pilot' ? (D.lastAuto || 'follow') : 'pilot'; if (o.helm !== 'pilot') D.lastAuto = o.helm; log(o.helm === 'pilot' ? 'You have the helm.' : 'Autopilot on: ' + HELM_SHORT[o.helm] + '. It flies; you still lock and fire.', 'sys'); renderOrders(); renderHud(); });   // one tap on, one tap off
   dEl('d-helm-mode').addEventListener('click', () => { const o = D.me.orders, k = Object.keys(HELM_SHORT); if (o.helm === 'pilot') return; o.helm = k[(k.indexOf(o.helm) + 1) % k.length]; D.lastAuto = o.helm; log('Autopilot: ' + HELM_SHORT[o.helm] + '.', 'sys'); renderOrders(); renderHud(); });
-  if (matchMedia('(pointer: coarse)').matches) [1, 2, 3].forEach(g => dEl('d-grprow').appendChild(dEl('d-g' + g))); // phone: groups sit by the thumb
+  [1, 2, 3].forEach(g => {   // each group button gets an Auto switch beside it
+    const b = dEl('d-g' + g), w = document.createElement('div'), a = document.createElement('button');
+    w.className = 'gpair'; a.className = 'btn gauto'; a.id = 'd-ga' + g; a.type = 'button'; a.textContent = 'Auto'; a.setAttribute('aria-pressed', 'false');
+    a.title = 'Auto: with a lock, this group fires at the locked ship every time it reloads. You can still fire or aim it by hand.';
+    b.parentNode.insertBefore(w, b); w.appendChild(b); w.appendChild(a);
+    a.addEventListener('click', () => toggleGroupAuto(g));
+  });
+  if (matchMedia('(pointer: coarse)').matches) [1, 2, 3].forEach(g => dEl('d-grprow').appendChild(dEl('d-g' + g).parentNode)); // phone: groups sit by the thumb
   // Group buttons: tap = auto-fire on/off; hold and drag = a circle you steer, it fires there when you let go.
   [1, 2, 3].forEach(g => {
     const b = dEl('d-g' + g);
@@ -5939,6 +5977,11 @@ function initDuelInput() {
   ab.addEventListener('input', () => setAB(+ab.value));
   let abSaved = 0; try { abSaved = +(localStorage.getItem(AB_KEY) || 0) || 0; } catch (_) {}
   setAB(abSaved);
+  { const gr = dEl('d-grip');   // grip strength slider (10%..Full)
+    const setGrip = v => { GRIP = Math.max(0.1, Math.min(1, v / 100)); gr.value = Math.round(GRIP * 100); dEl('d-gripv').textContent = GRIP >= 1 ? 'Full' : Math.round(GRIP * 100) + '%'; try { localStorage.setItem(GRIP_KEY, Math.round(GRIP * 100)); } catch (_) {} };
+    gr.addEventListener('input', () => setGrip(+gr.value));
+    let gs = Math.round(TUNING.flight.gripDefault * 100); try { const v = localStorage.getItem(GRIP_KEY); if (v != null) gs = +v || gs; } catch (_) {}
+    setGrip(gs); }
   const lm = dEl('d-lim');
   // Taylor: snap to 10, 25, 50, 100, 150 m/s or Max (no limit)
   const LIM_STEPS = [10, 25, 50, 100, 150, 0];

@@ -63,13 +63,14 @@
     <button class="btn grp" id="d-g3" type="button" aria-pressed="false">G3</button>
     <button class="btn" id="d-open-orders" type="button">Orders</button>
     <button class="btn danger" id="d-retreat" type="button" aria-pressed="false">Retreat</button>
-    <span class="keyhint">W forward · A D turn · S brake, then reverse · Q E slide · Shift boost · T or click the enemy: lock · 1 2 3: fire that group (at the lock, or at the mouse) · hold 1 2 3: aim line, let go to fire · missiles follow the mouse while held · Space fires the rail down your nose · click a spot to drop a bomb · right-drag pan · scroll zoom</span>
+    <span class="keyhint">W forward · A D turn · S brake, then reverse · Q E slide · Shift boost · T or click the enemy: lock · 1 2 3: fire that group (at the lock, or at the mouse) · Auto beside a group: it fires at your lock by itself · hold 1 2 3: aim line, let go to fire · missiles follow the mouse while held · Space fires the rail down your nose · click a spot to drop a bomb · right-drag pan · scroll zoom</span>
   </div>
 
   <div class="flypad" id="d-flypad">
     <div class="flyleft">
       <div class="flyset" id="d-flyset" hidden>
       <label class="abrake">Auto-brake <input type="range" id="d-ab" min="0" max="100" step="5" value="0" aria-label="Auto-brake strength"><span id="d-abv">Off</span></label>
+      <label class="abrake">Grip <input type="range" id="d-grip" min="10" max="100" step="10" value="100" aria-label="Grip strength: how much of the side thrust is used to stop sideways slide"><span id="d-gripv">Full</span></label>
       <label class="abrake">Speed limit <input type="range" id="d-lim" min="0" max="5" step="1" value="5" aria-label="Speed limit"><span id="d-limv">Max</span></label>
         <div class="flyrow touchonly">
           <button class="btn small" id="d-stickmode" type="button" aria-label="Stick style">Stick: screen</button>
