@@ -2516,7 +2516,7 @@ function renderHud() {
     if (has) { const l = me.reactor == null ? 1 : me.reactor, on = me.reactorOn !== false; rb.textContent = 'Reactor: ' + (on ? (l < 1 ? 'starting ' + Math.round(l * 100) + '%' : 'on') : (l > 0 ? 'stopping' : 'off')); rb.setAttribute('aria-pressed', on ? 'true' : 'false'); } }
   { const fb = dEl('d-fuel'), cap = Math.round(st.fuelCap || 0), show = cap > 0 && TUNING.fuel.enabled && me.parts.some(p => p.alive && PD(p).fuel); if (fb) { fb.hidden = !show; if (show) { bar('d-fuel', me.fuel / cap, Math.round(me.fuel) + '/' + cap); fb.classList.toggle('hot', me.fuel <= 0); } } }
   { const ab = dEl('d-ammo'), cap = st.ammoCap || 0; ab.hidden = !cap; if (cap) { bar('d-ammo', me.ammo / cap, Math.round(me.ammo) + '/' + cap); ab.classList.toggle('hot', me.ammo <= 0); if (me.dry && !me.dryLogged) { me.dryLogged = true; log('Out of ammo.', 'bad'); } } }
-  { const hb = dEl('d-heat'); hb.hidden = !TUNING.heat.enabled; if (TUNING.heat.enabled) { const sk = sinkFill(me); bar('d-heat', (me.heat || 0) / TUNING.heat.meltdown, Math.round(me.heat || 0) + '/' + TUNING.heat.meltdown + (sk.cap ? ' · sink ' + Math.round(sk.stored) + '/' + sk.cap : '')); hb.classList.toggle('full', !!sk.cap && sk.stored >= sk.cap - 0.5); hb.classList.toggle('hot', HEAT.status(me.heat) !== 'ok'); } }
+  { const hb = dEl('d-heat'); hb.hidden = !TUNING.heat.enabled; if (TUNING.heat.enabled) { const sk = sinkFill(me); bar('d-heat', (me.heat || 0) / TUNING.heat.meltdown, Math.round(me.heat || 0) + '/' + TUNING.heat.meltdown + (sk.cap && sk.stored >= 0.5 ? ' · sink ' + Math.round(sk.stored) : ''));   /* sink shown only while it holds heat, so the line fits a phone */ hb.classList.toggle('full', !!sk.cap && sk.stored >= sk.cap - 0.5); hb.classList.toggle('hot', HEAT.status(me.heat) !== 'ok'); } }
   renderSystems();
   bar('d-power', st.store ? me.battery / st.store : (me.brown ? 0 : 1), st.store ? Math.round(me.battery) + '/' + st.store : (me.brown ? 'short' : 'no store'));
   const known = them.parts.filter(p => p.known).length;
@@ -2555,7 +2555,8 @@ function renderOrders() {
     const n = D.me.parts.filter(p => p.alive && p.g === g && WEAPON[p.t]).length, b = dEl('d-g' + g);
     b.hidden = !D.me.parts.some(p => p.g === g && WEAPON[p.t]);
     const gs = D.me.parts.filter(p => p.alive && p.g === g && WEAPON_ORDER.includes(p.t)), cd = gs.length ? Math.min(...gs.map(p => p.cd || 0)) : 0;
-    b.textContent = b.dataset.flash || ('Fire G' + g + ' ×' + n + (cd > 0 ? ' ' + cd : ''));
+    const lost = !n && !b.hidden; b.classList.toggle('lost', lost);   // Taylor Dec 3: G1 went to ×0 and he didn't notice
+    b.textContent = b.dataset.flash || (lost ? 'G' + g + ' guns lost' : 'Fire G' + g + ' ×' + n + (cd > 0 ? ' ' + cd : ''));
     b.classList.toggle('ready', !cd && n > 0); b.classList.toggle('auto', !!D.auto[g] && o.helm !== 'auto'); b.setAttribute('aria-pressed', 'false');
     const ab = dEl('d-ga' + g); if (ab) { ab.hidden = b.hidden || o.helm === 'auto'; ab.setAttribute('aria-pressed', String(!!D.auto[g])); ab.textContent = D.auto[g] ? 'Auto ✓' : 'Auto'; }
     const pr = b.parentNode; if (pr && pr.classList.contains('gpair')) pr.hidden = b.hidden;

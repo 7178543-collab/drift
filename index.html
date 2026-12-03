@@ -273,8 +273,7 @@ textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px sol
 .card { width: 210px; max-width: 48%; background: rgba(8,11,16,0.86); border: 1px solid #1f2630; border-radius: 4px; padding: 8px 10px; display: flex; flex-direction: column; gap: 5px; }
 .card h3 { margin: 0; font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em; color: #8a93a3; font-weight: 600; }
 .card.me h3 { color: #e8923a; } .card.them h3 { color: #ff5a4a; }
-.mrow2 { display: flex; gap: 8px; flex-wrap: wrap; row-gap: 4px; } .mrow2 .mbar { flex: 1 1 40%; min-width: 0; }   /* Heat, Ammo, Fuel: two a line so the bars keep their width */
-@media (max-width: 640px), (orientation: landscape) and (max-height: 540px) { .mrow2 { flex-wrap: wrap; row-gap: 4px; } .mrow2 .mbar { flex: 1 1 40%; } }   /* Heat, Ammo, Fuel: two a line on a narrow phone */
+.mrow2 { display: flex; flex-direction: column; gap: inherit; } .mrow2 .mbar { min-width: 0; }   /* Heat, Ammo, Fuel: one a line (Taylor Dec 3: side by side, the numbers were cut off) */
 @media (orientation: landscape) and (max-height: 540px) { #d-crew { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }   /* crew on one line there, so the Fuel row doesn't push Eject onto the speed dial */ .mrow2:not(:has(.mbar:not([hidden]))) { display: none; }
 .mbar { display: grid; grid-template-columns: 48px 1fr; align-items: center; gap: 6px; font-size: 11px; color: #8a93a3; }
 .mbar .tr { position: relative; height: 14px; background: #10141b; border: 1px solid #1f2630; border-radius: 2px; overflow: hidden; }
@@ -567,6 +566,14 @@ textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px sol
 /* Taylor Dec 3: pod emergency jump */
 #d-podjump.short { opacity: 0.55; }
 #d-podjump[aria-pressed="true"] { border-color: #ffb547; color: #ffb547; }
+
+/* Taylor Dec 3: he didn't notice the heat until it was way high. Running hot: the Heat label goes red and the bar pulses. No new log lines. */
+.mbar.heat.hot { color: #ff6b57; font-weight: 600; }
+.mbar.heat.hot .tr { animation: heatPulse 1s ease-in-out infinite; }
+@keyframes heatPulse { 0%, 100% { border-color: #1f2630; box-shadow: none; } 50% { border-color: #ff4b2e; box-shadow: 0 0 6px #ff4b2e; } }
+@media (prefers-reduced-motion: reduce) { .mbar.heat.hot .tr { animation: none; border-color: #ff4b2e; } }
+/* every gun in the group is gone: the button says so and greys out */
+.btn.lost { opacity: .45; }
 </style>
 </head>
 <body>
@@ -2500,7 +2507,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1203.1615';
+const DRIFT_BUILD = '1203.1627';
 
 const FEEDBACK = (() => {
   const errors = [];
@@ -2841,7 +2848,7 @@ const LAUNCHER = (() => {
   const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
   const PATCH = [   // newest first; one line each; add a line when something players will notice ships
-    ['Dec 3', 'Ammo racks hold twice as much: 200/800/1600 rounds. The camera keeps up with your ship at any speed. Aimed guns keep firing after the enemy is a wreck.'],
+    ['Dec 3', 'Ammo racks hold twice as much: 200/800/1600 rounds. The camera keeps up with your ship at any speed. Aimed guns keep firing after the enemy is a wreck. Heat, Ammo and Fuel each get their own line so the numbers fit; Heat pulses red when you run hot; a group whose guns are all shot off says "guns lost".'],
     ['Dec 3', 'Ships: Kestrel C, Magpie, Bison, Tern, Heron, Mallet, Albatross and the Mole now carry ammo racks (as many rounds as before, but in racks you can refill). The shipyard Examples list shows the 14 ships built for the current rules; the rest are under Older ships.'],
     ['Dec 3', 'Escape pod away from a station: a rescue beacon brings a tug in 2 minutes (stay alive), or tap Jump to jump home on 8 pod charge (30 s, thrusters off, a hit breaks it).'],
     ['Dec 3', 'Shipyard: build areas can be even or odd, length and width. Tap "6 wide" (or "10 long") beside Mirror to switch. An odd width has a centre row: Mirror copies around it, and a single gun or drive placed on it sits dead centre.'],
@@ -5931,7 +5938,7 @@ function renderHud() {
     if (has) { const l = me.reactor == null ? 1 : me.reactor, on = me.reactorOn !== false; rb.textContent = 'Reactor: ' + (on ? (l < 1 ? 'starting ' + Math.round(l * 100) + '%' : 'on') : (l > 0 ? 'stopping' : 'off')); rb.setAttribute('aria-pressed', on ? 'true' : 'false'); } }
   { const fb = dEl('d-fuel'), cap = Math.round(st.fuelCap || 0), show = cap > 0 && TUNING.fuel.enabled && me.parts.some(p => p.alive && PD(p).fuel); if (fb) { fb.hidden = !show; if (show) { bar('d-fuel', me.fuel / cap, Math.round(me.fuel) + '/' + cap); fb.classList.toggle('hot', me.fuel <= 0); } } }
   { const ab = dEl('d-ammo'), cap = st.ammoCap || 0; ab.hidden = !cap; if (cap) { bar('d-ammo', me.ammo / cap, Math.round(me.ammo) + '/' + cap); ab.classList.toggle('hot', me.ammo <= 0); if (me.dry && !me.dryLogged) { me.dryLogged = true; log('Out of ammo.', 'bad'); } } }
-  { const hb = dEl('d-heat'); hb.hidden = !TUNING.heat.enabled; if (TUNING.heat.enabled) { const sk = sinkFill(me); bar('d-heat', (me.heat || 0) / TUNING.heat.meltdown, Math.round(me.heat || 0) + '/' + TUNING.heat.meltdown + (sk.cap ? ' · sink ' + Math.round(sk.stored) + '/' + sk.cap : '')); hb.classList.toggle('full', !!sk.cap && sk.stored >= sk.cap - 0.5); hb.classList.toggle('hot', HEAT.status(me.heat) !== 'ok'); } }
+  { const hb = dEl('d-heat'); hb.hidden = !TUNING.heat.enabled; if (TUNING.heat.enabled) { const sk = sinkFill(me); bar('d-heat', (me.heat || 0) / TUNING.heat.meltdown, Math.round(me.heat || 0) + '/' + TUNING.heat.meltdown + (sk.cap && sk.stored >= 0.5 ? ' · sink ' + Math.round(sk.stored) : ''));   /* sink shown only while it holds heat, so the line fits a phone */ hb.classList.toggle('full', !!sk.cap && sk.stored >= sk.cap - 0.5); hb.classList.toggle('hot', HEAT.status(me.heat) !== 'ok'); } }
   renderSystems();
   bar('d-power', st.store ? me.battery / st.store : (me.brown ? 0 : 1), st.store ? Math.round(me.battery) + '/' + st.store : (me.brown ? 'short' : 'no store'));
   const known = them.parts.filter(p => p.known).length;
@@ -5970,7 +5977,8 @@ function renderOrders() {
     const n = D.me.parts.filter(p => p.alive && p.g === g && WEAPON[p.t]).length, b = dEl('d-g' + g);
     b.hidden = !D.me.parts.some(p => p.g === g && WEAPON[p.t]);
     const gs = D.me.parts.filter(p => p.alive && p.g === g && WEAPON_ORDER.includes(p.t)), cd = gs.length ? Math.min(...gs.map(p => p.cd || 0)) : 0;
-    b.textContent = b.dataset.flash || ('Fire G' + g + ' ×' + n + (cd > 0 ? ' ' + cd : ''));
+    const lost = !n && !b.hidden; b.classList.toggle('lost', lost);   // Taylor Dec 3: G1 went to ×0 and he didn't notice
+    b.textContent = b.dataset.flash || (lost ? 'G' + g + ' guns lost' : 'Fire G' + g + ' ×' + n + (cd > 0 ? ' ' + cd : ''));
     b.classList.toggle('ready', !cd && n > 0); b.classList.toggle('auto', !!D.auto[g] && o.helm !== 'auto'); b.setAttribute('aria-pressed', 'false');
     const ab = dEl('d-ga' + g); if (ab) { ab.hidden = b.hidden || o.helm === 'auto'; ab.setAttribute('aria-pressed', String(!!D.auto[g])); ab.textContent = D.auto[g] ? 'Auto ✓' : 'Auto'; }
     const pr = b.parentNode; if (pr && pr.classList.contains('gpair')) pr.hidden = b.hidden;

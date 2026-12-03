@@ -2,6 +2,13 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-03 · Claude: ship card readouts fit; heat pulses; lost gun groups show (Taylor: "screen is already pretty busy", heat readout "small and cut off")
+- duel.css: .mrow2 is now a column (Heat, Ammo, Fuel one a line). At 900x415 the shared row left 24 px bars; each is now 96 px. The card is one row taller.
+- Heat label: the sink is shown only while it holds heat, as "· sink N" (no /cap). systems_test updated.
+- .mbar.heat.hot: red label and a pulsing track (heatPulse; steady red under prefers-reduced-motion). No new log lines (Taylor asked for no extra clutter).
+- renderOrders: a group with weapons fitted but none alive gets class lost (opacity .45) and the text "G<n> guns lost".
+- Tests: fire_after_kill_test.py covers no cut-off readouts at 900x415, the lost button and the heat pulse.
+
 ## 2026-12-03 · Claude: ammo racks doubled; camera keeps up at speed; aimed guns fire after the kill (Taylor screenshots)
 - Racks: TUNING.ammo.rack capacity 200 / 800 / 1600 (was 100/400/800). ammoMix sizes fits with nominal old sizes (NOM) so the 8 racked ships keep their layouts and now carry double. Refills cost the same per round. ammo_test updated (400 per scout rack, 12 t full-rack mass).
 - Camera: updateCamera adds the target's own frame-to-frame move (cam.prevT) before the ease, so Follow no longer lags speed/4 (302 px off-centre at 827 m/s, now 3 px). Switching Follow modes or Free still eases.

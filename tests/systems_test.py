@@ -49,7 +49,7 @@ with sync_playwright() as p:
       pn.querySelector('[data-t="gen"]').click(); const a=me.parts.filter(q=>q.t==='gen').every(SWITCH.isOn);
       me.battery=30; pn.querySelector('[data-t="gen"]').click(); const b=!me.parts.some(q=>q.t==='gen' && SWITCH.isOn(q)); pn.hidden=true; ${END} return [a,b]; }""".replace('${END}', END))
     check('generator interlock: stays on with no other power; switches off with battery charge', gi[0] and gi[1], json.dumps(gi))
-    check('heat bar shows the sink fill', 'sink 40/60' in r['heatLabel'], r['heatLabel'])
+    check('heat bar shows the sink fill (Dec 3: just the amount, so it fits a phone)', 'sink 40' in r['heatLabel'], r['heatLabel'])
     check('destroyed sink dumps its 40 heat into the ship (less one second of cooling)', 30 < r['dumped'] <= 40, str(r['dumped']))
     # shields: off drops the shield and its draw, on spools back over 2 s with no free refill
     s = pg.evaluate("""()=>{ setDesign(FIXTURES.warship.f()); startDuel('tug'); setSpeed(0); const me=D.me; D.them.pos={x:1e5,y:1e5};

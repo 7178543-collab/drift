@@ -4,6 +4,13 @@ Source for devlog.html (GitHub Pages) and DRIFT-devlog.txt (Drive, DRIFT-testers
 Newest first. One entry per problem. Keep the fields in this order; Status is one of Fixed, Open, Watching, Not a bug.
 Write for testers: what they saw, then what changed. No file names.
 
+## 2026-12-03 · Didn't notice the heat, or losing a gun group
+- Status: Fixed
+- Reported by: Taylor (Duel vs Shrike: "the gun stopped firing"; "I didn't notice my heat until it was way high")
+- Area: Ship card, fire buttons
+- Problem: on a phone, Heat and Ammo shared one line, so their numbers were cut off ("317/3", "32/10"), and nothing drew the eye when heat climbed. When every gun in a group was shot off, the button only changed to "×0".
+- Fix: Heat, Ammo and Fuel each get their own line, so the numbers fit. When you run hot, the Heat label turns red and the bar pulses. A group with no guns left greys out and says "G1 guns lost". No new log lines: the screen is busy enough.
+
 ## 2026-12-03 · Guns stopped firing once the enemy was dead
 - Status: Fixed
 - Reported by: Taylor (Duel vs Shrike, screenshots after the kill)

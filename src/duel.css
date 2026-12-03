@@ -16,8 +16,7 @@
 .card { width: 210px; max-width: 48%; background: rgba(8,11,16,0.86); border: 1px solid #1f2630; border-radius: 4px; padding: 8px 10px; display: flex; flex-direction: column; gap: 5px; }
 .card h3 { margin: 0; font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em; color: #8a93a3; font-weight: 600; }
 .card.me h3 { color: #e8923a; } .card.them h3 { color: #ff5a4a; }
-.mrow2 { display: flex; gap: 8px; flex-wrap: wrap; row-gap: 4px; } .mrow2 .mbar { flex: 1 1 40%; min-width: 0; }   /* Heat, Ammo, Fuel: two a line so the bars keep their width */
-@media (max-width: 640px), (orientation: landscape) and (max-height: 540px) { .mrow2 { flex-wrap: wrap; row-gap: 4px; } .mrow2 .mbar { flex: 1 1 40%; } }   /* Heat, Ammo, Fuel: two a line on a narrow phone */
+.mrow2 { display: flex; flex-direction: column; gap: inherit; } .mrow2 .mbar { min-width: 0; }   /* Heat, Ammo, Fuel: one a line (Taylor Dec 3: side by side, the numbers were cut off) */
 @media (orientation: landscape) and (max-height: 540px) { #d-crew { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }   /* crew on one line there, so the Fuel row doesn't push Eject onto the speed dial */ .mrow2:not(:has(.mbar:not([hidden]))) { display: none; }
 .mbar { display: grid; grid-template-columns: 48px 1fr; align-items: center; gap: 6px; font-size: 11px; color: #8a93a3; }
 .mbar .tr { position: relative; height: 14px; background: #10141b; border: 1px solid #1f2630; border-radius: 2px; overflow: hidden; }
@@ -310,3 +309,11 @@
 /* Taylor Dec 3: pod emergency jump */
 #d-podjump.short { opacity: 0.55; }
 #d-podjump[aria-pressed="true"] { border-color: #ffb547; color: #ffb547; }
+
+/* Taylor Dec 3: he didn't notice the heat until it was way high. Running hot: the Heat label goes red and the bar pulses. No new log lines. */
+.mbar.heat.hot { color: #ff6b57; font-weight: 600; }
+.mbar.heat.hot .tr { animation: heatPulse 1s ease-in-out infinite; }
+@keyframes heatPulse { 0%, 100% { border-color: #1f2630; box-shadow: none; } 50% { border-color: #ff4b2e; box-shadow: 0 0 6px #ff4b2e; } }
+@media (prefers-reduced-motion: reduce) { .mbar.heat.hot .tr { animation: none; border-color: #ff4b2e; } }
+/* every gun in the group is gone: the button says so and greys out */
+.btn.lost { opacity: .45; }

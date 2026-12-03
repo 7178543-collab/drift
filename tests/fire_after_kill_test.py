@@ -19,6 +19,16 @@ with sync_playwright() as p:
         const out={g, spent:a0-me.ammo, shots:D.shots.length-n0+(D.msl||[]).length-m0}; D.over={kind:'draw'}; return out; }""")
     check('an aimed group still fires after the enemy is dead', r['shots'] > 0, json.dumps(r))
     check('every round paid for leaves the gun', r['spent'] > 0 and r['shots'] >= 1, json.dumps(r))
+    # Taylor Dec 3: G1 went to x0 and he didn't notice; the heat and ammo numbers were cut off on his phone
+    pg.set_viewport_size({'width': 900, 'height': 415})
+    r = pg.evaluate("""()=>{ setDesign(centred(classDesign(1))); startDuel('raider'); setSpeed(0); D.me.heat=317; D.me.ammo=32;
+        D.me.parts.filter(q=>q.g===1&&WEAPON[q.t]).forEach(q=>q.alive=false); renderHud(); renderOrders();
+        const cut=[...document.querySelectorAll('.card.me .mbar')].filter(e=>!e.hidden).map(e=>e.querySelector('b')).filter(b=>b.scrollWidth>b.clientWidth+1).map(b=>b.textContent);
+        const g1=dEl('d-g1'), heat=dEl('d-heat'); const o={cut, g1:g1.textContent, lost:g1.classList.contains('lost'), hot:heat.classList.contains('hot'), anim:getComputedStyle(heat.querySelector('.tr')).animationName};
+        D.over={kind:'draw'}; return o; }""")
+    check('no readout on your ship card is cut off on a phone', not r['cut'], json.dumps(r))
+    check('a group with every gun gone says so and greys out', r['lost'] and 'lost' in r['g1'], json.dumps(r))
+    check('running hot: the Heat row pulses', r['hot'] and r['anim'] == 'heatPulse', json.dumps(r))
     check('no page errors', not errs, str(errs[:3]))
     b.close()
 print('PASS' if ok else 'FAIL')
