@@ -8,6 +8,7 @@ const LAUNCHER = (() => {
   const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
   const PATCH = [   // newest first; one line each; add a line when something players will notice ships
+    ['Dec 3', 'New ship: Hornet (shuttle, Examples menu). Sixteen missile racks and two shields; the strongest small attack ship so far.'],
     ['Dec 3', 'Ammo racks hold twice as much: 200/800/1600 rounds. The camera keeps up with your ship at any speed. Aimed guns keep firing after the enemy is a wreck. Heat, Ammo and Fuel each get their own line so the numbers fit; Heat pulses red when you run hot; a group whose guns are all shot off says "guns lost".'],
     ['Dec 3', 'Ships: Kestrel C, Magpie, Bison, Tern, Heron, Mallet, Albatross and the Mole now carry ammo racks (as many rounds as before, but in racks you can refill). The shipyard Examples list shows the 14 ships built for the current rules; the rest are under Older ships.'],
     ['Dec 3', 'Escape pod away from a station: a rescue beacon brings a tug in 2 minutes (stay alive), or tap Jump to jump home on 8 pod charge (30 s, thrusters off, a hit breaks it).'],

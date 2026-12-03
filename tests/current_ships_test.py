@@ -15,7 +15,7 @@ with sync_playwright() as p:
     r = pg.evaluate("""()=>[...CURRENT].map(n=>{ const i=CLASS_SHIPS.findIndex(c=>c.n===n); if(i<0) return {n, missing:true}; setDesign(centred(classDesign(i))); const a=analyse();
         const weap=state.parts.filter(q=>TUNING.ammo.cost[q.t]).length, cap=state.parts.reduce((s,q)=>s+(PARTS[q.t].ammo||0),0);
         return {n, issues:a.issues.filter(x=>x[0]!=='ok'&&x[0]!=='i').map(x=>x[0]+': '+x[1].slice(0,60)), weap, cap, need:weap*TUNING.ammo.emergencyPerWeapon}; })""")
-    check('there are 14 current ships', len(r) == 14, str([x['n'] for x in r]))
+    check('there are 15 current ships (Hornet added Dec 3)', len(r) == 15, str([x['n'] for x in r]))
     bad = [x for x in r if x.get('missing') or x['issues']]
     check('every current ship passes the shipyard check with no warnings', not bad, json.dumps(bad)[:400])
     short = [x for x in r if x['n'] in RACKED and x.get('cap', 0) < x.get('need', 0)]   # Shrike and Merlin were designed with 200 rounds for 4 guns on purpose

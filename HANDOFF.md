@@ -2,6 +2,13 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-03 · Claude: Hornet, the strongest shuttle attack ship found (Taylor: "Build me the best possible attack ship you can with the current rules in the smallest size")
+- New CLASS_SHIPS entry Hornet (shuttle 10x6, 56 blocks, 386 t). 16 missiles (6 per flank edge + 4 nose, all group 3), 2 shields, 2 gens, 2 tanks, 9 batteries, ammoM (800), pod with firectl/sensors/gyro/batt, 2 drives, 2 nose thrusters. Cooling: radiator fins at (1,0)/(1,5) with empty cells either side, radiators at the rear corners (0,1)/(0,4), ic + sink. Yard check clean (cooling 10.5 >= 1.5 x 6). No upgrades (ups: []), no free cells. In CURRENT and NEWEST.
+- Bench (AI vs AI, both crews skill 6, 300 s cap; script kept out of the repo): Hornet won 56/56 vs Mallet, Heron, Peregrine, Merlin, Shrike, Raider (8 each) and 16/16 as the side-1 ship vs Merlin and Mallet. Kills the Merlin in ~9 s, frigates in ~20 s, barely scratched. Candidates tried: 8-missile Merlin (beats Merlin 8/8, weak vs Mallet), 12-missile 10x4 (beaten 0/6 by the 10x6 version), 4-drive 10x6 (same results, failed the cooling check).
+- Endurance: 240 s nonstop vs an unkillable unarmed target with one radiator gone: heat stays 0, no brownouts, ammo 800 -> ~226 at 120 s. Merlin and Shrike pass meltdown in the same test.
+- BALANCE FLAG for Taylor/ChatGPT (not changed): missiles make no shot heat (HEAT.shotHeat has lgun/hgun/spinal only), cost 1 power vs the light gun's 2, reach 600 vs 360, home in, and nothing shoots them down (pd doesn't touch D.msl). That's why a missile boat beats everything. Options: missile shot heat, point defence vs missiles, or a longer missile reload.
+- Tests: classes_test 19 ships (9 shuttles); current_ships_test 15 current.
+
 ## 2026-12-03 · Claude: ship card readouts fit; heat pulses; lost gun groups show (Taylor: "screen is already pretty busy", heat readout "small and cut off")
 - duel.css: .mrow2 is now a column (Heat, Ammo, Fuel one a line). At 900x415 the shared row left 24 px bars; each is now 96 px. The card is one row taller.
 - Heat label: the sink is shown only while it holds heat, as "· sink N" (no /cap). systems_test updated.
