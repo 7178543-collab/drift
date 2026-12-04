@@ -60,7 +60,7 @@ const TESTER = (() => {
     const me = D.me, live = D.ships.filter(s => s.side === 1 && !s.dead && !s.fled); if (!live.length) return;
     const near = live.reduce((a, s) => (dist(me, s) < dist(me, a) ? s : a));
     const cur = D.them, gone = !cur || cur.dead || cur.fled;
-    if (near === cur || (!gone && (me.lock >= 1 || me.locking))) return;
+    if (near === cur || (!gone && (me.lock >= 1 || me.locking || cur.picked))) return;   // your own pick stays until it's gone
     D.them = near; me.lock = 0; me.locking = false;
     D.ships = [me, near, ...D.ships.filter(s => s !== me && s !== near)];   // the target is ships[1] (shot effects look there)
   }

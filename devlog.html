@@ -40,15 +40,21 @@ footer { color: var(--dim); font-size: 13px; text-align: center; margin-top: 20p
 <main>
   <h1>DRIFT dev log</h1>
   <p class="sub">Bugs you reported, and what we did about each one. Newest first.</p>
-  <div class="sum"><span><b>68</b> reports</span>·<span><b>65</b> fixed</span>·<span><b>3</b> still open or being watched</span></div>
+  <div class="sum"><span><b>69</b> reports</span>·<span><b>66</b> fixed</span>·<span><b>3</b> still open or being watched</span></div>
   <div class="box"><p><b>Found something?</b> Tap <b>Feedback</b> in the game (it sends your build number with it) or tell Taylor. <a href="./">Play DRIFT</a> · <a href="survey.html">2-minute survey</a></p></div>
   <div class="tools" role="toolbar" aria-label="Filter">
     <button type="button" data-f="all" aria-pressed="true">All</button>
     <button type="button" data-f="open" aria-pressed="false">Open (3)</button>
-    <button type="button" data-f="fixed" aria-pressed="false">Fixed (65)</button>
+    <button type="button" data-f="fixed" aria-pressed="false">Fixed (66)</button>
     <input type="search" id="q" placeholder="Search: iPhone, lock, heat…" aria-label="Search">
   </div>
   <div id="list">
+<article class="e" data-s="fixed" data-q="couldn&#x27;t choose which enemy to lock weapons, flight taylor with more than one enemy around (like the three raiders in the ship tester), lock always went to the one the game picked, usually the nearest. tapping a different enemy did nothing. tap any enemy (right-click on pc) to make it your target; the lock starts on it straight away and the log says &quot;target: …&quot;. your pick stays your target until it&#x27;s destroyed, then the lock moves to the next enemy.">
+  <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-12-04">Dec 4, 2026</time><span class="area">Weapons, flight</span></div>
+  <h2>Couldn&#x27;t choose which enemy to lock</h2>
+  <p class="who">Reported by Taylor</p>
+  <dl><dt>What happened</dt><dd>With more than one enemy around (like the three Raiders in the Ship tester), LOCK always went to the one the game picked, usually the nearest. Tapping a different enemy did nothing.</dd><dt>What we did</dt><dd>Tap any enemy (right-click on PC) to make it your target; the lock starts on it straight away and the log says &quot;Target: …&quot;. Your pick stays your target until it&#x27;s destroyed, then the lock moves to the next enemy.</dd></dl>
+</article>
 <article class="e" data-s="fixed" data-q="online: &quot;can&#x27;t reach&quot; a web address like tsmith.….ts.net online taylor typing an internet address (a tailscale funnel or cloudflare link) into the online box on the home copy of the game said &quot;can&#x27;t reach&quot;. the game tried an unencrypted connection, and those links only answer secure ones. pasting the full https:// link didn&#x27;t work either. a web address with no port number now connects securely, and a pasted https:// link is understood. home addresses (192.168…, 100.…) with a port work as before.">
   <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-12-04">Dec 4, 2026</time><span class="area">Online</span></div>
   <h2>Online: &quot;Can&#x27;t reach&quot; a web address like tsmith.….ts.net</h2>

@@ -2492,9 +2492,26 @@ function drawOverlay(c, S, ppt) {
 }
 function screenToWorld(x, y) { const r = space().getBoundingClientRect(); return { x: D.cam.x + (x - r.left - r.width / 2) / D.cam.ppt, y: D.cam.y + (y - r.top - r.height / 2) / D.cam.ppt }; }
 function worldToScreen(p) { const r = space().getBoundingClientRect(); return { x: (p.x - D.cam.x) * D.cam.ppt + r.width / 2 + r.left, y: (p.y - D.cam.y) * D.cam.ppt + r.height / 2 + r.top }; }
+function shipNear(x, y) {   // the enemy ship under a tap or click (nearest one within its size or 40 px), or null
+  let best = null, bd = Infinity;
+  for (const sh of D.ships) {
+    if (sh.side === D.me.side || sh.dead || sh.fled) continue;
+    const s = worldToScreen(sh.pos), d = Math.hypot(x - s.x, y - s.y);
+    if (d < Math.max(40, sh.radius * D.cam.ppt + 10) && d < bd) { best = sh; bd = d; }
+  }
+  return best;
+}
+function pickTarget(sh) {   // make sh your target: the lock starts over on it, and it stays your pick until it dies
+  if (D.them) D.them.picked = false;
+  D.them = sh; sh.picked = true; D.me.lock = 0; D.me.locking = false;
+  D.ships = [D.me, sh, ...D.ships.filter(s => s !== D.me && s !== sh)];   // the target is ships[1] (shot effects look there)
+  log('Target: ' + sh.name + '.', 'sys');
+}
 function handleTap(x, y) {
   if (D && !D.over && !D.replay && D.salv && salvPickAt(x, y)) return;
   if (!D || D.over || D.replay || D.me.dead || D.me.orders.helm === 'auto') return;
+  const other = shipNear(x, y);   // Taylor Dec 4: "I can't choose who I autolock to": tap (or right-click) any enemy to lock that one
+  if (other && other !== D.them) { pickTarget(other); toggleLock(true); return; }
   const tg = D.them, s = worldToScreen(tg.pos), near = !tg.dead && Math.hypot(x - s.x, y - s.y) < Math.max(40, tg.radius * D.cam.ppt + 10);
   if (near && !D.me.locking) { toggleLock(true); return; }
   if (playerBomb(screenToWorld(x, y))) return;
@@ -2814,7 +2831,7 @@ function initDuelInput() {
       if (e.type === 'pointerup' && podOf(D.me) && D.me === D.ships[0] && !D.over) { const w = screenToWorld(a.x, a.y); ejectPod(D.me, 'You pulled the handle.', Math.atan2(w.y - D.me.pos.y, w.x - D.me.pos.x)); renderHud(); }
       return;
     }
-    if (e.type === 'pointerup' && drag && !drag.moved && !pinch && ptrs.size === 1) { if (e.button === 2) { if (D.me.orders.helm !== 'auto') toggleLock(); } else handleTap(e.clientX, e.clientY); }
+    if (e.type === 'pointerup' && drag && !drag.moved && !pinch && ptrs.size === 1) { if (e.button === 2) { if (D.me.orders.helm !== 'auto') { const o = shipNear(e.clientX, e.clientY); if (o && o !== D.them) { pickTarget(o); toggleLock(true); } else toggleLock(); } } else handleTap(e.clientX, e.clientY); }
     ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; if (!ptrs.size) drag = null;
   };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);

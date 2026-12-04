@@ -4,6 +4,13 @@ Source for devlog.html (GitHub Pages) and DRIFT-devlog.txt (Drive, DRIFT-testers
 Newest first. One entry per problem. Keep the fields in this order; Status is one of Fixed, Open, Watching, Not a bug.
 Write for testers: what they saw, then what changed. No file names.
 
+## 2026-12-04 · Couldn't choose which enemy to lock
+- Status: Fixed
+- Reported by: Taylor
+- Area: Weapons, flight
+- Problem: with more than one enemy around (like the three Raiders in the Ship tester), LOCK always went to the one the game picked, usually the nearest. Tapping a different enemy did nothing.
+- Fix: tap any enemy (right-click on PC) to make it your target; the lock starts on it straight away and the log says "Target: …". Your pick stays your target until it's destroyed, then the lock moves to the next enemy.
+
 ## 2026-12-04 · Online: "Can't reach" a web address like tsmith.….ts.net
 - Status: Fixed
 - Reported by: Taylor

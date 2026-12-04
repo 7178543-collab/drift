@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-04 · Claude: pick your lock target (Taylor: "I can't choose who I autolock to")
+- duel.js shipNear(x, y) finds the enemy (side ≠ yours, alive) under a tap or right-click; pickTarget(sh) sets D.them, resets the lock, moves it to ships[1], sets sh.picked and logs "Target: name". handleTap and right-click pick another enemy and start locking; on the current target they behave as before. tester.js retarget keeps a picked target until it dies. Online peers aren't in D.ships, so they can't be picked (no PvP yet).
+- New tests/pick_target_test.py (PC right-click + phone tap). tester, tutorial, tap, lock_hit, coop, controls pass.
+
 ## 2026-12-04 · Claude: Taylor's PC server is up, plus Online over Tailscale Funnel
 - Taylor's PC: router reservation 192.168.2.91 (eno1), Tailscale 100.109.71.56, firewall 8787 open, server running in podman (`--init` added to the notes: Node ignored Ctrl+C), Funnel on: https://tsmith.tailba34e3.ts.net/ → localhost:8787. Startup service (step 4) not confirmed yet.
 - Bug: net.js connect() built ws:// for a bare public name when the page was http (Funnel only answers https on 443), and "https://x" was cut to "https:". Now: any scheme is stripped and decides ws/wss; otherwise wss for a non-private host with no port, or when the page is https. Private ranges include 100.x (Tailscale) and 172.16-31. online, online_fly, coop, server tests pass.
