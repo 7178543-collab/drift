@@ -340,3 +340,4 @@
 
 /* Taylor Dec 4: autopilot keeps the guns and LOCK; the stick, speed pad and Boost are the autopilot's */
 .flypad.apilot .flyleft, .flypad.apilot #d-boost { visibility: hidden; pointer-events: none; }
+.d-syspanel .syshead { display: flex; justify-content: space-between; align-items: center; }

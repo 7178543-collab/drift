@@ -8,6 +8,7 @@ const LAUNCHER = (() => {
   const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
   const PATCH = [   // newest first; one line each; add a line when something players will notice ships
+    ['Dec 4', 'Systems panel: Close button, and Esc closes it.'],
     ['Dec 4', 'Autopilot: your fire buttons and LOCK stay. Orders > Autopilot guns: Crew fires all lets the crew shoot while it flies.'],
     ['Dec 4', 'Autopilot no longer races a target up past 500 m/s.'],
     ['Dec 4', 'Your ship flies exactly as the shipyard shows it: no more hidden radiators added at launch (they could block your guns).'],

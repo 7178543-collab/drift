@@ -597,6 +597,7 @@ textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px sol
 
 /* Taylor Dec 4: autopilot keeps the guns and LOCK; the stick, speed pad and Boost are the autopilot's */
 .flypad.apilot .flyleft, .flypad.apilot #d-boost { visibility: hidden; pointer-events: none; }
+.d-syspanel .syshead { display: flex; justify-content: space-between; align-items: center; }
 </style>
 </head>
 <body>
@@ -2609,7 +2610,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1204.0103';
+const DRIFT_BUILD = '1204.0123';
 
 const FEEDBACK = (() => {
   const errors = [], errorsAll = [];   // errors: the last 5 (feedback text); errorsAll: the last 30 with stacks (bug reports)
@@ -3107,6 +3108,7 @@ const LAUNCHER = (() => {
   const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
   const PATCH = [   // newest first; one line each; add a line when something players will notice ships
+    ['Dec 4', 'Systems panel: Close button, and Esc closes it.'],
     ['Dec 4', 'Autopilot: your fire buttons and LOCK stay. Orders > Autopilot guns: Crew fires all lets the crew shoot while it flies.'],
     ['Dec 4', 'Autopilot no longer races a target up past 500 m/s.'],
     ['Dec 4', 'Your ship flies exactly as the shipyard shows it: no more hidden radiators added at launch (they could block your guns).'],
@@ -6340,7 +6342,7 @@ function renderSystems() {   // the Systems button and its panel: one toggle per
   if (pn.hidden) return;
   const html = groups.map(g => { const st = SWITCH.state(g.parts), sp = SWITCH.spec(g.t);
     return '<button type="button" class="btn small sysb" data-t="' + g.t + '" aria-pressed="' + (g.parts.some(SWITCH.isOn) ? 'true' : 'false') + '">' + SYS_NAME[g.t] + (g.parts.length > 1 ? ' ×' + g.parts.length : '') + ': <b>' + st + '</b><small>' + sp.up + ' s up · ' + sp.down + ' s down</small></button>'; }).join('');
-  if (pn.dataset.html !== html) { pn.innerHTML = html; pn.dataset.html = html; }
+  if (pn.dataset.html !== html) { pn.innerHTML = '<div class="syshead"><b>Systems</b><button type="button" class="btn small" data-close>Close</button></div>' + html; pn.dataset.html = html; }   // Taylor Dec 4: the panel covers the Systems button on PC, so it needs its own Close
 }
 function toggleSystem(t) {
   if (!D || D.over || !D.me) return;
@@ -6608,7 +6610,8 @@ function initDuelInput() {
     dEl('d-eject-cancel').addEventListener('click', () => armEject(false));
   }
   fastTap(dEl('d-sys'), () => { const pn = dEl('d-syspanel'); pn.hidden = !pn.hidden; if (D && D.me) renderHud(); });
-  dEl('d-syspanel').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) toggleSystem(b.dataset.t); });
+  dEl('d-syspanel').addEventListener('click', e => { if (e.target.closest('[data-close]')) { dEl('d-syspanel').hidden = true; if (D && D.me) renderHud(); return; } const b = e.target.closest('[data-t]'); if (b) toggleSystem(b.dataset.t); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !dEl('d-syspanel').hidden) { dEl('d-syspanel').hidden = true; if (D && D.me) renderHud(); } });
   fastTap(dEl('d-reactor'), () => { if (!D || D.over || !D.me) return; if (D.me.reactorOn !== false && !(D.me.battery > 1 || D.me.parts.some(p => p.alive && p.t !== 'nuke' && PD(p).gen && (!PD(p).fuel || D.me.st.tanks)))) { log('Reactor stays on: your batteries are empty and nothing else makes power, so shutting down would leave the ship dead.', 'bad'); return; } D.me.reactorOn = D.me.reactorOn === false; log(D.me.reactorOn ? 'Reactor starting. Full output in ' + TUNING.heat.nuclearSpoolSeconds + ' s.' : 'Reactor shutting down. You run on batteries.', D.me.reactorOn ? 'good' : 'bad'); renderHud(); });
   addEventListener('keydown', e => { if (e.code === 'KeyX' && D && !D.over && !D.replay && !dEl('duel').hidden && podOf(D.me)) { ejectPod(D.me, 'You pulled the handle.'); renderHud(); } });
   const bst = dEl('d-boost');

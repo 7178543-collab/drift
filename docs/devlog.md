@@ -4,6 +4,13 @@ Source for devlog.html (GitHub Pages) and DRIFT-devlog.txt (Drive, DRIFT-testers
 Newest first. One entry per problem. Keep the fields in this order; Status is one of Fixed, Open, Watching, Not a bug.
 Write for testers: what they saw, then what changed. No file names.
 
+## 2026-12-04 · Couldn't close the Systems panel on PC
+- Status: Fixed
+- Reported by: Taylor (screenshot in the Ship tester)
+- Area: Flight screen
+- Problem: the Systems panel opens over your ship card and covers the Systems button, which was the only way to close it.
+- Fix: the panel has its own Close button, and Esc closes it too.
+
 ## 2026-12-04 · Guns couldn't be used on Autopilot
 - Status: Fixed
 - Reported by: Taylor ("When in auto pilot I can't control my guns")

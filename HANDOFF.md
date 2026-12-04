@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-04 · Claude: Systems panel Close + Esc
+- #d-syspanel gets a header row with a Close button ([data-close]); Esc closes it. salvcam_test checks both.
+- Taylor asked where TUNE is on PC: it's dev-only, opened with ?dev=1 on the URL (remembered in 'drift.dev'; ?dev=0 hides it).
+
 ## 2026-12-04 · Claude: autopilot keeps your guns; Autopilot guns switch; no speed runaway
 - renderOrders: #d-flypad stays up on autopilot (hidden only when over, or a pod on autopilot home); class 'apilot' hides .flyleft and #d-boost (duel.css). The groups/LOCK moved into the pad earlier today, which is why they vanished (phones had it before too).
 - orders.apGuns 'you' | 'crew' (Orders sheet, saved in 'drift.apguns'). apCrew(sh): me, helm not pilot/auto, not a pod, apGuns crew -> lock wanted, every group counts as Auto in fireAll.

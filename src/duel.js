@@ -2630,7 +2630,7 @@ function renderSystems() {   // the Systems button and its panel: one toggle per
   if (pn.hidden) return;
   const html = groups.map(g => { const st = SWITCH.state(g.parts), sp = SWITCH.spec(g.t);
     return '<button type="button" class="btn small sysb" data-t="' + g.t + '" aria-pressed="' + (g.parts.some(SWITCH.isOn) ? 'true' : 'false') + '">' + SYS_NAME[g.t] + (g.parts.length > 1 ? ' ×' + g.parts.length : '') + ': <b>' + st + '</b><small>' + sp.up + ' s up · ' + sp.down + ' s down</small></button>'; }).join('');
-  if (pn.dataset.html !== html) { pn.innerHTML = html; pn.dataset.html = html; }
+  if (pn.dataset.html !== html) { pn.innerHTML = '<div class="syshead"><b>Systems</b><button type="button" class="btn small" data-close>Close</button></div>' + html; pn.dataset.html = html; }   // Taylor Dec 4: the panel covers the Systems button on PC, so it needs its own Close
 }
 function toggleSystem(t) {
   if (!D || D.over || !D.me) return;
@@ -2898,7 +2898,8 @@ function initDuelInput() {
     dEl('d-eject-cancel').addEventListener('click', () => armEject(false));
   }
   fastTap(dEl('d-sys'), () => { const pn = dEl('d-syspanel'); pn.hidden = !pn.hidden; if (D && D.me) renderHud(); });
-  dEl('d-syspanel').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) toggleSystem(b.dataset.t); });
+  dEl('d-syspanel').addEventListener('click', e => { if (e.target.closest('[data-close]')) { dEl('d-syspanel').hidden = true; if (D && D.me) renderHud(); return; } const b = e.target.closest('[data-t]'); if (b) toggleSystem(b.dataset.t); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !dEl('d-syspanel').hidden) { dEl('d-syspanel').hidden = true; if (D && D.me) renderHud(); } });
   fastTap(dEl('d-reactor'), () => { if (!D || D.over || !D.me) return; if (D.me.reactorOn !== false && !(D.me.battery > 1 || D.me.parts.some(p => p.alive && p.t !== 'nuke' && PD(p).gen && (!PD(p).fuel || D.me.st.tanks)))) { log('Reactor stays on: your batteries are empty and nothing else makes power, so shutting down would leave the ship dead.', 'bad'); return; } D.me.reactorOn = D.me.reactorOn === false; log(D.me.reactorOn ? 'Reactor starting. Full output in ' + TUNING.heat.nuclearSpoolSeconds + ' s.' : 'Reactor shutting down. You run on batteries.', D.me.reactorOn ? 'good' : 'bad'); renderHud(); });
   addEventListener('keydown', e => { if (e.code === 'KeyX' && D && !D.over && !D.replay && !dEl('duel').hidden && podOf(D.me)) { ejectPod(D.me, 'You pulled the handle.'); renderHud(); } });
   const bst = dEl('d-boost');
