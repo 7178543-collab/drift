@@ -27,6 +27,10 @@ with sync_playwright() as p:
         const cv = space(), W = cv.clientWidth, H = cv.clientHeight, a = -Math.PI / 2, k = H / 2 - 30, kk = clearOfCards(W / 2, H / 2, a, k); c.remove();
         return { k: Math.round(k), kk: Math.round(kk), y: Math.round(H / 2 - kk) }; }""")
     check('home arrow: slides below a card that covers the top edge', r['kk'] < r['k'] and r['y'] > 220, json.dumps(r))
+    # Systems on the ship card takes a real mouse click (it used to fall through to the space view)
+    pg.evaluate("startDuel('raider')"); pg.wait_for_timeout(300)
+    bb = pg.locator('#d-sys').bounding_box(); pg.mouse.click(bb['x'] + bb['width'] / 2, bb['y'] + bb['height'] / 2); pg.wait_for_timeout(200)
+    check('PC: clicking Systems opens the systems panel', pg.evaluate("!document.getElementById('d-syspanel').hidden"))
     check('no page errors', not errs, str(errs[:3]))
     b.close()
 print('PASS' if ok else 'FAIL')

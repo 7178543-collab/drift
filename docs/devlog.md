@@ -4,6 +4,13 @@ Source for devlog.html (GitHub Pages) and DRIFT-devlog.txt (Drive, DRIFT-testers
 Newest first. One entry per problem. Keep the fields in this order; Status is one of Fixed, Open, Watching, Not a bug.
 Write for testers: what they saw, then what changed. No file names.
 
+## 2026-12-04 · Systems button on the ship card did nothing on PC
+- Status: Fixed
+- Reported by: Taylor (video: clicking Systems on the YOU card, nothing opened)
+- Area: Flight screen, PC
+- Problem: the ship cards let clicks pass through to space so they don't block aiming, and that swallowed clicks on their own buttons too. Systems (and Reactor) never opened with a mouse.
+- Fix: the buttons on the ship cards take clicks again. Systems opens on PC, where you can switch shields and other systems off.
+
 ## 2026-12-04 · Gun barrels pointed back at the enemy while you aimed ahead
 - Status: Fixed
 - Reported by: Taylor (photo: aiming in front, both barrels turned back into the ship)

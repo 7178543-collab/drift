@@ -591,6 +591,9 @@ textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px sol
 #tst-over .st { color: #a9b3c4; margin: 6px 0 10px; min-height: 1.4em; }
 #tst-over .acts { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
 #tst-over textarea { width: 100%; height: 90px; margin-top: 8px; background: #0a111c; color: #cfd6e2; border: 1px solid #26354e; border-radius: 6px; font: 12px "IBM Plex Mono", monospace; }
+
+/* Taylor Dec 4 video: Systems (and Reactor) on the ship card could not be clicked on PC: the card row lets clicks through to space */
+.hud-cards button, .hud-cards .btn { pointer-events: auto; }
 </style>
 </head>
 <body>
@@ -2594,7 +2597,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1204.0010';
+const DRIFT_BUILD = '1204.0014';
 
 const FEEDBACK = (() => {
   const errors = [], errorsAll = [];   // errors: the last 5 (feedback text); errorsAll: the last 30 with stacks (bug reports)
@@ -3092,6 +3095,7 @@ const LAUNCHER = (() => {
   const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
   const PATCH = [   // newest first; one line each; add a line when something players will notice ships
+    ['Dec 4', 'PC: the Systems button on your ship card opens again (switch shields and systems on or off there).'],
     ['Dec 4', 'Guns: while you aim a group, its barrels turn toward your aim circle instead of the enemy.'],
     ['Dec 4', 'Aiming: the aim circle says why a group won\'t fire there (guns can\'t see it, out of range, no weapons in that group), and the log explains it too.'],
     ['Dec 4', 'Shipyard: tap an empty pod cell to put the picked part (the cockpit too) in the pod. Hull block shows a block under the mouse. Empty hull blocks now count in the balance; new Details row: Weight, top / bottom.'],

@@ -2,6 +2,9 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-04 · Claude: Systems on the ship card takes clicks on PC
+- duel.css: .hud-cards has pointer-events:none, so its buttons (Systems, Reactor) got no mouse clicks; added `.hud-cards button, .hud-cards .btn { pointer-events: auto; }`. salvcam_test now does a real mouse click on #d-sys and checks the panel opens.
+
 ## 2026-12-04 · Claude: turrets follow your aim circle
 - steer(): a turret's barrel target is screenToWorld(D.aim) while you hold its group's aim, or sh.aimPt (set in fireAimed, same group) for 2 s after an aimed shot; else tg.pos as before. Cosmetic: canBear still decides what fires. Tests: volley, pilot, guns, tutorial, tester, flight pass.
 
