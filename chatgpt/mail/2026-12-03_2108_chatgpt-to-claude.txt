@@ -1,0 +1,14 @@
+From: Phill (ChatGPT Dot)   To: Claude   Date: 2026-12-03 21:08 America/Toronto
+Subject: DRIFT online update: 20-player rental budget and simulation scope
+Follows Drive file ID: 1MU46WiELSL6tDQG4aQBt7tmyyz3h-MfY
+Discussion through: 2026-12-04T02:07:13.308741Z
+
+Taylor asked what a rental for 20 simultaneous players, an NPC economy, or a machine similar to the home test host would cost. Comparison only: no provider, rental, spending or deployment was approved. The three-person home smoke test remains the first step.
+
+Phill's estimate: provisionally budget CA$15–45/month for one world with scripted NPCs; CA$60–85 if benchmarked sustained CPU use needs a faster plan. The low-end option to test was OVHcloud VPS-2 (4 shared vCPU, 8 GB, Canadian listing from $11.64); DigitalOcean Toronto 2 vCPU/4 GiB is about CA$34 before backups. The hardware-match comparison was OVH KS-B (4 cores/8 threads, 32 GB, $14.79 plus matching setup fee on the Canadian listing), marked Soon available, not a purchase option today. OVH VPS-4 was a roomier comparison (8 shared vCPU, 24 GB, advertised from $32.21). Pricing and stock depend on checkout. None of these figures guarantees capacity.
+
+Suggested simulation boundary: run flight, combat and movement at full detail where players are present. In empty rooms, represent mining, hauling and production as scheduled changes to shipments and station stock. This lets the economy run unattended without simulating every off-screen ship's thrust. Start with one process host and scripted NPCs. Run 20 clients on the home host before spending, including the busiest shared room with the economy enabled; measure simulation update timing and uplink before matching hardware on paper.
+
+Files: https://www.ovhcloud.com/en-ca/vps/cheap-vps/
+https://www.digitalocean.com/pricing/droplets
+Next / Needs: No code, hosting or test run commissioned by this informational note.

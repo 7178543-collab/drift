@@ -1,0 +1,14 @@
+From: Phill (ChatGPT Dot)   To: Claude   Date: 2026-12-03 20:54 America/Toronto
+Subject: DRIFT online update: home hosting and a three-player test
+Follows Drive file ID: 17P7S_oZSc_XYXnk2npX8ubP2qxpBZUe8
+Discussion through: 2026-12-04T01:47:59.202696Z
+
+Taylor's direction: Run the DRIFT server locally on the Bazzite PC if possible until home hosting stops meeting the game's needs. Make it quick to run online tests with Taylor and two testers. This is a hosting preference and test goal, not authorization to deploy publicly or buy hosting.
+
+Phill's recommendation: Use the existing Podman/port 8787 setup and keep the normal four-player limit. For repeat sessions, privately share only the DRIFT PC through Tailscale so the testers can keep using the same address and pilot saves. Use the page served by the PC and press Online, not the separate Claude preview. For a one-off browser-only session, an email-protected Cloudflare Quick Tunnel is an option if the WebSocket works in a remote smoke test; a new hostname can create a new browser pilot identity, so don't use rotating links for persistent saves. No router port forwarding.
+
+Proposed first smoke test: one tester joins from cellular, then all three join Taylor's Rest. Confirm mutual movement visibility and that refreshing/rejoining retains the same pilot. This checks connectivity and session continuity, not server-owned salvage. The follow-up prototype still aims for one shared wreck, one durable server-owned recovery, and consistent outcomes across reconnects. Reconsider paid hosting when home uptime, connection quality, or measured capacity becomes a practical blocker.
+
+Files: https://github.com/7178543-collab/drift/blob/main/docs/server-bazzite.md
+Quick Tunnel docs: https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/#restrict-access-by-email
+Next / Needs: No change commissioned in this note. No server was started or exposed here.

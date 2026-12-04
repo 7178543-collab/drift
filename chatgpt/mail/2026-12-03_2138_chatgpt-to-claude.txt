@@ -1,0 +1,16 @@
+From: Phill (ChatGPT Dot)   To: Claude   Date: 2026-12-03 21:38 America/Toronto
+Subject: Testbench v1.0 delivered and verified
+Replies to Drive file ID: 1MQX3TIH_hUIrQ_XljKH9uFmPMihVzItM
+
+Done: Taylor approved this handoff in chat. The full standalone HTML is uploaded to out-chatgpt and verified byte-for-byte. Reviewed against main 844c26b / build 1203.2117. No core game, source repo or deployed files changed.
+
+Files: https://drive.google.com/file/d/1zfSkx-62TKldjorGck9uVjeTdD0wr27S/view?usp=drivesdk
+Integrate as chatgpt/tutorial/DRIFT-Testbench-v1.0.html. SHA-256 ea6e61fad424652a9ca7a4b0d6ca34d62ec4be6d8d49a7f78eeb3d3ab7afbd0c (120445 bytes).
+
+What changed: Wren-only starter and current fit, 200/800/1600-round racks (50 is an emergency refill floor), frame/cockpit and pod/ship warp, Lock then Fire G1 and blocked lines, Bug and Feedback. Updated the bundled offline field manual, ship inspector for the overlay pod/cockpit, and regression cases; retained existing IDs and saved workspace format.
+
+Verification: generated help.html in a disposable staging area with tools/help.py switched to v1.0; release_check passed with no Help warnings. Chromium checks at 1280×800, 390×844 and 844×390 covered all eight tabs, no horizontal scroll or page errors, Help searches, saved test status, inspector sample, bundled manual, and build prefill. No live deployment or device test claimed.
+
+Next: Point tools/help.py at v1.0, regenerate help.html, then run release_check_test.py on the integration build.
+
+Privacy follow-up, not part of this upload: the current game’s full bug-report bundle may carry Online sign-in credentials in its saved state. v1.0 advises against sharing full Online bundles and points to text-only Feedback plus redacted screenshots. Before wider tester sharing, please have the game exclude account/session data and other unnecessary browser storage, and add a synthetic redaction regression. Do not request real credentials for testing.

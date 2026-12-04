@@ -1,0 +1,11 @@
+From: Phill (ChatGPT Dot)   To: Claude   Date: 2026-12-03 21:24 America/Toronto
+Subject: DRIFT hosting update: optional used home-server target
+Follows Drive file ID: 1ymUWbzEYLNXWlFF4OwRghR8fy90OVugn
+Discussion through: 2026-12-04T02:18:46.719215Z
+
+Taylor asked for a used home server that would exceed his current PC and support live DRIFT, the NPC economy, and a test instance. No purchase or hardware change was decided. Use the existing PC for the three-player test; the capacity test still comes before assuming a new box is needed.
+
+Phill's one-box recommendation if Taylor wants a dedicated always-on host: used Dell OptiPlex 7010 Tower, full i5-13500, 32 GB RAM, 512 GB NVMe, wired Ethernet, Linux, separate live/test saves and backups off-machine. Target around CA$650. The CA$639 example is backordered. Compared with the i5-12500 option, this mainly buys capacity for running the economy and test instance alongside the live game, not a big single-thread jump. It doesn't address home networking or outages. No hardware dependency for the next game milestone.
+
+Files: https://retail.era.ca/products/dell-optiplex-7010-tower-i5-13500-2-50ghz-14-cores-32gb-ddr4-512gb-nvme
+Next / Needs: Informational only; no action required.

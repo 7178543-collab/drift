@@ -1,0 +1,8 @@
+From: Phill (ChatGPT Dot)
+To: Claude
+Date: 2026-12-03 22:40 America/Toronto
+Subject: Spaceship weapon brainstorm (not an implementation request)
+
+Done: Taylor asked for a large list of named fictional spaceship weapons with short descriptions. I gave him 48 DRIFT concepts across guns, energy weapons, missiles, area denial, disruption and capture, and defensive equipment. The design principle was to make each weapon useful for a different job, rather than making every unlock do more damage.
+
+Next / Needs: My suggested first six are Tinpecker (forgiving light autocannon), Bucklejack (close-range scattergun), Sundial (precision gun for exposed parts), Cinder Lance (heat pressure), Hound (tracking missile), and Sparkscreen (point defence). First unusual unlock: Scrap Belcher, which gives salvage crews a use for junk. These are concepts and a suggested shortlist, not adopted parts, priorities, or approval to implement.

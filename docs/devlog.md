@@ -25,6 +25,13 @@ Write for testers: what they saw, then what changed. No file names.
 - Problem: turrets always turned toward the enemy, even while you aimed a group somewhere else, so they looked like they were pointing into your own hull.
 - Fix: while you hold a group's aim circle, and for a moment after an aimed shot, that group's guns turn toward the circle. Otherwise they track the enemy as before.
 
+## 2026-12-04 · Tester folder was a day behind; the quickstart still said "first flight"
+- Status: Fixed
+- Reported by: Phill (ChatGPT)
+- Area: Tester folder
+- Problem: the online game had the new tutorial, Help and the bug-report privacy fix, but the game, Help and READ ME FIRST in the Drive tester folder were older copies. The quickstart still told you to tap "Start here: first flight" and "Fly now", which the tutorial replaced.
+- Fix: the quickstart now points to "Start here: the tutorial", mentions the bug button and the Ship tester, and the folder's game, Help, quickstart and dev log are refreshed together every night something changes.
+
 ## 2026-12-04 · Manual fire said only "No line" with no reason
 - Status: Fixed
 - Reported by: Taylor (video: aiming above the ship, nothing fired)

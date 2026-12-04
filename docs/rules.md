@@ -1,4 +1,4 @@
-# DRIFT: the rules as they stand (2026-12-03, night, build 1203.2055 and later)
+# DRIFT: the rules as they stand (2026-12-04, build 1204.0006 and later)
 
 One page of every rule we have agreed. **LIVE** means it is in the game now. **DESIGN** means Taylor decided it but it is not built. **PROPOSED** means ChatGPT proposed it and Taylor has not approved it. Where this disagrees with older notes, this wins. Numbers come from `src/tuning.js`.
 
@@ -45,11 +45,17 @@ One page of every rule we have agreed. **LIVE** means it is in the game now. **D
 - **Efficiency:** 1.0 up to 180 heat, falling straight to 0.5 at 360. Power output and drive thrust both scale with it. At 360 and over, random parts take 4 HP per second.
 - Starter fit: any ship with a fuel generator and no radiators gets two. Small generators (6 power or less): two 1×1. Others: two 2×2. The fit avoids weapon, drive and thruster sides, mirrors across the ship's centre line, and slides the ship up to two tiles to find room (the nose fit on Mole, Mule and Swift).
 - LIVE (Dec 2). **Heat sinks:** 1×1 holds 60 and soaks at most 8/s; 2×2 holds 180 and soaks at most 20/s. They take only new surplus and give it back (2/s, 6/s) through spare cooling once the ship itself is at 0. A destroyed or detached sink dumps what it held into the ship. 25 HP, free in career. The Heat bar shows the sink fill.
+- LIVE (Dec 4). **Generators follow demand** (`TUNING.heat.fuelFollowsDemand`): fuel generators burn fuel and make heat only for the power actually used; spare capacity is still there the moment you fire. The reactor still turns unused output into heat.
+- LIVE (Dec 4). **Huge radiator** 4×4 sheds 64/s (40 HP, 26 t). **Heat pump** 2×2 cools 12/s anywhere inside for 6 power/s, switchable, no cooling when off or browned out. Both free in career (Power & fuel). Placeholder numbers.
+- LIVE (Dec 4). Shipyard **HEAT** box: what the ship sheds per second while flying (red when it makes more than it sheds, amber under 1.5×). Heat sinks only soak up bursts; they never change the steady numbers.
 - LIVE (Dec 2). **Starter cooling mix** on bare hull cells, never on upgrade cells, never growing the hull. Coolers and sinks of one size go in mirrored pairs; a lone part only where it moves the centre of mass 0.01 tile or less. Built: Shrike, Mole, Kestrel C, Tern (internal cooler + sink); Heron (large cooler + large sink); Peregrine (large cooler); Magpie, Bison, Prospector, Atlas, Albatross (sink). Waiting for a balanced cell: Sparrow S, Mule and Swift (sink); Peregrine (large sink); Mallet (all four); Albatross (large cooler).
 
 ## 6. Weapons
 - LIVE. Light gun (range 360 tiles of reach, ideal 140, 10-round volleys), heavy gun (560, ideal 220), missile rack (600, ideal 240), railgun (600, ideal 260, goes through plates), bomb (320, ideal 140, spot-click). Ranges are in tiles, 1 tile = 4 m.
 - LIVE (Dec 3). **Line of fire:** a gun fires only where the straight line from it to the target clears your own ship; there is no other arc. Groups fire only the guns that bear ("No line" when none can). Missiles launch straight out of their open side, then home. Bullets stop at the first plate and leftover damage is lost; the rail spends damage plate by plate.
+- LIVE (Dec 4). **Aim circle** says why a group won't fire there: no weapons in this group / guns can't see there, turn your nose / out of range. The log explains a held shot at most every 3 s.
+- LIVE (Dec 4). **Heat-seeker rack** (1×1, Weapons, range 600, 2 rounds): fires with no lock to a point ahead of the nose, then chases the best heat target ahead (signature = heat rate × 6 + heat; a hot ship is seen from up to 450 tiles, a cold one only close). **Flare launcher** (1×1, Defence): 3 flares per launcher per flight, fired by itself when a heat-seeker aimed at you is within 160; a flare can steal the missile. No enemy carries either yet; point defence does nothing yet.
+- LIVE (Dec 4). **Gun designer:** Save updates the loaded gun; Save as new always adds another. Any number of custom guns, each its own part.
 - LIVE. **Lock range:** cockpit 120, sensors 180, fire control 220, scanner 260 tiles. Groups G1/G2/G3 need a lock; unlocked you aim by hand and lead the target.
 - LIVE. Missiles: own guidance, fly straight for a short arming delay, home on heat in a forward cone, can hit allies.
 - DESIGN. Ideal-range damage falloff and width trade-off (stored in the tuning table, not wired). Lasers, torpedoes not built. Weapon list will be culled.
@@ -76,6 +82,8 @@ One page of every rule we have agreed. **LIVE** means it is in the game now. **D
 
 ## 10. Fights
 - LIVE. 1 versus 1. Race track (Laguna Seca layout) at the bottom of the opponent list, for handling tests. DESIGN: first fleet milestone is 4 ships a side with one shared team AI; drones count inside the four.
+- LIVE (Dec 4). **Tutorial** (start screen, "Start here: the tutorial") replaces First Flight: one trip in the Wren, fly out, mine, fight a Raider, salvage, fly home and bank, refit, fly again. Each step can be skipped; a loss restarts the step.
+- LIVE (Dec 4). **Ship tester** (Launch list): a walled area round the race track; one sleeping Raider top right and two bottom right, each group wakes when hit; Reset; Auto test runs a ladder (Raider, Mirror for now) then two timed laps. No ammo, fuel, crew, parts or XP.
 - LIVE. First-fight Raider has a skill-4 crew; other enemies skill 6.
 
 ## 11. Start screen: Solo and Online (LIVE)

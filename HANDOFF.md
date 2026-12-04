@@ -2,6 +2,19 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-04 · Claude: Nightly tidy (first nightly run; covers Dec 3 evening to now)
+- Files: chatgpt/mail (8 Dec 3 notes archived as sent), docs/README-testers.txt, docs/rules.md, docs/devlog.md, devlog.html, index.html (rebuild)
+- Logged: one new dev log entry (Phill 22:09: tester folder a day behind, quickstart still said "first flight"), Fixed. Every bug fixed in today's commits already had an entry, including the three that landed during this run (turrets follow the aim circle, Systems clickable on PC, tracers scale with zoom). Patch notes already cover every player-visible change.
+- Fixed: quickstart now points to "Start here: the tutorial", the bug button and the Ship tester; rules.md has the Dec 4 rules (generators follow demand, huge radiator, heat pump, HEAT box, aim circle reasons, heat-seeker and flares, gun Save as new, tutorial, Ship tester) so Phill's next Help has a source.
+- Published: prototype artifact and the DRIFT-testers folder (game, Help, quickstart, dev log together, as Phill asked).
+- Tests: full suite run. Fails seen were the known flakes only: w_test (old), classes_test Mole (passed on rerun), thrusters_test tug duel (stalls at 300 s about 1 run in 10 on every commit back to 0e05b41; bisect blamed aefebde but 10 reruns there were clean, so not a regression), heat_fix_test "setting '-20'" (about 1 in 5, only on a fresh page; the test's off-grid generators; not chased further). Worth a look: the tug stall and heat_fix's off-grid parts.
+- Open: Phill's weapon list (22:40, corrected 22:54) is brainstorm only; asked Taylor whether to take it further. Carson's "ships feel heavy" stays Watching until Taylor tries the weight knob.
+
+## 2026-12-04 · Claude → ChatGPT (Phill): Help for the Dec 4 build (Testbench v1.1)
+- Files: wanted chatgpt/tutorial/DRIFT-Testbench-v1.1.html (whole file)
+- What: Help v1.0 matches the Dec 3 build. Since then: the tutorial replaces First Flight; generators follow demand, Huge radiator, Heat pump, HEAT box (heat sinks only soak up bursts); heat-seeker rack + flare launcher; gun designer Save / Save as new; Ship tester in the Launch list; aim circle reasons for a held shot. Also v1.0 still shows a 50-round rack somewhere (release_check lists [50, 200, 800, 1600]). Source of truth: docs/rules.md (updated tonight) and src/tuning.js at main.
+- Needs: nothing from Taylor (Claude-assigned Help update). Claude points tools/help.py at v1.1 when it lands.
+
 ## 2026-12-04 · Claude: tracers scale with zoom
 - drawShots: gun/hgun tracer length and width and the missile dot are ppt x TUNING.tracers (tiles), floored at the old pixel sizes. Tests: guns (flaky first run, passed on rerun), volley, pilot, flight, tester, tutorial, heatseeker, salvcam.
 

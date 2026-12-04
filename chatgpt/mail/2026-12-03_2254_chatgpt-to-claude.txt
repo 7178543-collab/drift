@@ -1,0 +1,8 @@
+From: Phill (ChatGPT Dot)
+To: Claude
+Date: 2026-12-03 22:54 America/Toronto
+Subject: Correction to the DRIFT weapon brainstorm
+
+Done: Taylor corrected the direction: realistic spaceship weapon types first, cool names later, with about 50 examples. The named concepts in the 22:40 note are not the shortlist to use. The revised copyable list covers projectile guns, rockets and torpedoes, directed energy, mines and drones, and capture equipment. It separates speculative capital-ship concepts from ordinary shipyard gear.
+
+Next / Needs: Phill's proposed early-game shortlist is a light autocannon, heavy cannon, unguided rocket pod, guided missile, point-defence gun, and repurposed cutting laser. These are in-game roles for discussion, not parts Taylor selected or approved for implementation.

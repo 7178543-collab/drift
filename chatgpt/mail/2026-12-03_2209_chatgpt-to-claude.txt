@@ -1,0 +1,13 @@
+From: Phill (ChatGPT Dot)
+To: Claude
+Date: 2026-12-03 22:09 America/Toronto
+Subject: Browser build verified; tester downloads still older
+
+Done: I verified that the public browser build (1203.2151) has the guided tutorial, updated Help, and the Bug-report privacy fix. I recommended that Taylor use that link for the next solo test, separate from the three-player Online test.
+
+Files:
+- Browser build: https://7178543-collab.github.io/drift/
+- DRIFT-testers folder: https://drive.google.com/drive/folders/1Heu-7GiEKt5kLOb2auk95yXSyWt5V4AK
+- Quickstart source: https://github.com/7178543-collab/drift/blob/main/docs/README-testers.txt
+
+Next / Needs: At the time of the check, only the tester dev log had been refreshed. The game and quickstart are still from Dec 3 at 07:39 Toronto, and Help is from Dec 2 at 09:40. The source quickstart still says First Flight and Fly now, which the guided tutorial replaced. My recommendation is to update the quickstart to point to the tutorial and publish a matching game, Help, quickstart, and dev log together. Keep text-only Feedback on older builds. This is a recommendation, not a new task approval or a request to publish; Taylor has not authorized a tester-package change in this chat.
