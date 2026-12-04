@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-04 · Claude: edge to edge on iPhones (no side bars)
+- Viewport meta gets viewport-fit=cover. duel.css (end): --sal/--sar = env(safe-area-inset-left/right); .top/.status pad max(6px, inset), .body pads by the insets, .duel/.hangar-sheet/.gy-sheet are inset by them with a 100vmax box-shadow in their background colour so the notch strip isn't blank; .lc-back pads by them. Tests fake a notch by setting --sal/--sar.
+- New tests/notch_test.py. minimap_test's top-bar check now expects Launch/Details on screen and no page scroll (the bar scrolls since the iPhone fix). iphone_fit, controls, tap, hangar_view, gundesign, launcher, tutorial, stick, systems, pick_target pass.
+
 ## 2026-12-04 · Claude: shipyard top bar fits iPhones held sideways
 - index.html CSS, 601-1023 px wide: .top scrolls on its own (overflow-x auto, no scrollbar), selects 76 px, every item flex-shrink 0; #launch and #open-details are position: sticky on the right (Details 68 px at right 0, Launch at right 72 px). html, body overflow-x hidden. Portrait (≤600) still wraps as before.
 - New tests/iphone_fit_test.py (iPhone 15 / SE / Pixel 7 landscape and iPhone 15 portrait). yard_tap, launcher, tutorial, feedback, myships, yard_modes, bays, online, release_check pass.

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0d1420">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -607,6 +607,15 @@ textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px sol
 /* Taylor Dec 4: autopilot keeps the guns and LOCK; the stick, speed pad and Boost are the autopilot's */
 .flypad.apilot .flyleft, .flypad.apilot #d-boost { visibility: hidden; pointer-events: none; }
 .d-syspanel .syshead { display: flex; justify-content: space-between; align-items: center; }
+
+/* Taylor Dec 4 (iPhone sideways: "why does it still have bars at the side?"). The page now draws edge to edge (viewport-fit=cover);
+   the notch side and the far side keep their content in by the safe-area insets. --sal/--sar exist so tests can fake a notch. */
+:root { --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px); }
+.app > .top, .app > .status { padding-left: max(6px, var(--sal)); padding-right: max(6px, var(--sar)); }
+.app > .body { padding-left: var(--sal); padding-right: var(--sar); }
+.duel, .hangar-sheet, .gy-sheet { left: var(--sal); right: var(--sar); }   /* full screens: inset, and their background fills the edges */
+.duel { box-shadow: 0 0 0 100vmax #04060a; } .hangar-sheet, .gy-sheet { box-shadow: 0 0 0 100vmax #05070a; }
+.lc-back { padding-left: max(12px, var(--sal)); padding-right: max(12px, var(--sar)); }
 </style>
 </head>
 <body>
@@ -2619,7 +2628,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1204.1217';
+const DRIFT_BUILD = '1204.1236';
 
 const FEEDBACK = (() => {
   const errors = [], errorsAll = [];   // errors: the last 5 (feedback text); errorsAll: the last 30 with stacks (bug reports)
@@ -3152,6 +3161,7 @@ const LAUNCHER = (() => {
   const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
   const PATCH = [   // newest first; one line each; add a line when something players will notice ships
+    ['Dec 4', 'iPhone held sideways: no more blank bars down the sides; the game fills the screen and keeps its buttons clear of the notch.'],
     ['Dec 4', 'Phones held sideways: the shipyard\'s top row swipes sideways, and Launch and Details always stay on screen.'],
     ['Dec 4', 'Install as an app from a DRIFT server: open its https address in Chrome, then ⋮ menu, Add to Home screen, Install. It opens full screen.'],
     ['Dec 4', 'Online duels: press Duel next to a pilot in the Online panel. If they accept, it is your shipyard ship against theirs, last ship flying wins. Nothing is lost.'],

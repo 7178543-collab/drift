@@ -8,6 +8,7 @@ const LAUNCHER = (() => {
   const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
   const PATCH = [   // newest first; one line each; add a line when something players will notice ships
+    ['Dec 4', 'iPhone held sideways: no more blank bars down the sides; the game fills the screen and keeps its buttons clear of the notch.'],
     ['Dec 4', 'Phones held sideways: the shipyard\'s top row swipes sideways, and Launch and Details always stay on screen.'],
     ['Dec 4', 'Install as an app from a DRIFT server: open its https address in Chrome, then ⋮ menu, Add to Home screen, Install. It opens full screen.'],
     ['Dec 4', 'Online duels: press Duel next to a pilot in the Online panel. If they accept, it is your shipyard ship against theirs, last ship flying wins. Nothing is lost.'],

@@ -341,3 +341,12 @@
 /* Taylor Dec 4: autopilot keeps the guns and LOCK; the stick, speed pad and Boost are the autopilot's */
 .flypad.apilot .flyleft, .flypad.apilot #d-boost { visibility: hidden; pointer-events: none; }
 .d-syspanel .syshead { display: flex; justify-content: space-between; align-items: center; }
+
+/* Taylor Dec 4 (iPhone sideways: "why does it still have bars at the side?"). The page now draws edge to edge (viewport-fit=cover);
+   the notch side and the far side keep their content in by the safe-area insets. --sal/--sar exist so tests can fake a notch. */
+:root { --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px); }
+.app > .top, .app > .status { padding-left: max(6px, var(--sal)); padding-right: max(6px, var(--sar)); }
+.app > .body { padding-left: var(--sal); padding-right: var(--sar); }
+.duel, .hangar-sheet, .gy-sheet { left: var(--sal); right: var(--sar); }   /* full screens: inset, and their background fills the edges */
+.duel { box-shadow: 0 0 0 100vmax #04060a; } .hangar-sheet, .gy-sheet { box-shadow: 0 0 0 100vmax #05070a; }
+.lc-back { padding-left: max(12px, var(--sal)); padding-right: max(12px, var(--sar)); }

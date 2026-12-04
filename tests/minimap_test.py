@@ -11,7 +11,7 @@ with sync_playwright() as p:
         ctx = b.new_context(viewport={'width': w, 'height': h}, is_mobile=m, has_touch=m); pg = ctx.new_page(); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e))); pg.route('**/fonts.googleapis.com/**', lambda r: r.abort())
         pg.goto('file://' + os.path.join(ROOT, 'index.html')); pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(400)
-        top = pg.evaluate("(()=>{const t=document.querySelector('.top'); return [t.scrollWidth<=t.clientWidth+1, [...t.querySelectorAll('.btn')].filter(b=>b.offsetParent).every(b=>b.getBoundingClientRect().right<=innerWidth+1)]})()")
+        top = pg.evaluate("(()=>{ const on = id => { const e = document.getElementById(id); if (!e.offsetParent) return true; const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 1; }; return [document.documentElement.scrollWidth <= innerWidth + 1, on('launch') && on('open-details')]; })()")   # Dec 4: the bar may scroll; Launch and Details are pinned
         check(label + ': shipyard top bar fits, Launch on screen', all(top), str(top))
         pg.evaluate("startDuel('raider')"); pg.wait_for_timeout(800)
         r = pg.evaluate("""(()=>{ const c=document.getElementById('d-mini'), x=c.getContext('2d').getImageData(0,0,c.width,c.height).data; let n=0; for(let i=3;i<x.length;i+=4) if(x[i]) n++;

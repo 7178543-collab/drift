@@ -4,6 +4,13 @@ Source for devlog.html (GitHub Pages) and DRIFT-devlog.txt (Drive, DRIFT-testers
 Newest first. One entry per problem. Keep the fields in this order; Status is one of Fixed, Open, Watching, Not a bug.
 Write for testers: what they saw, then what changed. No file names.
 
+## 2026-12-04 · Bars down the sides on an iPhone held sideways
+- Status: Fixed
+- Reported by: Taylor (iPhone photo)
+- Area: Phones
+- Problem: with the phone sideways, a blank strip ran down each side of the screen, around the notch.
+- Fix: the game now draws edge to edge. The shipyard bars and the flight screen fill the whole width, and the buttons stay clear of the notch and the rounded corners.
+
 ## 2026-12-04 · Shipyard cut off on an iPhone held sideways
 - Status: Fixed
 - Reported by: Taylor (iPhone photos)
