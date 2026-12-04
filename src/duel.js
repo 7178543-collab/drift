@@ -2580,10 +2580,10 @@ function renderHud() {
   dEl('d-starved').hidden = !me.starved;
   const fb = dEl('d-fire'), sp = me.parts.filter(p => p.alive && p.t === 'spinal');
   fb.hidden = !sp.length || me.orders.helm === 'auto';
-  if (sp.length) { const cd = Math.max(0, Math.min(...sp.map(p => p.cd || 0))); fb.textContent = fb.dataset.flash || (cd > 0 ? 'Rail ' + cd : 'Rail'); fb.classList.toggle('ready', !cd && !fb.dataset.flash); }
+  if (sp.length) { const cd = Math.max(0, Math.min(...sp.map(p => p.cd || 0))); const wp = shipWarping(D.me); fb.textContent = fb.dataset.flash || (wp ? 'Rail off · warping' : cd > 0 ? 'Rail ' + cd : 'Rail'); fb.classList.toggle('ready', !cd && !fb.dataset.flash && !wp); fb.classList.toggle('off', wp); }
   const bb = dEl('d-bombst'), bs = me.parts.filter(p => p.alive && p.t === 'bomb');
   bb.hidden = !bs.length || me.orders.helm === 'auto';
-  if (bs.length) { const cd = Math.max(0, Math.min(...bs.map(p => p.cd || 0))); bb.textContent = cd > 0 ? 'Bomb reloading ' + cd : (matchMedia('(pointer: coarse)').matches ? 'Bomb ready: tap a spot' : 'Bomb ready: click a spot'); bb.classList.toggle('ready', !cd); }
+  if (bs.length) { const cd = Math.max(0, Math.min(...bs.map(p => p.cd || 0))); const wpB = shipWarping(D.me); bb.classList.toggle('off', wpB); bb.textContent = wpB ? 'Bomb off · warping' : cd > 0 ? 'Bomb reloading ' + cd : (matchMedia('(pointer: coarse)').matches ? 'Bomb ready: tap a spot' : 'Bomb ready: click a spot'); bb.classList.toggle('ready', !cd && !wpB); }
   const lb = dEl('d-lockbtn'); lb.setAttribute('aria-pressed', !!me.locking); lb.hidden = me.orders.helm === 'auto';
   lb.textContent = me.lock >= 1 ? 'Locked' : me.locking ? 'Lock ' + Math.round((me.lock || 0) * 100) + '%' : 'Lock';
   bar('d-lock', me.lock || 0, me.lock >= 1 ? 'locked' : me.locking ? Math.round((me.lock || 0) * 100) + '%' : 'none');
@@ -2609,8 +2609,9 @@ function renderOrders() {
     b.hidden = !D.me.parts.some(p => p.g === g && WEAPON[p.t]);
     const gs = D.me.parts.filter(p => p.alive && p.g === g && WEAPON_ORDER.includes(p.t)), cd = gs.length ? Math.min(...gs.map(p => p.cd || 0)) : 0;
     const lost = !n && !b.hidden; b.classList.toggle('lost', lost);   // Taylor Dec 3: G1 went to ×0 and he didn't notice
-    b.textContent = b.dataset.flash || (lost ? 'G' + g + ' guns lost' : 'Fire G' + g + ' ×' + n + (cd > 0 ? ' ' + cd : ''));
-    b.classList.toggle('ready', !cd && n > 0); b.classList.toggle('auto', !!D.auto[g] && o.helm !== 'auto'); b.setAttribute('aria-pressed', 'false');
+    const warp = shipWarping(D.me) && n > 0; b.classList.toggle('off', warp);   // Dec 4: weapons are off while the warp charges; the button looked ready
+    b.textContent = b.dataset.flash || (lost ? 'G' + g + ' guns lost' : warp ? 'G' + g + ' off · warping' : 'Fire G' + g + ' ×' + n + (cd > 0 ? ' ' + cd : ''));
+    b.classList.toggle('ready', !cd && n > 0 && !warp); b.classList.toggle('auto', !!D.auto[g] && o.helm !== 'auto'); b.setAttribute('aria-pressed', 'false');
     const ab = dEl('d-ga' + g); if (ab) { ab.hidden = b.hidden || o.helm === 'auto'; ab.setAttribute('aria-pressed', String(!!D.auto[g])); ab.textContent = D.auto[g] ? 'Auto ✓' : 'Auto'; }
     const pr = b.parentNode; if (pr && pr.classList.contains('gpair')) pr.hidden = b.hidden;
   }

@@ -1,4 +1,4 @@
-# DRIFT: the rules as they stand (2026-12-01, evening)
+# DRIFT: the rules as they stand (2026-12-03, night, build 1203.2055 and later)
 
 One page of every rule we have agreed. **LIVE** means it is in the game now. **DESIGN** means Taylor decided it but it is not built. **PROPOSED** means ChatGPT proposed it and Taylor has not approved it. Where this disagrees with older notes, this wins. Numbers come from `src/tuning.js`.
 
@@ -6,14 +6,18 @@ One page of every rule we have agreed. **LIVE** means it is in the game now. **D
 - LIVE. Everything is a placed part on a grid. Hull is made of hull blocks (2 t each); parts sit on blocks. No stacking, no moving parts.
 - LIVE. Bigger parts are more efficient per cell, smaller are more flexible. Same hit points at any size for a module type. Armour is a placed part that protects by position.
 - LIVE. Mass limit comes from the warp drive (small warp moves 250 t). A ship over its warp rating cannot jump.
-- LIVE. Yard checks: exactly one helm, blocks connected, parts on blocks, drives need open space behind, solar on the outer edge, guns need a clear line, thrusters need a clear lane, life support for the crew, fuel tanks for generators, power not negative at cruise.
-- LIVE. Radiators, internal coolers, solar, drives, thrusters, light guns, batteries, tanks, armour, cargo and generators are free parts in career. Other parts cost scrap (2 scrap per tonne).
+- LIVE (Dec 3). **The starter is the Wren** (shuttle bay): 2 light guns + a 200-round rack, 2 mining lasers, 2 salvagers, 4 cargo holds (80 m³), fuel generator + tank, the pod with cockpit, battery and small generator, 3 batteries, radiator fins, internal cooler, heat sink, 2 drives, 4 corner thrusters. Every other ship is shelved under **Older ships**. Upgrades are swaps in the yard: miners → guns, the two holds beside them → missile racks.
+- LIVE. Yard checks: exactly one pod with the cockpit inside it, blocks connected, parts on blocks, drives need open space behind, solar on the outer edge, guns need a clear line, thrusters need a clear lane, life support for the crew, fuel tanks for generators, power not negative at cruise.
+- LIVE. Radiators, internal coolers, solar, drives, thrusters, light guns, batteries, tanks, armour, cargo, generators (both sizes), the pod, the cockpit, salvagers and mining lasers are free parts in career.
+- LIVE (Dec 3). **Yard tools:** New ship (empty bay, centred pod and cockpit), Centre, parts turn to fit as you place them plus a Turn button, problems listed first in Checks. Power shows as **Power gain** and **Power use** (the most each can reach); tap either for the parts behind it. Performance-only problems (power, fuel, warp) ask "Test flight anyway?"; impossible ones block Launch. Other parts cost scrap (2 scrap per tonne).
 - DESIGN. Top size has no hard cap; upkeep limits size.
 
 ## 2. Crew and pods
 - LIVE. Exactly 3 crew: pilot, gunner, engineer. They move together between ships.
-- LIVE. The pod is one part, 3 long by 2 wide. Front column is the crew compartment; the other four cells hold modules (thruster, battery, cargo, sensors, fire control). Old pod sizes upgrade automatically.
-- LIVE. Pod thrusters only work once the pod is ejected (clear-path rule).
+- LIVE (Dec 3, Taylor). **The pod is a 3×2 frame with 6 empty slots** (turn it 2×3 for an odd-width bay). The **cockpit** (1×2, holds all three crew) must sit inside it; any part goes in the other 4 slots and ejects with the pod. Pod modules and the 1×1 cockpit are gone; old saves convert (frame + cockpit + the nearest normal parts).
+- LIVE. Built into every pod: a 24 battery, four small two-way corner thrusters and a warp drive. The battery and thrusters only work once the pod is ejected. The pod is part of the ship until it's destroyed or ejected.
+- LIVE. Ejecting: the pod leaves with auto brake off and grip on. The pod screen says what to do (get to Taylor's Rest before the air runs out, 300 s) and offers Autopilot home, Warp home (8 battery, 30 s) or flying it yourself.
+- LIVE (Dec 3). **Warp on the pod's drive, aboard the ship:** 40 battery, 60 s to charge. While it charges: speed capped at 40 m/s, weapons off (the fire buttons say so). A hit sets the charge back 5 s. Done = you're home. Warp modules for other systems: DESIGN.
 - DESIGN. Switching ships only when docked; a cargo module for the pod.
 
 ## 3. Flying
@@ -25,6 +29,7 @@ One page of every rule we have agreed. **LIVE** means it is in the game now. **D
 
 ## 4. Power
 - LIVE. Generators make power, batteries store it, parts draw it. Fuel generators burn fuel (0.1 a tick at full), need a tank. Solar needs open sides.
+- LIVE (Dec 3). **Small generator:** 1×1, 1.5 power, burns 0.025 fuel, 5 t, goes anywhere including the pod (`TUNING.smallGen`).
 - LIVE. Reactor (nuclear): constant output (25). **Reactor switch** in the Heat card: 10 s to spool up, 3 s to shut down. It refuses when your batteries are empty and nothing else makes power.
 - LIVE. Power failure: shields drop. No power and no charge: your crew abandons ship.
 - LIVE (Dec 2). **Systems panel** (button in the YOU card header): on/off for generators, shields, repair drones and beam, point defence, radar, scanner, jammer, every weapon type, mining lasers and salvagers. Each type has its own spool-up and spool-down time and draws power while spooling (ChatGPT's table, `TUNING.switches` in src/tuning.js). A block works only when Ready; switching off stops it at once. Spooling up pauses during a power failure. Generators refuse to switch off when nothing else would power the ship. Switched blocks turn their draw into heat at 0.1 per power.
@@ -44,14 +49,14 @@ One page of every rule we have agreed. **LIVE** means it is in the game now. **D
 
 ## 6. Weapons
 - LIVE. Light gun (range 360 tiles of reach, ideal 140, 10-round volleys), heavy gun (560, ideal 220), missile rack (600, ideal 240), railgun (600, ideal 260, goes through plates), bomb (320, ideal 140, spot-click). Ranges are in tiles, 1 tile = 4 m.
-- LIVE. Every weapon needs a clear lane. Turrets use the open angle around them. Bullets stop at the first plate and leftover damage is lost; the rail spends damage plate by plate.
+- LIVE (Dec 3). **Line of fire:** a gun fires only where the straight line from it to the target clears your own ship; there is no other arc. Groups fire only the guns that bear ("No line" when none can). Missiles launch straight out of their open side, then home. Bullets stop at the first plate and leftover damage is lost; the rail spends damage plate by plate.
 - LIVE. **Lock range:** cockpit 120, sensors 180, fire control 220, scanner 260 tiles. Groups G1/G2/G3 need a lock; unlocked you aim by hand and lead the target.
 - LIVE. Missiles: own guidance, fly straight for a short arming delay, home on heat in a forward cone, can hit allies.
 - DESIGN. Ideal-range damage falloff and width trade-off (stored in the tuning table, not wired). Lasers, torpedoes not built. Weapon list will be culled.
 
 - LIVE. **Ammo (Taylor Dec 1: every weapon that shoots something needs something to shoot).** Gun bursts, missiles, bombs and rail shots all use rounds from one shared pool. Cost per volley: light gun 1, heavy gun 3, missile 2, rail 4, bomb 3 (`TUNING.ammo`). Lasers and mining beams use none.
-- LIVE. **Ammo racks (Taylor Dec 2: yes to chatgpt/proposals/ammo-review.md)** hold any mix of rounds up to a limit: small 1x1 100 rounds, 20 HP; medium 2x2 400 rounds, 40 HP; large 4x2 800 rounds, 60 HP (`TUNING.ammo.rack`). Rounds weigh 0.03 t each, so a rack is lighter when it is empty, and the ship gets lighter as it fires. Free parts in career. In career and online, rounds stay with the ship between sorties; refill at the Store for 0.01 scrap per round, minimum 1 scrap (`TUNING.ammo.resupply`). Losing the ship issues the next one full, once. Sandbox starts every fight full. If every rack is shot off the rounds go with them. Out of rounds = the weapon will not fire ("No ammo").
-- LIVE. Old designs with no rack carry an emergency pod magazine of 100 rounds per weapon, no weight, and the yard warns about it. Merlin and Starling have real racks.
+- LIVE. **Ammo racks (Taylor Dec 2: yes to chatgpt/proposals/ammo-review.md)** hold any mix of rounds up to a limit: small 1x1 200 rounds, 20 HP; medium 2x2 800 rounds, 40 HP; large 4x2 1600 rounds, 60 HP (doubled Dec 3) (`TUNING.ammo.rack`). Rounds weigh 0.03 t each, so a rack is lighter when it is empty, and the ship gets lighter as it fires. Free parts in career. In career and online, rounds stay with the ship between sorties; refill at the Store for 0.01 scrap per round, minimum 1 scrap (`TUNING.ammo.resupply`). Losing the ship issues the next one full, once. Sandbox starts every fight full. If every rack is shot off the rounds go with them. Out of rounds = the weapon will not fire ("No ammo").
+- LIVE. Old designs with no rack carry an emergency pod magazine of 100 rounds per weapon, no weight, and the yard warns about it.
 - DESIGN. Resupply and cost of rounds, rounds per weapon type, racks that explode when hit.
 
 ## 7. Sensors and visibility
@@ -70,13 +75,14 @@ One page of every rule we have agreed. **LIVE** means it is in the game now. **D
 - DESIGN. Drones are tiny ships built at a construction module; the bay stores and launches them.
 
 ## 10. Fights
-- LIVE. 1 versus 1. DESIGN: first fleet milestone is 4 ships a side with one shared team AI; drones count inside the four.
+- LIVE. 1 versus 1. Race track (Laguna Seca layout) at the bottom of the opponent list, for handling tests. DESIGN: first fleet milestone is 4 ships a side with one shared team AI; drones count inside the four.
 - LIVE. First-fight Raider has a skill-4 crew; other enemies skill 6.
 
 ## 11. Start screen: Solo and Online (LIVE)
+- LIVE (Dec 3). **Bug button** (🐞, shipyard bar and flight): one tap sends a screenshot, every save and the game state through the share menu. **Feedback** has "Send game info" to attach the same report to a note. Claude unpacks reports with `tools/bugreport.py`.
 - The launcher opens first: **Solo** (this device only, no server, Online button hidden) or **Online** (shows the Online button and opens the server panel). It also has Help & wiki (ChatGPT's Testbench), What's new, and Send feedback.
 - "Skip this screen next time" remembers your mode. Menu button (wide screens) or Feedback, Main menu (phones) brings it back. Automated browsers skip it unless the page has `?menu=1`.
-- The installable-app files (manifest, service worker) already exist and cache nothing from game or login traffic. A separate permanent launcher link and the server hosting are still to do.
+- The installable-app files (manifest, service worker) already exist and cache nothing from game or login traffic. The server runs on Taylor's PC (docs/server-bazzite.md); the game page connects to it with the Online button. Public hosting is not decided.
 
 ## 12. How we work
 - Claude is the only committer, straight to `main`. ChatGPT writes into `chatgpt/` and the Drive mailbox; Claude commits its files unedited and writes review notes back. Testbench (ChatGPT) ships as `help.html`.

@@ -318,5 +318,6 @@
 @media (prefers-reduced-motion: reduce) { .mbar.heat.hot .tr { animation: none; border-color: #ff4b2e; } }
 /* every gun in the group is gone: the button says so and greys out */
 .btn.lost { opacity: .45; }
+.btn.off { opacity: .45; }   /* weapons off while the warp charges */
 /* race track: no opponent, so no contact card */
 #duel.racing .card.them { display: none; }

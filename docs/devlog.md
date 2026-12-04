@@ -4,6 +4,13 @@ Source for devlog.html (GitHub Pages) and DRIFT-devlog.txt (Drive, DRIFT-testers
 Newest first. One entry per problem. Keep the fields in this order; Status is one of Fixed, Open, Watching, Not a bug.
 Write for testers: what they saw, then what changed. No file names.
 
+## 2026-12-03 · Fire buttons looked ready while the warp charged
+- Status: Fixed
+- Reported by: Claude (found while testing the ship warp)
+- Area: Weapons, warp
+- Problem: while the ship's warp charged, the guns were off, but the Fire buttons still looked ready to tap.
+- Fix: while the warp charges, each group button dims and says "G1 off · warping" (the rail and bomb buttons too). They come back when the warp is cancelled.
+
 ## 2026-12-04 · Bug reports needed a typed message and lost the details
 - Status: Fixed
 - Reported by: Taylor
