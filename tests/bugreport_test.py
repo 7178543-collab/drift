@@ -35,6 +35,15 @@ with sync_playwright() as p:
     check('screenshot has the screen size', r['shot']['w'] > 400 and r['shot']['h'] > 200, json.dumps(r['shot']))
     check('report carries every save', r['saves'].get('drift.test.save') == 'hello' and 'drift-shipyard' in r['saves'], str(list(r['saves'])[:8]))
     check('report carries the shipyard design and checks', r['yard'] and r['checks'])
+    # privacy (Phill, Dec 3): no sign-in data in a report. Synthetic values only, never real credentials.
+    q = pg.evaluate("""async () => {
+        localStorage.setItem('drift.net.v1', JSON.stringify({ name: 'Tester', server: 'example.invalid:8080', token: 'SYNTH-TOKEN-111' }));
+        localStorage.setItem('drift.authToken', 'SYNTH-TOKEN-222'); localStorage.setItem('otherapp.data', 'SYNTH-OTHER-333');
+        window.__probe = { nested: { sessionId: 'SYNTH-TOKEN-444', keep: 'fine' } }; if (typeof D !== 'undefined' && D) D.probeAuth = { password: 'SYNTH-TOKEN-555' };
+        const rep = await FEEDBACK.makeReport(''), html = await rep.files.find(f => f.type === 'text/html').text();
+        localStorage.removeItem('drift.net.v1'); localStorage.removeItem('drift.authToken'); localStorage.removeItem('otherapp.data');
+        return { leak: /SYNTH-(TOKEN|OTHER)/.test(html + JSON.stringify(rep.data)), net: rep.data.saves['drift.net.v1'], other: 'otherapp.data' in rep.data.saves }; }""")
+    check('report leaves out sign-in data and other storage (synthetic token redacted, name kept)', not q['leak'] and not q['other'] and 'Tester' in (q['net'] or '') and '[removed]' in (q['net'] or ''), json.dumps(q))
     path = os.path.join(tmp, 'yard.html'); open(path, 'w').write(r['html'])
     check('the page shows the screenshot', '<img alt="Screenshot" src="data:image/jpeg' in r['html'])
     # flight: errors, flight state, log

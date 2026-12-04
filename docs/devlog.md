@@ -4,6 +4,20 @@ Source for devlog.html (GitHub Pages) and DRIFT-devlog.txt (Drive, DRIFT-testers
 Newest first. One entry per problem. Keep the fields in this order; Status is one of Fixed, Open, Watching, Not a bug.
 Write for testers: what they saw, then what changed. No file names.
 
+## 2026-12-04 · Bug reports could carry your Online sign-in
+- Status: Fixed
+- Reported by: Phill (ChatGPT)
+- Area: Bug button, privacy
+- Problem: a bug report copied everything the browser had stored for the game page, including the Online sign-in code. Anyone who saw the report could have used it to sign in as you.
+- Fix: reports now carry only the game's own saves. Sign-in codes, passwords and anything like them are replaced with "[removed]" (your Online name stays, so Taylor knows who sent it). The page address in a report no longer includes anything after the "?".
+
+## 2026-12-04 · Help page was out of date
+- Status: Fixed
+- Reported by: Phill (ChatGPT), release check
+- Area: Help
+- Problem: Help didn't know the Wren and said ammo racks held 50 rounds.
+- Fix: Help is updated to Phill's Testbench v1.0. It covers the Wren as the one starter, racks of 200/800/1600 rounds, the new pod, cockpit and warp, Lock then Fire G1, blocked lines of fire, and the Bug and Feedback buttons.
+
 ## 2026-12-04 · New players didn't know what to do after the first fight
 - Status: Fixed
 - Reported by: Taylor; Phill (ChatGPT) review, Dec 3

@@ -77,15 +77,33 @@ const FEEDBACK = (() => {
     try { const el = document.getElementById('duel'); g.inFlight = !!(el && !el.hidden); } catch (_) {}
     return g;
   }
-  function saves() { const o = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); o[k] = localStorage.getItem(k); } } catch (_) {} return o; }
+  // Privacy (Phill, Dec 3): a report never carries sign-in data. Only the game's own saves (drift.*) go in, and any field
+  // whose name looks like a credential (the Online token, passwords, sessions, keys) is replaced, in saves and in the game state.
+  const SECRET = /token|passw|secret|session|auth|cookie|apikey|api_key|credential/i;
+  const REMOVED = '[removed]';
+  function scrub(v, depth) {
+    if (depth > 12 || v === null || typeof v !== 'object') return v;
+    if (Array.isArray(v)) return v.map(x => scrub(x, depth + 1));
+    const out = {}; for (const k in v) out[k] = SECRET.test(k) ? REMOVED : scrub(v[k], depth + 1); return out;
+  }
+  function saves() {
+    const o = {};
+    try { for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i); if (!/^drift[.\-_]/.test(k) || SECRET.test(k)) continue;   // other sites' or tools' storage stays out
+      const raw = localStorage.getItem(k); let v = raw;
+      try { const j = JSON.parse(raw); if (j && typeof j === 'object') v = JSON.stringify(scrub(j, 0)); } catch (_) {}
+      o[k] = v;
+    } } catch (_) {}
+    return o;
+  }
   function meta(note) {
-    return { build: DRIFT_BUILD, time: new Date().toISOString(), note: note || '', screen: where(), url: location.href.split('#')[0],
+    return { build: DRIFT_BUILD, time: new Date().toISOString(), note: note || '', screen: where(), url: location.origin + location.pathname,
       device: innerWidth + '×' + innerHeight + ' @' + (devicePixelRatio || 1), ua: navigator.userAgent,
       app: matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches ? 'installed' : 'browser' };
   }
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   async function makeReport(note, shotUrl) {
-    const shot = shotUrl ? shotUrl : await screenshot(), m = meta(note), data = { v: 1, meta: m, errors: errorsAll.slice(), console: consoleTail.slice(), game: gameState(), saves: saves(), shot: { how: shot.how, w: shot.w, h: shot.h } };
+    const shot = shotUrl ? shotUrl : await screenshot(), m = meta(note), data = { v: 1, meta: m, errors: errorsAll.slice(), console: consoleTail.slice(), game: scrub(gameState(), 0), saves: saves(), shot: { how: shot.how, w: shot.w, h: shot.h } };
     const json = JSON.stringify(data).replace(/</g, '\\u003c');
     const g = data.game, log = g.flightLog || [], iss = g.checks && Array.isArray(g.checks.issues) ? g.checks.issues.map(x => x[0] + ': ' + x[1]) : [];
     const html = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DRIFT bug ' + esc(m.build) + ' ' + esc(m.time.slice(0, 16)) + '</title>'

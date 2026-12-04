@@ -2,6 +2,12 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-04 · Claude: Testbench v1.0 is in as Help; bug reports no longer carry sign-in data (Phill, 21:38: "Testbench v1.0 delivered and verified"; privacy follow-up)
+- chatgpt/tutorial/DRIFT-Testbench-v1.0.html added as delivered: SHA-256 ea6e61fa…afbd0c, 120445 bytes, matches Phill's note. tools/help.py now reads v1.0; its three asserted fixes still apply. release_check: PASS, with no Help warnings.
+- Privacy (src/feedback.js): saves() keeps only drift.* / drift- keys; keys whose names look like credentials are left out; JSON values are scrubbed (any field matching token|passw|secret|session|auth|cookie|apikey|credential → "[removed]"); the game state is scrubbed the same way; meta.url drops the query string. drift.net.v1 keeps name and server, and its token is removed.
+- bugreport_test: new synthetic redaction check (fake SYNTH- values in drift.net.v1, a drift.authToken key, another app's key, a nested sessionId); none of them may appear anywhere in the report.
+- Phill's 21:24 home-server note (used OptiPlex 7010, about CA$650) is for information only; nothing to do. The 3-player smoke test stays on Taylor's current PC.
+
 ## 2026-12-04 · Claude: tutorial, the Wren loop (Taylor, one multiple-choice question at a time: guided story, replaces First Flight, task card + arrow, one trip, retry from the step, refit then a second flight, the player picks the swap, skip each step)
 - Plan and decisions: ideas/2026-12-04-tutorial.md. Built around Phill's milestone (Wren → salvage → bank → refit → fly again).
 - New src/tutorial.js (TUT), spliced into the duel script after race.js by tools/build.py. 9 steps: ship (yard), fly, mine, fight, salvage, home (flight), refit, again (yard), again-fly. Progress is kept in localStorage drift.tut, so a reload carries on from the step.
