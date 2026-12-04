@@ -4,6 +4,13 @@ Source for devlog.html (GitHub Pages) and DRIFT-devlog.txt (Drive, DRIFT-testers
 Newest first. One entry per problem. Keep the fields in this order; Status is one of Fixed, Open, Watching, Not a bug.
 Write for testers: what they saw, then what changed. No file names.
 
+## 2026-12-04 · Couldn't launch a ship that was only short on power
+- Status: Fixed
+- Reported by: Taylor
+- Area: Shipyard
+- Problem: "What's new" on Dec 3 said Launch would offer "Test flight anyway" when the only problems were power, fuel tanks or warp, but it never did: any problem blocked Launch with "Not spaceworthy yet".
+- Fix: now it really asks. If the only problems are ones the ship can fly with (power runs short, no fuel tank, warp drive too small or can't charge), Launch asks "Test flight anyway?" and OK takes you to the Launch list. Problems that make the ship impossible (like no cockpit) still block Launch.
+
 ## 2026-12-04 · Couldn't choose which enemy to lock
 - Status: Fixed
 - Reported by: Taylor

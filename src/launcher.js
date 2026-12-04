@@ -8,6 +8,7 @@ const LAUNCHER = (() => {
   const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
   const PATCH = [   // newest first; one line each; add a line when something players will notice ships
+    ['Dec 4', 'Shipyard: a ship that is only short on power (or fuel tanks, or warp) can launch: Launch asks "Test flight anyway?". Dec 3 promised this but it never worked.'],
     ['Dec 4', 'Pick your target: tap any enemy (right-click on PC) to lock that one instead of the nearest.'],
     ['Dec 4', 'Online: type or paste a web address for the server (like a Tailscale or Cloudflare link, with or without https://) and it connects securely.'],
     ['Dec 4', 'Systems panel: Close button, and Esc closes it.'],

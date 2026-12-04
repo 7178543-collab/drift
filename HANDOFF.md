@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-04 · Claude: "Test flight anyway" finally wired (Taylor: "cant launch ship", power short by 1.5 a tick)
+- analyse() has had s.hard (errors not marked 'soft') since 54daf9b, but openLaunch() still blocked on s.errors, so the Dec 3 patch line and dev log entry were wrong. Now: s.hard blocks as before; soft-only errors ask confirm("... Test flight anyway?"), Cancel opens Details on phones, OK goes on with a "Test flight: N problems" note.
+- New tests/soft_launch_test.py (soft asks, Cancel stays, OK flies, no cockpit still blocks). race, tutorial, launcher, volley, flight unchanged.
+
 ## 2026-12-04 · Claude: pick your lock target (Taylor: "I can't choose who I autolock to")
 - duel.js shipNear(x, y) finds the enemy (side ≠ yours, alive) under a tap or right-click; pickTarget(sh) sets D.them, resets the lock, moves it to ships[1], sets sh.picked and logs "Target: name". handleTap and right-click pick another enemy and start locking; on the current target they behave as before. tester.js retarget keeps a picked target until it dies. Online peers aren't in D.ships, so they can't be picked (no PvP yet).
 - New tests/pick_target_test.py (PC right-click + phone tap). tester, tutorial, tap, lock_hit, coop, controls pass.

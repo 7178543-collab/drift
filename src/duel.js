@@ -3112,7 +3112,10 @@ function renderCrew() {
 function openLaunch() {
   if (matchMedia('(pointer: coarse)').matches) goLandscape();
   const s = analyse();
-  if (s.errors) { setMsg('<strong>Not spaceworthy yet.</strong> Fix the ' + s.errors + ' problem' + (s.errors > 1 ? 's' : '') + ' in Details before launching.'); if (window.innerWidth < 1024) openDetails(true); return; }
+  if (s.hard) { setMsg('<strong>Not spaceworthy yet.</strong> Fix the ' + s.hard + ' problem' + (s.hard > 1 ? 's' : '') + ' in Details before launching.'); if (window.innerWidth < 1024) openDetails(true); return; }
+  // Dec 3 promised "Test flight anyway" for performance-only problems (power short, no fuel tank, warp); s.hard was worked out but never used (Taylor Dec 4: "cant launch ship")
+  if (s.errors && !confirm('This ship has ' + s.errors + ' problem' + (s.errors > 1 ? 's' : '') + ' (' + s.issues.filter(i => i[0] === 'e').map(i => i[1].split(/[.:]/)[0]).join('; ') + '). It can still fly, it just won\u2019t perform well. Test flight anyway?')) { if (window.innerWidth < 1024) openDetails(true); return; }
+  if (s.errors) setMsg('<strong>Test flight:</strong> ' + s.errors + ' problem' + (s.errors > 1 ? 's' : '') + ' still in Details.');
   if (!s.dps) setMsg('<strong>Heads up:</strong> this design has no weapons. You can still launch.');
   dEl('d-pick-list').innerHTML = Object.entries(OPPONENTS).filter(([k, o]) => !o.hidden).map(([k, o]) => '<button type="button" class="opp" data-opp="' + k + '"><b>' + o.n + '</b><span>' + o.d + '</span></button>').join('');
   dEl('duel').hidden = false;
