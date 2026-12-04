@@ -2,6 +2,13 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-04 · Claude: Ship tester (Taylor: fixed edges, start out of reach, 1 + 2 enemies in the far corners, race track included, Auto test)
+- Taylor's answers: enemies fixed Raiders; a group wakes "when you shoot them"; "Reset button only" (dead stays dead); ladder = "we will have to make all new ships", so the tester is built now and the ladder holds raider + mirror until the new ships are made with him.
+- src/tester.js (TESTER, spliced after tutorial.js by tools/build.py). OPPONENTS.tester (tester: true) is in the Launch list; startDuel hands it to TESTER.start() before the career checks. makeD() builds D like startDuel with D.test set, D.career false, no ammoIssue/fuelIssue, home null. Area = race track bounds + TUNING.tester.margin (700). You at the left edge; group 1 (one Raider) top right, group 2 (two) bottom right, sh.asleep.
+- duel.js hooks: combatTick returns straight after TUT.tick when D.test (TESTER.tick, no end checks, no endDuel, no replay frames); rpgTick skips D.test (no XP); steer holds and fireAll skips sh.asleep; TESTER.hits() right after the ships fire (before engineers/shields patch) and every frame: a drop in hull+shield wakes that group. TESTER.frame clamps ships and wrecks at the walls (outward speed zeroed). retarget(): D.them = nearest live Raider, kept while locked/locking, and moved to ships[1] (shot effects look there). Minimap shows the other enemies (dim while asleep). Enemy pods leave the test. D.race is set so laps count; with Autopilot on, RACE.frame drives the track.
+- Auto test: per LADDER key a 1v1 at TUNING.tester.startGap (500) with your ship on helm auto, all groups auto, crew skill TUNING.tester.crewSkill (5), up to fightSecs (300); then RACE.start() laps (laps 2, lapSecs 400). Runs headless in chunks with the duel hidden; overlay #tst-over with rows, Copy results, Back to the tester, Shipyard.
+- race.js: OFF TRACK only shows once a lap has started. bays_test now expects 24 opponents. New test: tests/tester_test.py (PC + phone; Wren wins both ladder fights and laps 1:06.5).
+
 ## 2026-12-04 · Claude: ship weight test knob (Taylor told Carson "I will add a weight slider"; picked "Tuning only (testing)")
 - TUNING.flight.weight (1.0): partMass in duel.js and shipStats' s.mass are multiplied by it, so the flight model's M and turning inertia I, ammo kick and the salvage pull all scale. Every ship, AI too. The shipyard still shows real tonnes.
 - Dev TUNE panel (src/devtune.js, Flight group): "Ship weight" 0.25 to 2. The panel turns on with ?dev=1 or five quick taps on DRIFT on the start screen; values save on the device; Copy values sends them to Claude to make the default.

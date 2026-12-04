@@ -4,6 +4,13 @@ Source for devlog.html (GitHub Pages) and DRIFT-devlog.txt (Drive, DRIFT-testers
 Newest first. One entry per problem. Keep the fields in this order; Status is one of Fixed, Open, Watching, Not a bug.
 Write for testers: what they saw, then what changed. No file names.
 
+## 2026-12-04 · New: Ship tester
+- Status: Fixed
+- Reported by: Taylor
+- Area: Testing, Launch
+- Problem: there was no quick place to try a ship against more than one enemy, or to compare ships fairly.
+- Fix: Launch → Ship tester. A walled test area with the race track in the middle (laps count). You start on the left. One Raider sleeps in the top right corner and two in the bottom right; a group wakes up when you hit one of its ships. LOCK picks the nearest Raider. Reset puts you and all three back. Auto test flies your ship on autopilot against a ladder of ships, then times two laps of the track, and lists the results (Copy results to send them). The ladder is just the Raider and Mirror for now; new ladder ships are coming. Nothing in the tester costs ammo, fuel, crew or parts, and it gives no XP. Autopilot in the tester drives the track.
+
 ## 2026-12-04 · Ships feel heavy when you start moving or change direction
 - Status: Watching
 - Reported by: Carson ("the boosters feel weak when you try and change directions or when you try and start moving")

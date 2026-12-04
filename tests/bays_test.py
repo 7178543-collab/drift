@@ -13,7 +13,7 @@ with sync_playwright() as p:
     pg.on('pageerror', lambda e: errs.append(str(e))); pg.route('**/fonts.googleapis.com/**', lambda r: r.abort())
     pg.goto('file://' + os.path.join(ROOT, 'index.html')); pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(400)
     check('menu: the 20 station-era ships (Hornet, Wren added Dec 3)', pg.evaluate("Object.keys(PRESETS).length===20 && Object.values(PRESETS).every(p=>/bay$/.test(p.grp))"))
-    check('opponents: Raider, the 20, Mirror, the race track', pg.evaluate("Object.entries(OPPONENTS).filter(([k,o])=>!o.hidden).length===23"))
+    check('opponents: Raider, the 20, Mirror, the race track, the ship tester', pg.evaluate("Object.entries(OPPONENTS).filter(([k,o])=>!o.hidden).length===24"))
     check('sandbox: classic sizes + Taylor’s Rest bay, no Space build without a module', pg.evaluate(opts) == ['shuttle', 'corvette', 'frigate', 'bay'])
     pg.evaluate("setDesign(centred(classDesign(5))); const occ=occupancy(); outer: for(let y=0;y<HULLS[state.hull].h;y++) for(let x=0;x<HULLS[state.hull].w;x++) if(fits('forgeS',x,y,occ,0)){ state.parts.push({t:'forgeS',x,y}); break outer; } render(); renderBays();")
     check('a construction module adds Space build', 'space' in pg.evaluate(opts))

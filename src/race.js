@@ -141,7 +141,7 @@ const RACE = (() => {
     c.font = '600 13px "IBM Plex Mono", monospace'; c.textAlign = 'center';
     c.fillStyle = 'rgba(4,6,10,0.7)'; const tw = c.measureText(txt).width; c.fillRect(w / 2 - tw / 2 - 8, h - 96, tw + 16, 20);
     c.fillStyle = '#e8b03a'; c.fillText(txt, w / 2, h - 81);
-    if (Rc.off) { c.fillStyle = (D.clock * 3 | 0) % 2 ? '#ff5a4a' : '#ff9b8f'; c.fillText('OFF TRACK: gates don’t count out here', w / 2, h - 104); }
+    if (Rc.off && Rc.lapT0 != null) { c.fillStyle = (D.clock * 3 | 0) % 2 ? '#ff5a4a' : '#ff9b8f'; c.fillText('OFF TRACK: gates don’t count out here', w / 2, h - 104); }
     c.textAlign = 'start';
   }
   // ---- test bench: drive one ship round the track with the race autopilot, no drawing. Returns lap times.

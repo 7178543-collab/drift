@@ -13,7 +13,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 p = lambda *a: os.path.join(ROOT, *a)
 
 h = open(p('index.html'), encoding='utf-8').read()
-js = open(p('src', 'duel.js'), encoding='utf-8').read().rstrip() + '\n' + open(p('src', 'race.js'), encoding='utf-8').read() + '\n' + open(p('src', 'tutorial.js'), encoding='utf-8').read()   # the race track shares the duel script
+js = open(p('src', 'duel.js'), encoding='utf-8').read().rstrip() + '\n' + open(p('src', 'race.js'), encoding='utf-8').read() + '\n' + open(p('src', 'tutorial.js'), encoding='utf-8').read() + '\n' + open(p('src', 'tester.js'), encoding='utf-8').read()   # the race track shares the duel script
 dh = open(p('src', 'duel.html'), encoding='utf-8').read()
 css = open(p('src', 'duel.css'), encoding='utf-8').read()
 

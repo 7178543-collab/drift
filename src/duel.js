@@ -649,6 +649,8 @@ const OPPONENTS = {   // hidden: old hand-built ships kept as test fixtures only
 };
 
 function startDuel(oppKey) {
+  if (OPPONENTS[oppKey] && OPPONENTS[oppKey].tester && typeof TESTER !== 'undefined') return TESTER.start();   // the ship tester sets up its own area
+  dEl('duel').classList.remove('testing');
   if (career() && careerShort(state.parts).length) {   // career: every non-starter part must be in your store
     dEl('duel').hidden = true;
     if (typeof setMsg === 'function') setMsg('<strong>Career: parts missing.</strong> You need ' + careerShort(state.parts).map(s => s.need - s.own + ' more ' + PARTS[s.t].n.toLowerCase()).join(', ') + '. Salvage them, buy them with scrap in Ship details, or switch to Sandbox.');
@@ -848,7 +850,7 @@ function rpgPay(tree, xp, why) {
   RPG.TREES.forEach((t, i) => { const now = RPG.level(st, t); if (now > before[i]) log('Your ' + t + ' reached level ' + now + '.', 'good'); });
 }
 function rpgTick() {   // once a second
-  const me = D.me, them = D.them; if (!D.xp || D.over || !me || !them || me === them || me.dead || me.fled || them.dead) return;
+  const me = D.me, them = D.them; if (!D.xp || D.test || D.over || !me || !them || me === them || me.dead || me.fled || them.dead) return;
   if (!them.parts.some(p => p.alive && WEAPON[p.t])) return;   // no guns: practice target
   D.xp.sec++;
   if (D.xp.sec - D.xp.blockAt >= 30) {
@@ -958,7 +960,8 @@ function combatTick() {
   const events = [], shotsRec = D.pendingShots.splice(0);
   D.ships.forEach(sh => { if (!sh.dead && !sh.fled) { reactorTick(sh); switchTick(sh); sh.st = shipStats(sh); fuelTick(sh); heatTick(sh); sh.parts.forEach(p => { if (p.cd > 0) p.cd--; }); checkBalance(sh); } });
   D.lost[0][D.T] = 0; D.lost[1][D.T] = 0;
-  for (const sh of (Math.random() < 0.5 ? D.ships : [...D.ships].reverse())) if (coopMayFire(sh) && !(D.tut && D.tut.hold && sh === D.them)) fireAll(sh, other(sh), shotsRec);
+  for (const sh of (Math.random() < 0.5 ? D.ships : [...D.ships].reverse())) if (coopMayFire(sh) && !sh.asleep && !(D.tut && D.tut.hold && sh === D.them)) fireAll(sh, other(sh), shotsRec);
+  if (D.test) TESTER.hits();   // tester: a hit wakes a sleeping group (before repairs patch it)
   for (const sh of D.ships) {
     if (sh.dead || sh.fled) continue;
     const st = sh.st = shipStats(sh);
@@ -982,6 +985,7 @@ function combatTick() {
   // end conditions
   const me = D.me, them = D.them;
   if (!D.over && D.tut && typeof TUT !== 'undefined') TUT.tick();   // the tutorial's steps (src/tutorial.js)
+  if (D.test) { if (!D.over) TESTER.tick(); return; }   // ship tester (src/tester.js): its own rules, no fight ending, nothing recorded
   if (!D.over) {
     if (me.isPod) {   // only the pod is left: fly it home to the station, or don't make it
       if (me.dead) endDuel('lost', 'Your escape pod was destroyed. All hands lost.');
@@ -1702,7 +1706,7 @@ function aiDecide(sh, tg, st, dd, to) {
 }
 
 function steer(sh, dt) {
-  if (D.tut && D.tut.hold && sh === D.them) { sh.vel.x = sh.vel.y = 0; sh.omega = 0; return; }   // tutorial: the Raider waits off-map until the fight step
+  if ((D.tut && D.tut.hold && sh === D.them) || sh.asleep) { sh.vel.x = sh.vel.y = 0; sh.omega = 0; return; }   // tester: a sleeping Raider waits in its corner   // tutorial: the Raider waits off-map until the fight step
   if (sh.dead || sh.fled) {
     sh.pos.x += sh.vel.x * dt; sh.pos.y += sh.vel.y * dt; sh.head += sh.spin * dt; sh.throttle = 0;
     sh.vel.x *= 1 - 0.05 * dt; sh.vel.y *= 1 - 0.05 * dt; if (sh === D.them && D.salv) tractor(sh, dt); return;
@@ -2275,6 +2279,7 @@ function draw() {
   drawParticles(c, S, ppt, true);
   drawRocks(c, S, ppt);
   if (D.tut && typeof TUT !== 'undefined') TUT.drawWorld(c, S, ppt, w, h);
+  if (D.test && typeof TESTER !== 'undefined') TESTER.drawWorld(c, S);
   for (const sh of D.wrecks) drawShip(c, sh, S, ppt);
   for (const sh of D.ships) drawShip(c, sh, S, ppt);
   for (const sh of netPeers()) { drawShip(c, sh, S, ppt); const [px, py] = S(sh.pos.x, sh.pos.y); c.font = '600 11px "IBM Plex Mono", monospace'; c.fillStyle = '#5fd3c8'; c.textAlign = 'center'; c.fillText(sh.name, px, py - Math.max(10, sh.radius * ppt) - 6); c.textAlign = 'left'; }
@@ -2307,6 +2312,7 @@ function drawMini() {   // the minimap: you in the middle, north up like the mai
   for (const r of D.rocks || []) if (r.left > 0) pip(r.x, r.y, ORE[r.type].col, 2);
   for (const sh of D.wrecks) if (sh !== D.them) pip(sh.pos.x, sh.pos.y, '#8a93a3', 2.5);
   for (const sh of netPeers()) pip(sh.pos.x, sh.pos.y, '#5fd3c8', 3);
+  for (const sh of D.ships) if (sh !== D.them && sh !== D.me && sh.side !== D.me.side && !sh.fled && !sh.dead) pip(sh.pos.x, sh.pos.y, sh.asleep ? '#a35a50' : '#ff5a4a', 2.5);   // tester: the other enemies
   const tg = D.them; if (tg && !tg.fled) pip(tg.pos.x, tg.pos.y, tg.dead ? '#ffd27a' : '#ff5a4a', 3.5);
   for (const m of D.msl || []) { const dx = (m.x - me.pos.x) * k, dy = (m.y - me.pos.y) * k; if (Math.hypot(dx, dy) < r) { c.fillStyle = m.side === me.side ? '#ffd27a' : '#ff6a5a'; c.fillRect(cx + dx - 1, cy + dy - 1, 2, 2); } }
   c.save(); c.translate(cx, cy); c.rotate(me.head); c.fillStyle = '#e8923a'; c.beginPath(); c.moveTo(6, 0); c.lineTo(-4, -4); c.lineTo(-2, 0); c.lineTo(-4, 4); c.closePath(); c.fill(); c.restore();
@@ -2536,7 +2542,7 @@ function loop(ts) {
     D.clock += dt;
     if (dt > 0) {
       if (D.race) RACE.frame(dt);   // race: autopilot drives the line, the lap clock runs
-      D.ships.forEach(sh => { if (!coopPuppet(sh)) steer(sh, dt); }); D.wrecks.forEach(sh => steer(sh, dt)); separate(); stepProj(dt); stepMissiles(dt); stepVolley(); stepHeld();
+      D.ships.forEach(sh => { if (!coopPuppet(sh)) steer(sh, dt); }); D.wrecks.forEach(sh => steer(sh, dt)); if (D.test) TESTER.frame(dt); separate(); stepProj(dt); stepMissiles(dt); stepVolley(); stepHeld();
       D.acc += dt;
       while (D.acc >= TICK && !D.over) { D.acc -= TICK; combatTick(); renderHud(); renderOrders(); }
       if (D.over) D.acc = 0;

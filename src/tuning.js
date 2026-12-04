@@ -86,6 +86,14 @@ const TUNING = (() => {
     weight: 1.0,           // every ship's mass in flight, AI too (Taylor Dec 4, test knob for Carson's "feels heavy"): 0.5 = half as heavy, twice the push per tonne, turns twice as fast
     turnHold: 1.0          // with grip on and no thrust asked: share of full thrust the computer may use to cancel the push a turn makes (0 = off; Taylor Dec 3)
   };
+  // Ship tester (Taylor Dec 4): a walled test area round the race track with Raiders asleep in the far corners, plus Auto test.
+  const tester = {
+    margin: 700,       // tiles of open space between the race track and the walls
+    fightSecs: 300,    // Auto test: a fight that runs this long is a draw
+    startGap: 500,     // Auto test: tiles between you and each ladder ship at the start
+    crewSkill: 5,      // Auto test: your ship flies with an even crew of this skill, so results compare across ships
+    laps: 2, lapSecs: 400   // Auto test: timed laps on the track, and the most time they may take
+  };
   // Salvage tractor beam (Taylor Dec 3: it whipped the wreck across when he turned)
   const salvage = { beamSwing: 0.25 };   // rad/s: how fast the held wreck swings round to your nose when you turn
   // Taylor Dec 3 (option 2): the escape pod's battery runs its little thrusters. Air (300 s) is how long you live; the battery is how much you can steer.
@@ -139,5 +147,5 @@ const TUNING = (() => {
   // flareLife seconds and drifts away, pulling seekers onto it. flarePer flares per launcher each flight (refilled at the station).
   const seeker = { seekBase: 80, seekPerSig: 1.4, seekMax: 450, cone: 1.0, sigPerHeatRate: 6, decoyedAt: 3,
     flarePer: 3, flareHeat: 400, flareLife: 4, flareCooldown: 1.5, flarePopRange: 160 };
-  return { ammo, fuel, flight, race, weapons, salvage, pod, heat, switches, rangeProfiles, sensors, rpg, smallGen, seeker };
+  return { ammo, fuel, tester, flight, race, weapons, salvage, pod, heat, switches, rangeProfiles, sensors, rpg, smallGen, seeker };
 })();

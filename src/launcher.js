@@ -8,6 +8,7 @@ const LAUNCHER = (() => {
   const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
   const PATCH = [   // newest first; one line each; add a line when something players will notice ships
+    ['Dec 4', 'New: Ship tester (Launch list). A walled area round the race track with three sleeping Raiders in the far corners that wake when you hit them, a Reset button, and Auto test: your ship fights a ladder of ships on autopilot and times two laps. Costs nothing.'],
     ['Dec 4', 'New: Heat-seeker rack (Weapons): fire with no lock, the missile chases the hottest enemy in front of you. New Flare launcher (Defence): fires decoys by itself when a heat-seeker closes on you, 3 per flight.'],
     ['Dec 4', 'Guns: Save updates the gun you loaded; new Save as new button keeps it and adds another. Make as many custom guns as you like; each one is its own part under Weapons.'],
     ['Dec 4', 'Heat: generators now only make heat (and burn fuel) for the power you use. New HEAT box in the shipyard shows what your ship sheds. New parts: Huge radiator (4x4) and Heat pump (cools from inside, uses power). Heat sinks soak up bursts; they don\'t shed heat.'],

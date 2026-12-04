@@ -321,3 +321,16 @@
 .btn.off { opacity: .45; }   /* weapons off while the warp charges */
 /* race track: no opponent, so no contact card */
 #duel.racing .card.them { display: none; }
+
+/* Ship tester (Taylor Dec 4) */
+#duel:not(.testing) .tst-btn { display: none; }
+#tst-over { position: fixed; inset: 0; z-index: 60; background: rgba(4,6,10,0.88); display: flex; align-items: center; justify-content: center; padding: 16px; }
+#tst-over[hidden] { display: none; }
+#tst-over .box { background: #0f1724; border: 1px solid #26354e; border-radius: 12px; padding: 16px 18px; width: min(560px, 100%); max-height: 100%; overflow: auto; color: #e6e9ee; font: 14px/1.45 "IBM Plex Sans", system-ui, sans-serif; }
+#tst-over h2 { margin: 0 0 8px; font-size: 18px; color: #e8b03a; letter-spacing: 0.04em; }
+#tst-over .row { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid #1b2638; }
+#tst-over .row b.won { color: #6fe08a; } #tst-over .row b.lost { color: #ff6a5a; } #tst-over .row b.draw { color: #e8b03a; }
+#tst-over .row span { color: #a9b3c4; text-align: right; }
+#tst-over .st { color: #a9b3c4; margin: 6px 0 10px; min-height: 1.4em; }
+#tst-over .acts { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+#tst-over textarea { width: 100%; height: 90px; margin-top: 8px; background: #0a111c; color: #cfd6e2; border: 1px solid #26354e; border-radius: 6px; font: 12px "IBM Plex Mono", monospace; }
