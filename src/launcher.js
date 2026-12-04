@@ -8,6 +8,7 @@ const LAUNCHER = (() => {
   const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
   const PATCH = [   // newest first; one line each; add a line when something players will notice ships
+    ['Dec 4', 'Heat: generators now only make heat (and burn fuel) for the power you use. New HEAT box in the shipyard shows what your ship sheds. New parts: Huge radiator (4x4) and Heat pump (cools from inside, uses power). Heat sinks soak up bursts; they don\'t shed heat.'],
     ['Dec 4', 'Help is up to date (the Wren, ammo racks, pod and warp, Bug button). Bug reports no longer include your Online sign-in or anything else outside the game.'],
     ['Dec 4', 'New tutorial (Start here on this screen): a card and a glowing ring take you through one trip in the Wren: fly out, mine, fight a Raider, salvage it, fly home and bank, then change your fit and fly again. Skip any step; lose and that step starts again. Phones: the shipyard top bar fits again.'],
     ['Dec 4', 'Bug button (🐞, in the shipyard and in flight): one tap sends Taylor a screenshot, your saves and the game state through your share menu. Want to add a message? Use Feedback; "Send game info" attaches the same report.'],

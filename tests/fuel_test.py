@@ -36,7 +36,7 @@ with sync_playwright() as p:
       return o; }""".replace("${END}", END))
     print(json.dumps(r))
     check('Sparrow: 200 fuel, one generator burns 0.1 a second', r['cap'] == 200 and r['start'] == 200 and abs(r['burn'] - 0.1) < 1e-9, json.dumps([r['cap'], r['start'], r['burn']]))
-    check('10 s of flight uses 1 fuel; the HUD shows a Fuel bar', abs(r['after10'] - 199) < 0.01 and r['bar'] and r['barText'] == '199/200', json.dumps([r['after10'], r['bar'], r['barText']]))
+    check('10 s of flight uses some fuel, at most 1 (Dec 4: generators burn only for the power used); the HUD shows a Fuel bar', 199 - 0.01 <= r['after10'] < 200 and r['bar'] and r['barText'] == str(round(r['after10'])) + '/200', json.dumps([r['after10'], r['bar'], r['barText']]))
     check('generator switched off burns nothing', r['offBurn'] == 0, str(r['offBurn']))
     check('out of fuel: the generator stops and the log says so once', r['dryGen'] == 0 and r['dryFuel'] == 0 and r['dryLog'] == 1 and r['dryLog2'] == 1, json.dumps([r['dryGen'], r['dryFuel'], r['dryLog'], r['dryLog2']]))
     check('Swift: two generators burn 0.2 a second', abs(r['swBurn'] - 0.2) < 1e-9 and r['swCap'] == 200, json.dumps([r['swBurn'], r['swCap']]))

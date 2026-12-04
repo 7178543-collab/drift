@@ -216,7 +216,7 @@ function fuelSave() { if (D && D.me && !D.replay && ammoKept()) lsSet(FUEL_KEY, 
 function fuelIssue(me) { if (!ammoKept()) return; const v = lsGet(FUEL_KEY, null); if (v != null) { me.fuel = Math.min(me.st.fuelCap, Math.max(0, +v || 0)); me.st = shipStats(me); } }
 function fuelTick(sh) {   // your ship burns what its generators are burning this second
   if (!TUNING.fuel.enabled || !D || sh !== D.me || D.replay || !sh.st.fuelBurn) return;
-  const was = sh.fuel; sh.fuel = Math.max(0, sh.fuel - sh.st.fuelBurn * TICK);
+  const was = sh.fuel; sh.fuel = Math.max(0, sh.fuel - genUse(sh).fuelBurn * TICK);
   if (was > 0 && sh.fuel <= 0) log('Out of fuel. The generators stop; batteries and solar are all you have.', 'bad');
   else if (was > sh.st.fuelCap * 0.1 && sh.fuel <= sh.st.fuelCap * 0.1) log('Fuel low: ' + Math.round(sh.fuel) + ' left.', 'bad');
   if (D.T % 5 === 0) fuelSave();
@@ -447,7 +447,7 @@ function shipStats(sh) {
   s.fuelCap = sh.parts.reduce((a, p) => a + (p.alive && roleOf(p.t) === 'tank' ? (PD(p).fuelcap || 0) : 0), 0);   // shoot a tank off and its fuel goes with it
   if (sh.fuel == null || sh.fuel > s.fuelCap) sh.fuel = s.fuelCap;
   const dryTanks = TUNING.fuel.enabled && sh.fuel <= 0; s.fuelBurn = 0;
-  sh.parts.forEach(p => { if (!p.alive) return; const d = PD(p); if (!d.gen) return; if (d.fuel && (!s.tanks || dryTanks)) return; const lvl = p.t === 'nuke' ? (sh.reactor == null ? 1 : sh.reactor) : SWITCH.level(p), out = d.gen * lvl; s.gen += out; if (d.fuel) { s.fuelBurn += d.fuel * lvl; if (p.t === 'nuke') s.genNuke += out; else s.genFuel += out; } });
+  sh.parts.forEach(p => { if (!p.alive) return; const d = PD(p); if (!d.gen) return; if (d.fuel && (!s.tanks || dryTanks)) return; const lvl = p.t === 'nuke' ? (sh.reactor == null ? 1 : sh.reactor) : SWITCH.level(p), out = d.gen * lvl; s.gen += out; if (d.fuel) { s.fuelBurn += d.fuel * lvl; if (p.t === 'nuke') s.genNuke += out; else { s.genFuel += out; s.fuelBurnGen = (s.fuelBurnGen || 0) + d.fuel * lvl; } } });
   s.gunpost = !!crewSkill(sh, 'gunner'); s.engpost = !!crewSkill(sh, 'engineer');   // a seated gunner / engineer
   s.lockR = !sh.parts.some(p => p.alive && HELM.isHelm(p.t)) ? 0 : s.scanPart ? LOCK_RANGE.scanner : s.firectl ? LOCK_RANGE.firectl : s.helmSensors ? LOCK_RANGE.sensors : LOCK_RANGE.cockpit;
   if (s.engpost) s.gen = Math.round(s.gen * (1 + 0.02 * crewSkill(sh, 'engineer')));
@@ -482,15 +482,25 @@ function switchGroups(sh) {   // switchable part types this ship has alive, in a
   const g = {}; sh.parts.forEach(p => { if (p.alive && SWITCH.can(p.t)) (g[p.t] = g[p.t] || []).push(p); });
   return Object.keys(TUNING.switches.blocks).filter(t => g[t]).map(t => ({ t, parts: g[t] }));
 }
+// Taylor Dec 4: fuel generators follow demand. Power with nowhere to go last tick (batteries full: sh.powerOverflow) is taken off the
+// fuel generators first (they throttle), then the reactor (it can't, so its unused output is heat, as before).
+function genUse(sh) {
+  const st = sh.st, over = Math.max(0, sh.powerOverflow || 0);
+  if (!TUNING.heat.fuelFollowsDemand) return { fuelUsed: st.genFuel, nukeUnused: HEAT.nuclearUnused(st.genNuke, over), fuelBurn: st.fuelBurn };
+  const spare = Math.min(st.genFuel, over), frac = st.genFuel > 0 ? 1 - spare / st.genFuel : 1;
+  return { fuelUsed: st.genFuel - spare, nukeUnused: HEAT.nuclearUnused(st.genNuke, over - spare), fuelBurn: Math.max(0, st.fuelBurn - (st.fuelBurnGen || 0) * (1 - frac)), frac };
+}
 function sinkFill(sh) { let s = 0, c = 0; sh.parts.forEach(p => { const d = PD(p); if (p.alive && d.sink) { s += p.sinkHeat || 0; c += HEAT.sinkSpec(d.sink).cap; } }); return { stored: s, cap: c }; }
 function heatTick(sh) {
   if (!TUNING.heat.enabled) { sh.heat = 0; return; }
   const st = sh.st, eff = HEAT.efficiency(sh.heat || 0);
-  const made = HEAT.sourceRate(st.genFuel, (sh.throttle > 0.05 ? st.burn : 0) + (sh.rcsFire > 0.05 ? st.rcsBurn : 0), HEAT.nuclearUnused(st.genNuke, sh.powerOverflow || 0) / TICK) + (st.swHeat || 0);
+  const u = genUse(sh);
+  const made = HEAT.sourceRate(u.fuelUsed, (sh.throttle > 0.05 ? st.burn : 0) + (sh.rcsFire > 0.05 ? st.rcsBurn : 0), u.nukeUnused / TICK) + (st.swHeat || 0);
+  const pumps = sh.brown ? 0 : sh.parts.reduce((a, p) => a + (p.alive && PD(p).pump && SWITCH.ready(p) ? (TUNING.heat.pumpByCells[PD(p).pump] || {}).cool || 0 : 0), 0);   // a browned-out pump stops
   // heat sinks: a sink that is destroyed or breaks away dumps what it held into the ship, so it can't be used to throw heat away
   const sinks = [];
   sh.parts.forEach(p => { const d = PD(p); if (!d.sink) return; if (!p.alive) { if (p.sinkHeat) { sh.heat = (sh.heat || 0) + p.sinkHeat; p.sinkHeat = 0; } return; } sinks.push({ p, cells: d.sink, stored: p.sinkHeat || 0 }); });
-  sh.heat = HEAT.stepSinks(sh.heat || 0, made, HEAT.coolingOf(radiatorsOf(sh)) * eff, sinks, TICK);
+  sh.heat = HEAT.stepSinks(sh.heat || 0, made, HEAT.coolingOf(radiatorsOf(sh)) * eff + pumps, sinks, TICK);
   sinks.forEach(k => { k.p.sinkHeat = k.stored; });
   const hot = HEAT.status(sh.heat);
   if (hot === 'warn' && !sh.hotWarned && sh === D.me) { sh.hotWarned = true; log('Ship is running hot. Power and thrust are falling.', 'bad'); }
@@ -811,7 +821,7 @@ function leaveSalvage() {
 // Career mode: starter parts are free. Any other part needs a banked copy in the store, or scrap to buy one.
 // Scrap comes from melting banked parts. Parts lost with your ship (destroyed, or the whole hull) leave the store.
 // Sandbox (the default): build anything, as before. Salvage still banks.
-const ECON = { FREE: new Set(['blk', 'pod', 'cabin', 'genS', 'miner', 'helmS', 'bridge', 'life', 'drive', 'rcs', 'solar', 'rad', 'radL', 'ic', 'icL', 'sink', 'sinkL', 'ammoS', 'ammoM', 'ammoL', 'gen', 'batt', 'tank', 'lgun', 'frame', 'armour', 'cargo', 'salv']),
+const ECON = { FREE: new Set(['blk', 'pod', 'cabin', 'genS', 'miner', 'helmS', 'bridge', 'life', 'drive', 'rcs', 'solar', 'rad', 'radL', 'ic', 'icL', 'sink', 'sinkL', 'radH', 'pump', 'ammoS', 'ammoM', 'ammoL', 'gen', 'batt', 'tank', 'lgun', 'frame', 'armour', 'cargo', 'salv']),
   CAREER: 'drift.career', SCRAP: 'drift.scrap' };
 const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (_) { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };

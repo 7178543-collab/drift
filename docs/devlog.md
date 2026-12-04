@@ -4,6 +4,20 @@ Source for devlog.html (GitHub Pages) and DRIFT-devlog.txt (Drive, DRIFT-testers
 Newest first. One entry per problem. Keep the fields in this order; Status is one of Fixed, Open, Watching, Not a bug.
 Write for testers: what they saw, then what changed. No file names.
 
+## 2026-12-04 · Heat sinks seemed to do nothing; big generators cooked ships with power to spare
+- Status: Fixed
+- Reported by: Carson
+- Area: Heat, shipyard
+- Problem: Carson's frigate warned "Radiators shed 28 heat/s but the generators make 56". Adding or removing heat sinks changed nothing in the shipyard. Sinks only soak up bursts, so they never change the steady numbers, and nothing said so. Every fuel generator also ran flat out all the time, so four big generators made heat for 53 power a second that nothing used.
+- Fix: fuel generators now burn fuel and make heat only for the power you use or store. Spare capacity is free until you fire or boost. New HEAT box in the shipyard's top strip: how much heat your ship sheds per second, in red when flying makes more than that. Details has a "Heat, flying" row and how much your heat sinks hold. The warning now says how long until you run hot, that sinks only cover bursts, and what fixes it. Two new parts under Power & fuel: Huge radiator (4×4, sheds 64 heat/s; needs open sides like any radiator) and Heat pump (2×2, pumps 12 heat/s out from anywhere inside the hull while it has power; uses 6 power/s; switch it off in Systems).
+
+## 2026-12-04 · Installed game stuck on an old build
+- Status: Fixed
+- Reported by: Carson (his game showed build 1203.1941 an hour after newer ones were out)
+- Area: Install, updates
+- Problem: the installed game could keep showing an old version for a while after an update.
+- Fix: the game now checks for a new version every time it opens. If yours still looks old (no Heat box in the top strip), close the game fully and open it again.
+
 ## 2026-12-04 · Bug reports could carry your Online sign-in
 - Status: Fixed
 - Reported by: Phill (ChatGPT)

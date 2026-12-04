@@ -31,7 +31,13 @@ const TUNING = (() => {
     warning: 180.0, meltdown: 360.0, efficiencyAtMeltdown: 0.50, meltdownHpPerSecond: 4.0,
     // Heat sinks (chatgpt/proposals/power-cooling-trial.md, Taylor approved Dec 2): soak new surplus up to `fill` per second, give it back
     // through spare cooling at `release` per second once the ship itself is cold. By cells: 1 = sink (1x1), 4 = sinkL (2x2).
-    sinkByCells: { 1: { cap: 60, fill: 8, release: 2 }, 4: { cap: 180, fill: 20, release: 6 } }
+    sinkByCells: { 1: { cap: 60, fill: 8, release: 2 }, 4: { cap: 180, fill: 20, release: 6 } },
+    // Heat pump (Taylor Dec 4, "powered heat dissipation, like liquid cooling"): pumps heat out from anywhere in the hull while it has power.
+    // cool = heat/s shed, draw = power/s it uses while switched on (switch it off in Systems to save power). By cells: 4 = pump (2x2).
+    pumpByCells: { 4: { cool: 12, draw: 6 } },
+    // Taylor Dec 4 (Carson: 4 big generators cooked his ship while +53 power went unused): fuel generators only burn fuel and make heat
+    // for the power the ship actually uses or stores. Spare capacity is free until you fire or boost. false = the old flat-out generators.
+    fuelFollowsDemand: true
   };
   // Block on/off switches (Taylor Dec 1: "on and off for all blocks, different on/off times by strategic advantage"; ChatGPT's table, approved Dec 2).
   // up / down: seconds to spool up to Ready and back to Off (0 = instant). start: power drawn per second while spooling either way.
@@ -48,7 +54,8 @@ const TUNING = (() => {
       radar:   { up: 1, down: 0, start: 1 }, scanner: { up: 2, down: 1, start: 1 }, jammer: { up: 2, down: 1, start: 1 },
       lgun:    { up: 1, down: 0, start: 1 }, missile: { up: 2, down: 0, start: 1 },
       hgun:    { up: 3, down: 1, start: 3 }, spinal:  { up: 4, down: 1, start: 4 }, bomb: { up: 3, down: 1, start: 2 },
-      miner:   { up: 2, down: 1, start: 1 }, salv:    { up: 2, down: 1, start: 1 }
+      miner:   { up: 2, down: 1, start: 1 }, salv:    { up: 2, down: 1, start: 1 },
+      pump:    { up: 2, down: 1, start: 1 }
     }
   };
   // Per weapon: [reach, idealRange, nearSpan, farSpan, referenceWidth, widthExponent]. Spans give 20% damage at point blank, 0 at reach.

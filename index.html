@@ -857,7 +857,13 @@ const TUNING = (() => {
     warning: 180.0, meltdown: 360.0, efficiencyAtMeltdown: 0.50, meltdownHpPerSecond: 4.0,
     // Heat sinks (chatgpt/proposals/power-cooling-trial.md, Taylor approved Dec 2): soak new surplus up to `fill` per second, give it back
     // through spare cooling at `release` per second once the ship itself is cold. By cells: 1 = sink (1x1), 4 = sinkL (2x2).
-    sinkByCells: { 1: { cap: 60, fill: 8, release: 2 }, 4: { cap: 180, fill: 20, release: 6 } }
+    sinkByCells: { 1: { cap: 60, fill: 8, release: 2 }, 4: { cap: 180, fill: 20, release: 6 } },
+    // Heat pump (Taylor Dec 4, "powered heat dissipation, like liquid cooling"): pumps heat out from anywhere in the hull while it has power.
+    // cool = heat/s shed, draw = power/s it uses while switched on (switch it off in Systems to save power). By cells: 4 = pump (2x2).
+    pumpByCells: { 4: { cool: 12, draw: 6 } },
+    // Taylor Dec 4 (Carson: 4 big generators cooked his ship while +53 power went unused): fuel generators only burn fuel and make heat
+    // for the power the ship actually uses or stores. Spare capacity is free until you fire or boost. false = the old flat-out generators.
+    fuelFollowsDemand: true
   };
   // Block on/off switches (Taylor Dec 1: "on and off for all blocks, different on/off times by strategic advantage"; ChatGPT's table, approved Dec 2).
   // up / down: seconds to spool up to Ready and back to Off (0 = instant). start: power drawn per second while spooling either way.
@@ -874,7 +880,8 @@ const TUNING = (() => {
       radar:   { up: 1, down: 0, start: 1 }, scanner: { up: 2, down: 1, start: 1 }, jammer: { up: 2, down: 1, start: 1 },
       lgun:    { up: 1, down: 0, start: 1 }, missile: { up: 2, down: 0, start: 1 },
       hgun:    { up: 3, down: 1, start: 3 }, spinal:  { up: 4, down: 1, start: 4 }, bomb: { up: 3, down: 1, start: 2 },
-      miner:   { up: 2, down: 1, start: 1 }, salv:    { up: 2, down: 1, start: 1 }
+      miner:   { up: 2, down: 1, start: 1 }, salv:    { up: 2, down: 1, start: 1 },
+      pump:    { up: 2, down: 1, start: 1 }
     }
   };
   // Per weapon: [reach, idealRange, nearSpan, farSpan, referenceWidth, widthExponent]. Spans give 20% damage at point blank, 0 at reach.
@@ -2549,7 +2556,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1203.2141';
+const DRIFT_BUILD = '1203.2151';
 
 const FEEDBACK = (() => {
   const errors = [], errorsAll = [];   // errors: the last 5 (feedback text); errorsAll: the last 30 with stacks (bug reports)
@@ -3047,6 +3054,7 @@ const LAUNCHER = (() => {
   const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
   const PATCH = [   // newest first; one line each; add a line when something players will notice ships
+    ['Dec 4', 'Heat: generators now only make heat (and burn fuel) for the power you use. New HEAT box in the shipyard shows what your ship sheds. New parts: Huge radiator (4x4) and Heat pump (cools from inside, uses power). Heat sinks soak up bursts; they don\'t shed heat.'],
     ['Dec 4', 'Help is up to date (the Wren, ammo racks, pod and warp, Bug button). Bug reports no longer include your Online sign-in or anything else outside the game.'],
     ['Dec 4', 'New tutorial (Start here on this screen): a card and a glowing ring take you through one trip in the Wren: fly out, mine, fight a Raider, salvage it, fly home and bank, then change your fit and fly again. Skip any step; lose and that step starts again. Phones: the shipyard top bar fits again.'],
     ['Dec 4', 'Bug button (🐞, in the shipyard and in flight): one tap sends Taylor a screenshot, your saves and the game state through your share menu. Want to add a message? Use Feedback; "Send game info" attaches the same report.'],
@@ -3847,7 +3855,7 @@ function fuelSave() { if (D && D.me && !D.replay && ammoKept()) lsSet(FUEL_KEY, 
 function fuelIssue(me) { if (!ammoKept()) return; const v = lsGet(FUEL_KEY, null); if (v != null) { me.fuel = Math.min(me.st.fuelCap, Math.max(0, +v || 0)); me.st = shipStats(me); } }
 function fuelTick(sh) {   // your ship burns what its generators are burning this second
   if (!TUNING.fuel.enabled || !D || sh !== D.me || D.replay || !sh.st.fuelBurn) return;
-  const was = sh.fuel; sh.fuel = Math.max(0, sh.fuel - sh.st.fuelBurn * TICK);
+  const was = sh.fuel; sh.fuel = Math.max(0, sh.fuel - genUse(sh).fuelBurn * TICK);
   if (was > 0 && sh.fuel <= 0) log('Out of fuel. The generators stop; batteries and solar are all you have.', 'bad');
   else if (was > sh.st.fuelCap * 0.1 && sh.fuel <= sh.st.fuelCap * 0.1) log('Fuel low: ' + Math.round(sh.fuel) + ' left.', 'bad');
   if (D.T % 5 === 0) fuelSave();
@@ -4078,7 +4086,7 @@ function shipStats(sh) {
   s.fuelCap = sh.parts.reduce((a, p) => a + (p.alive && roleOf(p.t) === 'tank' ? (PD(p).fuelcap || 0) : 0), 0);   // shoot a tank off and its fuel goes with it
   if (sh.fuel == null || sh.fuel > s.fuelCap) sh.fuel = s.fuelCap;
   const dryTanks = TUNING.fuel.enabled && sh.fuel <= 0; s.fuelBurn = 0;
-  sh.parts.forEach(p => { if (!p.alive) return; const d = PD(p); if (!d.gen) return; if (d.fuel && (!s.tanks || dryTanks)) return; const lvl = p.t === 'nuke' ? (sh.reactor == null ? 1 : sh.reactor) : SWITCH.level(p), out = d.gen * lvl; s.gen += out; if (d.fuel) { s.fuelBurn += d.fuel * lvl; if (p.t === 'nuke') s.genNuke += out; else s.genFuel += out; } });
+  sh.parts.forEach(p => { if (!p.alive) return; const d = PD(p); if (!d.gen) return; if (d.fuel && (!s.tanks || dryTanks)) return; const lvl = p.t === 'nuke' ? (sh.reactor == null ? 1 : sh.reactor) : SWITCH.level(p), out = d.gen * lvl; s.gen += out; if (d.fuel) { s.fuelBurn += d.fuel * lvl; if (p.t === 'nuke') s.genNuke += out; else { s.genFuel += out; s.fuelBurnGen = (s.fuelBurnGen || 0) + d.fuel * lvl; } } });
   s.gunpost = !!crewSkill(sh, 'gunner'); s.engpost = !!crewSkill(sh, 'engineer');   // a seated gunner / engineer
   s.lockR = !sh.parts.some(p => p.alive && HELM.isHelm(p.t)) ? 0 : s.scanPart ? LOCK_RANGE.scanner : s.firectl ? LOCK_RANGE.firectl : s.helmSensors ? LOCK_RANGE.sensors : LOCK_RANGE.cockpit;
   if (s.engpost) s.gen = Math.round(s.gen * (1 + 0.02 * crewSkill(sh, 'engineer')));
@@ -4113,15 +4121,25 @@ function switchGroups(sh) {   // switchable part types this ship has alive, in a
   const g = {}; sh.parts.forEach(p => { if (p.alive && SWITCH.can(p.t)) (g[p.t] = g[p.t] || []).push(p); });
   return Object.keys(TUNING.switches.blocks).filter(t => g[t]).map(t => ({ t, parts: g[t] }));
 }
+// Taylor Dec 4: fuel generators follow demand. Power with nowhere to go last tick (batteries full: sh.powerOverflow) is taken off the
+// fuel generators first (they throttle), then the reactor (it can't, so its unused output is heat, as before).
+function genUse(sh) {
+  const st = sh.st, over = Math.max(0, sh.powerOverflow || 0);
+  if (!TUNING.heat.fuelFollowsDemand) return { fuelUsed: st.genFuel, nukeUnused: HEAT.nuclearUnused(st.genNuke, over), fuelBurn: st.fuelBurn };
+  const spare = Math.min(st.genFuel, over), frac = st.genFuel > 0 ? 1 - spare / st.genFuel : 1;
+  return { fuelUsed: st.genFuel - spare, nukeUnused: HEAT.nuclearUnused(st.genNuke, over - spare), fuelBurn: Math.max(0, st.fuelBurn - (st.fuelBurnGen || 0) * (1 - frac)), frac };
+}
 function sinkFill(sh) { let s = 0, c = 0; sh.parts.forEach(p => { const d = PD(p); if (p.alive && d.sink) { s += p.sinkHeat || 0; c += HEAT.sinkSpec(d.sink).cap; } }); return { stored: s, cap: c }; }
 function heatTick(sh) {
   if (!TUNING.heat.enabled) { sh.heat = 0; return; }
   const st = sh.st, eff = HEAT.efficiency(sh.heat || 0);
-  const made = HEAT.sourceRate(st.genFuel, (sh.throttle > 0.05 ? st.burn : 0) + (sh.rcsFire > 0.05 ? st.rcsBurn : 0), HEAT.nuclearUnused(st.genNuke, sh.powerOverflow || 0) / TICK) + (st.swHeat || 0);
+  const u = genUse(sh);
+  const made = HEAT.sourceRate(u.fuelUsed, (sh.throttle > 0.05 ? st.burn : 0) + (sh.rcsFire > 0.05 ? st.rcsBurn : 0), u.nukeUnused / TICK) + (st.swHeat || 0);
+  const pumps = sh.brown ? 0 : sh.parts.reduce((a, p) => a + (p.alive && PD(p).pump && SWITCH.ready(p) ? (TUNING.heat.pumpByCells[PD(p).pump] || {}).cool || 0 : 0), 0);   // a browned-out pump stops
   // heat sinks: a sink that is destroyed or breaks away dumps what it held into the ship, so it can't be used to throw heat away
   const sinks = [];
   sh.parts.forEach(p => { const d = PD(p); if (!d.sink) return; if (!p.alive) { if (p.sinkHeat) { sh.heat = (sh.heat || 0) + p.sinkHeat; p.sinkHeat = 0; } return; } sinks.push({ p, cells: d.sink, stored: p.sinkHeat || 0 }); });
-  sh.heat = HEAT.stepSinks(sh.heat || 0, made, HEAT.coolingOf(radiatorsOf(sh)) * eff, sinks, TICK);
+  sh.heat = HEAT.stepSinks(sh.heat || 0, made, HEAT.coolingOf(radiatorsOf(sh)) * eff + pumps, sinks, TICK);
   sinks.forEach(k => { k.p.sinkHeat = k.stored; });
   const hot = HEAT.status(sh.heat);
   if (hot === 'warn' && !sh.hotWarned && sh === D.me) { sh.hotWarned = true; log('Ship is running hot. Power and thrust are falling.', 'bad'); }
@@ -4442,7 +4460,7 @@ function leaveSalvage() {
 // Career mode: starter parts are free. Any other part needs a banked copy in the store, or scrap to buy one.
 // Scrap comes from melting banked parts. Parts lost with your ship (destroyed, or the whole hull) leave the store.
 // Sandbox (the default): build anything, as before. Salvage still banks.
-const ECON = { FREE: new Set(['blk', 'pod', 'cabin', 'genS', 'miner', 'helmS', 'bridge', 'life', 'drive', 'rcs', 'solar', 'rad', 'radL', 'ic', 'icL', 'sink', 'sinkL', 'ammoS', 'ammoM', 'ammoL', 'gen', 'batt', 'tank', 'lgun', 'frame', 'armour', 'cargo', 'salv']),
+const ECON = { FREE: new Set(['blk', 'pod', 'cabin', 'genS', 'miner', 'helmS', 'bridge', 'life', 'drive', 'rcs', 'solar', 'rad', 'radL', 'ic', 'icL', 'sink', 'sinkL', 'radH', 'pump', 'ammoS', 'ammoM', 'ammoL', 'gen', 'batt', 'tank', 'lgun', 'frame', 'armour', 'cargo', 'salv']),
   CAREER: 'drift.career', SCRAP: 'drift.scrap' };
 const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (_) { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
@@ -7126,6 +7144,8 @@ const PARTS = {
   ammoL:   { g: 'A', n: 'Ammo rack (large)', k: 'weap', w: 4, h: 2, m: 12, hp: TUNING.ammo.rack.ammoL.hp, ammo: TUNING.ammo.rack.ammoL.capacity, d: 'Holds ' + TUNING.ammo.rack.ammoL.capacity + ' rounds of any kind. Rounds weigh 0.03 t each, so it is lighter when empty. Refill at the station (Store).' },
   ic:      { g: 'C', n: 'Internal cooler', k: 'power', w: 1, h: 1, m: 3, hp: 30, cool: 1, d: 'Sheds about 0.5 heat/s from inside the hull. Needs no open side and is hard to shoot, but a radiator does far more.' },
   icL:     { g: 'C', n: 'Large internal cooler', k: 'power', w: 2, h: 2, m: 10, hp: 30, cool: 4, d: 'Sheds about 2 heat/s from inside the hull. Needs no open side and is hard to shoot, but a radiator does far more.' },
+  radH:    { g: 'R', n: 'Huge radiator', k: 'power', w: 4, h: 4, m: 26, hp: 40, rad: 16, d: 'Sheds up to 64 heat/s. Leave three sides open to space for full cooling. A big target: armour around it, not over it.' },
+  pump:    { g: 'C', n: 'Heat pump', k: 'power', w: 2, h: 2, m: 12, hp: 30, idle: TUNING.heat.pumpByCells[4].draw, pump: 4, d: 'Pumps ' + TUNING.heat.pumpByCells[4].cool + ' heat/s out of the ship from anywhere inside the hull, but uses ' + TUNING.heat.pumpByCells[4].draw + ' power/s while on. No power, no pumping. Switch it off in Systems when you\'re cool.' },
   sink:    { g: 'Q', n: 'Heat sink', k: 'power', w: 1, h: 1, m: 3, hp: 25, sink: 1, d: 'Soaks up to 60 heat, at most 8 heat/s, so a burst of firing doesn\'t cook the ship. Gives it back at 2 heat/s through spare cooling once the ship is cold. Lose it and what it held goes into the ship.' },
   sinkL:   { g: 'Q', n: 'Large heat sink', k: 'power', w: 2, h: 2, m: 9, hp: 25, sink: 4, d: 'Soaks up to 180 heat, at most 20 heat/s. Gives it back at 6 heat/s through spare cooling once the ship is cold. Lose it and what it held goes into the ship.' },
   gen:     { g: 'G', n: 'Fuel generator', k: 'power', w: 2, h: 2, m: 15, gen: 6, fuel: 0.1, d: '+6 power. Burns 0.1 fuel a tick.' },
@@ -7540,13 +7560,19 @@ function analyse() {
   if (blockedGuns) issues.push(['e', blockedGuns + ' weapon' + (blockedGuns > 1 ? 's have' : ' has') + ' no clear line out of the ship on any side. In flight a gun only fires where its line clears your own ship.']);
   if (blockedSpinal) issues.push(['e', 'Railgun is blocked. Nothing can sit in its line of fire.']);
   if (TUNING.heat.enabled && state.parts.length) {   // heat: radiators must reach open space and out-cool the generators
-    const out = HEAT.outsideSpace(H.w, H.h, (x, y) => occ[y][x] !== -1 || isBlock(x, y)); let cool = 0, gen = 0, nuke = 0, buried = 0;
-    state.parts.forEach((p, i) => { const d = PD(p); if (d.fuel) { gen += d.gen; if (p.t === 'nuke') nuke += d.gen; } if (!d.rad) return; const sd = HEAT.openSides(p.x, p.y, d.w, d.h, out); cool += HEAT.radiatorRate(d.rad, sd); if (!sd) { buried++; flag(i); } });
+    const HT = TUNING.heat, out = HEAT.outsideSpace(H.w, H.h, (x, y) => occ[y][x] !== -1 || isBlock(x, y)); let cool = 0, gen = 0, nuke = 0, buried = 0, sinkCap = 0, pumps = 0;
+    state.parts.forEach((p, i) => { const d = PD(p); if (d.fuel) { gen += d.gen; if (p.t === 'nuke') nuke += d.gen; } if (d.sink) sinkCap += HEAT.sinkSpec(d.sink).cap; if (d.pump) pumps += (HT.pumpByCells[d.pump] || {}).cool || 0; if (!d.rad) return; const sd = HEAT.openSides(p.x, p.y, d.w, d.h, out); cool += HEAT.radiatorRate(d.rad, sd); if (!sd) { buried++; flag(i); } });
     state.parts.forEach(p => { const d = PD(p); if (d.cool) cool += HEAT.internalRate(d.cool); });
-    s.heatMade = HEAT.sourceRate(gen - nuke, 0, Math.min(nuke, Math.max(0, s.cruise))); s.heatCool = cool;   // cold ship, full batteries, cruising: the reactor output nobody uses is heat
+    cool += pumps;
+    // flying with full batteries: Dec 4, fuel generators make heat only for the power used (idle + drives); the reactor's unused output is heat
+    const fuelGen = gen - nuke, spare = Math.max(0, s.cruise), fuelSpare = HT.fuelFollowsDemand ? Math.min(fuelGen, spare) : 0;
+    s.heatMade = HEAT.sourceRate(fuelGen - fuelSpare, s.burn, Math.min(nuke, spare - fuelSpare)); s.heatCool = cool; s.sinkCap = sinkCap;
+    const fix = 'Add radiators on the outside edges, internal coolers or a heat pump, or use fewer generators (or turn some down in Systems).';
     if (buried) issues.push(['w', buried + ' radiator' + (buried > 1 ? 's have' : ' has') + ' no side open to space, so ' + (buried > 1 ? 'they shed' : 'it sheds') + ' no heat.']);
-    if (gen && !cool) issues.push(['w', 'No radiators. The generators will cook the ship. Add radiators with open sides.']);
-    else if (gen && cool < s.heatMade * 1.5) issues.push(['w', 'Radiators shed ' + fmt(cool) + ' heat/s but the generators make ' + fmt(s.heatMade) + ' before any firing or boost. Add radiator area.']);
+    if (gen && !cool) issues.push(['w', 'Nothing sheds heat. The generators will cook the ship. Add radiators with open sides, or a heat pump.']);
+    else if (gen && cool < s.heatMade) { const net = s.heatMade - cool, t = Math.round((HT.warning + sinkCap) / net);
+      issues.push(['w', 'Overheats while flying: makes ' + fmt(s.heatMade) + ' heat/s, sheds ' + fmt(cool) + '. Running hot in about ' + t + ' s' + (sinkCap ? ' (heat sinks buy some of that: they only soak up bursts, they don\'t shed heat)' : '') + '. ' + fix]); }
+    else if (gen && cool < s.heatMade * 1.5) issues.push(['w', 'Little cooling to spare: flying makes ' + fmt(s.heatMade) + ' heat/s and the ship sheds ' + fmt(cool) + '. Firing adds more' + (sinkCap ? '; your heat sinks hold ' + fmt(sinkCap) + ' to cover short bursts' : '; heat sinks would cover short bursts') + '.']);
   }
   if (state.parts.length && !s.thrust) issues.push(['w', 'No drives. The ship can’t move under its own power.']);
   // flight: thrusters, balance, what the ship can do
@@ -7696,11 +7722,15 @@ function makeSprite(id) {
       r(0, 0, W, H, 'out'); r(1, 1, W - 2, H - 2, 'plate'); r(2, 2, W - 4, H - 4, 'amber2');
       for (let y = 3; y < H - 2; y += 2) r(3, y, W - 6, 1, 'plate2'); r(2, 2, W - 4, 1, 'hi');
       break;
+    case 'pump':
+      r(0, 0, W, H, 'out'); r(1, 1, W - 2, H - 2, 'plate'); r(2, 2, W - 4, H - 4, 'blue2');
+      for (let x = 4; x < W - 3; x += 4) r(x, 3, 2, H - 6, 'cyan'); r(3, (H >> 1) - 1, W - 6, 2, 'amber'); r(2, 2, W - 4, 1, 'hi');
+      break;
     case 'ic': case 'icL':
       r(0, 0, W, H, 'out'); r(1, 1, W - 2, H - 2, 'plate'); r(2, 2, W - 4, H - 4, 'plate2'); r(3, 3, W - 6, H - 6, 'blue2');
       for (let x = 4; x < W - 3; x += 3) r(x, 3, 1, H - 6, 'cyan'); r(2, 2, W - 4, 1, 'hi');
       break;
-    case 'rad': case 'radL':
+    case 'rad': case 'radL': case 'radH':
       r(0, 0, W, H, 'out'); r(1, 1, W - 2, H - 2, 'plate2'); r(2, 2, 2, H - 4, 'amber2'); r(2, 3, 1, H - 6, 'amber');
       for (let y = 3; y < H - 2; y += 3) { r(4, y, W - 6, 1, 'steel'); r(4, y + 1, W - 6, 1, 'plate'); }
       r(W - 3, 2, 1, H - 4, 'light'); r(4, 1, W - 6, 1, 'hi');
@@ -7964,6 +7994,8 @@ function renderStatus(s) {
     // Taylor Dec 3 (Carson didn't follow "Power firing"): two plain numbers, each the most the ship can reach. Tap one for the parts behind it
     ['Power gain', '+' + fmt(s.gen) + '/s', '', 'pgain'],
     ['Power use', fmt(s.idle + s.burn + s.fire + s.work) + '/s', s.idle + s.burn + s.fire + s.work > s.gen ? (s.store ? 'warn' : 'bad') : '', 'puse'],
+    // Carson Dec 4: "a heat dissipation readout so you know the amount": what the ship sheds per second against what flying makes
+    ...(TUNING.heat.enabled && s.heatCool != null && state.parts.length ? [['Heat', 'sheds ' + fmt(s.heatCool) + '/s', s.heatCool < s.heatMade ? 'bad' : s.heatCool < s.heatMade * 1.5 ? 'warn' : '']] : []),
     ['Warp', w[0], w[1]],
     ['Mass', fmt(s.mass) + ' t', ''],
     ['Speed', s.speed, ''],
@@ -7981,7 +8013,7 @@ function renderDetails(s) {
   const endurance = s.fuelBurn > 0 ? (s.fuelcap ? fmt(s.fuelcap / s.fuelBurn / 3600) + ' h at full output' : '0 h') : (s.gen > 0 ? 'unlimited (solar)' : '—');
   const rows = [
     ['Mass', fmt(s.mass) + ' t'], ['Speed', s.speed], ['Blocks filled', s.used + ' of ' + s.blocks + ' (yard ' + yard().w + '×' + yard().h + ')'], ...flightRows(s),
-    ['Generation', fmt(s.gen) + ' a tick'], ['Flying (idle + drives)', sign(s.cruise)], ['All weapons firing', sign(s.combat)],
+    ['Generation', fmt(s.gen) + ' a tick'], ['Flying (idle + drives)', sign(s.cruise)], ...(TUNING.heat.enabled && s.heatCool != null ? [['Heat, flying', 'makes ' + fmt(s.heatMade) + '/s, sheds ' + fmt(s.heatCool) + '/s'], ...(s.sinkCap ? [['Heat sinks hold', fmt(s.sinkCap) + ' (for bursts)']] : [])] : []), ['All weapons firing', sign(s.combat)],
     ['Battery store', fmt(s.store)], ['Full fire lasts', sustain],
     ['Warp rating', s.cap ? s.cap.toLocaleString() + ' t' : 'none'],
     ['Warp charge', s.chargeTicks == null ? '—' : (s.chargeTicks === Infinity ? 'never' : s.chargeTicks + ' ticks (' + s.chargeTicks * 2 + ' s)')],
