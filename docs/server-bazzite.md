@@ -65,7 +65,16 @@ Pilot accounts are kept in `~/drift/server/save/players.json`. git leaves that f
 
 ## Playing from outside your home
 
-Pick one:
+**Friends install nothing: a Cloudflare quick tunnel (Taylor, Dec 4).** Only the PC runs it, in a container like the server. With the server running, in a terminal on the PC:
+```
+podman run --rm -it --network host docker.io/cloudflare/cloudflared:latest tunnel --no-autoupdate --url http://localhost:8787
+```
+After a few seconds it prints a link like `https://some-random-words.trycloudflare.com`. Send that link to your friends: they open it in their browser and press Online. It's https, so the game uses a secure connection (wss) by itself. Leave the terminal open while you play; Ctrl+C ends it.
+- The link is new every time you start the tunnel, so send the new one each session.
+- Quick tunnels are Cloudflare's free test tunnels: no account, no uptime promise. For a link that never changes, use a named Cloudflare tunnel (needs a domain on a free Cloudflare account) or Tailscale Funnel on the PC only (friends still install nothing).
+- Anyone with the link can open the game and make a pilot (up to `MAX_ACCOUNTS`), so share it only with the testers.
+
+Other ways:
 - **Tailscale (recommended).** It's a private network between your devices and your friends', with no router changes needed. Run `tailscale version` to see whether Bazzite already has it; if not, see tailscale.com/download/linux. Run `sudo tailscale up` on the PC. Friends install Tailscale, you share the PC with them from the Tailscale admin page, and they open `http://<PC's Tailscale name or 100.x address>:8787/`.
 - **Router port forward of 8787.** This works, but it puts the server on the open internet with no encryption, and accounts are only a saved token. It's not advised for now.
 
