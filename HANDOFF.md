@@ -2,6 +2,9 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-04 · Claude: turrets follow your aim circle
+- steer(): a turret's barrel target is screenToWorld(D.aim) while you hold its group's aim, or sh.aimPt (set in fireAimed, same group) for 2 s after an aimed shot; else tg.pos as before. Cosmetic: canBear still decides what fires. Tests: volley, pilot, guns, tutorial, tester, flight pass.
+
 ## 2026-12-04 · Claude: why a manual shot didn't go (Taylor's video + his ship)
 - His ship: the light guns sit one column in from the nose with plating rows above and below that run to the nose, so they only see roughly 45 degrees either side of straight ahead. He aimed straight up: "No line", correctly. Rules unchanged (I tried firing from the barrel's edge instead of the block's centre and backed it out: a balance change Taylor didn't ask for).
 - duel.js: the aim circle label gives the reason (no weapons / can't see there / out of range); fireAimed logs a blocked shot (at most every 3 s); tapGroup and releaseAim log noWeapons(g) for an empty group.

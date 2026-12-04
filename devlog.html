@@ -40,15 +40,21 @@ footer { color: var(--dim); font-size: 13px; text-align: center; margin-top: 20p
 <main>
   <h1>DRIFT dev log</h1>
   <p class="sub">Bugs you reported, and what we did about each one. Newest first.</p>
-  <div class="sum"><span><b>55</b> reports</span>·<span><b>52</b> fixed</span>·<span><b>3</b> still open or being watched</span></div>
+  <div class="sum"><span><b>56</b> reports</span>·<span><b>53</b> fixed</span>·<span><b>3</b> still open or being watched</span></div>
   <div class="box"><p><b>Found something?</b> Tap <b>Feedback</b> in the game (it sends your build number with it) or tell Taylor. <a href="./">Play DRIFT</a> · <a href="survey.html">2-minute survey</a></p></div>
   <div class="tools" role="toolbar" aria-label="Filter">
     <button type="button" data-f="all" aria-pressed="true">All</button>
     <button type="button" data-f="open" aria-pressed="false">Open (3)</button>
-    <button type="button" data-f="fixed" aria-pressed="false">Fixed (52)</button>
+    <button type="button" data-f="fixed" aria-pressed="false">Fixed (53)</button>
     <input type="search" id="q" placeholder="Search: iPhone, lock, heat…" aria-label="Search">
   </div>
   <div id="list">
+<article class="e" data-s="fixed" data-q="gun barrels pointed back at the enemy while you aimed ahead weapons taylor (photo: aiming in front, both barrels turned back into the ship) turrets always turned toward the enemy, even while you aimed a group somewhere else, so they looked like they were pointing into your own hull. while you hold a group&#x27;s aim circle, and for a moment after an aimed shot, that group&#x27;s guns turn toward the circle. otherwise they track the enemy as before.">
+  <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-12-04">Dec 4, 2026</time><span class="area">Weapons</span></div>
+  <h2>Gun barrels pointed back at the enemy while you aimed ahead</h2>
+  <p class="who">Reported by Taylor (photo: aiming in front, both barrels turned back into the ship)</p>
+  <dl><dt>What happened</dt><dd>Turrets always turned toward the enemy, even while you aimed a group somewhere else, so they looked like they were pointing into your own hull.</dd><dt>What we did</dt><dd>While you hold a group&#x27;s aim circle, and for a moment after an aimed shot, that group&#x27;s guns turn toward the circle. Otherwise they track the enemy as before.</dd></dl>
+</article>
 <article class="e" data-s="fixed" data-q="manual fire said only &quot;no line&quot; with no reason weapons, flight taylor (video: aiming above the ship, nothing fired) a gun only fires where its line clears your own ship. aiming somewhere your guns can&#x27;t see just flashed &quot;no line&quot; on the small button, so it looked like firing was broken. pressing an empty group (like 2 on a ship with guns only in g1) did nothing at all. the aim circle now says why: &quot;guns can&#x27;t see there, turn your nose&quot;, &quot;out of range&quot; or &quot;no weapons in this group&quot;. the log explains a held shot once every few seconds, and an empty group tells you which groups hold your guns.">
   <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-12-04">Dec 4, 2026</time><span class="area">Weapons, flight</span></div>
   <h2>Manual fire said only &quot;No line&quot; with no reason</h2>

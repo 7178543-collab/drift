@@ -2594,7 +2594,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1204.0006';
+const DRIFT_BUILD = '1204.0010';
 
 const FEEDBACK = (() => {
   const errors = [], errorsAll = [];   // errors: the last 5 (feedback text); errorsAll: the last 30 with stacks (bug reports)
@@ -3092,6 +3092,7 @@ const LAUNCHER = (() => {
   const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
   const PATCH = [   // newest first; one line each; add a line when something players will notice ships
+    ['Dec 4', 'Guns: while you aim a group, its barrels turn toward your aim circle instead of the enemy.'],
     ['Dec 4', 'Aiming: the aim circle says why a group won\'t fire there (guns can\'t see it, out of range, no weapons in that group), and the log explains it too.'],
     ['Dec 4', 'Shipyard: tap an empty pod cell to put the picked part (the cockpit too) in the pod. Hull block shows a block under the mouse. Empty hull blocks now count in the balance; new Details row: Weight, top / bottom.'],
     ['Dec 4', 'Flight: the arrow home no longer hides under the tutorial card; after salvaging, the camera follows you again when you fly off; on PC the fire buttons sit right above LOCK.'],
@@ -5153,7 +5154,7 @@ function fireAimed(g, aim) {
     const cost = volleyCost(p.t); if (sh.battery < cost) { poor++; continue; }
     if (!takeAmmo(sh, p.t)) { dry++; continue; }
     sh.battery -= cost; heatShot(sh, p.t); p.cd = W.every; p.known = true;
-    D.volley.push({ at: D.clock + n * 0.06, sh, p, aim: { x: aim.x, y: aim.y } });
+    D.volley.push({ at: D.clock + n * 0.06, sh, p, aim: { x: aim.x, y: aim.y } }); sh.aimPt = { x: aim.x, y: aim.y, t: D.clock, g };
     n++;
   }
   if (!n) { flashGroup(g, cool ? 'Reloading' : blocked ? 'No line' : dry ? 'No ammo' : off && !poor ? 'Offline' : 'No power');
@@ -5548,7 +5549,11 @@ function steer(sh, dt) {
   sh.parts.forEach(p => {
     if (!p.alive || !WEAPON[p.t] || WEAPON[p.t].kind !== 'turret') return;
     const c = partCentre(p), w = localToWorld(sh, c.x, c.y);
-    const a = clamp(angNorm(Math.atan2(tg.pos.y - w.y, tg.pos.x - w.x) - sh.head), -2.4, 2.4);
+    // Taylor Dec 4 photo: aiming ahead, the barrels pointed back at the enemy behind him. Your turrets follow your aim circle
+    // while you hold it (and a moment after an aimed shot); otherwise they track the enemy.
+    const ap = sh === D.me && D.aim && D.aim.g ? (p.g === D.aim.g ? screenToWorld(D.aim.x, D.aim.y) : null) : sh.aimPt && sh.aimPt.g === p.g && D.clock - sh.aimPt.t < 2 ? sh.aimPt : null;
+    const at = ap || tg.pos;
+    const a = clamp(angNorm(Math.atan2(at.y - w.y, at.x - w.x) - sh.head), -2.4, 2.4);
     p.aim += clamp(angNorm(a - p.aim), -3 * dt, 3 * dt);
   });
 }

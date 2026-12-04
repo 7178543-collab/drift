@@ -4,6 +4,13 @@ Source for devlog.html (GitHub Pages) and DRIFT-devlog.txt (Drive, DRIFT-testers
 Newest first. One entry per problem. Keep the fields in this order; Status is one of Fixed, Open, Watching, Not a bug.
 Write for testers: what they saw, then what changed. No file names.
 
+## 2026-12-04 · Gun barrels pointed back at the enemy while you aimed ahead
+- Status: Fixed
+- Reported by: Taylor (photo: aiming in front, both barrels turned back into the ship)
+- Area: Weapons
+- Problem: turrets always turned toward the enemy, even while you aimed a group somewhere else, so they looked like they were pointing into your own hull.
+- Fix: while you hold a group's aim circle, and for a moment after an aimed shot, that group's guns turn toward the circle. Otherwise they track the enemy as before.
+
 ## 2026-12-04 · Manual fire said only "No line" with no reason
 - Status: Fixed
 - Reported by: Taylor (video: aiming above the ship, nothing fired)

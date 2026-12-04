@@ -1469,7 +1469,7 @@ function fireAimed(g, aim) {
     const cost = volleyCost(p.t); if (sh.battery < cost) { poor++; continue; }
     if (!takeAmmo(sh, p.t)) { dry++; continue; }
     sh.battery -= cost; heatShot(sh, p.t); p.cd = W.every; p.known = true;
-    D.volley.push({ at: D.clock + n * 0.06, sh, p, aim: { x: aim.x, y: aim.y } });
+    D.volley.push({ at: D.clock + n * 0.06, sh, p, aim: { x: aim.x, y: aim.y } }); sh.aimPt = { x: aim.x, y: aim.y, t: D.clock, g };
     n++;
   }
   if (!n) { flashGroup(g, cool ? 'Reloading' : blocked ? 'No line' : dry ? 'No ammo' : off && !poor ? 'Offline' : 'No power');
@@ -1864,7 +1864,11 @@ function steer(sh, dt) {
   sh.parts.forEach(p => {
     if (!p.alive || !WEAPON[p.t] || WEAPON[p.t].kind !== 'turret') return;
     const c = partCentre(p), w = localToWorld(sh, c.x, c.y);
-    const a = clamp(angNorm(Math.atan2(tg.pos.y - w.y, tg.pos.x - w.x) - sh.head), -2.4, 2.4);
+    // Taylor Dec 4 photo: aiming ahead, the barrels pointed back at the enemy behind him. Your turrets follow your aim circle
+    // while you hold it (and a moment after an aimed shot); otherwise they track the enemy.
+    const ap = sh === D.me && D.aim && D.aim.g ? (p.g === D.aim.g ? screenToWorld(D.aim.x, D.aim.y) : null) : sh.aimPt && sh.aimPt.g === p.g && D.clock - sh.aimPt.t < 2 ? sh.aimPt : null;
+    const at = ap || tg.pos;
+    const a = clamp(angNorm(Math.atan2(at.y - w.y, at.x - w.x) - sh.head), -2.4, 2.4);
     p.aim += clamp(angNorm(a - p.aim), -3 * dt, 3 * dt);
   });
 }
