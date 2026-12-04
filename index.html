@@ -2594,7 +2594,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1203.2332';
+const DRIFT_BUILD = '1203.2341';
 
 const FEEDBACK = (() => {
   const errors = [], errorsAll = [];   // errors: the last 5 (feedback text); errorsAll: the last 30 with stacks (bug reports)
@@ -3092,6 +3092,7 @@ const LAUNCHER = (() => {
   const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
   const PATCH = [   // newest first; one line each; add a line when something players will notice ships
+    ['Dec 4', 'Shipyard: tap an empty pod cell to put the picked part (the cockpit too) in the pod. Hull block shows a block under the mouse. Empty hull blocks now count in the balance; new Details row: Weight, top / bottom.'],
     ['Dec 4', 'Flight: the arrow home no longer hides under the tutorial card; after salvaging, the camera follows you again when you fly off; on PC the fire buttons sit right above LOCK.'],
     ['Dec 4', 'New: Ship tester (Launch list). A walled area round the race track with three sleeping Raiders in the far corners that wake when you hit them, a Reset button, and Auto test: your ship fights a ladder of ships on autopilot and times two laps. Costs nothing.'],
     ['Dec 4', 'New: Heat-seeker rack (Weapons): fire with no lock, the missile chases the hottest enemy in front of you. New Flare launcher (Defence): fires decoys by itself when a heat-seeker closes on you, 3 per flight.'],
@@ -8243,6 +8244,7 @@ function flightRows(s) {
   return [
     ['Forward (drives)', ms(c.driveAcc)], ['Brake / reverse', ms(c.back)], ['Slide port', ms(c.port)], ['Slide starboard', ms(c.stbd)],
     ['Turn 90° from rest', t90 === Infinity ? 'can’t' : fmt(t90) + ' s'],
+    ['Weight, top / bottom', (() => { const H = yard(), o = occupancy(); let t = 0, b = 0; yardBodies(o).forEach(p => { const d = PD(p), m = yardMass(p), cy = p.y + d.h / 2; if (cy < H.h / 2) t += m; else if (cy > H.h / 2) b += m; else { t += m / 2; b += m / 2; } }); return Math.round(t) + ' t / ' + Math.round(b) + ' t' + (s.fm.M ? ' · ⊕ ' + (Math.abs(s.fm.com.y - H.h / 2) < 0.05 ? 'on the centre line' : fmt(Math.abs(s.fm.com.y - H.h / 2) * 4) + ' m ' + (s.fm.com.y < H.h / 2 ? 'up' : 'down')) : ''); })()],
     ['Engine balance', !s.fm.T ? '—' : Math.abs(s.fm.off) <= FLIGHT.DRIVE_TRIM ? 'centred' : fmt(Math.abs(s.fm.off) * 4) + ' m off, ' + Math.round(100 * c.driveAcc / Math.max(1e-9, c.driveRaw)) + '% usable']
   ];
 }
@@ -8381,7 +8383,9 @@ function syncHullMenus() {   // Taylor Dec 3: the bay menu and the ship menu alw
 // ---- thrusters: which way each one pushes (shared physics in FLIGHT) ----
 const yardMass = p => { const d = PD(p); return d.m + d.w * d.h * HULL_MASS_PER_SLOT; };
 function yardOpen(occ) { const H = yard(); return (x, y) => x < 0 || y < 0 || x >= H.w || y >= H.h || (occ[y][x] === -1 && !isBlock(x, y)); }   // an empty hull block still blocks exhaust
-function yardFlight(occ) { const h = state.parts.find(p => HELM.isHelm(p.t)); return FLIGHT.model(state.parts, yardOpen(occ || occupancy()), yardMass, FLIGHT.extras(HELM.count(h, 'gyro'), 0, false, 3)); }
+// Taylor Dec 4 ("the green line doesn't move"): empty hull blocks weigh 2 t each in flight but the yard left them out of the centre of mass
+const yardBodies = occ => state.parts.concat(blockList().filter(([x, y]) => !occ[y] || occ[y][x] === -1).map(([x, y]) => ({ t: 'blk', x, y, o: 0 })));
+function yardFlight(occ) { const h = state.parts.find(p => HELM.isHelm(p.t)); occ = occ || occupancy(); return FLIGHT.model(yardBodies(occ), yardOpen(occ), yardMass, FLIGHT.extras(HELM.count(h, 'gyro'), 0, false, 3)); }
 function aimThrusters() {   // thrusters with no direction yet (older designs, fresh placements) point away from an open side
   if (!state.parts.some(p => roleOf(p.t) === 'rcs' && p.r == null)) return;
   const occ = occupancy(), com = yardFlight(occ).com, open = yardOpen(occ);
@@ -8629,6 +8633,12 @@ function paintBlocks(cells, add) {   // mirror mode paints the twin cells too; n
   setMsg(add ? '<strong>' + n + ' block' + (n === 1 ? '' : 's') + ' laid.</strong> Hull is ' + (k => k + ' block' + (k === 1 ? '' : 's'))(Object.keys(state.blocks).length) + '.' : '<strong>' + n + ' block' + (n === 1 ? '' : 's') + ' removed.</strong>' + (kept ? ' ' + kept + ' kept: a part sits on them.' : ''));
 }
 let twinMsg = '';
+function podRoomFor(at) {   // does the picked part fit somewhere over this pod cell (either way round)?
+  const occ = occupancy();
+  for (const o of FIXED_FACING.has(selected) ? [placeRot] : [placeRot, (placeRot + 1) & 3]) { const d = PD({ t: selected, o });
+    for (let dy = 0; dy < d.h; dy++) for (let dx = 0; dx < d.w; dx++) if (fits(selected, at.x - dx, at.y - dy, occ, o)) return true; }
+  return false;
+}
 function placeTwin(t, x, y, o) {   // mirror mode: the same part across the centre line, if it fits (and, in career, you have one)
   twinMsg = ''; if (!mirrorMode || HELM.isHelm(t) || isFrameT(t)) return;   // one cockpit, one pod: never twinned
   const m = mirrorOf(t, x, y, o | 0); if (m.y === y) return;
@@ -8670,7 +8680,8 @@ $('grid').addEventListener('pointerdown', e => {
     gdrag = { kind: 'paint', add, cells: new Set([bkey(at.x, at.y)]), start: at, cur: at, px: e.clientX, py: e.clientY }; render(); return;
   }
   if (eraseMode) { gdrag = { kind: 'tap', start: at, cur: at, i, moved: false }; return; }
-  if (i >= 0) {
+  if (i >= 0 && isFrameIdx(i) && !selectMode && !moveMode && !add && selected && !isFrameT(selected) && podRoomFor(at)) gdrag = { kind: 'tap', start: at, cur: at, i: -1, moved: false };   // Taylor Dec 4: a tap on an empty pod cell places the part in the pod (dragging the pod still moves it)
+  else if (i >= 0) {
     if (add || (selectMode && touch)) { gdrag = { kind: 'toggle', start: at, cur: at, i, moved: false }; }
     else { if (!sel.has(i)) { sel.clear(); sel.add(i); } gdrag = { kind: 'move', start: at, cur: at, i, moved: false }; }
   } else if (selectMode || add) {
@@ -8732,7 +8743,7 @@ $('grid').addEventListener('pointerup', e => {
   }
   if (moveMode) { sel.clear(); render(); partMsg(); return; }   // Move: an empty tap places nothing
   // plain tap: place or remove
-  const occ = occupancy(), i = occ[g.start.y][g.start.x];
+  const occ = occupancy(), i0 = occ[g.start.y][g.start.x], i = !eraseMode && isFrameIdx(i0) ? -1 : i0;   // an empty pod cell counts as free for placing
   let { x, y } = g.start;
   if (!eraseMode && i < 0) {   // the part goes centred on your finger; if that's blocked, the nearest spot that still covers the tapped slot
     const pd = PD({ t: selected, o: placeRot }), cands = [];

@@ -17,7 +17,8 @@ with sync_playwright() as p:
         pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(400)
         # an empty corvette with a pod (3x2) in open space, plus a drive
         pg.evaluate("setDesignF({hull:'corvette', parts:[{t:'pod',x:8,y:2},{t:'drive',x:0,y:3},{t:'cargo',x:14,y:3}]})")
-        # tap the pod: it gets selected and the info card names it
+        # tap the pod: it gets selected and the info card names it (with the Pod picked: since Dec 4 a tap on an empty pod cell with another part picked places that part in the pod)
+        pg.evaluate("selected = 'pod'; render()")
         box = pg.evaluate("(()=>{const r=$('grid').getBoundingClientRect(); return {x:r.left+(8.5)*cellPx, y:r.top+(3.5)*cellPx};})()")
         if label == 'phone': pg.touchscreen.tap(box['x'], box['y'])
         else: pg.mouse.click(box['x'], box['y'])

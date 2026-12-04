@@ -2,6 +2,12 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-04 · Claude: shipyard fixes from Taylor's build session (pod placement, hull ghost, balance)
+- Hover ghost: hullMode draws a 1x1 block (green lay / red clear, nothing on a block with a part); moveMode no longer draws the part ghost.
+- Pod: pointerdown on an empty frame cell in Place mode with a non-frame part picked and room for it (podRoomFor) starts a 'tap', and pointerup treats frame cells as free, so the part lands in the pod. Dragging moves the pod only when nothing fits there; picking Pod and tapping selects it. rotate_test now picks the Pod before tapping it.
+- Balance: yardFlight builds from yardBodies(occ) = parts + empty hull blocks as 'blk' (the flight model already had them), so the ⊕ matches flight. New Details row "Weight, top / bottom" (t either side of the yard's centre line, plus how far the ⊕ sits off it). The green line is still the drive thrust line by design (Engine balance).
+- Tests: new podplace_test.py; suite green apart from w_test.
+
 ## 2026-12-04 · Claude: home arrow clear of cards, salvage camera, PC groups above LOCK (Taylor's tutorial run)
 - duel.js clearOfCards(cx, cy, a, k): the off-screen home arrow steps inward along its ray until it's 24 px clear of .tut-card.on and #d-log.
 - zoomOnWreck sets D.cam.salvAuto. updateCamera: while salvaging, out of reach (radius + reach + 40) or an empty wreck → mode 'me' (salvAway); back alongside → 'both'. The Follow button clears salvAuto.

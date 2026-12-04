@@ -4,6 +4,13 @@ Source for devlog.html (GitHub Pages) and DRIFT-devlog.txt (Drive, DRIFT-testers
 Newest first. One entry per problem. Keep the fields in this order; Status is one of Fixed, Open, Watching, Not a bug.
 Write for testers: what they saw, then what changed. No file names.
 
+## 2026-12-04 · Shipyard: couldn't put the cockpit into a pod; Hull block tool showed the pod; balance line didn't seem to follow weight
+- Status: Fixed
+- Reported by: Taylor
+- Area: Shipyard
+- Problem: tapping an empty cell of a pod picked up the pod instead of placing your part there, so you could drop a pod over a cockpit but not a cockpit into a pod. With Hull block picked, the mouse still showed the last part (a pod). Empty hull blocks were left out of the shipyard's centre of mass (they weigh 2 t each in flight), and it wasn't clear the green dashed line is where the engines push, not where the weight is.
+- Fix: a tap on an empty pod cell places the picked part in the pod (drag the pod to move it; pick Pod or use Select to select it). The Hull block tool shows one block under the mouse: green to lay, red to clear. Empty hull blocks count toward the centre of mass. New Details row "Weight, top / bottom" shows the split and how far the ⊕ (centre of mass) sits off the centre line. The green line stays where your engines push; it turns red when the ⊕ moves too far off it.
+
 ## 2026-12-04 · Home arrow hidden under the tutorial card; salvage camera stuck on both ships; LOCK far from the fire buttons on PC
 - Status: Fixed
 - Reported by: Taylor
