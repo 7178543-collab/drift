@@ -2,6 +2,12 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-04 · Claude: heat-seeking missile + automatic flares (Taylor: "Heat-seeker only", "Flare counter too", "Automatic")
+- PARTS.hmsl Heat-seeker rack (1x1, weap, dps 5, m 6, DEF_GRP 3) and PARTS.flare Flare launcher (1x1, def, m 3). WEAPON.hmsl {range 600, kind missile, every 4, heat: true}; WEAPON_ORDER, VISIBLE_OUTSIDE, ammo cost (2), switches, rangeProfiles (copied from missile) all know hmsl. Amber missile tips in the sprite and in flight.
+- TUNING.seeker: seekBase 80 + seekPerSig 1.4 x signature (max 450), cone 1.0, signature = heatRate x 6 + heat (heatTick now stores sh.heatRate), decoyedAt 3, flarePer 3, flareHeat 400 decaying over flareLife 4 s, flareCooldown 1.5, flarePopRange 160.
+- duel.js: launchMissile makes heat missiles with no target (aim point only); heatSeek(m) re-picks the best ship or flare every step by (sig+1)/distance, so a flare can steal it; warns the player once. stepFlares runs at the start of stepMissiles: flares counted lazily per flight (sh.flares), popped when a heat-seeker targeting the ship is within 160. A missile that reaches its flare dies. fireGroup: a group of only heat-seekers fires with no lock at a point 300 ahead of the nose. onlyMissiles includes hmsl.
+- No enemy class carries either part yet; point defence (pd) still does nothing (Taylor: not now). Test: tests/heatseeker_test.py. Suite: known flakes only (w_test, classes Mole).
+
 ## 2026-12-04 · Claude: gun designer Save / Save as new (Taylor's pick; Carson: "Can I have more than one custom gun?")
 - src/gunyard.js: saveGun(asNew). Save updates the loaded library gun (G.libId) and takes the name box as its new name. Save as new (#gy-saveas) always pushes a new entry; a taken name becomes "Name 2", "Name 3". A design not from the list (stock or fresh) saves as new either way. New test: tests/gunsave_test.py (PC + phone).
 - Taylor's round of questions: online-test prep left till later; heat-seeking missile = fire and forget plus an automatic Flare part (no point defence yet); Carson's "drive boosters" — ask him first.

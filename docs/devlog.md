@@ -4,6 +4,13 @@ Source for devlog.html (GitHub Pages) and DRIFT-devlog.txt (Drive, DRIFT-testers
 Newest first. One entry per problem. Keep the fields in this order; Status is one of Fixed, Open, Watching, Not a bug.
 Write for testers: what they saw, then what changed. No file names.
 
+## 2026-12-04 · New: heat-seeking missiles and flares
+- Status: Fixed
+- Reported by: Carson (idea: "missiles that track heat, so if you get out-manoeuvred you get hurt for it")
+- Area: Weapons
+- Problem: every missile needed a lock or a hand-aimed circle; there was no fire-and-forget option and no way to dodge a missile except outrunning it.
+- Fix: new Heat-seeker rack under Weapons. Fire it with no lock: the missile flies out ahead of your nose and chases the hottest enemy in front of it. A hot ship (generators, drives, guns firing) is noticed from far off; a cold one only up close. New Flare launcher under Defence: when a heat-seeker closes on you it fires a flare by itself, a burning decoy the missile goes for instead. 3 flares per launcher each flight. Numbers are a first pass.
+
 ## 2026-12-04 · Saving a second custom gun overwrote the first
 - Status: Fixed
 - Reported by: Carson ("Can I have more than one custom gun?")

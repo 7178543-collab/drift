@@ -78,10 +78,11 @@ const WEAPON = {
   bomb:    { range: 320, acc: 1,    sig: 1,   pen: false, kind: 'bomb',    n: 'bomb', every: 5, aimed: true },
   hgun:    { range: 560, acc: 0.75, sig: 60,  pen: true,  kind: 'turret',  n: 'heavy gun', len: 20, bw: 4, every: 3 },
   missile: { range: 600, acc: 0.9,  sig: 14,  pen: false, kind: 'missile', n: 'missile rack', every: 3 },
+  hmsl:    { range: 600, acc: 0.9,  sig: 14,  pen: false, kind: 'missile', n: 'heat-seeker rack', every: 4, heat: true },   // Dec 4: fire and forget, chases heat
   lgun:    { range: 360, acc: 0.85, sig: 8,   pen: false, kind: 'turret',  n: 'light gun', len: 9, bw: 2, every: 2, burst: 10 }   // Taylor: rapid fire, 10 rounds a volley (300 rpm)
 };
 for (const k of Object.keys(WEAPON)) if (TUNING.rangeProfiles[k]) WEAPON[k].range = TUNING.rangeProfiles[k].reach;   // reach lives in the one tuning table
-const WEAPON_ORDER = ['hgun', 'missile', 'lgun']; // group weapons: need a lock; fire in volleys, then reload (each shot hits for `every` ticks' worth)
+const WEAPON_ORDER = ['hgun', 'missile', 'hmsl', 'lgun']; // group weapons: need a lock; fire in volleys, then reload (each shot hits for `every` ticks' worth)
 const ACT_LOCK = 0.5; // seconds between your trigger presses (a whole volley is one press)
 const AIM_GAIN = 2.5; // the aim circle moves this much faster than your thumb
 // A burst weapon splits each volley into rounds fired one after another, each hit-tested on its own.
@@ -253,7 +254,7 @@ const SHOT_SPEED = { turret: 180, missile: 110 };
 const MSL = { speed: 110, turn: 2.2, seek: 70, cone: 0.9 };   // tiles/s, rad/s, seeker reach (tiles), seeker half-angle (rad)   // tiles/s: an aimed round takes time to arrive, so lead the target
 const RAIL_GIMBAL = 0.05; // max rail gimbal (~3°) with a gunner; the pilot alone gets half
 const gimbal = sh => { const s = crewSkill(sh, 'gunner'); return RAIL_GIMBAL * (s ? 0.5 + 0.06 * s : 0.5); };
-const VISIBLE_OUTSIDE = new Set(['blk', 'drive', 'rcs', 'solar', 'lgun', 'missile', 'hgun', 'spinal', 'bomb']);
+const VISIBLE_OUTSIDE = new Set(['blk', 'drive', 'rcs', 'solar', 'lgun', 'missile', 'hmsl', 'flare', 'hgun', 'spinal', 'bomb']);
 const DEF_GROUP = { lgun: 1, hgun: 2, missile: 3 };
 const KIND_COL = { crew: '#b38cff', prop: '#5fb0ff', power: '#ffb547', weap: '#ff5a4a', def: '#9aa8bb', ew: '#40e0c8', ind: '#c2a060' };
 const RANGES = { close: 100, medium: 200, long: 360 };
@@ -496,6 +497,7 @@ function heatTick(sh) {
   const st = sh.st, eff = HEAT.efficiency(sh.heat || 0);
   const u = genUse(sh);
   const made = HEAT.sourceRate(u.fuelUsed, (sh.throttle > 0.05 ? st.burn : 0) + (sh.rcsFire > 0.05 ? st.rcsBurn : 0), u.nukeUnused / TICK) + (st.swHeat || 0);
+  sh.heatRate = made;
   const pumps = sh.brown ? 0 : sh.parts.reduce((a, p) => a + (p.alive && PD(p).pump && SWITCH.ready(p) ? (TUNING.heat.pumpByCells[PD(p).pump] || {}).cool || 0 : 0), 0);   // a browned-out pump stops
   // heat sinks: a sink that is destroyed or breaks away dumps what it held into the ship, so it can't be used to throw heat away
   const sinks = [];
@@ -571,9 +573,9 @@ function bakeSkin(sh) {
     } else if (p.t === 'lgun') ring(1.2, 2.2, 3.4);
     else if (p.t === 'hgun') ring(3, 8, 10.5);
     else if (p.t === 'bomb') { ring(3.5, 5.5, 7.5); for (let j = -1; j < 1; j++) for (let i = -1; i < 1; i++) put(X0 + PW / 2 + i, Y0 + PH / 2 + j, '#ff7a2a'); }
-    else if (p.t === 'missile') {
+    else if (p.t === 'missile' || p.t === 'hmsl') {
       for (let j = 1; j < 7; j++) for (let i = 1; i < 7; i++) put(X0 + i, Y0 + j, '#22262d');
-      for (const [a, b] of [[2, 2], [4, 2], [2, 4], [4, 4]]) { put(X0 + a, Y0 + b, '#0b0d10'); put(X0 + a + 1, Y0 + b, '#0b0d10'); put(X0 + a, Y0 + b + 1, '#0b0d10'); put(X0 + a + 1, Y0 + b + 1, '#c4501c'); }
+      for (const [a, b] of [[2, 2], [4, 2], [2, 4], [4, 4]]) { put(X0 + a, Y0 + b, '#0b0d10'); put(X0 + a + 1, Y0 + b, '#0b0d10'); put(X0 + a, Y0 + b + 1, '#0b0d10'); put(X0 + a + 1, Y0 + b + 1, p.t === 'hmsl' ? '#ffb547' : '#c4501c'); }
     } else if (p.t === 'spinal') {
       const o = p.o & 3, vert = o & 1, L = vert ? PH : PW, mid = (vert ? X0 + PW / 2 : Y0 + PH / 2);
       const at = (s, k, col) => vert ? put(mid + k, Y0 + s, col) : put(X0 + s, mid + k, col);   // s along the barrel, k across it
@@ -1238,17 +1240,45 @@ function launchMissile(sh, tg, p, aim) {
   const W = WEAPON[p.t], c = partCentre(p), from = localToWorld(sh, c.x, c.y);
   p.known = true;
   const at = aim || tg.pos, side = launchDir(sh, p, at.x, at.y), h = side != null ? side : Math.atan2(at.y - from.y, at.x - from.x);   // straight out of its open side, then it homes
+  if (W.heat) { D.msl.push({ side: sh.side, owner: sh, x: from.x, y: from.y, h, aim: { ...at }, tgt: null, heat: true, speed: MSL.speed, fuel: W.range / MSL.speed, dmg: PD(p).dps * DMG * (W.every || 1), W, wt: p.t, trail: [], g: p.g }); return; }   // heat-seeker: flies at the aim point, its seeker picks the target
   D.msl.push({ side: sh.side, owner: sh, x: from.x, y: from.y, h, aim: aim ? { ...aim } : null, tgt: aim ? null : tg,
     speed: MSL.speed * (sh === D.me ? RPG.mult(rpgState(), 'speed', 'msl') : 1), fuel: W.range / MSL.speed * (sh === D.me ? RPG.mult(rpgState(), 'lifetime', 'msl') : 1), dmg: PD(p).dps * DMG * (W.every || 1), W, wt: p.t, trail: [], g: p.g, held: !!(aim && sh === D.me && D.aim && D.aim.fired && D.aim.g === p.g) });
 }
+// Heat signature (Dec 4): heat made per second (sh.heatRate, from heatTick) weighted up, plus the heat the ship holds.
+const heatSig = sh => (sh.heatRate || 0) * TUNING.seeker.sigPerHeatRate + (sh.heat || 0);
+function heatSeek(m) {   // the hottest enemy ship or flare in front of it and within its reach for that heat; re-chosen every step, so a flare can steal it
+  const K = TUNING.seeker; let best = null, score = 0;
+  const look = (o, sig, r) => { const dx = o.pos.x - m.x, dy = o.pos.y - m.y, d = Math.hypot(dx, dy); if (d > Math.min(K.seekMax, K.seekBase + K.seekPerSig * sig) + r) return;
+    if (Math.abs(angNorm(Math.atan2(dy, dx) - m.h)) > K.cone) return; const sc = (sig + 1) / Math.max(10, d); if (sc > score) { score = sc; best = o; } };
+  for (const sh of D.ships) if (sh.side !== m.side && !sh.dead && !sh.fled) look(sh, heatSig(sh), sh.radius);
+  for (const f of D.flares || []) if (f.side !== m.side && !f.dead) look(f, f.heat, 0);
+  if (best && best !== m.tgt && !best.flare && best === D.me && !m.warned) { m.warned = true; log('Heat-seeker on you! Cool down or turn away.', 'bad'); }
+  m.tgt = best; if (best) m.aim = null;
+}
+function stepFlares(dt) {   // flares drift and burn out; each ship's launchers pop one when a heat-seeker closes on it
+  const K = TUNING.seeker; D.flares = (D.flares || []).filter(f => { f.pos.x += f.vel.x * dt; f.pos.y += f.vel.y * dt; f.t -= dt; f.heat = K.flareHeat * Math.max(0, f.t / K.flareLife); return f.t > 0; });
+  for (const sh of D.ships) {
+    if (sh.dead || sh.fled) continue;
+    if (sh.flares == null) sh.flares = sh.parts.filter(p => p.alive && p.t === 'flare').length * K.flarePer;
+    if (!sh.flares || (sh.flareCd || 0) > D.clock || !sh.parts.some(p => p.alive && p.t === 'flare')) continue;
+    const m = (D.msl || []).find(q => q.heat && !q.dead && q.tgt === sh && Math.hypot(q.x - sh.pos.x, q.y - sh.pos.y) < K.flarePopRange);
+    if (!m) continue;
+    const a = Math.atan2(sh.vel.y, sh.vel.x) + Math.PI + (Math.random() - 0.5);   // thrown out behind
+    D.flares.push({ flare: true, side: sh.side, pos: { x: sh.pos.x, y: sh.pos.y }, vel: { x: sh.vel.x * 0.4 + Math.cos(a) * 30, y: sh.vel.y * 0.4 + Math.sin(a) * 30 }, t: K.flareLife, heat: K.flareHeat });
+    sh.flares--; sh.flareCd = D.clock + K.flareCooldown;
+    if (sh === D.me) log('Flare away (' + sh.flares + ' left).', 'good'); else log(sh.name + ' pops a flare.', 'sys');
+  }
+}
 function stepMissiles(dt) {
   if (!D.msl) D.msl = [];
+  stepFlares(dt);
   steerHeldMissiles();
   for (const m of D.msl) {
     if (m.dead) continue;
     const foe = D.ships.find(sh => sh.side !== m.side && !sh.dead && !sh.fled);
     if (m.tgt && (m.tgt.dead || m.tgt.fled)) m.tgt = null;
-    if (!m.tgt && foe) {   // seeker: an enemy close and in front gets locked
+    if (m.heat) heatSeek(m);
+    else if (!m.tgt && foe) {   // seeker: an enemy close and in front gets locked
       const dx = foe.pos.x - m.x, dy = foe.pos.y - m.y;
       if (Math.hypot(dx, dy) < MSL.seek + foe.radius && Math.abs(angNorm(Math.atan2(dy, dx) - m.h)) < MSL.cone) m.tgt = foe;
     }
@@ -1270,6 +1300,7 @@ function stepMissiles(dt) {
       for (let j = -1; j <= 1 && !hitShip; j++) for (let i = -1; i <= 1 && !hitShip; i++) { const k = cellAt(sh, Math.floor(l.x) + i, Math.floor(l.y) + j); if (k >= 0 && sh.parts[k].alive) hitShip = sh; }
       if (hitShip) break;
     }
+    if (m.tgt && m.tgt.flare && Math.hypot(m.tgt.pos.x - m.x, m.tgt.pos.y - m.y) < TUNING.seeker.decoyedAt) { m.dead = true; spark({ x: m.x, y: m.y }, '#ffb547', 6); if (m.owner === D.me) log('Your heat-seeker went for a flare.', 'sys'); continue; }
     if (hitShip) {
       m.dead = true;
       const res = applyHit(m.owner, hitShip, m.dmg, m.W, m.wt);
@@ -1391,6 +1422,7 @@ function fireGroup(g, aim) {
   const guns = sh.parts.filter(p => p.alive && p.g === g && WEAPON_ORDER.includes(p.t));
   if (!guns.length) return;
   if (D.clock < sh.actT) return;
+  if (!(sh.lock >= 1) && guns.every(p => WEAPON[p.t].heat)) return fireAimed(g, { x: sh.pos.x + Math.cos(sh.head) * 300, y: sh.pos.y + Math.sin(sh.head) * 300 });   // heat-seekers need no lock: out ahead of the nose
   if (!(sh.lock >= 1)) { log('No lock. Hold G' + g + ' and drag the circle to aim, or get within ' + Math.round(sh.st.lockR) + ' tiles and lock.', 'sys'); flashGroup(g, 'Hold to aim'); return; }
   const dx = tg.pos.x - sh.pos.x, dy = tg.pos.y - sh.pos.y, dd = Math.hypot(dx, dy), rel = angNorm(Math.atan2(dy, dx) - sh.head);
   let n = 0, cool = 0, far = 0, arc = 0, poor = 0, dry = 0, off = 0;
@@ -1439,7 +1471,7 @@ function fireAimed(g, aim) {
 const FIRE_WHILE_HELD = false;
 const HELM_SHORT = { follow: 'Follow', circleL: 'Circle L', circleR: 'Circle R', strafeL: 'Strafe L', strafeR: 'Strafe R' };   // short labels so the bottom bar fits
 const HELM_MODES = { pilot: 'Pilot: you', follow: 'Auto: follow', circleL: 'Auto: circle left', circleR: 'Auto: circle right', strafeL: 'Auto: strafe left', strafeR: 'Auto: strafe right' };
-const onlyMissiles = g => { const gs = D.me.parts.filter(p => p.alive && p.g === g && WEAPON_ORDER.includes(p.t)); return gs.length && gs.every(p => p.t === 'missile'); };
+const onlyMissiles = g => { const gs = D.me.parts.filter(p => p.alive && p.g === g && WEAPON_ORDER.includes(p.t)); return gs.length && gs.every(p => p.t === 'missile' || p.t === 'hmsl'); };
 function releaseHeld(g) { (D.msl || []).forEach(m => { if (m.owner === D.me && m.g === g) m.held = false; }); }
 function releaseAim(a) {   // a drag (not a tap) on a group just ended: one volley at the circle
   if (!D || D.over || D.replay || D.me.dead || D.me.fled || D.me.orders.helm === 'auto') return;
@@ -2397,11 +2429,12 @@ function drawOverlay(c, S, ppt) {
     c.fillStyle = mine ? '#ffd27a' : '#ff6a5a'; c.beginPath(); c.arc(x, y, Math.max(2.5, ppt * 0.6), 0, Math.PI * 2); c.fill();
     c.strokeStyle = mine ? 'rgba(255,210,122,0.35)' : 'rgba(255,106,90,0.35)'; c.lineWidth = 1; c.beginPath(); c.moveTo(x, y); c.lineTo(x - b.ux * 14, y - b.uy * 14); c.stroke();
   }
+  for (const f of D.flares || []) { const [x, y] = S(f.pos.x, f.pos.y), a = Math.max(0.2, f.t / TUNING.seeker.flareLife); c.fillStyle = 'rgba(255,190,80,' + a + ')'; c.beginPath(); c.arc(x, y, 3 + 4 * a, 0, Math.PI * 2); c.fill(); }   // flares
   for (const m of D.msl || []) {   // missiles in flight, with a short smoke trail
     const mine = m.side === me.side, [x, y] = S(m.x, m.y);
     c.strokeStyle = 'rgba(200,200,210,0.3)'; c.lineWidth = 1.5; c.beginPath();
     m.trail.forEach((q, i) => { const [a, b] = S(q.x, q.y); i ? c.lineTo(a, b) : c.moveTo(a, b); }); c.stroke();
-    c.fillStyle = mine ? '#ffd27a' : '#ff6a5a'; c.beginPath(); c.arc(x, y, Math.max(2.5, ppt * 0.5), 0, Math.PI * 2); c.fill();
+    c.fillStyle = m.heat ? (mine ? '#ffb547' : '#ff8a3a') : mine ? '#ffd27a' : '#ff6a5a'; c.beginPath(); c.arc(x, y, Math.max(2.5, ppt * 0.5), 0, Math.PI * 2); c.fill();
     if (!mine && m.tgt === me) { c.strokeStyle = 'rgba(255,90,74,0.8)'; c.lineWidth = 1; c.beginPath(); c.arc(x, y, 7, 0, Math.PI * 2); c.stroke(); }   // homing on you
   }
   if (D.replay || me.dead) return;
@@ -2601,7 +2634,7 @@ function renderHud() {
   const lb = dEl('d-lockbtn'); lb.setAttribute('aria-pressed', !!me.locking); lb.hidden = me.orders.helm === 'auto';
   lb.textContent = me.lock >= 1 ? 'Locked' : me.locking ? 'Lock ' + Math.round((me.lock || 0) * 100) + '%' : 'Lock';
   bar('d-lock', me.lock || 0, me.lock >= 1 ? 'locked' : me.locking ? Math.round((me.lock || 0) * 100) + '%' : 'none');
-  const kinds = [['lgun', 'Light'], ['hgun', 'Heavy'], ['missile', 'Missile']].filter(([t]) => me.parts.some(p => p.alive && p.t === t));
+  const kinds = [['lgun', 'Light'], ['hgun', 'Heavy'], ['missile', 'Missile'], ['hmsl', 'Heat']].filter(([t]) => me.parts.some(p => p.alive && p.t === t));
   dEl('d-tgt').textContent = !kinds.length ? 'No auto weapons' : kinds.map(([t, n]) => n + ' ' + (dist(me, them) > WEAPON[t].range ? 'out' : me.lock >= 1 ? Math.round(hitChance(me, them, t) * 100) + '%' : '–')).join(' · ');
   dEl('d-boost').setAttribute('aria-pressed', !!me.boost);
   dEl('d-eject').hidden = !podOf(me) || !!D.over || !!D.replay;

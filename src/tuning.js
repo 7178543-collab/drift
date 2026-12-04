@@ -6,7 +6,7 @@ const TUNING = (() => {
   const ammo = {   // Taylor, Dec 1: every weapon that shoots something needs something to shoot. Racks hold any mix of rounds, up to a limit.
     unitMass: 0.03,                 // tonnes per round-unit; a full rack weighs more than an empty one
     emergencyPerWeapon: 100,        // old designs with guns and no rack get this much per weapon in the pod, massless, so they still shoot
-    cost: { lgun: 1, hgun: 3, missile: 2, spinal: 4, bomb: 3 },  // units used per volley / shot
+    cost: { lgun: 1, hgun: 3, missile: 2, hmsl: 2, spinal: 4, bomb: 3 },  // units used per volley / shot
     // chatgpt/proposals/ammo-review.md, Taylor approved Dec 2: 100 units per occupied cell; bigger racks are tougher
     // Taylor Dec 3: "Let's double the amount of ammo in the ammo rack" (was 100/400/800)
     rack: { ammoS: { capacity: 200, hp: 20 }, ammoM: { capacity: 800, hp: 40 }, ammoL: { capacity: 1600, hp: 60 } },
@@ -52,7 +52,7 @@ const TUNING = (() => {
       drones:  { up: 3, down: 1, start: 2 }, rbeam:   { up: 2, down: 1, start: 1 },
       pd:      { up: 1, down: 0, start: 1 },
       radar:   { up: 1, down: 0, start: 1 }, scanner: { up: 2, down: 1, start: 1 }, jammer: { up: 2, down: 1, start: 1 },
-      lgun:    { up: 1, down: 0, start: 1 }, missile: { up: 2, down: 0, start: 1 },
+      lgun:    { up: 1, down: 0, start: 1 }, missile: { up: 2, down: 0, start: 1 }, hmsl: { up: 2, down: 0, start: 1 },
       hgun:    { up: 3, down: 1, start: 3 }, spinal:  { up: 4, down: 1, start: 4 }, bomb: { up: 3, down: 1, start: 2 },
       miner:   { up: 2, down: 1, start: 1 }, salv:    { up: 2, down: 1, start: 1 },
       pump:    { up: 2, down: 1, start: 1 }
@@ -63,6 +63,7 @@ const TUNING = (() => {
     lgun:    { reach: 360, ideal: 140, near: 175,   far: 220, width: 1.0, widthExp: 0.00 },
     hgun:    { reach: 560, ideal: 220, near: 275,   far: 340, width: 1.0, widthExp: 0.00 },
     missile: { reach: 600, ideal: 240, near: 300,   far: 360, width: 2.0, widthExp: 0.60 },
+    hmsl:    { reach: 600, ideal: 240, near: 300,   far: 360, width: 2.0, widthExp: 0.60 },
     spinal:  { reach: 600, ideal: 260, near: 325,   far: 340, width: 1.0, widthExp: 0.00 },
     bomb:    { reach: 320, ideal: 140, near: 175,   far: 180, width: 4.5, widthExp: 0.75 },
     laser:   { reach: 300, ideal: 120, near: 150,   far: 180, width: 0.5, widthExp: 0.65 },   // not built yet
@@ -130,5 +131,12 @@ const TUNING = (() => {
   };
   // Taylor Dec 3: "I want a 1*1 generator in general. Right now it's just solar." A small fuel generator, about a quarter of the big one.
   const smallGen = { gen: 1.5, fuel: 0.025, mass: 5 };   // power per tick, fuel per tick, tonnes (the 2x2 Fuel generator: 6, 0.1, 15)
-  return { ammo, fuel, flight, race, weapons, salvage, pod, heat, switches, rangeProfiles, sensors, rpg, smallGen };
+  // Heat-seeking missile + flares (Taylor Dec 4; Carson: "missiles that track heat, so if you get out-manoeuvred you get hurt for it").
+  // Fire and forget: no lock. Its seeker chases the hottest thing in front of it. A ship's heat signature = heat made per second x sigPerHeatRate
+  // + heat it holds. It notices a ship within seekBase + seekPerSig x signature tiles (up to seekMax), so a cold ship can slip it.
+  // Flares (the Flare launcher part): popped automatically when a heat-seeker homes on you within flarePopRange; each burns at flareHeat for
+  // flareLife seconds and drifts away, pulling seekers onto it. flarePer flares per launcher each flight (refilled at the station).
+  const seeker = { seekBase: 80, seekPerSig: 1.4, seekMax: 450, cone: 1.0, sigPerHeatRate: 6, decoyedAt: 3,
+    flarePer: 3, flareHeat: 400, flareLife: 4, flareCooldown: 1.5, flarePopRange: 160 };
+  return { ammo, fuel, flight, race, weapons, salvage, pod, heat, switches, rangeProfiles, sensors, rpg, smallGen, seeker };
 })();
