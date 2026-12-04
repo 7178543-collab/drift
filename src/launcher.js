@@ -8,6 +8,7 @@ const LAUNCHER = (() => {
   const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
   const PATCH = [   // newest first; one line each; add a line when something players will notice ships
+    ['Dec 4', 'New tutorial (Start here on this screen): a card and a glowing ring take you through one trip in the Wren: fly out, mine, fight a Raider, salvage it, fly home and bank, then change your fit and fly again. Skip any step; lose and that step starts again. Phones: the shipyard top bar fits again.'],
     ['Dec 4', 'Bug button (🐞, in the shipyard and in flight): one tap sends Taylor a screenshot, your saves and the game state through your share menu. Want to add a message? Use Feedback; "Send game info" attaches the same report.'],
     ['Dec 4', 'The Wren now does every job: two guns, two mining lasers, two salvagers and four cargo holds, with the new pod (cockpit, battery, small generator). Make it yours in the shipyard: swap the miners for guns, or two holds for missile racks.'],
     ['Dec 3', 'New pod: a 3x2 frame with 6 slots. Put the new 1x2 cockpit (all three crew) in it and anything you like in the other 4. Every pod has a 24 battery, corner thrusters and a warp drive built in. Aboard, the ship can warp out on it (slow to charge, speed capped and guns off while it does). After ejecting, Warp home replaces Jump home.'],
@@ -69,12 +70,12 @@ body.solo #net-btn { display: none !important; }`;
     const last = mem.mode;
     back.innerHTML = `<div class="lc-box" role="dialog" aria-label="DRIFT start">
   <h1>DRIFT</h1><div class="lc-sub">Build the ship. Fly the ship. · build ${typeof DRIFT_BUILD !== 'undefined' ? DRIFT_BUILD : ''}</div>
-  <button class="lc-mode solo first${mem.flown ? '' : ' last'}" id="lc-first" type="button"><b>Start here: first flight</b><span>A ready-made fighter, one easy enemy, and how to shoot. About 2 minutes.</span></button>
-  <div class="lc-first" id="lc-firstcard" hidden><h2>Your first flight</h2>
+  <button class="lc-mode solo first${mem.flown ? '' : ' last'}" id="lc-first" type="button"><b>Start here: the tutorial</b><span>Build, fly, mine, fight, salvage, bank and refit, one step at a time. About 10 minutes.</span></button>
+  <div class="lc-first" id="lc-firstcard" hidden><h2>The tutorial</h2>
     <ol><li>Your ship is the <b>Wren</b>, an all-round starter. It's loaded for you.</li>
-    <li>You'll face one <b>Raider</b>. ${touch() ? 'Hold the phone sideways. Push the round stick (bottom left) the way you want to go, toward the red dot on the radar (right side).' : 'Steer with W A S D or the arrow keys. Fly toward the red dot on the radar.'}</li>
-    <li>Within about 480 m: ${touch() ? 'tap <b>LOCK</b>, then tap <b>Fire G1</b>.' : 'press <b>T</b> to lock, then <b>1</b> to fire.'}</li></ol>
-    <button class="btn go" id="lc-fly" type="button">Fly now</button>
+    <li>One short trip: fly out, mine some ore, fight off a <b>Raider</b>, salvage its wreck, fly home and bank it. ${touch() ? 'Hold the phone sideways.' : ''}</li>
+    <li>Then change your fit (more guns, or missiles) and fly again. A card tells you each step; every step can be skipped.</li></ol>
+    <button class="btn go" id="lc-fly" type="button">Start the tutorial</button>
     <p>Afterwards you're in the shipyard: change parts, try other ships from the Examples menu, or tap Help for flight school.</p></div>
   <button class="lc-mode solo${last === 'solo' && mem.flown ? ' last' : ''}" id="lc-solo" type="button"><b>Solo</b><span>Play on this device. No server, no account. Your ships and progress stay here.</span></button>
   <button class="lc-mode online${last === 'online' ? ' last' : ''}" id="lc-online" type="button"${onlineOK() ? '' : ' disabled'}><b>Online</b><span>${onlineOK() ? 'Play with friends on a DRIFT server: shared world, contracts, co-op. Opens the server panel.' : 'Not open yet. Servers start soon. This copy plays solo.'}</span></button>
@@ -86,7 +87,7 @@ body.solo #net-btn { display: none !important; }`;
     const go = m => { mem.skip = back.querySelector('#lc-skip').checked; setMode(m); close(); if (m === 'online' && typeof NET !== 'undefined') NET.open(); };
     back.querySelector('#lc-solo').addEventListener('click', () => go('solo'));
     back.querySelector('#lc-first').addEventListener('click', () => { const c = back.querySelector('#lc-firstcard'); c.hidden = !c.hidden; if (!c.hidden) c.scrollIntoView({ block: 'nearest' }); });
-    back.querySelector('#lc-fly').addEventListener('click', () => { mem.flown = true; go('solo'); firstFlight(); });
+    back.querySelector('#lc-fly').addEventListener('click', () => { mem.flown = true; go('solo'); if (typeof TUT !== 'undefined') { close(); TUT.start(); } else firstFlight(); });
     back.querySelector('#lc-online').addEventListener('click', () => go('online'));
     back.querySelector('#lc-notes-btn').addEventListener('click', () => back.querySelector('#lc-notes').classList.toggle('on'));
     back.querySelector('#lc-fb').addEventListener('click', () => { if (typeof FEEDBACK !== 'undefined') FEEDBACK.open(); });

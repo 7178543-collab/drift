@@ -736,7 +736,7 @@ function salvageTick() {
     const filler = p => p.t === 'blk' && w.parts.some(f => f.alive && HELM.isFrame(f.t) && HELM.inside(f, p));   // a pod frame's empty cells go with the frame
     const fits = left.filter(p => vol(p) <= room && !filler(p)).sort((a, b) => (!!WEAPON[b.t] - !!WEAPON[a.t]) || (PARTS[b.t].m || 0) - (PARTS[a.t].m || 0));
     if (S.pick && S.pick.alive && vol(S.pick) <= room) { fits.unshift(S.pick); S.pick = null; }
-    if (!fits.length) { if (!S.warned.full) { S.warned.full = true; log(S.cap ? 'Hold full (' + S.used + ' of ' + S.cap + ' m³). Fly home to bank it.' : 'No cargo hold. Leave when ready.', 'sys'); } return; }
+    if (!fits.length) { if (!S.warned.full) { S.warned.full = true; log(S.cap ? 'Hold full (' + Math.round(S.used) + ' of ' + S.cap + ' m³). Fly home to bank it.' : 'No cargo hold. Leave when ready.', 'sys'); } return; }
     const p = fits[0], cells = PD(p).w * PD(p).h;
     S.cur = { p, prog: 0, need: cells * (S.tools ? SALV.toolSecPerCell / S.tools : SALV.handSecPerCell), vol: vol(p) };
     log('Cutting loose their ' + PD(p).n.toLowerCase() + ' (' + Math.ceil(S.cur.need) + ' s).', 'me');
@@ -749,7 +749,7 @@ function salvageTick() {
     if (HELM.isFrame(p.t)) w.parts.forEach(q => { if (q.t === 'blk' && q.alive && HELM.inside(p, q)) { q.alive = false; q.hp = 0; } });
     rebuildGrid(w);
     S.hold.push(p.t); S.used += S.cur.vol; S.cur = null; netReport({ t: 'salvaged', part: p.t });
-    log('In the hold: ' + PD(p).n.toLowerCase() + '. Hold ' + S.used + ' of ' + S.cap + ' m³.', 'good'); renderHold();
+    log('In the hold: ' + PD(p).n.toLowerCase() + '. Hold ' + Math.round(S.used) + ' of ' + S.cap + ' m³.', 'good'); renderHold();
   }
 }
 // the hold panel: what you carry (volume each) and Drop to throw one overboard and free the room
@@ -770,7 +770,7 @@ function dropHold(t) {
   if (t.startsWith('ore:') && D && D.salv && !D.over) { const k = t.slice(4), S = D.salv; S.used -= S.ore[k] || 0; delete S.ore[k]; S.warned.mineFull = false; log('Dumped the ' + ORE[k].n.toLowerCase() + '.', 'sys'); renderHold(); return; }
   const S = D && D.salv, i = S ? S.hold.indexOf(t) : -1; if (i < 0 || D.over) return;
   S.hold.splice(i, 1); S.used -= holdVol(t); S.warned.full = false; S.warned.beamFull = false; if (!S.hold.includes(t)) netReport({ t: 'dropped', part: t });
-  log('Dropped ' + PARTS[t].n.toLowerCase() + ' overboard. Hold ' + S.used + ' of ' + S.cap + ' m³.', 'sys');
+  log('Dropped ' + PARTS[t].n.toLowerCase() + ' overboard. Hold ' + Math.round(S.used) + ' of ' + S.cap + ' m³.', 'sys');
   renderHold();
 }
 // Salvage zoom: centre between you and the wreck, close enough that the wreck fills about a third of the screen.
@@ -945,7 +945,7 @@ function combatTick() {
   const events = [], shotsRec = D.pendingShots.splice(0);
   D.ships.forEach(sh => { if (!sh.dead && !sh.fled) { reactorTick(sh); switchTick(sh); sh.st = shipStats(sh); fuelTick(sh); heatTick(sh); sh.parts.forEach(p => { if (p.cd > 0) p.cd--; }); checkBalance(sh); } });
   D.lost[0][D.T] = 0; D.lost[1][D.T] = 0;
-  for (const sh of (Math.random() < 0.5 ? D.ships : [...D.ships].reverse())) if (coopMayFire(sh)) fireAll(sh, other(sh), shotsRec);
+  for (const sh of (Math.random() < 0.5 ? D.ships : [...D.ships].reverse())) if (coopMayFire(sh) && !(D.tut && D.tut.hold && sh === D.them)) fireAll(sh, other(sh), shotsRec);
   for (const sh of D.ships) {
     if (sh.dead || sh.fled) continue;
     const st = sh.st = shipStats(sh);
@@ -968,6 +968,7 @@ function combatTick() {
   }
   // end conditions
   const me = D.me, them = D.them;
+  if (!D.over && D.tut && typeof TUT !== 'undefined') TUT.tick();   // the tutorial's steps (src/tutorial.js)
   if (!D.over) {
     if (me.isPod) {   // only the pod is left: fly it home to the station, or don't make it
       if (me.dead) endDuel('lost', 'Your escape pod was destroyed. All hands lost.');
@@ -986,7 +987,7 @@ function combatTick() {
     else if (D.race) { }   // a race runs until you leave
     else if (me.fled) endDuel('fled', 'You broke off and escaped.');
     else if (them.fled) endDuel('won', them.name + ' ran.');
-    else if (D.T >= 600 && !D.net) endDuel('draw', 'Time limit reached.');   // online: no clock, and a friend may still be fighting it   // 10 minutes: tough targets take a while with light guns
+    else if (D.T >= 600 && !D.net && !D.tut) endDuel('draw', 'Time limit reached.');   // online: no clock, and a friend may still be fighting it   // 10 minutes: tough targets take a while with light guns
     else if (!me.st.dps && !them.st.dps && !D.net) endDuel('draw', 'Neither ship has a working weapon left.');
     else if (!them.st.gen && them.battery < 1) { them.dead = true; log(them.name + ' has no power left. Its crew abandons ship: it’s a wreck.', 'good'); startSalvage(); }   // a dead hulk can be salvaged too
     else if (!me.st.gen && me.battery < 1) { if (!ejectPod(me, 'Power is gone.')) endDuel('lost', 'Your power is gone. You drift, helpless.'); }
@@ -1658,6 +1659,7 @@ function aiDecide(sh, tg, st, dd, to) {
 }
 
 function steer(sh, dt) {
+  if (D.tut && D.tut.hold && sh === D.them) { sh.vel.x = sh.vel.y = 0; sh.omega = 0; return; }   // tutorial: the Raider waits off-map until the fight step
   if (sh.dead || sh.fled) {
     sh.pos.x += sh.vel.x * dt; sh.pos.y += sh.vel.y * dt; sh.head += sh.spin * dt; sh.throttle = 0;
     sh.vel.x *= 1 - 0.05 * dt; sh.vel.y *= 1 - 0.05 * dt; if (sh === D.them && D.salv) tractor(sh, dt); return;
@@ -1867,6 +1869,7 @@ function settleCrew(kind) {
   saveCrew(roster); D.crewNews = news;
 }
 function endDuel(kind, why) {
+  if (D.tut && typeof TUT !== 'undefined' && TUT.onEnd(kind, why)) return;   // tutorial: a loss retries the step
   if (D.net && typeof NET !== 'undefined') NET.flyOff();
   if (D.net && kind === 'lost' && (netHold().length || oreTons(netOre()) > 0)) { why += ' The cargo you carried (' + [salvList(netHold()), oreList(netOre())].filter(Boolean).join(', ') + ') went with the ship.'; netHold([]); netOre({}); }
   if (kind === 'lost' && ammoKept()) { try { localStorage.removeItem(AMMO_KEY); localStorage.removeItem(FUEL_KEY); } catch (_) {} } else { ammoSave(); fuelSave(); }   // lose the ship: the next one is issued full once
@@ -2228,6 +2231,7 @@ function draw() {
   // debris & particles behind ships
   drawParticles(c, S, ppt, true);
   drawRocks(c, S, ppt);
+  if (D.tut && typeof TUT !== 'undefined') TUT.drawWorld(c, S, ppt, w, h);
   for (const sh of D.wrecks) drawShip(c, sh, S, ppt);
   for (const sh of D.ships) drawShip(c, sh, S, ppt);
   for (const sh of netPeers()) { drawShip(c, sh, S, ppt); const [px, py] = S(sh.pos.x, sh.pos.y); c.font = '600 11px "IBM Plex Mono", monospace'; c.fillStyle = '#5fd3c8'; c.textAlign = 'center'; c.fillText(sh.name, px, py - Math.max(10, sh.radius * ppt) - 6); c.textAlign = 'left'; }
@@ -2369,7 +2373,7 @@ function drawOverlay(c, S, ppt) {
         c.beginPath(); c.arc(px, py, Math.max(8, Math.hypot(d.w, d.h) * 0.6 * ppt), 0, Math.PI * 2); c.stroke(); c.setLineDash([]);
       }
       c.fillStyle = '#ffd27a'; c.textAlign = 'center';
-      c.fillText('SALVAGE · hold ' + Sv.used + '/' + Sv.cap + ' m³' + (Sv.cur ? ' · cutting ' + PD(Sv.cur.p).n.toLowerCase() + ' ' + Math.min(99, Math.round(Sv.cur.prog / Sv.cur.need * 100)) + '%' : ''), (c.canvas.clientWidth || c.canvas.width) / 2, (c.canvas.clientHeight || c.canvas.height) - 62);   // centred above the bottom bar, clear of the flight stack
+      c.fillText('SALVAGE · hold ' + Math.round(Sv.used) + '/' + Sv.cap + ' m³' + (Sv.cur ? ' · cutting ' + PD(Sv.cur.p).n.toLowerCase() + ' ' + Math.min(99, Math.round(Sv.cur.prog / Sv.cur.need * 100)) + '%' : ''), (c.canvas.clientWidth || c.canvas.width) / 2, (c.canvas.clientHeight || c.canvas.height) - 62);   // centred above the bottom bar, clear of the flight stack
       c.textAlign = 'left';
     }
   }

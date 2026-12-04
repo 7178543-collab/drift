@@ -4,6 +4,20 @@ Source for devlog.html (GitHub Pages) and DRIFT-devlog.txt (Drive, DRIFT-testers
 Newest first. One entry per problem. Keep the fields in this order; Status is one of Fixed, Open, Watching, Not a bug.
 Write for testers: what they saw, then what changed. No file names.
 
+## 2026-12-04 · New players didn't know what to do after the first fight
+- Status: Fixed
+- Reported by: Taylor; Phill (ChatGPT) review, Dec 3
+- Area: Start screen, tutorial
+- Problem: First Flight put you straight into one fight with a short list of keys. It never showed building, mining, salvage, banking or changing your ship, so new players got stuck after it.
+- Fix: First Flight is now a tutorial. A small card shows the one thing to do now, and a glowing ring marks the button (or the rock, pirate or wreck) to use. One trip: meet the Wren, launch, fly to the rocks and mine, fight off a Raider, salvage its wreck, fly home and bank it. Then change your fit in the shipyard (mining lasers for guns, or two holds for missile racks) and fly again. Every step has its own Skip. If you lose, that step starts again with what you had. At the end, Career is switched on. On phones the card folds to its title when you touch the screen; tap the title to read it again.
+
+## 2026-12-04 · Phone shipyard: top bar ran off the screen; hold showed long decimals
+- Status: Fixed
+- Reported by: Claude (found while testing the tutorial)
+- Area: Shipyard, salvage
+- Problem: on a phone held sideways, the shipyard's top bar was wider than the screen, so the last button was cut off. While mining, the hold line could read "12.239999…".
+- Fix: the top buttons sit a little closer together, and the Bug button is just the bug icon on phones. Hold numbers are rounded.
+
 ## 2026-12-03 · Fire buttons looked ready while the warp charged
 - Status: Fixed
 - Reported by: Claude (found while testing the ship warp)

@@ -28,7 +28,8 @@ const FEEDBACK = (() => {
   max-width: calc(100vw - 24px); background: var(--panel, #131d2d); border: 1px solid var(--warn, #ffb547); border-radius: 12px; padding: 8px 10px; color: var(--ink, #dde5f0); font: 14px var(--sans, sans-serif); box-shadow: 0 6px 24px rgba(0,0,0,0.5); }
 .bug-sheet.on { display: flex; }
 .bug-sheet .btn[hidden] { display: none; }
-.bug-btn { white-space: nowrap; }`;
+.bug-btn { white-space: nowrap; }
+@media (max-width: 900px) { .bug-btn .bug-word { display: none; } }   /* phones: the top bar is full, the bug alone says it */`;
 
   // ---------- bug report (Taylor, Dec 4: "a bug report that takes full game state and saves and a screenshot. One button for the player")
   // One tap: screenshot + every save + the live game (shipyard design, flight state, log, errors) in one file that opens in any
@@ -142,14 +143,16 @@ const FEEDBACK = (() => {
   }
   function bugButton(where, before, small) {
     if (!where) return;
-    const b = document.createElement('button'); b.className = 'btn bug-btn'; b.type = 'button'; b.textContent = small ? '🐞' : '🐞 Bug';
+    const b = document.createElement('button'); b.className = 'btn bug-btn'; b.type = 'button'; b.innerHTML = small ? '🐞' : '🐞<span class="bug-word"> Bug</span>'; b.setAttribute('aria-label', 'Bug report');
     b.title = 'Report a bug: sends a screenshot, your saves and the game state to Taylor. Add a message with Feedback.'; b.setAttribute('aria-label', 'Report a bug');
     b.addEventListener('click', bug); where.insertBefore(b, before || null); return b;
   }
 
+  let styled = false;   // Dec 4: the styles used to load only when the Feedback box first opened, so the top-bar tag and Bug button went unstyled
+  function styles() { if (styled) return; styled = true; const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st); }
   let back = null;
   function build() {
-    const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+    styles();
     back = document.createElement('div'); back.className = 'fb-back';
     back.innerHTML = `<div class="fb-box" role="dialog" aria-label="Send feedback">
   <h2>Feedback</h2>
@@ -226,6 +229,7 @@ const FEEDBACK = (() => {
   // Heat is on for everyone. ?heat=0 turns it off for this browser (kept in localStorage), ?heat=1 turns it back on.
   try { const m = /[?&]heat=([01])/.exec(location.search); if (m) localStorage.setItem('drift.heat', m[1]); if (localStorage.getItem('drift.heat') === '0') TUNING.heat.enabled = false; } catch (_) {}
   function init() {
+    styles();
     const top = document.querySelector('header.top');
     if (top) {
       if (!matchMedia('(max-width: 900px)').matches) helpButton(top, document.getElementById('launch'));   // phones: the Help link lives in the Feedback box, the bar is full
