@@ -2,6 +2,9 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-04 · Claude: Help v1.1 from ChatGPT (Phill) is live
+- chatgpt/tutorial/DRIFT-Testbench-v1.1.html copied unchanged from Drive; tools/help.py now builds help.html from v1.1. release_check_test passes.
+
 ## 2026-12-04 · Claude: ship codes (copy / paste) in My ships
 - index.html: My ships menu gains Copy ship code (copyShipCode: clipboard, prompt as fallback) and Load ship code (loadShipCode: finds DRIFT1.… in pasted text, asks before replacing an unsaved grid). Why: Taylor's bug-report share sent only the .jpg, not the .html with the save. Waiting on his code for the "guns can't see straight ahead" bug: his flight view draws hull at (9,1)/(9,3) that his yard screenshot doesn't show; a rebuild from the screenshot fires fine.
 

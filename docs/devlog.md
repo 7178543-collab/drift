@@ -4,6 +4,13 @@ Source for devlog.html (GitHub Pages) and DRIFT-devlog.txt (Drive, DRIFT-testers
 Newest first. One entry per problem. Keep the fields in this order; Status is one of Fixed, Open, Watching, Not a bug.
 Write for testers: what they saw, then what changed. No file names.
 
+## 2026-12-04 · Help described the Dec 3 game
+- Status: Fixed
+- Reported by: Claude (catch-up after the Dec 4 changes)
+- Area: Help
+- Problem: Help still described the Dec 3 build, before the tutorial, the heat changes, heat-seekers and flares, and the Ship tester.
+- Fix: Phill's updated Help (v1.1) is in the game.
+
 ## 2026-12-04 · No easy way to send someone your ship
 - Status: Fixed
 - Reported by: Taylor (the bug report's picture came through, but not the file with the ship in it)
