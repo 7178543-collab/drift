@@ -147,5 +147,8 @@ const TUNING = (() => {
   // flareLife seconds and drifts away, pulling seekers onto it. flarePer flares per launcher each flight (refilled at the station).
   const seeker = { seekBase: 80, seekPerSig: 1.4, seekMax: 450, cone: 1.0, sigPerHeatRate: 6, decoyedAt: 3,
     flarePer: 3, flareHeat: 400, flareLife: 4, flareCooldown: 1.5, flarePopRange: 160 };
-  return { ammo, fuel, tester, flight, race, weapons, salvage, pod, heat, switches, rangeProfiles, sensors, rpg, smallGen, seeker };
+  // Bullet look (Taylor Dec 4: zooming in made bullets look smaller). Sizes in tiles, so they grow with the zoom;
+  // the old fixed pixel sizes stay as the minimum when zoomed out.
+  const tracers = { gunLen: 1.5, gunW: 0.25, hgunLen: 2.5, hgunW: 0.5, missile: 0.5 };
+  return { ammo, fuel, tester, flight, race, weapons, salvage, pod, heat, switches, rangeProfiles, sensors, rpg, smallGen, seeker, tracers };
 })();

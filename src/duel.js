@@ -2515,11 +2515,13 @@ function drawShots(c, S, ppt) {
         const bend = Math.sin(f * Math.PI) * 18 * (s.side ? -1 : 1);
         const nx = -(y1 - y0), ny = x1 - x0, nl = Math.hypot(nx, ny) || 1;
         const mx = px + nx / nl * bend, my = py + ny / nl * bend;
-        c.fillStyle = '#ffd27a'; c.fillRect(mx - 1.5, my - 1.5, 3, 3);
-        c.fillStyle = 'rgba(200,200,210,0.25)'; c.fillRect(mx - 4, my - 1, 3, 2);
+        const ms = Math.max(3, ppt * TUNING.tracers.missile);   // scales with zoom
+        c.fillStyle = '#ffd27a'; c.fillRect(mx - ms / 2, my - ms / 2, ms, ms);
+        c.fillStyle = 'rgba(200,200,210,0.25)'; c.fillRect(mx - ms * 1.3, my - ms / 3, ms, ms * 2 / 3);
       } else {
-        const len = s.wt === 'hgun' ? 16 : 9, dx = x1 - x0, dy = y1 - y0, dl = Math.hypot(dx, dy) || 1;
-        c.strokeStyle = s.side === 0 ? '#ffd27a' : s.side === 2 ? '#5fd3c8' : '#ff8a6a'; c.lineWidth = s.wt === 'hgun' ? 3 : 1.5;
+        const TR = TUNING.tracers, hv = s.wt === 'hgun';   // tracer size in tiles so it grows as you zoom in; old pixel sizes are the floor
+        const len = hv ? Math.max(16, ppt * TR.hgunLen) : Math.max(9, ppt * TR.gunLen), dx = x1 - x0, dy = y1 - y0, dl = Math.hypot(dx, dy) || 1;
+        c.strokeStyle = s.side === 0 ? '#ffd27a' : s.side === 2 ? '#5fd3c8' : '#ff8a6a'; c.lineWidth = hv ? Math.max(3, ppt * TR.hgunW) : Math.max(1.5, ppt * TR.gunW);
         c.beginPath(); c.moveTo(px - dx / dl * len, py - dy / dl * len); c.lineTo(px, py); c.stroke();
       }
     }

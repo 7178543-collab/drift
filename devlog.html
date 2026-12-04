@@ -40,15 +40,21 @@ footer { color: var(--dim); font-size: 13px; text-align: center; margin-top: 20p
 <main>
   <h1>DRIFT dev log</h1>
   <p class="sub">Bugs you reported, and what we did about each one. Newest first.</p>
-  <div class="sum"><span><b>57</b> reports</span>·<span><b>54</b> fixed</span>·<span><b>3</b> still open or being watched</span></div>
+  <div class="sum"><span><b>58</b> reports</span>·<span><b>55</b> fixed</span>·<span><b>3</b> still open or being watched</span></div>
   <div class="box"><p><b>Found something?</b> Tap <b>Feedback</b> in the game (it sends your build number with it) or tell Taylor. <a href="./">Play DRIFT</a> · <a href="survey.html">2-minute survey</a></p></div>
   <div class="tools" role="toolbar" aria-label="Filter">
     <button type="button" data-f="all" aria-pressed="true">All</button>
     <button type="button" data-f="open" aria-pressed="false">Open (3)</button>
-    <button type="button" data-f="fixed" aria-pressed="false">Fixed (54)</button>
+    <button type="button" data-f="fixed" aria-pressed="false">Fixed (55)</button>
     <input type="search" id="q" placeholder="Search: iPhone, lock, heat…" aria-label="Search">
   </div>
   <div id="list">
+<article class="e" data-s="fixed" data-q="bullets got smaller when you zoomed in flight screen taylor bullets and missiles were drawn at the same size on screen at every zoom, so next to a zoomed-in ship they looked tiny. bullets and missiles now grow with the zoom like the ships do. zoomed far out they keep their old size so you can still see them.">
+  <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-12-04">Dec 4, 2026</time><span class="area">Flight screen</span></div>
+  <h2>Bullets got smaller when you zoomed in</h2>
+  <p class="who">Reported by Taylor</p>
+  <dl><dt>What happened</dt><dd>Bullets and missiles were drawn at the same size on screen at every zoom, so next to a zoomed-in ship they looked tiny.</dd><dt>What we did</dt><dd>Bullets and missiles now grow with the zoom like the ships do. Zoomed far out they keep their old size so you can still see them.</dd></dl>
+</article>
 <article class="e" data-s="fixed" data-q="systems button on the ship card did nothing on pc flight screen, pc taylor (video: clicking systems on the you card, nothing opened) the ship cards let clicks pass through to space so they don&#x27;t block aiming, and that swallowed clicks on their own buttons too. systems (and reactor) never opened with a mouse. the buttons on the ship cards take clicks again. systems opens on pc, where you can switch shields and other systems off.">
   <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-12-04">Dec 4, 2026</time><span class="area">Flight screen, PC</span></div>
   <h2>Systems button on the ship card did nothing on PC</h2>

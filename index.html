@@ -991,7 +991,10 @@ const TUNING = (() => {
   // flareLife seconds and drifts away, pulling seekers onto it. flarePer flares per launcher each flight (refilled at the station).
   const seeker = { seekBase: 80, seekPerSig: 1.4, seekMax: 450, cone: 1.0, sigPerHeatRate: 6, decoyedAt: 3,
     flarePer: 3, flareHeat: 400, flareLife: 4, flareCooldown: 1.5, flarePopRange: 160 };
-  return { ammo, fuel, tester, flight, race, weapons, salvage, pod, heat, switches, rangeProfiles, sensors, rpg, smallGen, seeker };
+  // Bullet look (Taylor Dec 4: zooming in made bullets look smaller). Sizes in tiles, so they grow with the zoom;
+  // the old fixed pixel sizes stay as the minimum when zoomed out.
+  const tracers = { gunLen: 1.5, gunW: 0.25, hgunLen: 2.5, hgunW: 0.5, missile: 0.5 };
+  return { ammo, fuel, tester, flight, race, weapons, salvage, pod, heat, switches, rangeProfiles, sensors, rpg, smallGen, seeker, tracers };
 })();
 // ======================= RPG: crew levels, XP, skill picks, respec (direction.md section 17)
 // Pure rules: plain data in, plain data out. No DOM, no canvas, no camera. All numbers come from TUNING.rpg.
@@ -2597,7 +2600,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1204.0014';
+const DRIFT_BUILD = '1204.0018';
 
 const FEEDBACK = (() => {
   const errors = [], errorsAll = [];   // errors: the last 5 (feedback text); errorsAll: the last 30 with stacks (bug reports)
@@ -3095,6 +3098,7 @@ const LAUNCHER = (() => {
   const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
   const PATCH = [   // newest first; one line each; add a line when something players will notice ships
+    ['Dec 4', 'Bullets and missiles grow when you zoom in instead of staying tiny.'],
     ['Dec 4', 'PC: the Systems button on your ship card opens again (switch shields and systems on or off there).'],
     ['Dec 4', 'Guns: while you aim a group, its barrels turn toward your aim circle instead of the enemy.'],
     ['Dec 4', 'Aiming: the aim circle says why a group won\'t fire there (guns can\'t see it, out of range, no weapons in that group), and the log explains it too.'],
@@ -6204,11 +6208,13 @@ function drawShots(c, S, ppt) {
         const bend = Math.sin(f * Math.PI) * 18 * (s.side ? -1 : 1);
         const nx = -(y1 - y0), ny = x1 - x0, nl = Math.hypot(nx, ny) || 1;
         const mx = px + nx / nl * bend, my = py + ny / nl * bend;
-        c.fillStyle = '#ffd27a'; c.fillRect(mx - 1.5, my - 1.5, 3, 3);
-        c.fillStyle = 'rgba(200,200,210,0.25)'; c.fillRect(mx - 4, my - 1, 3, 2);
+        const ms = Math.max(3, ppt * TUNING.tracers.missile);   // scales with zoom
+        c.fillStyle = '#ffd27a'; c.fillRect(mx - ms / 2, my - ms / 2, ms, ms);
+        c.fillStyle = 'rgba(200,200,210,0.25)'; c.fillRect(mx - ms * 1.3, my - ms / 3, ms, ms * 2 / 3);
       } else {
-        const len = s.wt === 'hgun' ? 16 : 9, dx = x1 - x0, dy = y1 - y0, dl = Math.hypot(dx, dy) || 1;
-        c.strokeStyle = s.side === 0 ? '#ffd27a' : s.side === 2 ? '#5fd3c8' : '#ff8a6a'; c.lineWidth = s.wt === 'hgun' ? 3 : 1.5;
+        const TR = TUNING.tracers, hv = s.wt === 'hgun';   // tracer size in tiles so it grows as you zoom in; old pixel sizes are the floor
+        const len = hv ? Math.max(16, ppt * TR.hgunLen) : Math.max(9, ppt * TR.gunLen), dx = x1 - x0, dy = y1 - y0, dl = Math.hypot(dx, dy) || 1;
+        c.strokeStyle = s.side === 0 ? '#ffd27a' : s.side === 2 ? '#5fd3c8' : '#ff8a6a'; c.lineWidth = hv ? Math.max(3, ppt * TR.hgunW) : Math.max(1.5, ppt * TR.gunW);
         c.beginPath(); c.moveTo(px - dx / dl * len, py - dy / dl * len); c.lineTo(px, py); c.stroke();
       }
     }

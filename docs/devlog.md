@@ -4,6 +4,13 @@ Source for devlog.html (GitHub Pages) and DRIFT-devlog.txt (Drive, DRIFT-testers
 Newest first. One entry per problem. Keep the fields in this order; Status is one of Fixed, Open, Watching, Not a bug.
 Write for testers: what they saw, then what changed. No file names.
 
+## 2026-12-04 · Bullets got smaller when you zoomed in
+- Status: Fixed
+- Reported by: Taylor
+- Area: Flight screen
+- Problem: bullets and missiles were drawn at the same size on screen at every zoom, so next to a zoomed-in ship they looked tiny.
+- Fix: bullets and missiles now grow with the zoom like the ships do. Zoomed far out they keep their old size so you can still see them.
+
 ## 2026-12-04 · Systems button on the ship card did nothing on PC
 - Status: Fixed
 - Reported by: Taylor (video: clicking Systems on the YOU card, nothing opened)

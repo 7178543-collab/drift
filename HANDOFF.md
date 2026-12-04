@@ -2,6 +2,9 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-04 · Claude: tracers scale with zoom
+- drawShots: gun/hgun tracer length and width and the missile dot are ppt x TUNING.tracers (tiles), floored at the old pixel sizes. Tests: guns (flaky first run, passed on rerun), volley, pilot, flight, tester, tutorial, heatseeker, salvcam.
+
 ## 2026-12-04 · Claude: Systems on the ship card takes clicks on PC
 - duel.css: .hud-cards has pointer-events:none, so its buttons (Systems, Reactor) got no mouse clicks; added `.hud-cards button, .hud-cards .btn { pointer-events: auto; }`. salvcam_test now does a real mouse click on #d-sys and checks the panel opens.
 
