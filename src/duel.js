@@ -1658,6 +1658,7 @@ function detachLoose(sh) {
   let n = 0;
   sh.parts.forEach((p, i) => {
     if (!p.alive || seen.has(i)) return;
+    if (PARTS[p.t] && PARTS[p.t].frame && sh.parts.some((q, j) => seen.has(j) && HELM.inside(p, q))) return;   // the pod frame holds no cell, so the walk never reaches it: it stays while anything inside it is still attached (it used to break off at the first split, magazine and all)
     p.alive = false; n += PD(p).w * PD(p).h;
     const c = partCentre(p), w = localToWorld(sh, c.x, c.y);
     for (let k = 0; k < 6; k++) D.parts.push({ x: w.x, y: w.y, vx: sh.vel.x + (Math.random() - 0.5) * 3, vy: sh.vel.y + (Math.random() - 0.5) * 3, t0: D.clock, life: 4, col: '#3a404a', size: 0.5, debris: true });

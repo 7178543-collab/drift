@@ -4,6 +4,13 @@ Source for devlog.html (GitHub Pages) and DRIFT-devlog.txt (Drive, DRIFT-testers
 Newest first. One entry per problem. Keep the fields in this order; Status is one of Fixed, Open, Watching, Not a bug.
 Write for testers: what they saw, then what changed. No file names.
 
+## 2026-12-04 · The pod fell off when hull broke away somewhere else
+- Status: Fixed
+- Reported by: Claude (found while testing Taylor's ships)
+- Area: Combat
+- Problem: the first time any piece of hull broke away in a fight, the pod frame was counted as broken off too, even with the cockpit still aboard. Hit points and the ship's count of lost tiles were wrong from then on.
+- Fix: the pod stays with the ship as long as anything inside it is still attached.
+
 ## 2026-12-04 · "This app cannot be installed" from the home server
 - Status: Fixed
 - Reported by: Taylor (phone screenshot)
