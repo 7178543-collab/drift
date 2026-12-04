@@ -39,7 +39,7 @@ with sync_playwright() as p:
         r = pg.evaluate("(()=>{sel.clear(); sel.add(state.parts.findIndex(p=>p.t==='drive')); render(); rotateSel(); return {o:state.parts.find(p=>p.t==='drive').o||0, msg:$('msg').textContent};})()")
         check(label + ': drives can be turned', r['o'] == 1, json.dumps(r))
         # no room: a long part against the hull edge with a neighbour can't turn into it
-        r = pg.evaluate("""(()=>{ setDesignF({hull:'shuttle', parts:[{t:'pod',x:0,y:1},{t:'cargo',x:0,y:0},{t:'cargo',x:1,y:0},{t:'cargo',x:2,y:0},{t:'cargo',x:0,y:3},{t:'cargo',x:1,y:3},{t:'cargo',x:2,y:3}]});
+        r = pg.evaluate("""(()=>{ setDesignF({hull:'shuttle', parts:[{t:'ammoL',x:0,y:1},{t:'cargo',x:0,y:0},{t:'cargo',x:1,y:0},{t:'cargo',x:2,y:0},{t:'cargo',x:3,y:0},{t:'cargo',x:0,y:3},{t:'cargo',x:1,y:3},{t:'cargo',x:2,y:3},{t:'cargo',x:3,y:3}]});   /* Dec 3: a long part (the pod frame now holds a cockpit, so it uses the ammo rack) */
             sel.add(0); render(); rotateSel(); const q=state.parts[0]; return {o:q.o||0, x:q.x, msg:$('msg').textContent}; })()""")
         check(label + ': blocked turn leaves the part alone', r['o'] == 0 and r['x'] == 0 and 'No room' in r['msg'], json.dumps(r))
         # nothing selected: R turns the part you are about to place
@@ -49,7 +49,7 @@ with sync_playwright() as p:
         # save codes keep the facing, and a fight reads the turned footprint
         r = pg.evaluate("""(()=>{ setDesignF({hull:'shuttle', parts:[{t:'pod',x:3,y:2,o:1},{t:'drive',x:0,y:2},{t:'drive',x:0,y:3},{t:'rcs',x:1,y:1,r:1},{t:'rcs',x:1,y:4,r:3},{t:'rcs',x:7,y:1,r:1},{t:'rcs',x:7,y:4,r:3},{t:'gen',x:1,y:2},{t:'lgun',x:7,y:2}]});
             const code=encode(); const back=decode(code); const pod=back.parts.find(p=>p.t==='pod');
-            const occ=occupancy(); const cells=[]; for(let y=0;y<occ.length;y++) for(let x=0;x<occ[0].length;x++) if(occ[y][x]===0) cells.push(x+','+y);
+            const cells=HELM.frameCells(state.parts.find(p=>p.t==='pod')).map(([x,y])=>x+','+y);   /* Dec 3: the pod is a frame with a cockpit in it */
             startDuel('tug'); const sp=D.me.parts.find(p=>p.t==='pod'); const dd=PD(sp);
             return {o:pod.o, cells:cells.length, rows:[...new Set(cells.map(c=>c.split(',')[1]))].length, duelW:dd.w, duelH:dd.h}; })()""")
         check(label + ': save code and fight keep the turn', r['o'] == 1 and r['cells'] == 6 and r['rows'] == 3 and r['duelW'] == 2 and r['duelH'] == 3, json.dumps(r))

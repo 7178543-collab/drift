@@ -18,8 +18,9 @@ with sync_playwright() as p:
       return {blocks:s.blocks, used:s.used, mass:s.mass, issues:s.issues.filter(i=>i[0]==='e').map(i=>i[1])} }""")
     check('an old ship converts: hull = the cells under its parts', r['blocks'] == r['used'] and not r['issues'], json.dumps(r))
     m0 = r['mass']
-    d = pg.evaluate("()=>{ startDuel('tug'); setSpeed(0); const n=D.me.parts.length, blk=D.me.parts.filter(p=>p.t==='blk').length; D.over={kind:'draw'}; document.getElementById('duel').hidden=true; return [n,blk,state.parts.length] }")
-    check('converted ship flies exactly as before (no extra tiles)', d[1] == 0 and d[0] == d[2], json.dumps(d))
+    POD_EMPTY = "(()=>{ const f=state.parts.find(p=>p.t==='pod'); return f ? 6-state.parts.filter(q=>HELM.inside(f,q)).reduce((a,q)=>a+PD(q).w*PD(q).h,0) : 0; })()"   # Dec 3: the pod's empty slots are bare hull tiles in a fight
+    d = pg.evaluate("()=>{ const e=" + POD_EMPTY + "; startDuel('tug'); setSpeed(0); const n=D.me.parts.length, blk=D.me.parts.filter(p=>p.t==='blk').length; D.over={kind:'draw'}; document.getElementById('duel').hidden=true; return [n,blk,state.parts.length,e] }")
+    check('converted ship flies exactly as before (no extra tiles but the empty pod slots)', d[1] == d[3] and d[0] == d[2] + d[3], json.dumps(d))
     # hull mode: lay a block (mirror on: twin too), then a part on it
     pg.evaluate("()=>{ mirrorMode=true; document.querySelector('[data-hull]').click(); }")
     H = pg.evaluate("HULLS[state.hull].h")
@@ -36,7 +37,7 @@ with sync_playwright() as p:
     check('a part can’t go off the hull, and says why', pg.evaluate("state.parts.length") == n0 and 'No hull' in pg.inner_text('#msg'), pg.inner_text('#msg')[:60])
     pg.evaluate(tap, [x, y, 0])
     check('a part goes on a block', pg.evaluate("state.parts.length") == n0 + 1)
-    d = pg.evaluate("()=>{ startDuel('tug'); setSpeed(0); const r=[D.me.parts.filter(p=>p.t==='blk').length, D.me.parts.some(p=>p.t==='armour')]; D.over={kind:'draw'}; document.getElementById('duel').hidden=true; return r }")
+    d = pg.evaluate("()=>{ const e=" + POD_EMPTY + "; startDuel('tug'); setSpeed(0); const r=[D.me.parts.filter(p=>p.t==='blk').length - e, D.me.parts.some(p=>p.t==='armour')]; D.over={kind:'draw'}; document.getElementById('duel').hidden=true; return r }")
     check('in combat the empty twin block is a hull tile', d[0] == 1 and d[1], json.dumps(d))
     # loose block, save code round trip, exhaust blocked by a block
     pg.evaluate("()=>{ state.blocks[bkey(0,0)]=1; render(); }")

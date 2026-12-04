@@ -203,6 +203,7 @@
 /* Eject sits clear of every edge so you can drag it any way: right side, between the contact panel and the fire buttons */
 .mecol { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; max-width: 48%; }
 .mecol .card { max-width: none; }
+.d-podbtns { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }   /* Warp sits above Eject: side by side, Eject slid under the log */
 .mecol .btn.eject, .mecol #d-podjump { pointer-events: auto; margin-left: 24px; min-width: 84px; min-height: 46px; font-weight: 700; letter-spacing: 0.06em; }
 .mecol .btn.eject.aiming { box-shadow: 0 0 0 30px rgba(255,107,107,0.12), 0 0 0 31px rgba(255,107,107,0.5); }
 .duel .btn.eject[aria-pressed="true"] { background: #ff6b6b; color: #1a0505; }

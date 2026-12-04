@@ -19,7 +19,7 @@ with sync_playwright() as p:
 
     r = pg.evaluate("()=>{ " + SETUP + RUN + " const shipIdle=D.me.st.idle; ejectPod(D.me,'test'); const me=D.me; me.orders.helm='pilot'; " + IDLE + """
         me.vel={x:0,y:0}; me.omega=0; run(60); return {store:me.st.store, bat:me.battery, idle:me.st.idle, shipIdle, failed:D.log.some(l=>/Power failure|battery flat/.test(l.text))}; }""")
-    check('sitting still, the pod battery stays full (no 12-second drain)', r['store'] == 12 and r['bat'] == 12 and r['idle'] == 0 and not r['failed'], json.dumps(r))
+    check('sitting still, the pod battery stays full (no drain; Dec 3: 24 built in plus any battery in the pod)', r['store'] >= 24 and r['bat'] == r['store'] and r['idle'] == 0 and not r['failed'], json.dumps(r))
     check('the ship itself still pays its helm idle draw', r['shipIdle'] > 0)
 
     r = pg.evaluate("()=>{ " + SETUP + RUN + " ejectPod(D.me,'test'); const me=D.me; me.orders.helm='pilot'; " + IDLE + """
@@ -42,8 +42,9 @@ with sync_playwright() as p:
     r = pg.evaluate("()=>{ " + SETUP + RUN + " ejectPod(D.me,'test'); D.me.orders.helm='auto'; run(200); return {safe:!!D.podSafe, bat:+D.me.battery.toFixed(1)}; }")
     check('autopilot still flies the pod home, with charge to spare', r['safe'] and r['bat'] > 6, json.dumps(r))
 
-    r = pg.evaluate("()=>{ " + SETUP + " const h=D.me.parts.find(q=>HELM.isPod(q.t)); h.mods[0]='batt'; D.me.st=shipStats(D.me); ejectPod(D.me,'test'); return D.me.st.store; }")
-    check('a Pod battery mod adds 30 to the pod', r == 42, str(r))
+    # Dec 3 pod rework: no pod mods; a Battery part in the pod's frame goes with it
+    r = pg.evaluate("()=>{ " + SETUP + " const f=D.me.parts.find(q=>q.t==='pod'); const n=D.me.parts.filter(q=>q.alive&&q.t==='batt'&&HELM.inside(f,q)).length; ejectPod(D.me,'test'); return {store:D.me.st.store, n, base:TUNING.pod.store}; }")
+    check('the pod has 24 built in, plus 40 for each battery in its frame', r['store'] == r['base'] + 40 * r['n'] and r['base'] == 24, json.dumps(r))
     check('no page errors', not errs, str(errs[:3]))
     b.close()
 print('PASS' if ok else 'FAIL')

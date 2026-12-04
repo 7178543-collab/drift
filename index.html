@@ -130,7 +130,7 @@ button.stat { text-align: left; color: inherit; }
 
 /* Tool row under the grid */
 .tools { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-top: 1px solid var(--line); flex-wrap: wrap; }
-.tools .msg { flex: 1 1 200px; font-size: 13px; color: var(--dim); min-width: 0; }
+.tools .msg { flex: 1 1 200px; font-size: 13px; color: var(--dim); min-width: 0; height: 4.2em; overflow-y: auto; }   /* fixed height: a longer or shorter message must not move the grid under your finger */
 .tools .msg strong { color: var(--ink); }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .seg button { background: var(--raise); border: 0; min-height: 40px; min-width: 44px; padding: 0 12px; }
@@ -460,6 +460,7 @@ textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px sol
 /* Eject sits clear of every edge so you can drag it any way: right side, between the contact panel and the fire buttons */
 .mecol { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; max-width: 48%; }
 .mecol .card { max-width: none; }
+.d-podbtns { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }   /* Warp sits above Eject: side by side, Eject slid under the log */
 .mecol .btn.eject, .mecol #d-podjump { pointer-events: auto; margin-left: 24px; min-width: 84px; min-height: 46px; font-weight: 700; letter-spacing: 0.06em; }
 .mecol .btn.eject.aiming { box-shadow: 0 0 0 30px rgba(255,107,107,0.12), 0 0 0 31px rgba(255,107,107,0.5); }
 .duel .btn.eject[aria-pressed="true"] { background: #ff6b6b; color: #1a0505; }
@@ -613,7 +614,8 @@ textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px sol
           <button type="button" id="mode-move" aria-pressed="false" title="Drag a part (or the selected parts) to a new spot">Move</button>
           <button type="button" id="mode-remove" class="danger" aria-pressed="false">Remove</button>
         </div>
-        <div class="seg" role="group" aria-label="Undo"><button type="button" id="undo" title="Undo the last change (Ctrl+Z)" disabled>↶ Undo</button></div>
+        <div class="seg" role="group" aria-label="Undo"><button type="button" id="undo" title="Undo the last change (Ctrl+Z)" disabled>↶ Undo</button><button type="button" id="place-rot" title="Turn the part before you place it (R)" hidden>&#10227; Turn</button></div>
+        <div class="seg" role="group" aria-label="Ship"><button type="button" id="new-ship" title="Empty the bay and start a new ship on a pod in the middle">New ship</button><button type="button" id="centre-ship" title="Move the ship to the middle of the bay">Centre</button></div>
         <div class="seg" role="group" aria-label="Build area size"><button type="button" id="odd-w" title="Length of the build area (nose to tail): tap to switch between even and odd">10 long</button><button type="button" id="odd-h" title="Width of the build area (what Mirror copies across): tap to switch between even and odd. Odd gives a true centre row for a single 1-wide gun or drive; even centres 2-wide parts like the pod">6 wide</button></div>
         <div class="seg" role="group" aria-label="Mirror"><button type="button" id="mode-mirror" aria-pressed="true" title="Place and remove parts in pairs, mirrored across the centre line, so the ship stays balanced">Mirror</button></div>
         <div class="seg" role="group" aria-label="Zoom">
@@ -704,8 +706,10 @@ textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px sol
       <div class="note" id="d-crew"></div>
       <div class="warn" id="d-starved" hidden></div>
     </div>
-      <button class="btn" id="d-podjump" type="button" hidden aria-pressed="false" title="Emergency jump home: uses most of the pod battery, takes a while to charge with the thrusters off, and a hit breaks it.">Jump home</button>
-      <button class="btn eject" id="d-eject" type="button" hidden title="Eject the helm pod (X). Hold and drag the way you want to go, let go to launch. Or tap, then touch anywhere.">Eject</button>
+      <div class="d-podbtns">
+        <button class="btn" id="d-podjump" type="button" hidden aria-pressed="false" title="Warp home: the pod's built-in warp drive. It uses most of the pod battery, takes a while to charge with the thrusters off, and a hit breaks it.">Jump home</button>
+        <button class="btn eject" id="d-eject" type="button" hidden title="Eject the helm pod (X). Hold and drag the way you want to go, let go to launch. Or tap, then touch anywhere.">Eject</button>
+      </div>
     </div>
     <div class="themcol">
     <div class="card them">
@@ -862,6 +866,7 @@ const TUNING = (() => {
     heatPerEnergy: 0.1,
     blocks: {
       gen:     { up: 2, down: 1, start: 0 },   // output ramps with the spool instead
+      genS:    { up: 2, down: 1, start: 0 },   // the 1x1 small generator, same switch
       shield:  { up: 2, down: 1, start: 3 }, shieldL: { up: 3, down: 1, start: 9 },
       drones:  { up: 3, down: 1, start: 2 }, rbeam:   { up: 2, down: 1, start: 1 },
       pd:      { up: 1, down: 0, start: 1 },
@@ -902,10 +907,14 @@ const TUNING = (() => {
   // Taylor Dec 3 (option 2): the escape pod's battery runs its little thrusters. Air (300 s) is how long you live; the battery is how much you can steer.
   // The gyro is free, so a flat pod can still turn, it just can't push. Each Pod battery mod adds HELM batt.store (30).
   // 0.4: autopilot gets home on 2-3 of the base 12; 12 charge = 30 s of one thruster flat out.
-  const pod = { store: 12, thrusterDraw: 0.4,   // store: base charge of a lone pod; thrusterDraw: charge per second per pod thruster at full
+  // Taylor Dec 3 pod rework: "Empty pod should have 24 battery, 4 smaller thrusters at each corner that fire in two directions and a warp drive"
+  const pod = { store: 24, thrusterDraw: 0.4,   // store: built-in charge of the pod frame (only once ejected); thrusterDraw: charge per second per pod thruster at full
     // Taylor Dec 3 ("1 for sure. Maybe 2 as well"): away from a station a rescue beacon calls a tug; or jump home on the pod battery.
     rescueTime: 120, rescueFee: 10,   // seconds until the tug arrives (air lasts 300); scrap it charges, if you have it
-    jumpCharge: 30, jumpCost: 8 };    // seconds to charge the emergency jump (thrusters off, a hit breaks it); battery it uses
+    jumpCharge: 30, jumpCost: 8,   // the ejected pod's warp home: seconds to charge (its thrusters are off meanwhile), battery it uses
+    hitSetback: 5,   // Taylor Dec 3: a hit sets the warp charge back this many seconds (it used to break it)
+    // the pod's warp used by the whole ship (pod aboard): slow, so a real warp module is worth having
+    shipWarpCharge: 60, shipWarpCost: 40, chargeSpeedCap: 40 };   // seconds to charge, battery it uses, m/s top speed while charging (weapons are off too)
   // Race track (Taylor Dec 3: "Build a race track. I like laguna seca"). scale: times life size; width in tiles (1 tile = 4 m).
   // driver*: the race autopilot. Grip/brake: share of the ship's side and reverse thrust it plans on; look: seconds of track ahead it aims at.
   const race = { scale: 1.5, width: 32, driverGrip: 0.8, driverBrake: 0.8, driverLook: 0.5 };
@@ -937,7 +946,9 @@ const TUNING = (() => {
       systemsBlock: ['engineer', 150, 2], supportMilestone: ['engineer', 150, 2]
     }
   };
-  return { ammo, fuel, flight, race, weapons, salvage, pod, heat, switches, rangeProfiles, sensors, rpg };
+  // Taylor Dec 3: "I want a 1*1 generator in general. Right now it's just solar." A small fuel generator, about a quarter of the big one.
+  const smallGen = { gen: 1.5, fuel: 0.025, mass: 5 };   // power per tick, fuel per tick, tonnes (the 2x2 Fuel generator: 6, 0.1, 15)
+  return { ammo, fuel, flight, race, weapons, salvage, pod, heat, switches, rangeProfiles, sensors, rpg, smallGen };
 })();
 // ======================= RPG: crew levels, XP, skill picks, respec (direction.md section 17)
 // Pure rules: plain data in, plain data out. No DOM, no canvas, no camera. All numbers come from TUNING.rpg.
@@ -1119,7 +1130,9 @@ const SWITCH = (() => {
 // Crew sit in the pod's seats (these replace the old gunnery and engineering posts). Mods are small
 // fittings in the pod's own slots. In a fight the pod can eject and fly as its own little ship.
 const HELM = (() => {
-  const TYPES = new Set(['bridge', 'pod', 'helmS', 'helmM', 'helmL']);
+  // Taylor Dec 3 pod rework: the pod is an empty 3x2 frame (6 slots) that ejects with whatever sits in it; the crew ride in the
+  // 1x2 cockpit ('cabin'), which must sit inside the pod. The cabin is the helm now. The old one-cell cockpit ('bridge') and pod mods are retired.
+  const TYPES = new Set(['bridge', 'cabin', 'helmS', 'helmM', 'helmL']);
   const ROLES = ['pilot', 'gunner', 'engineer'];
   const MODS = {
     gyro:    { n: 'Gyro', d: 'Spins the ship with no thrusters: slow, but it always works. Also steers the pod after you eject.', tq: 90 },
@@ -1131,7 +1144,28 @@ const HELM = (() => {
     booster: { n: 'Eject booster', d: 'Kicks the pod clear at 200 m/s instead of 80 m/s.' }
   };
   const isHelm = t => TYPES.has(t);
-  const isPod = t => t === 'pod' || t === 'helmS' || t === 'helmM' || t === 'helmL';
+  const isPod = t => t === 'pod' || t === 'helmS' || t === 'helmM' || t === 'helmL';   // the pod frame (and the old pod sizes, before upgradeDesign)
+  const isFrame = t => t === 'pod';
+  const MOD_PART = { batt: 'batt', armour: 'armour' };   // old pod mods that have a part to become; the rest (gyro, pod thrusters, sensors, fire control, booster) are built in or gone
+  // the cells of a frame (object part), and whether a part sits wholly inside it
+  const frameCells = f => { const w = f.o & 1 ? 2 : 3, h = f.o & 1 ? 3 : 2, out = []; for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++) out.push([f.x + dx, f.y + dy]); return out; };
+  const inside = (f, q) => { const e = PD(q), w = f.o & 1 ? 2 : 3, h = f.o & 1 ? 3 : 2; return q !== f && q.x >= f.x && q.y >= f.y && q.x + e.w <= f.x + w && q.y + e.h <= f.y + h; };
+  // an old-style pod (crew and mods built into it) becomes a frame with a cockpit in its front column (centre row when turned) and its mods as parts
+  function podToFrame(parts) {
+    let changed = false;
+    for (const f of parts.filter(q => q.t === 'pod')) {
+      if (parts.some(q => q.t === 'cabin' && inside(f, q))) continue;
+      const cab = f.o & 1 ? { t: 'cabin', x: f.x, y: f.y + 1, o: 1 } : { t: 'cabin', x: f.x + 2, y: f.y };
+      cab.seats = ROLES.slice(); cab.mods = [];
+      const taken = new Set(), k = (x, y) => x + ',' + y;
+      const ce = cab.o & 1 ? [[cab.x, cab.y], [cab.x + 1, cab.y]] : [[cab.x, cab.y], [cab.x, cab.y + 1]]; ce.forEach(([x, y]) => taken.add(k(x, y)));
+      parts.forEach(q => { if (q !== f && inside(f, q)) { const e = PD(q); for (let dy = 0; dy < e.h; dy++) for (let dx = 0; dx < e.w; dx++) taken.add(k(q.x + dx, q.y + dy)); } });
+      const free = frameCells(f).filter(([x, y]) => !taken.has(k(x, y))).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+      for (const m of (f.mods || []).filter(Boolean)) { const t = MOD_PART[m], c = free.shift(); if (t && typeof PARTS !== 'undefined' && PARTS[t] && c) parts.push({ t, x: c[0], y: c[1] }); else if (c) free.unshift(c); }
+      delete f.seats; delete f.mods; parts.push(cab); changed = true;
+    }
+    return changed;
+  }
   const LEGACY = new Set(['helmS', 'helmM', 'helmL']);   // the old pod sizes: upgradeDesign turns them into the one 3x2 pod
   // seats default to pilot, gunner, engineer, then a second gunner
   const defaultSeats = n => Array.from({ length: n }, (_, i) => ['pilot', 'gunner', 'engineer', 'gunner'][i] || 'gunner');
@@ -1152,7 +1186,8 @@ const HELM = (() => {
   // compartment in the front column, 4 module cells behind. Swap each old helm for a pod, keep its first four mods, and
   // shove any part in the way to the nearest free hull cell (growing the hull a block if it must, dropping it if there is no room).
   function upgradeDesign(d) {
-    if (!d || !Array.isArray(d.parts) || !d.parts.some(p => LEGACY.has(Array.isArray(p) ? p[0] : p.t))) return d;
+    const tOf = p => Array.isArray(p) ? p[0] : p.t;
+    if (!d || !Array.isArray(d.parts) || !(d.parts.some(p => LEGACY.has(tOf(p))) || (d.parts.some(p => tOf(p) === 'pod') && !d.parts.some(p => tOf(p) === 'cabin')))) return d;
     const parts = d.parts.map(p => Array.isArray(p) ? unpack({ t: p[0], x: p[1], y: p[2], g: p[3] || undefined, r: p[4] == null ? undefined : p[4], o: (p[6] & 3) || undefined }, p[5]) : Object.assign({}, p));
     const wasArr = d.parts.every(p => Array.isArray(p)), resv = new Set((d.reserve || []).map(([x, y]) => x + ',' + y));   // reserve: cells a later upgrade will fill; refit parts avoid them
     const hull = new Set(), key = (x, y) => x + ',' + y, cellsOf = (q, x, y) => { const e = PD(q), out = []; for (let dy = 0; dy < e.h; dy++) for (let dx = 0; dx < e.w; dx++) out.push([x + dx, y + dy]); return out; };
@@ -1201,11 +1236,12 @@ const HELM = (() => {
         else { parts.splice(parts.indexOf(o), 1); lostParts++; done.add(o); }
       }
     }
+    podToFrame(parts);   // Taylor Dec 3: the old crew-and-mods pod becomes a frame with a cockpit in it
     const out = wasArr ? parts.map(q => [q.t, q.x, q.y, q.g || 0, q.r == null ? null : q.r, isHelm(q.t) ? pack(q) : undefined, q.o || 0]) : parts;
     if (!(d.blocks && d.blocks.length)) { hull.clear(); parts.forEach(q => cellsOf(q, q.x, q.y).forEach(([x, y]) => hull.add(key(x, y)))); }   // an old design's hull was exactly the cells under its parts
     return Object.assign({}, d, { parts: out, blocks: [...hull].map(k => k.split(',').map(Number)), upgraded: { moved, lostParts, lostMods } });
   }
-  return { TYPES, ROLES, MODS, LEGACY, isHelm, isPod, defaultSeats, fit, count, pack, unpack, upgradeDesign };
+  return { TYPES, ROLES, MODS, LEGACY, isHelm, isPod, isFrame, frameCells, inside, defaultSeats, fit, count, pack, unpack, upgradeDesign };
 })();
 // ======================= FACING: a placed part can be turned in quarter steps (p.o: 0-3, clockwise)
 // PD(p) is the part's data with its footprint as placed: an odd turn swaps w and h. Use it wherever a
@@ -2512,7 +2548,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1203.1801';
+const DRIFT_BUILD = '1203.1941';
 
 const FEEDBACK = (() => {
   const errors = [];
@@ -2853,6 +2889,8 @@ const LAUNCHER = (() => {
   const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
   const PATCH = [   // newest first; one line each; add a line when something players will notice ships
+    ['Dec 3', 'New pod: a 3x2 frame with 6 slots. Put the new 1x2 cockpit (all three crew) in it and anything you like in the other 4. Every pod has a 24 battery, corner thrusters and a warp drive built in. Aboard, the ship can warp out on it (slow to charge, speed capped and guns off while it does). After ejecting, Warp home replaces Jump home.'],
+    ['Dec 3', 'New part: Small generator (1x1), about a quarter of the big one, burns fuel. Shipyard: New ship and Centre buttons, parts turn to fit as you place them (plus a Turn button), Power gain / Power use (tap for the parts behind them), and Test flight anyway when the only problems are power or heat.'],
     ['Dec 3', 'One starter ship: the Wren. Two guns, salvage, cargo, its own cooling, every part free in Career, room for spare batteries or missiles. The other ships are shelved under Older ships in the shipyard menu.'],
     ['Dec 3', 'Line of fire: guns only fire where their line to the target clears your own ship (no more shooting through or behind yourself); only the guns that bear fire ("No line" when none can). Missiles launch straight out of their open side, then home.'],
     ['Dec 3', 'Race track: pick "Race track · Laguna Seca" at the bottom of the opponent list. An 11-turn time trial with the Corkscrew; laps count through every gate; Autopilot drives the racing line.'],
@@ -3766,7 +3804,7 @@ function heatFit1(design) {
 // A solid hull that fills its bay has no room outside it. Slide the whole ship up to two tiles and use the first slide that leaves room for both radiators
 // (the nose fit: hull one tile back, a radiator at each nose corner). Falls back to the ship where it is.
 function heatFit(design) {
-  if (!TUNING.heat.enabled || design.parts.some(p => PARTS[p.t || p[0]] && PARTS[p.t || p[0]].rad) || !design.parts.some(p => PARTS[p.t || p[0]] && PARTS[p.t || p[0]].fuel)) return design;
+  if (!TUNING.heat.enabled || design.ejected || design.parts.some(p => PARTS[p.t || p[0]] && PARTS[p.t || p[0]].rad) || !design.parts.some(p => PARTS[p.t || p[0]] && PARTS[p.t || p[0]].fuel)) return design;
   const first = heatFit1(design);
   const added = d => d.parts.length - design.parts.length;
   if (added(first) >= 2) return first;
@@ -3788,7 +3826,7 @@ function buildShip(design, name, side) {
   design = HELM.upgradeDesign(design);   // old helmS/M/L become the one 3x2 pod
   design = heatFit(design);
   if (design.blocks && design.blocks.length) {   // block hull: every block without a part on it is a bare hull tile
-    const cov = new Set(); for (const p of design.parts) { const t = p.t || p[0], x = p.t ? p.x : p[1], y = p.t ? p.y : p[2], d = PD({ t, o: (p.t ? p.o : p[6]) & 3 }); for (let dy = 0; dy < d.h; dy++) for (let dx = 0; dx < d.w; dx++) cov.add((x + dx) + ',' + (y + dy)); }
+    const cov = new Set(); for (const p of design.parts) { const t = p.t || p[0]; if (PARTS[t] && PARTS[t].frame) continue; /* Taylor Dec 3: the pod frame is a floor, its empty slots are bare hull */ const x = p.t ? p.x : p[1], y = p.t ? p.y : p[2], d = PD({ t, o: (p.t ? p.o : p[6]) & 3 }); for (let dy = 0; dy < d.h; dy++) for (let dx = 0; dx < d.w; dx++) cov.add((x + dx) + ',' + (y + dy)); }
     design = { ...design, parts: design.parts.concat(design.blocks.filter(([x, y]) => !cov.has(x + ',' + y)).map(([x, y]) => ({ t: 'blk', x, y }))) };
   }
   const parts = design.parts.map(p => {
@@ -3823,7 +3861,7 @@ function buildShip(design, name, side) {
 }
 function rebuildGrid(sh) {
   const g = Array.from({ length: sh.H }, () => Array(sh.W).fill(-1));
-  sh.parts.forEach((p, i) => { if (!p.alive) return; const d = PD(p); for (let dy = 0; dy < d.h; dy++) for (let dx = 0; dx < d.w; dx++) g[p.y + dy][p.x + dx] = i; });
+  sh.parts.forEach((p, i) => { if (!p.alive || (PARTS[p.t] && PARTS[p.t].frame)) return; const d = PD(p); for (let dy = 0; dy < d.h; dy++) for (let dx = 0; dx < d.w; dx++) g[p.y + dy][p.x + dx] = i; });   // the pod frame holds no cell: its parts do
   sh.grid = g;
 }
 function cellAt(sh, x, y) { return (x < 0 || y < 0 || x >= sh.W || y >= sh.H) ? -1 : sh.grid[y][x]; }
@@ -4164,7 +4202,8 @@ function salvageTick() {
   if (!near || !slow) { if (S.cur) { log(near ? 'Salvage paused: match the wreck’s speed.' : 'Salvage paused: get alongside the wreck.', 'sys'); S.cur = null; } return; }
   if (!S.cur) {   // the part you tapped, if it fits; else the best part that still fits: weapons first, then the heaviest
     const vol = p => PD(p).w * PD(p).h * SALV.m3PerCell, room = S.cap - S.used;
-    const fits = left.filter(p => vol(p) <= room).sort((a, b) => (!!WEAPON[b.t] - !!WEAPON[a.t]) || (PARTS[b.t].m || 0) - (PARTS[a.t].m || 0));
+    const filler = p => p.t === 'blk' && w.parts.some(f => f.alive && HELM.isFrame(f.t) && HELM.inside(f, p));   // a pod frame's empty cells go with the frame
+    const fits = left.filter(p => vol(p) <= room && !filler(p)).sort((a, b) => (!!WEAPON[b.t] - !!WEAPON[a.t]) || (PARTS[b.t].m || 0) - (PARTS[a.t].m || 0));
     if (S.pick && S.pick.alive && vol(S.pick) <= room) { fits.unshift(S.pick); S.pick = null; }
     if (!fits.length) { if (!S.warned.full) { S.warned.full = true; log(S.cap ? 'Hold full (' + S.used + ' of ' + S.cap + ' m³). Fly home to bank it.' : 'No cargo hold. Leave when ready.', 'sys'); } return; }
     const p = fits[0], cells = PD(p).w * PD(p).h;
@@ -4175,7 +4214,9 @@ function salvageTick() {
   S.cur.prog += TICK; if (S.tools) S.working = true;
   if (S.cur.prog >= S.cur.need) {
     const p = S.cur.p, pd0 = PD(p), pc = localToWorld(w, p.x + pd0.w / 2, p.y + pd0.h / 2); (D.fx = D.fx || []).push({ k: 'cut', x: pc.x, y: pc.y, t0: D.clock, txt: pd0.n });
-    p.alive = false; p.hp = 0; p.salvaged = true; rebuildGrid(w);
+    p.alive = false; p.hp = 0; p.salvaged = true;
+    if (HELM.isFrame(p.t)) w.parts.forEach(q => { if (q.t === 'blk' && q.alive && HELM.inside(p, q)) { q.alive = false; q.hp = 0; } });
+    rebuildGrid(w);
     S.hold.push(p.t); S.used += S.cur.vol; S.cur = null; netReport({ t: 'salvaged', part: p.t });
     log('In the hold: ' + PD(p).n.toLowerCase() + '. Hold ' + S.used + ' of ' + S.cap + ' m³.', 'good'); renderHold();
   }
@@ -4239,7 +4280,7 @@ function leaveSalvage() {
 // Career mode: starter parts are free. Any other part needs a banked copy in the store, or scrap to buy one.
 // Scrap comes from melting banked parts. Parts lost with your ship (destroyed, or the whole hull) leave the store.
 // Sandbox (the default): build anything, as before. Salvage still banks.
-const ECON = { FREE: new Set(['blk', 'pod', 'helmS', 'bridge', 'life', 'drive', 'rcs', 'solar', 'rad', 'radL', 'ic', 'icL', 'sink', 'sinkL', 'ammoS', 'ammoM', 'ammoL', 'gen', 'batt', 'tank', 'lgun', 'frame', 'armour', 'cargo', 'salv']),
+const ECON = { FREE: new Set(['blk', 'pod', 'cabin', 'genS', 'helmS', 'bridge', 'life', 'drive', 'rcs', 'solar', 'rad', 'radL', 'ic', 'icL', 'sink', 'sinkL', 'ammoS', 'ammoM', 'ammoL', 'gen', 'batt', 'tank', 'lgun', 'frame', 'armour', 'cargo', 'salv']),
   CAREER: 'drift.career', SCRAP: 'drift.scrap' };
 const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (_) { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
@@ -4310,33 +4351,47 @@ function careerLosses(kind) {   // what this fight cost you from the store
 }
 const HOME_R = 25, POD_AIR = 300;   // reach within this many tiles of your home station; the pod's air lasts this many seconds
 const podClear = tg => (D.T - D.ejectT < 8 ? 1e9 : Math.max(200, (tg.st.range || 0) * 1.25));   // clear = 8 s alive and well outside their guns
-const podOf = sh => !sh.isPod && !sh.dead && sh.parts.find(p => p.alive && HELM.isPod(p.t));
+// Taylor Dec 3 pod rework: the pod is the frame; it can eject while the cockpit inside it is alive
+const podOf = sh => !sh.isPod && !sh.dead && sh.parts.find(f => f.alive && HELM.isFrame(f.t) && sh.parts.some(q => q.alive && HELM.isHelm(q.t) && HELM.inside(f, q)));
+// Taylor Dec 3: the pod's warp works for the whole ship while the pod is aboard: it charges slowly, speed is capped and the weapons are off meanwhile
+const shipWarping = sh => !!(D && D.podJump && D.podJump.ship && sh === D.me && !sh.isPod);
+const podHP = sh => sh.parts.reduce((a, q) => a + (q.alive ? q.hp : 0), 0);   // the whole pod's hit points: a hit anywhere on it shows here
+function podFlightDefaults() {   // (renders the bar so the pod buttons show straight away)   // Taylor Dec 3: every pod ejects with auto brake off and grip on (for this flight; your saved settings are untouched)
+  autoBrake = 0; ASSIST = true;
+  const ab = dEl('d-ab'), abv = dEl('d-abv'), as = dEl('d-assist'); if (ab) ab.value = 0; if (abv) abv.textContent = 'Off'; if (as) { as.textContent = 'Grip: on'; as.setAttribute('aria-pressed', true); }
+  if (D.me.orders) D.me.orders.helm = 'pilot';   // you fly it until you pick Autopilot home
+  try { renderOrders(); } catch (_) {}
+}
 function ejectPod(sh, why, dir) {   // dir: world angle to fire the pod out; default away from the enemy
-  const h = podOf(sh); if (!h || !D || D.over) return null;
-  const d = PD(h), at = localToWorld(sh, h.x + d.w / 2, h.y + d.h / 2);
-  const pod = buildShip({ parts: [{ t: h.t, x: 0, y: 0, o: h.o, seats: h.seats, mods: h.mods }] }, sh === D.me ? 'Your escape pod' : sh.name + ' pod', sh.side);
-  pod.isPod = true; pod.parts[0].hp = h.hp; pod.parts[0].known = true;
-  pod.maxHP = pod.parts[0].max;
-  pod.crew = sh.crew; pod.crewAll = sh.crewAll; pod.crewExtra = sh.crewExtra; pod.orders = { ...sh.orders };
+  const f = podOf(sh); if (!f || !D || D.over) return null;
+  const fd = PD(f), at = localToWorld(sh, f.x + fd.w / 2, f.y + fd.h / 2);
+  // Taylor Dec 3: the pod takes everything in its frame with it
+  const inner = sh.parts.filter(q => q.alive && q !== f && HELM.inside(f, q) && q.t !== 'blk'), cells = HELM.frameCells({ x: 0, y: 0, o: f.o });
+  const pod = buildShip({ parts: [{ t: f.t, x: 0, y: 0, o: f.o }].concat(inner.map(q => ({ t: q.t, x: q.x - f.x, y: q.y - f.y, o: q.o, g: q.g, r: q.r, seats: q.seats, mods: q.mods }))), blocks: cells, ejected: true }, sh === D.me ? 'Your escape pod' : sh.name + ' pod', sh.side);
+  pod.isPod = true; inner.forEach((q, k) => { const n = pod.parts[k + 1]; n.hp = q.hp; n.cd = q.cd; }); pod.parts.forEach(q => { q.known = true; });
+  pod.maxHP = pod.parts.reduce((a, q) => a + (q.max || 0), 0);
+  pod.crew = sh.crew; pod.crewAll = sh.crewAll; pod.crewExtra = sh.crewExtra; pod.orders = { ...sh.orders, helm: 'pilot' };
   pod.retreat = sh !== D.me;                            // an enemy pod runs on its own; yours is yours to fly
   pod.st = shipStats(pod); pod.battery = pod.st.store;
   const tg = other(sh), ax = sh.pos.x - tg.pos.x, ay = sh.pos.y - tg.pos.y, al = Math.hypot(ax, ay) || 1;
-  const kick = HELM.count(pod.parts[0], 'booster') ? EJECT_BOOST : EJECT_KICK;
+  const kick = EJECT_KICK;
   pod.pos = { x: at.x, y: at.y }; pod.head = sh.head; pod.omega = sh.omega || 0;
   const ux = dir == null ? ax / al : Math.cos(dir), uy = dir == null ? ay / al : Math.sin(dir);
   pod.vel = { x: sh.vel.x + ux * kick, y: sh.vel.y + uy * kick };
   if (dir != null) pod.head = dir;
   // the hull is left behind: dead, drifting, still a target until it fades
-  h.alive = false; h.hp = 0; rebuildGrid(sh);
+  f.alive = false; inner.forEach(q => { q.alive = false; q.hp = 0; }); sh.parts.forEach(q => { if (q.t === 'blk' && HELM.inside(f, q)) q.alive = false; }); rebuildGrid(sh);
   sh.dead = true; sh.wreck = true; sh.spin = (Math.random() - 0.5) * 0.4;
   D.wrecks.push(sh);
   D.ships[D.ships.indexOf(sh)] = pod;
   if (sh === D.me) D.me = pod; else D.them = pod;
   D.ejectT = D.T;
-  if (pod === D.me && !D.home) { D.rescue = { at: D.T + TUNING.pod.rescueTime }; log('Rescue beacon on: no station here, so a tug is on its way (about ' + TUNING.pod.rescueTime + ' s). Stay alive and clear of their guns. Or charge Jump home if the battery allows.', 'sys'); }
+  if (pod === D.me) podFlightDefaults();
+  if (pod === D.me && !D.home) { D.rescue = { at: D.T + TUNING.pod.rescueTime }; log('Rescue beacon on: no station here, so a tug is on its way (about ' + TUNING.pod.rescueTime + ' s). Stay alive and clear of their guns. Or charge Warp home if the battery allows.', 'sys'); }
   bakeSkin(pod);
   spark(at, '#ffd27a', 22); spark(at, '#ff7a2a', 14);   // the charge that blows the pod clear
   log((sh === D.me || pod === D.me ? 'EJECT. ' : sh.name + ' ejects. ') + (why || '') + ' The pod is away' + (kick === EJECT_BOOST ? ' on its booster' : '') + '.', pod === D.me ? 'bad' : 'good');
+  if (pod === D.me) { log('Get to ' + (D.home ? (D.net && D.net.station ? D.net.name : 'Taylor’s Rest') : 'safety') + ' before your air runs out (' + POD_AIR + ' s). Autopilot home flies you there; Warp home jumps there (' + TUNING.pod.jumpCost + ' battery, ' + TUNING.pod.jumpCharge + ' s to charge); or fly it yourself.', 'sys'); }   // Taylor Dec 3: say what to do
   return pod;
 }
 
@@ -4386,14 +4441,16 @@ function combatTick() {
     if (me.isPod) {   // only the pod is left: fly it home to the station, or don't make it
       if (me.dead) endDuel('lost', 'Your escape pod was destroyed. All hands lost.');
       else if (D.home && Math.hypot(me.pos.x - D.home.x, me.pos.y - D.home.y) < HOME_R) { D.podSafe = true; endDuel('lost', 'Your ship is lost, but you flew the pod back to ' + (D.net && D.net.station ? D.net.name : 'Taylor’s Rest') + '. Your crew made it. The wreck is still out there.'); }
-      else if (D.podJump && me.parts[0] && me.parts[0].hp < D.podJump.hp) { D.podJump = null; log('Hit! The jump charge broke. Tap Jump home to start again.', 'bad'); }
-      else if (D.podJump && D.T >= D.podJump.at) { me.battery = Math.max(0, me.battery - TUNING.pod.jumpCost); D.podSafe = true; endDuel('lost', 'Your ship is lost, but the pod jumped home on its battery. Your crew made it. The wreck is still out there.'); }
+      else if (D.podJump && podHP(me) < D.podJump.hp) { const back = TUNING.pod.hitSetback; D.podJump.at = Math.min(D.T + TUNING.pod.jumpCharge, D.podJump.at + back); D.podJump.hp = podHP(me); log('Hit! The warp charge slips back ' + back + ' s.', 'bad'); }   // Taylor Dec 3: a hit ticks the timer back, it doesn't reset it
+      else if (D.podJump && D.T >= D.podJump.at) { me.battery = Math.max(0, me.battery - TUNING.pod.jumpCost); D.podSafe = true; endDuel('lost', 'Your ship is lost, but the pod warped home on its battery. Your crew made it. The wreck is still out there.'); }
       else if (D.rescue && D.T >= D.rescue.at) { const fee = Math.min(TUNING.pod.rescueFee, scrap()); if (fee) scrap(-fee); D.podSafe = true; endDuel('lost', 'Your ship is lost, but a rescue tug picked up your pod. Your crew made it' + (fee ? ' (the tug charged ' + fee + ' scrap)' : '') + '. The wreck is still out there.'); }
       else if (D.T - D.ejectT >= POD_AIR) endDuel('lost', D.home ? 'The pod’s air ran out before you reached the station. All hands lost.' : 'The pod’s air ran out. There was no station here to fly to. All hands lost.');
       else if (D.T - D.ejectT >= POD_AIR - 30 && !D.airWarn) { D.airWarn = true; log('Pod air: 30 seconds left.', 'bad'); }
     }
     else if (me.dead && them.dead) endDuel('draw', 'Both ships destroyed.');
     else if (me.dead) endDuel('lost', helmName(me) + ' was destroyed. Everyone in it was lost.' + (D.salv && D.salv.hold.length ? ' The hold went with it.' : ''));
+    else if (D.podJump && D.podJump.ship && podHP(me) < D.podJump.hp) { const back = TUNING.pod.hitSetback; D.podJump.at = Math.min(D.T + TUNING.pod.shipWarpCharge, D.podJump.at + back); D.podJump.hp = podHP(me); log('Hit! The warp charge slips back ' + back + ' s.', 'bad'); }
+    else if (D.podJump && D.podJump.ship && D.T >= D.podJump.at) { me.battery = Math.max(0, me.battery - TUNING.pod.shipWarpCost); endDuel('fled', 'You warped out on the pod’s drive and made it home.'); }
     else if (them.dead) { rpgFightEnd('won'); if (!D.salv) { if (!D.net) log('Their bridge is gone. ' + them.name + ' is a wreck.', 'good'); startSalvage(); } salvageTick(); if (!D.over) mineTick(); }
     else if (D.race) { }   // a race runs until you leave
     else if (me.fled) endDuel('fled', 'You broke off and escaped.');
@@ -4419,9 +4476,9 @@ function toolsStalled(me) {   // true (and says so once) when the ship is browne
   if (D.salv && !D.salv.warned.toolPower && me === D.me) { D.salv.warned.toolPower = true; log('Not enough power for the tools. They stop until the battery recovers.', 'bad'); }
   return true;
 }
-const helmName = sh => { const h = sh.parts.find(p => HELM.isHelm(p.t)); return h && HELM.isPod(h.t) ? 'Your helm pod' : 'Your cockpit'; };
+const helmName = sh => { const h = sh.parts.find(p => HELM.isHelm(p.t)); return h && (h.t === 'cabin' || HELM.isPod(h.t)) ? 'Your pod cockpit' : 'Your cockpit'; };
 function fireAll(sh, tg, shotsRec) {
-  if (sh.dead || sh.fled) return;
+  if (sh.dead || sh.fled || shipWarping(sh)) return;   // no weapons while the warp charges
   const st = sh.st;
   const podDraw = sh.isPod ? (sh.podUse || 0) * TUNING.pod.thrusterDraw : 0; sh.podUse = 0;
   let pool = sh.battery + st.gen - st.idle - (sh.throttle > 0.05 ? st.burn : 0) - (sh.rcsFire > 0.05 ? st.rcsBurn : 0) - toolDraw(sh) - podDraw;
@@ -4786,6 +4843,7 @@ function setAuto(g) {
 function fireGroup(g, aim) {
   if (!D || D.over || D.replay) return;
   const sh = D.me, tg = D.them; if (sh.dead || sh.fled) return;
+  if (shipWarping(sh)) { log('Weapons are off while the warp charges. Tap Warp to stop it.', 'sys'); return; }
   if (sh.orders.helm === 'auto') { setAuto(g); return; }
   if (aim) return fireAimed(g, aim);
   const guns = sh.parts.filter(p => p.alive && p.g === g && WEAPON_ORDER.includes(p.t));
@@ -4812,6 +4870,7 @@ function fireGroup(g, aim) {
   renderOrders();
 }
 function fireAimed(g, aim) {
+  if (shipWarping(D.me)) return;
   const sh = D.me, guns = sh.parts.filter(p => p.alive && p.g === g && WEAPON_ORDER.includes(p.t));
   if (!guns.length || D.clock < sh.actT) return;
   let n = 0, cool = 0, poor = 0, dry = 0, off = 0, blocked = 0;
@@ -5080,6 +5139,7 @@ function steer(sh, dt) {
   const TF = TUNING.flight;
   let driveF = st.thrust * MAIN_ACC * (st.engpost ? 0.9 + 0.015 * crewSkill(sh, 'engineer') : 0.85) * TF.driveForceMul;   // effective drive force
   let vmax = Math.min(14, st.thrust / M * 9) * SPD * TF.cruiseSpeedMul;
+  const warpCap = shipWarping(sh) ? TUNING.pod.chargeSpeedCap / M_PER_TILE : 0; if (warpCap) vmax = Math.min(vmax, warpCap);   // Taylor Dec 3: capped speed while the warp charges
   const wmax = 2.6 * (0.85 + 0.03 * (skP || 3)) * TF.spinCapMul;      // the fastest the pilot will let it spin (rad/s)
   const dx = tg.pos.x - sh.pos.x, dy = tg.pos.y - sh.pos.y, dd = Math.hypot(dx, dy), to = Math.atan2(dy, dx);
   const hpFrac = st.hp / sh.maxHP;
@@ -5131,7 +5191,7 @@ function steer(sh, dt) {
     if (I.strafe) Fy = I.strafe * big;
     else if (holdY != null) Fy = clamp(-(vl.y - holdY) / dt * M / K, -gripF, gripF);
     else if (ASSIST && !braking && v > 0.05) Fy = clamp(-vl.y / dt * M / K, -gripF, gripF);   // grip: kill the sideways slide
-    const lim = speedLimit / M_PER_TILE;
+    const lim = warpCap ? Math.min(warpCap, speedLimit ? speedLimit / M_PER_TILE : warpCap) : speedLimit / M_PER_TILE;
     if (lim > 0 && !sh.boost && v >= lim * 0.98) {   // speed limiter: drives won't push you faster; thrusters bleed off any excess
       if (vl.x > 0) { main = 0; if (Fx > 0) Fx = 0; }
       if (v > lim) { const k = Math.min(big, (v - lim) / dt * M / K) / v; Fx -= vl.x * k; Fy -= vl.y * k; }
@@ -5146,8 +5206,10 @@ function steer(sh, dt) {
     const aStop = Math.max(fm.caps.back, fm.caps.fwd * 0.6, 1) / M_PER_TILE * 0.5;   // how hard we can slow down (flip and burn if need be), with margin
     let goal = null;
     if (homing) goal = { x: D.home.x, y: D.home.y, r: HOME_R * 0.4, v: { x: 0, y: 0 } };
+    else if (parking && tg.beam) goal = { x: sh.pos.x, y: sh.pos.y, r: 1, v: { x: sh.vel.x, y: sh.vel.y }, hold: true };   // the beam has it: hold course and let the beam bring it in (matching the wreck while the beam matched us ran both off at 1800 m/s)
     else if (parking) goal = { x: tg.pos.x, y: tg.pos.y, r: tg.radius + (sh.parts.some(p => p.alive && p.t === 'salv') ? sh.radius + SALV.beam * 0.5 : SALV.reach * 0.5), v: tg.vel };   // a beam pulls it in from range
-    if (goal) { const hx2 = goal.x - sh.pos.x, hy2 = goal.y - sh.pos.y; des = Math.atan2(hy2, hx2); sh.homeD = Math.hypot(hx2, hy2); }
+    if (goal && goal.hold) sh.homeD = 0;
+    else if (goal) { const hx2 = goal.x - sh.pos.x, hy2 = goal.y - sh.pos.y; des = Math.atan2(hy2, hx2); sh.homeD = Math.hypot(hx2, hy2); }
     else if (sh.isPod && sh === D.me) { if (!tg.dead && dd < podClear(tg)) { des = to + Math.PI; thr = 1; } else thr = 0; }   // your pod with no home in reach: keep clear of their guns, then sit and save charge
     else if (tg.dead) thr = 0;
     else if (fleeing) { des = to + Math.PI; thr = 1; if (dd > (sh.isPod ? podClear(tg) : 900)) { sh.fled = true; log((sh === D.me ? 'You' : sh.name) + ' cleared the area.', sh === D.me ? 'sys' : 'good'); } }
@@ -5782,7 +5844,7 @@ function drawOverlay(c, S, ppt) {
   }
   // pod air, rescue and jump clocks: drawn everywhere, not only where there's a station (Taylor Dec 3)
   if (D.race && !D.over) RACE.drawHud(c, c.canvas.clientWidth || c.canvas.width, c.canvas.clientHeight || c.canvas.height);
-  if (me.isPod && !D.over) { const W = c.canvas.clientWidth || c.canvas.width, H = c.canvas.clientHeight || c.canvas.height; const left = Math.max(0, Math.ceil(POD_AIR - (D.T - D.ejectT))); c.fillStyle = left <= 30 ? '#ff6b6b' : '#9fb0c4'; c.textAlign = 'center'; c.font = '700 13px "IBM Plex Mono", monospace'; c.fillText('POD AIR ' + left + ' s' + (D.rescue ? '  ·  RESCUE IN ' + Math.max(0, Math.ceil(D.rescue.at - D.T)) + ' s' : '') + (D.podJump ? '  ·  JUMP IN ' + Math.max(0, Math.ceil(D.podJump.at - D.T)) + ' s' : ''), (c.canvas.clientWidth || c.canvas.width) / 2, H - 72); c.textAlign = 'left'; }   // centred above the bottom bar: on phones the stick covers the bottom-left corner
+  if (me.isPod && !D.over) { const W = c.canvas.clientWidth || c.canvas.width, H = c.canvas.clientHeight || c.canvas.height; const left = Math.max(0, Math.ceil(POD_AIR - (D.T - D.ejectT))); c.fillStyle = left <= 30 ? '#ff6b6b' : '#9fb0c4'; c.textAlign = 'center'; c.font = '700 13px "IBM Plex Mono", monospace'; c.fillText((D.home && !D.podJump ? 'GET TO ' + (D.net && D.net.station ? D.net.name : 'TAYLOR’S REST').toUpperCase() + ' · ' : '') + 'POD AIR ' + left + ' s' + (D.rescue ? '  ·  RESCUE IN ' + Math.max(0, Math.ceil(D.rescue.at - D.T)) + ' s' : '') + (D.podJump ? '  ·  JUMP IN ' + Math.max(0, Math.ceil(D.podJump.at - D.T)) + ' s' : ''), (c.canvas.clientWidth || c.canvas.width) / 2, H - 72); c.textAlign = 'left'; }   // centred above the bottom bar: on phones the stick covers the bottom-left corner
   // shells in flight; enemy shells show where they will burst so you can get clear
   for (const b of D.proj) {
     const [x, y] = S(b.x, b.y), mine = b.side === me.side;
@@ -5940,7 +6002,7 @@ function updateCamera(dt) {
 }
 
 // ---------- HUD ----------
-const SYS_NAME = { gen: 'Generators', shield: 'Shields', shieldL: 'Large shields', drones: 'Repair drones', rbeam: 'Repair beam', pd: 'Point defence', radar: 'Radar', scanner: 'Scanner', jammer: 'Jammer',
+const SYS_NAME = { gen: 'Generators', genS: 'Small generators', shield: 'Shields', shieldL: 'Large shields', drones: 'Repair drones', rbeam: 'Repair beam', pd: 'Point defence', radar: 'Radar', scanner: 'Scanner', jammer: 'Jammer',
   lgun: 'Light guns', missile: 'Missiles', hgun: 'Heavy guns', spinal: 'Railgun', bomb: 'Bombs', miner: 'Mining lasers', salv: 'Salvagers' };
 function renderSystems() {   // the Systems button and its panel: one toggle per switchable block type (src/switches.js)
   const me = D.me, b = dEl('d-sys'), pn = dEl('d-syspanel'); if (!b || !pn) return;
@@ -5957,7 +6019,7 @@ function toggleSystem(t) {
   if (!D || D.over || !D.me) return;
   const me = D.me, g = switchGroups(me).find(x => x.t === t); if (!g) return;
   const turnOn = !g.parts.some(SWITCH.isOn);
-  if (!turnOn && t === 'gen' && !(me.battery > 1 || me.parts.some(p => p.alive && p.t !== 'gen' && PD(p).gen && (p.t !== 'nuke' || me.reactorOn !== false) && (!PD(p).fuel || me.st.tanks)))) {
+  if (!turnOn && (t === 'gen' || t === 'genS') && !(me.battery > 1 || me.parts.some(p => p.alive && p.t !== t && PD(p).gen && (p.t !== 'nuke' || me.reactorOn !== false) && (!PD(p).fuel || me.st.tanks)))) {
     log('Generators stay on: your batteries are empty and nothing else makes power, so shutting them down would leave the ship dead.', 'bad'); return; }
   SWITCH.set(g.parts, turnOn);
   const sp = SWITCH.spec(t);
@@ -5998,7 +6060,7 @@ function renderHud() {
   dEl('d-tgt').textContent = !kinds.length ? 'No auto weapons' : kinds.map(([t, n]) => n + ' ' + (dist(me, them) > WEAPON[t].range ? 'out' : me.lock >= 1 ? Math.round(hitChance(me, them, t) * 100) + '%' : '–')).join(' · ');
   dEl('d-boost').setAttribute('aria-pressed', !!me.boost);
   dEl('d-eject').hidden = !podOf(me) || !!D.over || !!D.replay;
-  { const jb = dEl('d-podjump'); if (jb) { jb.hidden = !me.isPod || !!D.over || !!D.replay; const need = TUNING.pod.jumpCost; jb.textContent = D.podJump ? 'Jump ' + Math.max(0, Math.ceil(D.podJump.at - D.T)) + ' s' : 'Jump · ' + need; /* short: it sits beside the ship card on phones */ jb.classList.toggle('short', !D.podJump && me.battery < need); jb.setAttribute('aria-pressed', !!D.podJump); } }
+  { const jb = dEl('d-podjump'); if (jb) { jb.hidden = !(me.isPod || podOf(me)) || !!D.over || !!D.replay || !!D.race; const need = me.isPod ? TUNING.pod.jumpCost : TUNING.pod.shipWarpCost; jb.textContent = D.podJump ? 'Warp ' + Math.max(0, Math.ceil(D.podJump.at - D.T)) + ' s' : 'Warp · ' + need;   /* short: it sits beside the ship card on phones */ jb.classList.toggle('short', !D.podJump && me.battery < need); jb.setAttribute('aria-pressed', !!D.podJump); } }
   if (!D.ejectArm || !podOf(me) || D.over || D.replay) armEject(false);
   dEl('d-flypad').hidden = me.orders.helm !== 'pilot' || !!D.over;
   dEl('d-starved').textContent = me.starved ? me.starved + ' gun' + (me.starved > 1 ? 's' : '') + ' held: not enough power' : '';
@@ -6010,7 +6072,7 @@ function renderLog() {
 function renderOrders() {
   const o = D.me.orders;
   document.querySelectorAll('#d-orders [data-o]').forEach(b => b.setAttribute('aria-pressed', String(o[b.dataset.o]) === b.dataset.v));
-  { const on = o.helm !== 'pilot'; dEl('d-helm').textContent = on ? 'Autopilot: ON' : 'Autopilot: off'; dEl('d-helm').setAttribute('aria-pressed', on); dEl('d-helm-mode').hidden = !on; dEl('d-helm-mode').textContent = HELM_SHORT[o.helm] || 'AI'; }
+  { const on = o.helm !== 'pilot', pod = D.me.isPod; dEl('d-helm').textContent = pod ? (on ? 'Autopilot home: ON' : 'Autopilot home') : on ? 'Autopilot: ON' : 'Autopilot: off'; dEl('d-helm').setAttribute('aria-pressed', on); dEl('d-helm-mode').hidden = !on || pod; dEl('d-helm-mode').textContent = HELM_SHORT[o.helm] || 'AI'; }   // Taylor Dec 3: no fight modes in the pod, just home
   for (const g of [1, 2, 3]) {
     const n = D.me.parts.filter(p => p.alive && p.g === g && WEAPON[p.t]).length, b = dEl('d-g' + g);
     b.hidden = !D.me.parts.some(p => p.g === g && WEAPON[p.t]);
@@ -6144,7 +6206,9 @@ function initDuelInput() {
   fastTap(dEl('d-zout'), () => { D.cam.ppt = clamp(D.cam.ppt / 1.5, 0.03, 48); });
   fastTap(dEl('d-follow'), () => { D.cam.mode = { both: 'me', me: 'free', free: 'both' }[D.cam.mode]; D.cam.panT = 0; renderOrders(); });
   fastTap(dEl('d-xray'), () => { D.xray = !D.xray; renderOrders(); });
-  fastTap(dEl('d-helm'), () => { const o = D.me.orders; o.helm = o.helm === 'pilot' ? (D.lastAuto || 'follow') : 'pilot'; if (o.helm !== 'pilot') D.lastAuto = o.helm; log(o.helm === 'pilot' ? 'You have the helm.' : 'Autopilot on: ' + HELM_SHORT[o.helm] + '. It flies; you still lock and fire.', 'sys'); renderOrders(); renderHud(); });   // one tap on, one tap off
+  fastTap(dEl('d-helm'), () => { const o = D.me.orders;
+    if (D.me.isPod) { o.helm = o.helm === 'pilot' ? 'home' : 'pilot'; log(o.helm === 'pilot' ? 'You fly the pod.' : D.home ? 'Autopilot home: flying you to ' + (D.net && D.net.station ? D.net.name : 'Taylor’s Rest') + '.' : 'Autopilot home: no station here, so it keeps you clear of their guns until the tug comes.', 'sys'); renderOrders(); renderHud(); return; }
+    o.helm = o.helm === 'pilot' ? (D.lastAuto || 'follow') : 'pilot'; if (o.helm !== 'pilot') D.lastAuto = o.helm; log(o.helm === 'pilot' ? 'You have the helm.' : 'Autopilot on: ' + HELM_SHORT[o.helm] + '. It flies; you still lock and fire.', 'sys'); renderOrders(); renderHud(); });   // one tap on, one tap off
   fastTap(dEl('d-helm-mode'), () => { const o = D.me.orders, k = Object.keys(HELM_SHORT); if (o.helm === 'pilot') return; o.helm = k[(k.indexOf(o.helm) + 1) % k.length]; D.lastAuto = o.helm; log('Autopilot: ' + HELM_SHORT[o.helm] + '.', 'sys'); renderOrders(); renderHud(); });
   [1, 2, 3].forEach(g => {   // each group button gets an Auto switch beside it
     const b = dEl('d-g' + g), w = document.createElement('div'), a = document.createElement('button');
@@ -6309,10 +6373,16 @@ function initDuelInput() {
     dEl('duel').hidden = true; if (typeof renderTray === 'function') { renderTray(); render(); } });   // store counts may have changed
   dEl('d-leave').addEventListener('click', leaveSalvage);
   // Taylor Dec 3: the pod's emergency jump home. Costs TUNING.pod.jumpCost battery at the end; thrusters are off while it charges; a hit breaks it.
-  fastTap(dEl('d-podjump'), () => { const me = D && D.me; if (!me || !me.isPod || D.over || D.replay) return;
+  fastTap(dEl('d-podjump'), () => { const me = D && D.me; if (!me || D.over || D.replay) return;
+    if (!me.isPod) {   // the whole ship warps on the pod's drive
+      if (!podOf(me)) return;
+      if (D.podJump) { D.podJump = null; log('Warp stopped. Weapons back on.', 'sys'); renderHud(); return; }
+      const need = TUNING.pod.shipWarpCost; if (me.battery < need) { log('Not enough charge to warp: it needs ' + need + ', you have ' + Math.floor(me.battery) + '.', 'bad'); return; }
+      D.podJump = { ship: true, at: D.T + TUNING.pod.shipWarpCharge, hp: podHP(me) }; log('Warp charging: ' + TUNING.pod.shipWarpCharge + ' s on the pod’s drive. Speed is capped at ' + TUNING.pod.chargeSpeedCap + ' m/s and the weapons are off; each hit sets it back ' + TUNING.pod.hitSetback + ' s. Tap Warp again to stop.', 'sys'); renderHud(); return;
+    }
     if (D.podJump) { D.podJump = null; log('Jump stopped. Thrusters back on.', 'sys'); renderHud(); return; }
     const need = TUNING.pod.jumpCost; if (me.battery < need) { log('Not enough charge to jump home: it needs ' + need + ', the pod has ' + Math.floor(me.battery) + '.' + (D.rescue ? ' Wait for the rescue tug.' : ''), 'bad'); return; }
-    D.podJump = { at: D.T + TUNING.pod.jumpCharge, hp: me.parts[0] ? me.parts[0].hp : 0 }; log('Jump home charging: ' + TUNING.pod.jumpCharge + ' s. Thrusters are off while it charges, and a hit breaks it. Tap Jump again to stop.', 'sys'); renderHud(); });
+    D.podJump = { at: D.T + TUNING.pod.jumpCharge, hp: podHP(me) }; log('Warp home charging: ' + TUNING.pod.jumpCharge + ' s. Thrusters are off while it charges, and each hit sets it back ' + TUNING.pod.hitSetback + ' s. Tap Warp again to stop.', 'sys'); renderHud(); });
   fastTap(dEl('d-beam'), () => { const S = D && D.salv; if (!S || D.over) return; const bs = beamState(); if (bs === 'full') { log('Hold full: the tractor stays off. Drop something (Hold) or fly home to bank it.', 'sys'); return; } S.beamOff = !S.beamOff; if (S.beamOff && D.them) D.them.tAng = null; log(S.beamOff ? 'Tractor off. The wreck drifts free.' : 'Tractor on.', 'sys'); renderHold(); });
   dEl('d-hold').addEventListener('click', () => { const pnl = dEl('d-holdp'); pnl.hidden = !pnl.hidden; dEl('d-hold').setAttribute('aria-expanded', String(!pnl.hidden)); renderHold(); });
   dEl('d-holdp').addEventListener('click', e => { const b = e.target.closest('[data-drop]'); if (b) dropHold(b.dataset.drop); });
@@ -6388,7 +6458,7 @@ function skillsHTML() {
 function renderCrew() {
   const r = loadCrew(), body = document.querySelector('#crew-sheet .crew-body');
   const ship = { parts: state.parts.map(p => ({ ...p, alive: true })) }, aboard = seatCrew(ship, r).all, roles = seatRoles(ship);
-  const helm = ship.parts.find(p => HELM.isHelm(p.t)), where = helm ? (HELM.isPod(helm.t) ? 'the helm pod' : 'the cockpit') : 'the helm';
+  const helm = ship.parts.find(p => HELM.isHelm(p.t)), where = helm ? (helm.t === 'cabin' ? 'the pod cockpit' : HELM.isPod(helm.t) ? 'the helm pod' : 'the cockpit') : 'the helm';
   const card = p => {
     const on = aboard.some(a => a.id === p.id), hasSeat = roles.includes(p.role);
     return '<div class="crew-card' + (on ? ' on' : '') + '"><div class="crew-top"><b>' + p.name + '</b><span class="role">' + p.role + '</span></div>' +
@@ -6597,11 +6667,12 @@ function hullDims(hull, odd) { const H = HULLS[hull]; if (!H || !odd) return H; 
 
 // Placeholder numbers, to be tuned in play. Power units per tick; 1 tick = 2 seconds.
 const PARTS = {
-  pod:     { g: '@', n: 'Pod', k: 'crew', w: 3, h: 2, m: 20, idle: 1, seats: 3, mods: 4, fixedSeats: true, hp: 90, d: 'The helm and escape pod: a 3×2 container. The front column is the crew compartment (always your three crew: pilot, gunner, engineer); the four cells behind hold modules. Tap it to fit modules. Exactly one pod per ship; every part must connect to it.' },
+  pod:     { g: '@', n: 'Pod', k: 'crew', w: 3, h: 2, m: 12, hp: 60, frame: true, d: 'The escape pod: an empty 3×2 frame with 6 slots. Put the Cockpit (1×2) in it and any parts you like in the other 4: everything in the frame ejects with it. Built in: a ' + TUNING.pod.store + ' battery and four corner thrusters that wake up once you eject, and a warp drive the whole ship can use. R turns it (for an odd-width bay).' },
+  cabin:   { g: 'C', n: 'Cockpit', k: 'crew', w: 1, h: 2, m: 8, idle: 1, seats: 3, mods: 0, fixedSeats: true, hp: 90, d: 'Your three crew ride here: pilot, gunner, engineer. It must sit inside the pod. R turns it (for an odd-width bay).' },
   helmS:   { g: '@', n: 'Helm pod, small', k: 'crew', retired: 1, w: 2, h: 2, m: 14, idle: 1, seats: 1, mods: 4, hp: 60, d: 'The helm and escape pod. 1 seat, 4 mod slots, its own life support. Tap it to seat crew and fit mods. Exactly one helm per ship; every part must connect to it.' },
   helmM:   { g: '@', n: 'Helm pod, medium', k: 'crew', retired: 1, w: 2, h: 4, m: 22, idle: 1, seats: 2, mods: 5, hp: 90, d: 'The helm and escape pod. 2 seats, 5 mod slots, its own life support. Tap it to seat crew and fit mods.' },
   helmL:   { g: '@', n: 'Helm pod, large', k: 'crew', retired: 1, w: 4, h: 4, m: 34, idle: 2, seats: 4, mods: 6, hp: 140, d: 'The helm and escape pod. 4 seats, 6 mod slots, its own life support. Tap it to seat crew and fit mods.' },
-  bridge:  { g: '@', n: 'Cockpit', k: 'crew', w: 1, h: 1, m: 8, idle: 1, crew: 1, seats: 1, mods: 0, d: 'Bare one-seat helm: no mod slots and no escape pod, so if it goes the pilot goes with it. Needs life support.' },
+  bridge:  { g: '@', n: 'Old cockpit', k: 'crew', hidden: 1, w: 1, h: 1, m: 8, idle: 1, crew: 1, seats: 1, mods: 0, d: 'Bare one-seat helm: no mod slots and no escape pod, so if it goes the pilot goes with it. Needs life support.' },
   life:    { g: 'L', n: 'Life support', k: 'crew', w: 1, h: 1, m: 6, idle: 1, ls: 3, d: 'Supports 3 crew seats outside a pod (pods carry their own).' },
   gunpost: { g: 'g', n: 'Gunnery post (retired)', k: 'crew', w: 1, h: 1, m: 4, retired: 1, d: 'Retired: crew now sit in the helm pod. This is just structure now.' },
   engpost: { g: 'e', n: 'Engineering post (retired)', k: 'crew', w: 1, h: 1, m: 4, retired: 1, d: 'Retired: crew now sit in the helm pod. This is just structure now.' },
@@ -6622,6 +6693,7 @@ const PARTS = {
   sink:    { g: 'Q', n: 'Heat sink', k: 'power', w: 1, h: 1, m: 3, hp: 25, sink: 1, d: 'Soaks up to 60 heat, at most 8 heat/s, so a burst of firing doesn\'t cook the ship. Gives it back at 2 heat/s through spare cooling once the ship is cold. Lose it and what it held goes into the ship.' },
   sinkL:   { g: 'Q', n: 'Large heat sink', k: 'power', w: 2, h: 2, m: 9, hp: 25, sink: 4, d: 'Soaks up to 180 heat, at most 20 heat/s. Gives it back at 6 heat/s through spare cooling once the ship is cold. Lose it and what it held goes into the ship.' },
   gen:     { g: 'G', n: 'Fuel generator', k: 'power', w: 2, h: 2, m: 15, gen: 6, fuel: 0.1, d: '+6 power. Burns 0.1 fuel a tick.' },
+  genS:    { g: 'G', n: 'Small generator', k: 'power', w: 1, h: 1, m: TUNING.smallGen.mass, gen: TUNING.smallGen.gen, fuel: TUNING.smallGen.fuel, d: '+' + TUNING.smallGen.gen + ' power. Burns ' + TUNING.smallGen.fuel + ' fuel a tick. A quarter of the big generator in one cell: fits anywhere, the pod included.' },
   nuke:    { g: 'N', n: 'Nuclear reactor', k: 'power', w: 2, h: 2, m: 50, gen: 25, fuel: 0.02, d: '+25 power. Burns 0.02 fuel a tick. Blows up when destroyed.' },
   batt:    { g: 'B', n: 'Battery', k: 'power', w: 1, h: 1, m: 5, store: 40, d: 'Stores 40 power for bursts above generation.' },
   tank:    { g: 'F', n: 'Fuel tank', k: 'power', w: 1, h: 1, m: 4, fuelcap: 100, d: 'Holds 100 fuel for generators and warp jumps.' },
@@ -6765,7 +6837,7 @@ function warship() {
   return { hull: 'capital', parts: p };
 }
 // Ship ladder (ChatGPT, chatgpt/ships/ship-ladder-v2.txt): block hulls that grow. block hulls that grow. Each has three planned upgrades that fill its empty paired blocks.
-const CLASS_SHIPS = [{"n":"Sparrow S","role":"Compact all-round starter with guns, ammo racks, battery and cargo, built around its cooling: two radiator fins, an internal cooler and a heat sink. Add solar or salvage tools.","cls":"general","hull":"shuttle","rows":[".#......",".#######","########","########",".#######",".#......"],"parts":[["drive",0,2],["drive",0,3],["gen",1,2],["pod",3,2],["batt",6,2],["batt",6,3],["lgun",7,2],["lgun",7,3],["tank",1,1],["ammoS",2,1],["cargo",3,1],["ic",4,1],["rcs",7,1],["tank",1,4],["ammoS",2,4],["cargo",3,4],["sink",4,4],["rcs",7,4],["rad",1,0],["rad",1,5]],"ups":[["Solar shoulders",[["solar",6,1],["solar",6,4]]],["Salvage kit",[["salv",5,1],["salv",5,4]]]]},{"n":"Shrike","role":"Pocket fighter with four light guns, built around its cooling: two radiator fins, an internal cooler and a heat sink. Add batteries or missiles.","cls":"attack","hull":"shuttle","rows":[".#......",".#######","########","########",".#######",".#......"],"parts":[["drive",0,2],["drive",0,3],["pod",3,2],["batt",6,2],["batt",6,3],["tank",1,1],["tank",1,4],["rcs",7,1],["rcs",7,4],["rad",1,0],["rad",1,5],["ic",3,1],["sink",3,4],["gen",1,2],["lgun",7,2],["lgun",7,3],["lgun",6,1],["lgun",6,4],["ammoS",2,1],["ammoS",2,4]],"ups":[["Burst reserves",[["batt",4,1],["batt",4,4]]],["Missile shoulders",[["missile",5,1],["missile",5,4]]]]},{"n":"Mole","role":"Local recovery craft with paired salvage tools, a two-bay hold and a pair of light guns for self-defence, built around its cooling: two radiator fins, an internal cooler and a heat sink. Add the Mining kit (two lasers and two solar panels to run them).","cls":"salvage/mine","hull":"shuttle","rows":[".#......","########","########","########","########",".#......"],"parts":[["drive",0,2],["drive",0,3],["pod",3,2],["batt",6,2],["batt",6,3],["tank",1,1],["tank",1,4],["rcs",7,1],["rcs",7,4],["rad",1,0],["rad",1,5],["ic",3,1],["sink",3,4],["gen",1,2],["salv",7,2],["salv",7,3],["cargo",2,1],["cargo",2,4],["lgun",4,1],["lgun",4,4],["ammoS",0,1],["ammoS",0,4]],"ups":[["Mining kit",[["miner",6,1],["miner",6,4],["solar",5,1],["solar",5,4]]]]},{"n":"Mule","role":"Freight shuttle with a six-bay hold and two forward guns, built around its cooling: two radiator fins, an internal cooler and a heat sink. Add more holds or batteries.","cls":"cargo","hull":"shuttle","rows":[".#.###..",".#######","########","########",".#######",".#.###.."],"parts":[["drive",0,2],["drive",0,3],["gen",1,2],["pod",3,2],["batt",6,2],["batt",6,3],["lgun",7,2],["lgun",7,3],["tank",1,1],["ammoS",2,1],["cargo",3,1],["ic",4,1],["cargo",5,1],["cargo",6,1],["rcs",7,1],["tank",1,4],["ammoS",2,4],["cargo",3,4],["sink",4,4],["cargo",5,4],["cargo",6,4],["rcs",7,4],["rad",1,0],["rad",1,5]],"ups":[["Cargo expansion",[["cargo",3,0],["cargo",4,0],["cargo",3,5],["cargo",4,5]]],["Burst reserves",[["batt",5,0],["batt",5,5]]]]},{"n":"Swift","role":"Fast survey shuttle: four drives on two generators, two radars and deep fuel, built around its cooling: four radiator fins, an internal cooler and a heat sink. Add more fuel or survey lockers.","cls":"explore","hull":"shuttle","rows":[".#.#.##.","########","########","########","########",".#.#.##."],"parts":[["drive",0,1],["drive",0,2],["drive",0,3],["drive",0,4],["gen",1,1],["gen",1,3],["pod",3,2],["radar",6,2],["radar",6,3],["lgun",7,2],["lgun",7,3],["ammoS",3,1],["ic",4,1],["batt",5,1],["tank",6,1],["rcs",7,1],["ammoS",3,4],["sink",4,4],["batt",5,4],["tank",6,4],["rcs",7,4],["rad",1,0],["rad",3,0],["rad",1,5],["rad",3,5]],"ups":[["Extended fuel",[["tank",5,0],["tank",5,5]]],["Survey lockers",[["cargo",6,0],["cargo",6,5]]]]},{"n":"Kestrel C","role":"Balanced patrol corvette with cargo, salvage and missiles.","cls":"general","hull":"corvette","rows":[".....###########..","..###############.","##################","##################","..###############.",".....###########.."],"parts":[["drive",0,2],["drive",0,3],["drive",2,1],["drive",2,4],["rcs",3,1],["rcs",3,4],["rcs",15,0],["rcs",15,5],["rcs",16,1],["rcs",16,4],["gen",1,2],["helmM",8,1],["lgun",17,2],["lgun",17,3],["batt",3,2],["batt",3,3],["tank",4,2],["tank",4,3],["cargo",5,2],["cargo",5,3],["salv",6,2],["salv",6,3],["batt",7,2],["batt",7,3],["gen",10,2],["batt",12,2],["batt",12,3],["armour",13,2],["armour",13,3],["lgun",11,0],["lgun",11,5],["missile",10,0],["missile",10,5],["cargo",10,1],["cargo",10,4],["cargo",13,1],["cargo",13,4]],"ups":[["Backup generators",[["gen",5,0],["gen",5,4]]],["Shield pair",[["shield",14,1],["shield",14,4]]]]},{"n":"Peregrine","role":"Fast armed escort with a nuclear core and missile wings.","cls":"attack","hull":"corvette","rows":[".....###########..","..###############.","##################","##################","..###############.",".....###########.."],"parts":[["drive",0,2],["drive",0,3],["drive",2,1],["drive",2,4],["rcs",3,1],["rcs",3,4],["rcs",15,0],["rcs",15,5],["rcs",16,1],["rcs",16,4],["nuke",1,2],["helmM",8,1],["lgun",17,2],["lgun",17,3],["batt",3,2],["batt",3,3],["tank",4,2],["tank",4,3],["batt",5,2],["batt",5,3],["armour",6,2],["armour",6,3],["batt",7,2],["batt",7,3],["gen",10,2],["batt",12,2],["batt",12,3],["armour",13,2],["armour",13,3],["lgun",11,0],["lgun",11,5],["missile",10,0],["missile",10,5],["lgun",13,0],["lgun",13,5],["missile",14,0],["missile",14,5]],"ups":[["Battery shoulders",[["batt",6,0],["batt",6,5],["batt",7,0],["batt",7,5]]],["Shield pair",[["shield",14,1],["shield",14,4]]]]},{"n":"Magpie","role":"Recovery corvette carrying both mining and salvage tools.","cls":"salvage/mine","hull":"corvette","rows":[".....###########..","..###############.","##################","##################","..###############.",".....###########.."],"parts":[["drive",0,2],["drive",0,3],["drive",2,1],["drive",2,4],["rcs",3,1],["rcs",3,4],["rcs",15,0],["rcs",15,5],["rcs",16,1],["rcs",16,4],["gen",1,2],["helmM",8,1],["lgun",17,2],["lgun",17,3],["batt",3,2],["batt",3,3],["tank",4,2],["tank",4,3],["cargo",5,2],["cargo",5,3],["salv",6,2],["salv",6,3],["miner",7,2],["miner",7,3],["gen",10,2],["batt",12,2],["batt",12,3],["armour",13,2],["armour",13,3],["cargo",9,0],["cargo",9,5],["cargo",10,0],["cargo",10,5],["cargo",10,1],["cargo",10,4],["salv",11,1],["salv",11,4],["miner",12,1],["miner",12,4]],"ups":[["Hold expansion",[["cargo",5,0],["cargo",5,5],["cargo",6,0],["cargo",6,5]]],["Escort missiles",[["missile",11,0],["missile",11,5]]]]},{"n":"Bison","role":"Freight corvette with a large hold bank and light weapons.","cls":"cargo","hull":"corvette","rows":[".....###########..","..###############.","##################","##################","..###############.",".....###########.."],"parts":[["drive",0,2],["drive",0,3],["drive",2,1],["drive",2,4],["rcs",3,1],["rcs",3,4],["rcs",15,0],["rcs",15,5],["rcs",16,1],["rcs",16,4],["gen",1,2],["helmM",8,1],["lgun",17,2],["lgun",17,3],["tank",3,2],["tank",3,3],["cargo",4,2],["cargo",4,3],["cargo",5,2],["cargo",5,3],["cargo",6,2],["cargo",6,3],["batt",7,2],["batt",7,3],["gen",10,2],["batt",12,2],["batt",12,3],["armour",13,2],["armour",13,3],["cargo",9,0],["cargo",9,5],["cargo",10,0],["cargo",10,5],["cargo",11,0],["cargo",11,5],["cargo",10,1],["cargo",10,4],["cargo",11,1],["cargo",11,4],["cargo",12,1],["cargo",12,4]],"ups":[["Hold expansion",[["cargo",5,0],["cargo",5,5],["cargo",6,0],["cargo",6,5],["cargo",7,0],["cargo",7,5]]],["Missile escort",[["missile",8,0],["missile",8,5]]]]},{"n":"Tern","role":"Fast local radar survey corvette with extended fuel and batteries.","cls":"explore","hull":"corvette","rows":[".....###########..","..###############.","##################","##################","..###############.",".....###########.."],"parts":[["drive",0,2],["drive",0,3],["drive",2,1],["drive",2,4],["rcs",3,1],["rcs",3,4],["rcs",15,0],["rcs",15,5],["rcs",16,1],["rcs",16,4],["nuke",1,2],["helmM",8,1],["lgun",17,2],["lgun",17,3],["tank",3,2],["tank",3,3],["tank",4,2],["tank",4,3],["batt",5,2],["batt",5,3],["cargo",6,2],["cargo",6,3],["radar",7,2],["radar",7,3],["tank",12,2],["tank",12,3],["batt",13,2],["batt",13,3],["solar",10,0],["solar",10,5],["solar",11,0],["solar",11,5],["batt",12,1],["batt",12,4],["tank",10,2],["tank",10,3],["batt",11,2],["batt",11,3],["tank",13,1],["tank",13,4],["cargo",14,1],["cargo",14,4],["drive",5,0],["drive",5,5]],"ups":[["Survey stores",[["cargo",7,0],["cargo",7,5],["tank",6,0],["tank",6,5]]],["Defensive missiles",[["missile",9,0],["missile",9,5]]]]},{"n":"Heron","role":"Balanced warp frigate with cargo, tools, shields and missiles.","cls":"general","hull":"frigate","rows":["........##########.....","......##############...","....#################..","..####################.","#######################","#######################","..####################.","....#################..","......##############...","........##########....."],"parts":[["drive",0,4],["drive",0,5],["drive",2,3],["drive",2,6],["drive",4,2],["drive",4,7],["rcs",3,3],["rcs",3,6],["rcs",5,2],["rcs",5,7],["rcs",17,0],["rcs",17,9],["rcs",19,1],["rcs",19,8],["rcs",20,2],["rcs",20,7],["rcs",21,3],["rcs",21,6],["nuke",1,4],["warpM",7,3],["helmL",13,3],["lgun",22,4],["lgun",22,5],["gen",11,4],["batt",3,4],["batt",3,5],["tank",4,4],["tank",4,5],["cargo",5,4],["cargo",5,5],["salv",6,4],["salv",6,5],["batt",17,4],["batt",17,5],["cargo",18,4],["cargo",18,5],["tank",19,4],["tank",19,5],["batt",20,4],["batt",20,5],["armour",21,4],["armour",21,5],["shield",6,2],["shield",6,7],["missile",18,1],["missile",18,8],["lgun",16,0],["lgun",16,9],["cargo",12,2],["cargo",12,7],["cargo",13,2],["cargo",13,7],["batt",14,2],["batt",14,7],["tank",15,2],["tank",15,7],["armour",17,3],["armour",17,6],["batt",18,3],["batt",18,6],["cargo",19,3],["cargo",19,6],["salv",20,3],["salv",20,6],["cargo",4,3],["cargo",4,6],["batt",5,3],["batt",5,6]],"ups":[["Reserve reactor pair",[["nuke",8,1],["nuke",8,7]]],["Escort missiles",[["missile",10,0],["missile",10,9],["missile",11,0],["missile",11,9]]]]},{"n":"Mallet","role":"Warp-capable hammerhead escort with heavy-turret upgrade shoulders.","cls":"attack","hull":"frigate","rows":[".............######","...........########","....##############.","..################.","##################.","##################.","..################.","....##############.","...........########",".............######"],"parts":[["drive",0,4],["drive",0,5],["tank",1,4],["tank",1,5],["nuke",2,4],["batt",4,4],["batt",4,5],["batt",5,4],["batt",5,5],["warpM",6,3],["batt",10,4],["batt",10,5],["batt",11,4],["batt",11,5],["helmM",12,3],["cargo",14,4],["cargo",14,5],["salv",15,4],["salv",15,5],["armour",16,4],["armour",16,5],["lgun",17,4],["lgun",17,5],["drive",2,3],["drive",2,6],["rcs",3,3],["rcs",3,6],["shield",4,3],["shield",4,6],["cargo",5,3],["cargo",5,6],["drive",4,2],["drive",4,7],["rcs",5,2],["rcs",5,7],["lgun",12,1],["lgun",12,8],["rcs",18,0],["rcs",18,9],["tank",6,2],["tank",6,7],["batt",7,2],["batt",7,7],["lgun",8,2],["lgun",8,7],["cargo",9,2],["cargo",9,7],["missile",11,1],["missile",11,8],["rcs",18,1],["rcs",18,8]],"ups":[["Backup reactor bays",[["nuke",10,2],["nuke",10,6]]],["Hammerhead heavy turrets",[["hgun",14,0],["hgun",14,6]]]]},{"n":"Prospector","role":"Long-range recovery frigate with mining banks and roomy cargo.","cls":"salvage/mine","hull":"frigate","rows":["........##########.....","......##############...","....#################..","..####################.","#######################","#######################","..####################.","....#################..","......##############...","........##########....."],"parts":[["drive",0,4],["drive",0,5],["drive",2,3],["drive",2,6],["drive",4,2],["drive",4,7],["rcs",3,3],["rcs",3,6],["rcs",5,2],["rcs",5,7],["rcs",17,0],["rcs",17,9],["rcs",19,1],["rcs",19,8],["rcs",20,2],["rcs",20,7],["rcs",21,3],["rcs",21,6],["nuke",1,4],["warpM",7,3],["helmL",13,3],["lgun",22,4],["lgun",22,5],["gen",11,4],["tank",3,4],["tank",3,5],["cargo",4,4],["cargo",4,5],["cargo",5,4],["cargo",5,5],["salv",6,4],["salv",6,5],["miner",17,4],["miner",17,5],["cargo",18,4],["cargo",18,5],["cargo",19,4],["cargo",19,5],["batt",20,4],["batt",20,5],["cargo",21,4],["cargo",21,5],["cargo",6,2],["cargo",6,7],["cargo",7,2],["cargo",7,7],["miner",12,2],["miner",12,7],["salv",13,2],["salv",13,7],["cargo",14,2],["cargo",14,7],["cargo",15,2],["cargo",15,7],["cargo",16,2],["cargo",16,7],["cargo",17,2],["cargo",17,7],["cargo",18,3],["cargo",18,6],["salv",19,3],["salv",19,6],["miner",20,3],["miner",20,6],["missile",16,0],["missile",16,9],["cargo",4,3],["cargo",4,6],["tank",5,3],["tank",5,6]],"ups":[["Recovery hold expansion",[["cargo",8,1],["cargo",8,8],["cargo",9,1],["cargo",9,8],["cargo",10,1],["cargo",10,8],["cargo",11,1],["cargo",11,8]]],["Reserve power",[["nuke",12,0],["nuke",12,8]]]]},{"n":"Atlas","role":"Warp freighter with the largest hold bank in the frigate tier.","cls":"cargo","hull":"frigate","rows":["........##########.....","......##############...","....#################..","..####################.","#######################","#######################","..####################.","....#################..","......##############...","........##########....."],"parts":[["drive",0,4],["drive",0,5],["drive",2,3],["drive",2,6],["drive",4,2],["drive",4,7],["rcs",3,3],["rcs",3,6],["rcs",5,2],["rcs",5,7],["rcs",17,0],["rcs",17,9],["rcs",19,1],["rcs",19,8],["rcs",20,2],["rcs",20,7],["rcs",21,3],["rcs",21,6],["nuke",1,4],["warpM",7,3],["helmL",13,3],["lgun",22,4],["lgun",22,5],["gen",11,4],["tank",3,4],["tank",3,5],["cargo",4,4],["cargo",4,5],["cargo",5,4],["cargo",5,5],["cargo",6,4],["cargo",6,5],["cargo",17,4],["cargo",17,5],["cargo",18,4],["cargo",18,5],["cargo",19,4],["cargo",19,5],["cargo",20,4],["cargo",20,5],["cargo",21,4],["cargo",21,5],["cargo",6,2],["cargo",6,7],["cargo",7,2],["cargo",7,7],["cargo",12,2],["cargo",12,7],["cargo",13,2],["cargo",13,7],["cargo",14,2],["cargo",14,7],["cargo",15,2],["cargo",15,7],["cargo",16,2],["cargo",16,7],["cargo",17,2],["cargo",17,7],["cargo",18,3],["cargo",18,6],["cargo",19,3],["cargo",19,6],["cargo",20,3],["cargo",20,6],["cargo",6,3],["cargo",6,6],["cargo",5,3],["cargo",5,6],["missile",16,0],["missile",16,9],["cargo",4,3],["cargo",4,6]],"ups":[["Forward freight lockers",[["cargo",8,1],["cargo",8,8],["cargo",9,1],["cargo",9,8],["cargo",10,1],["cargo",10,8],["cargo",11,1],["cargo",11,8]]],["Power backup",[["nuke",12,0],["nuke",12,8]]]]},{"n":"Albatross","role":"Long-range warp survey frigate with radar, redundant power and fuel.","cls":"explore","hull":"frigate","rows":["........##########.....","......##############...","....#################..","..####################.","#######################","#######################","..####################.","....#################..","......##############...","........##########....."],"parts":[["drive",0,4],["drive",0,5],["drive",2,3],["drive",2,6],["drive",4,2],["drive",4,7],["rcs",3,3],["rcs",3,6],["rcs",5,2],["rcs",5,7],["rcs",17,0],["rcs",17,9],["rcs",19,1],["rcs",19,8],["rcs",20,2],["rcs",20,7],["rcs",21,3],["rcs",21,6],["nuke",1,4],["warpM",7,3],["helmL",13,3],["lgun",22,4],["lgun",22,5],["gen",11,4],["tank",3,4],["tank",3,5],["tank",4,4],["tank",4,5],["batt",5,4],["batt",5,5],["cargo",6,4],["cargo",6,5],["radar",17,4],["radar",17,5],["tank",18,4],["tank",18,5],["tank",19,4],["tank",19,5],["batt",20,4],["batt",20,5],["armour",21,4],["armour",21,5],["tank",6,2],["tank",6,7],["tank",7,2],["tank",7,7],["solar",10,0],["solar",10,9],["solar",11,0],["solar",11,9],["tank",13,2],["tank",13,7],["tank",14,2],["tank",14,7],["missile",16,0],["missile",16,9],["cargo",18,3],["cargo",18,6],["salv",19,3],["salv",19,6],["batt",20,3],["batt",20,6],["radar",18,1],["radar",18,8],["cargo",4,3],["cargo",4,6],["batt",5,3],["batt",5,6],["drive",6,1],["drive",6,8],["drive",8,0],["drive",8,9]],"ups":[["Reserve reactor pair",[["nuke",8,1],["nuke",8,7]]],["Expedition stores",[["cargo",12,0],["cargo",12,9],["cargo",13,0],["cargo",13,9],["tank",14,0],["tank",14,9],["tank",15,0],["tank",15,9]]]]},{"n":"Merlin","role":"Pocket attack shuttle: two light guns, two missiles, two ammo racks, fire control and sensors, six thrusters and a gyro for sharp turns.","cls":"attack","hull":"shuttle","rows":["########","########","########","########"],"parts":[["drive",0,1],["drive",0,2],["gen",1,1],["pod",3,1,0,null,"pilot,gunner,engineer|firectl,sensors,gyro,batt"],["rcs",0,0],["rcs",0,3],["rcs",7,0],["rcs",7,3],["lgun",7,1],["lgun",7,2],["missile",6,0],["missile",6,3],["batt",1,0],["batt",1,3],["tank",2,3],["solar",2,0],["rcs",4,0],["rcs",4,3],["ammoS",6,1],["ammoS",6,2]],"ups":[["Spare battery",[["batt",5,0],["batt",5,3]]],["Armour belt",[["armour",3,0],["armour",3,3]]]]},{"n":"Starling","role":"Easy-going general shuttle: one gun, scanner, ammo, two cargo holds; add a salvage kit.","cls":"general","hull":"shuttle","rows":["########","########","########","########"],"parts":[["drive",0,1],["drive",0,2],["gen",1,1],["pod",3,1,0,null,"pilot,gunner,engineer|sensors,batt,armour,gyro"],["rcs",0,0],["rcs",0,3],["rcs",7,0],["rcs",7,3],["lgun",7,1],["scanner",7,2],["cargo",1,0],["cargo",1,3],["tank",3,0],["batt",4,0],["batt",4,3],["solar",3,3],["solar",2,3],["solar",2,0],["ammoS",6,1],["ammoS",6,2]],"ups":[["Salvage kit",[["salv",5,0],["salv",5,3]]],["Extra holds",[["cargo",6,0],["cargo",6,3]]]]},{"n":"Gopher","role":"Small miner: two mining lasers, four cargo holds, a pair of light guns for self-defence and a salvager, with armour over the pod.","cls":"industry","hull":"shuttle","rows":["########","########","########","########"],"parts":[["drive",0,1],["drive",0,2],["gen",1,1],["pod",3,1,0,null,"pilot,gunner,engineer|batt,armour,sensors,gyro"],["rcs",0,0],["rcs",0,3],["rcs",7,0],["rcs",7,3],["miner",7,1],["miner",7,2],["cargo",1,0],["cargo",2,0],["lgun",3,0],["cargo",1,3],["cargo",2,3],["lgun",3,3],["tank",6,1],["tank",6,2],["solar",5,0],["solar",5,3]],"ups":[["Spare batteries",[["batt",6,0],["batt",6,3]]],["Salvage kit",[["salv",4,0],["salv",4,3]]]]},{"n":"Hornet","role":"Missile boat, as hard-hitting as a shuttle gets: sixteen missile racks along both flanks and the nose, two shield emitters, two generators, four radiators and an internal cooler. Fights from 600 m, out of light-gun reach. No upgrade room: every cell is used.","cls":"attack","hull":"shuttle","rows":[".#.#######","##########","##########","##########","##########",".#.#######"],"parts":[["rad",1,0],["missile",3,0],["missile",4,0],["missile",5,0],["missile",6,0],["missile",7,0],["missile",8,0],["rcs",9,0],["rad",1,5],["missile",3,5],["missile",4,5],["missile",5,5],["missile",6,5],["missile",7,5],["missile",8,5],["rcs",9,5],["rad",0,1],["gen",1,1],["shield",3,1],["tank",4,1],["batt",5,1],["batt",6,1],["ic",7,1],["batt",8,1],["missile",9,1],["drive",0,2],["pod",3,2,0,null,"pilot,gunner,engineer|firectl,sensors,gyro,batt"],["ammoM",6,2],["batt",8,2],["missile",9,2],["drive",0,3],["batt",8,3],["missile",9,3],["rad",0,4],["gen",1,3],["shield",3,4],["tank",4,4],["batt",5,4],["batt",6,4],["sink",7,4],["batt",8,4],["missile",9,4]],"ups":[]},{"n":"Wren","role":"The starter: a general shuttle with nothing missing. Two nose guns on a 200-round rack, a salvager pair and two cargo holds, a fuel generator and two batteries, radiator fins with an internal cooler and a heat sink, four thrusters for grip. Every part is free in Career. Room to grow: spare batteries or missile shoulders.","cls":"general","hull":"shuttle","rows":[".#......","########","########","########","########",".#......"],"parts":[["rad",1,0],["rad",1,5],["rcs",0,1],["tank",1,1],["ammoS",2,1],["ic",3,1],["batt",6,1],["rcs",7,1],["drive",0,2],["gen",1,2],["pod",3,2,0,null,"pilot,gunner,engineer|sensors,batt,armour,gyro"],["salv",6,2],["lgun",7,2],["drive",0,3],["salv",6,3],["lgun",7,3],["rcs",0,4],["cargo",1,4],["cargo",2,4],["sink",3,4],["batt",6,4],["rcs",7,4]],"ups":[["Spare batteries",[["batt",4,1],["batt",4,4]]],["Missile shoulders",[["missile",5,1],["missile",5,4]]]]}];   // chatgpt/ships/ship-classes.txt: 3 bays x 5 roles
+const CLASS_SHIPS = [{"n":"Sparrow S","role":"Compact all-round starter with guns, ammo racks, battery and cargo, built around its cooling: two radiator fins, an internal cooler and a heat sink. Add solar or salvage tools.","cls":"general","hull":"shuttle","rows":[".#......",".#######","########","########",".#######",".#......"],"parts":[["drive",0,2],["drive",0,3],["gen",1,2],["pod",3,2],["batt",6,2],["batt",6,3],["lgun",7,2],["lgun",7,3],["tank",1,1],["ammoS",2,1],["cargo",3,1],["ic",4,1],["rcs",7,1],["tank",1,4],["ammoS",2,4],["cargo",3,4],["sink",4,4],["rcs",7,4],["rad",1,0],["rad",1,5]],"ups":[["Solar shoulders",[["solar",6,1],["solar",6,4]]],["Salvage kit",[["salv",5,1],["salv",5,4]]]]},{"n":"Shrike","role":"Pocket fighter with four light guns, built around its cooling: two radiator fins, an internal cooler and a heat sink. Add batteries or missiles.","cls":"attack","hull":"shuttle","rows":[".#......",".#######","########","########",".#######",".#......"],"parts":[["drive",0,2],["drive",0,3],["pod",3,2],["batt",6,2],["batt",6,3],["tank",1,1],["tank",1,4],["rcs",7,1],["rcs",7,4],["rad",1,0],["rad",1,5],["ic",3,1],["sink",3,4],["gen",1,2],["lgun",7,2],["lgun",7,3],["lgun",6,1],["lgun",6,4],["ammoS",2,1],["ammoS",2,4]],"ups":[["Burst reserves",[["batt",4,1],["batt",4,4]]],["Missile shoulders",[["missile",5,1],["missile",5,4]]]]},{"n":"Mole","role":"Local recovery craft with paired salvage tools, a two-bay hold and a pair of light guns for self-defence, built around its cooling: two radiator fins, an internal cooler and a heat sink. Add the Mining kit (two lasers and two solar panels to run them).","cls":"salvage/mine","hull":"shuttle","rows":[".#......","########","########","########","########",".#......"],"parts":[["drive",0,2],["drive",0,3],["pod",3,2],["batt",6,2],["batt",6,3],["tank",1,1],["tank",1,4],["rcs",7,1],["rcs",7,4],["rad",1,0],["rad",1,5],["ic",3,1],["sink",3,4],["gen",1,2],["salv",7,2],["salv",7,3],["cargo",2,1],["cargo",2,4],["lgun",4,1],["lgun",4,4],["ammoS",0,1],["ammoS",0,4]],"ups":[["Mining kit",[["miner",6,1],["miner",6,4],["solar",5,1],["solar",5,4]]]]},{"n":"Mule","role":"Freight shuttle with a six-bay hold and two forward guns, built around its cooling: two radiator fins, an internal cooler and a heat sink. Add more holds or batteries.","cls":"cargo","hull":"shuttle","rows":[".#.###..",".#######","########","########",".#######",".#.###.."],"parts":[["drive",0,2],["drive",0,3],["gen",1,2],["pod",3,2],["batt",6,2],["batt",6,3],["lgun",7,2],["lgun",7,3],["tank",1,1],["ammoS",2,1],["cargo",3,1],["ic",4,1],["cargo",5,1],["cargo",6,1],["rcs",7,1],["tank",1,4],["ammoS",2,4],["cargo",3,4],["sink",4,4],["cargo",5,4],["cargo",6,4],["rcs",7,4],["rad",1,0],["rad",1,5]],"ups":[["Cargo expansion",[["cargo",3,0],["cargo",4,0],["cargo",3,5],["cargo",4,5]]],["Burst reserves",[["batt",5,0],["batt",5,5]]]]},{"n":"Swift","role":"Fast survey shuttle: four drives on two generators, two radars and deep fuel, built around its cooling: four radiator fins, an internal cooler and a heat sink. Add more fuel or survey lockers.","cls":"explore","hull":"shuttle","rows":[".#.#.##.","########","########","########","########",".#.#.##."],"parts":[["drive",0,1],["drive",0,2],["drive",0,3],["drive",0,4],["gen",1,1],["gen",1,3],["pod",3,2],["radar",6,2],["radar",6,3],["lgun",7,2],["lgun",7,3],["ammoS",3,1],["ic",4,1],["batt",5,1],["tank",6,1],["rcs",7,1],["ammoS",3,4],["sink",4,4],["batt",5,4],["tank",6,4],["rcs",7,4],["rad",1,0],["rad",3,0],["rad",1,5],["rad",3,5]],"ups":[["Extended fuel",[["tank",5,0],["tank",5,5]]],["Survey lockers",[["cargo",6,0],["cargo",6,5]]]]},{"n":"Kestrel C","role":"Balanced patrol corvette with cargo, salvage and missiles.","cls":"general","hull":"corvette","rows":[".....###########..","..###############.","##################","##################","..###############.",".....###########.."],"parts":[["drive",0,2],["drive",0,3],["drive",2,1],["drive",2,4],["rcs",3,1],["rcs",3,4],["rcs",15,0],["rcs",15,5],["rcs",16,1],["rcs",16,4],["gen",1,2],["helmM",8,1],["lgun",17,2],["lgun",17,3],["batt",3,2],["batt",3,3],["tank",4,2],["tank",4,3],["cargo",5,2],["cargo",5,3],["salv",6,2],["salv",6,3],["batt",7,2],["batt",7,3],["gen",10,2],["batt",12,2],["batt",12,3],["armour",13,2],["armour",13,3],["lgun",11,0],["lgun",11,5],["missile",10,0],["missile",10,5],["cargo",10,1],["cargo",10,4],["cargo",13,1],["cargo",13,4]],"ups":[["Backup generators",[["gen",5,0],["gen",5,4]]],["Shield pair",[["shield",14,1],["shield",14,4]]]]},{"n":"Peregrine","role":"Fast armed escort with a nuclear core and missile wings.","cls":"attack","hull":"corvette","rows":[".....###########..","..###############.","##################","##################","..###############.",".....###########.."],"parts":[["drive",0,2],["drive",0,3],["drive",2,1],["drive",2,4],["rcs",3,1],["rcs",3,4],["rcs",15,0],["rcs",15,5],["rcs",16,1],["rcs",16,4],["nuke",1,2],["helmM",8,1],["lgun",17,2],["lgun",17,3],["batt",3,2],["batt",3,3],["tank",4,2],["tank",4,3],["batt",5,2],["batt",5,3],["armour",6,2],["armour",6,3],["batt",7,2],["batt",7,3],["gen",10,2],["batt",12,2],["batt",12,3],["armour",13,2],["armour",13,3],["lgun",11,0],["lgun",11,5],["missile",10,0],["missile",10,5],["lgun",13,0],["lgun",13,5],["missile",14,0],["missile",14,5]],"ups":[["Battery shoulders",[["batt",6,0],["batt",6,5],["batt",7,0],["batt",7,5]]],["Shield pair",[["shield",14,1],["shield",14,4]]]]},{"n":"Magpie","role":"Recovery corvette carrying both mining and salvage tools.","cls":"salvage/mine","hull":"corvette","rows":[".....###########..","..###############.","##################","##################","..###############.",".....###########.."],"parts":[["drive",0,2],["drive",0,3],["drive",2,1],["drive",2,4],["rcs",3,1],["rcs",3,4],["rcs",15,0],["rcs",15,5],["rcs",16,1],["rcs",16,4],["gen",1,2],["helmM",8,1],["lgun",17,2],["lgun",17,3],["batt",3,2],["batt",3,3],["tank",4,2],["tank",4,3],["cargo",5,2],["cargo",5,3],["salv",6,2],["salv",6,3],["miner",7,2],["miner",7,3],["gen",10,2],["batt",12,2],["batt",12,3],["armour",13,2],["armour",13,3],["cargo",9,0],["cargo",9,5],["cargo",10,0],["cargo",10,5],["cargo",10,1],["cargo",10,4],["salv",11,1],["salv",11,4],["miner",12,1],["miner",12,4]],"ups":[["Hold expansion",[["cargo",5,0],["cargo",5,5],["cargo",6,0],["cargo",6,5]]],["Escort missiles",[["missile",11,0],["missile",11,5]]]]},{"n":"Bison","role":"Freight corvette with a large hold bank and light weapons.","cls":"cargo","hull":"corvette","rows":[".....###########..","..###############.","##################","##################","..###############.",".....###########.."],"parts":[["drive",0,2],["drive",0,3],["drive",2,1],["drive",2,4],["rcs",3,1],["rcs",3,4],["rcs",15,0],["rcs",15,5],["rcs",16,1],["rcs",16,4],["gen",1,2],["helmM",8,1],["lgun",17,2],["lgun",17,3],["tank",3,2],["tank",3,3],["cargo",4,2],["cargo",4,3],["cargo",5,2],["cargo",5,3],["cargo",6,2],["cargo",6,3],["batt",7,2],["batt",7,3],["gen",10,2],["batt",12,2],["batt",12,3],["armour",13,2],["armour",13,3],["cargo",9,0],["cargo",9,5],["cargo",10,0],["cargo",10,5],["cargo",11,0],["cargo",11,5],["cargo",10,1],["cargo",10,4],["cargo",11,1],["cargo",11,4],["cargo",12,1],["cargo",12,4]],"ups":[["Hold expansion",[["cargo",5,0],["cargo",5,5],["cargo",6,0],["cargo",6,5],["cargo",7,0],["cargo",7,5]]],["Missile escort",[["missile",8,0],["missile",8,5]]]]},{"n":"Tern","role":"Fast local radar survey corvette with extended fuel and batteries.","cls":"explore","hull":"corvette","rows":[".....###########..","..###############.","##################","##################","..###############.",".....###########.."],"parts":[["drive",0,2],["drive",0,3],["drive",2,1],["drive",2,4],["rcs",3,1],["rcs",3,4],["rcs",15,0],["rcs",15,5],["rcs",16,1],["rcs",16,4],["nuke",1,2],["helmM",8,1],["lgun",17,2],["lgun",17,3],["tank",3,2],["tank",3,3],["tank",4,2],["tank",4,3],["batt",5,2],["batt",5,3],["cargo",6,2],["cargo",6,3],["radar",7,2],["radar",7,3],["tank",12,2],["tank",12,3],["batt",13,2],["batt",13,3],["solar",10,0],["solar",10,5],["solar",11,0],["solar",11,5],["batt",12,1],["batt",12,4],["tank",10,2],["tank",10,3],["batt",11,2],["batt",11,3],["tank",13,1],["tank",13,4],["cargo",14,1],["cargo",14,4],["drive",5,0],["drive",5,5]],"ups":[["Survey stores",[["cargo",7,0],["cargo",7,5],["tank",6,0],["tank",6,5]]],["Defensive missiles",[["missile",9,0],["missile",9,5]]]]},{"n":"Heron","role":"Balanced warp frigate with cargo, tools, shields and missiles.","cls":"general","hull":"frigate","rows":["........##########.....","......##############...","....#################..","..####################.","#######################","#######################","..####################.","....#################..","......##############...","........##########....."],"parts":[["drive",0,4],["drive",0,5],["drive",2,3],["drive",2,6],["drive",4,2],["drive",4,7],["rcs",3,3],["rcs",3,6],["rcs",5,2],["rcs",5,7],["rcs",17,0],["rcs",17,9],["rcs",19,1],["rcs",19,8],["rcs",20,2],["rcs",20,7],["rcs",21,3],["rcs",21,6],["nuke",1,4],["warpM",7,3],["helmL",13,3],["lgun",22,4],["lgun",22,5],["gen",11,4],["batt",3,4],["batt",3,5],["tank",4,4],["tank",4,5],["cargo",5,4],["cargo",5,5],["salv",6,4],["salv",6,5],["batt",17,4],["batt",17,5],["cargo",18,4],["cargo",18,5],["tank",19,4],["tank",19,5],["batt",20,4],["batt",20,5],["armour",21,4],["armour",21,5],["shield",6,2],["shield",6,7],["missile",18,1],["missile",18,8],["lgun",16,0],["lgun",16,9],["cargo",12,2],["cargo",12,7],["cargo",13,2],["cargo",13,7],["batt",14,2],["batt",14,7],["tank",15,2],["tank",15,7],["armour",17,3],["armour",17,6],["batt",18,3],["batt",18,6],["cargo",19,3],["cargo",19,6],["salv",20,3],["salv",20,6],["cargo",4,3],["cargo",4,6],["batt",5,3],["batt",5,6]],"ups":[["Reserve reactor pair",[["nuke",8,1],["nuke",8,7]]],["Escort missiles",[["missile",10,0],["missile",10,9],["missile",11,0],["missile",11,9]]]]},{"n":"Mallet","role":"Warp-capable hammerhead escort with heavy-turret upgrade shoulders.","cls":"attack","hull":"frigate","rows":[".............######","...........########","....##############.","..################.","##################.","##################.","..################.","....##############.","...........########",".............######"],"parts":[["drive",0,4],["drive",0,5],["tank",1,4],["tank",1,5],["nuke",2,4],["batt",4,4],["batt",4,5],["batt",5,4],["batt",5,5],["warpM",6,3],["batt",10,4],["batt",10,5],["batt",11,4],["batt",11,5],["helmM",12,3],["cargo",14,4],["cargo",14,5],["salv",15,4],["salv",15,5],["armour",16,4],["armour",16,5],["lgun",17,4],["lgun",17,5],["drive",2,3],["drive",2,6],["rcs",3,3],["rcs",3,6],["shield",4,3],["shield",4,6],["cargo",5,3],["cargo",5,6],["drive",4,2],["drive",4,7],["rcs",5,2],["rcs",5,7],["lgun",12,1],["lgun",12,8],["rcs",18,0],["rcs",18,9],["tank",6,2],["tank",6,7],["batt",7,2],["batt",7,7],["lgun",8,2],["lgun",8,7],["cargo",9,2],["cargo",9,7],["missile",11,1],["missile",11,8],["rcs",18,1],["rcs",18,8]],"ups":[["Backup reactor bays",[["nuke",10,2],["nuke",10,6]]],["Hammerhead heavy turrets",[["hgun",14,0],["hgun",14,6]]]]},{"n":"Prospector","role":"Long-range recovery frigate with mining banks and roomy cargo.","cls":"salvage/mine","hull":"frigate","rows":["........##########.....","......##############...","....#################..","..####################.","#######################","#######################","..####################.","....#################..","......##############...","........##########....."],"parts":[["drive",0,4],["drive",0,5],["drive",2,3],["drive",2,6],["drive",4,2],["drive",4,7],["rcs",3,3],["rcs",3,6],["rcs",5,2],["rcs",5,7],["rcs",17,0],["rcs",17,9],["rcs",19,1],["rcs",19,8],["rcs",20,2],["rcs",20,7],["rcs",21,3],["rcs",21,6],["nuke",1,4],["warpM",7,3],["helmL",13,3],["lgun",22,4],["lgun",22,5],["gen",11,4],["tank",3,4],["tank",3,5],["cargo",4,4],["cargo",4,5],["cargo",5,4],["cargo",5,5],["salv",6,4],["salv",6,5],["miner",17,4],["miner",17,5],["cargo",18,4],["cargo",18,5],["cargo",19,4],["cargo",19,5],["batt",20,4],["batt",20,5],["cargo",21,4],["cargo",21,5],["cargo",6,2],["cargo",6,7],["cargo",7,2],["cargo",7,7],["miner",12,2],["miner",12,7],["salv",13,2],["salv",13,7],["cargo",14,2],["cargo",14,7],["cargo",15,2],["cargo",15,7],["cargo",16,2],["cargo",16,7],["cargo",17,2],["cargo",17,7],["cargo",18,3],["cargo",18,6],["salv",19,3],["salv",19,6],["miner",20,3],["miner",20,6],["missile",16,0],["missile",16,9],["cargo",4,3],["cargo",4,6],["tank",5,3],["tank",5,6]],"ups":[["Recovery hold expansion",[["cargo",8,1],["cargo",8,8],["cargo",9,1],["cargo",9,8],["cargo",10,1],["cargo",10,8],["cargo",11,1],["cargo",11,8]]],["Reserve power",[["nuke",12,0],["nuke",12,8]]]]},{"n":"Atlas","role":"Warp freighter with the largest hold bank in the frigate tier.","cls":"cargo","hull":"frigate","rows":["........##########.....","......##############...","....#################..","..####################.","#######################","#######################","..####################.","....#################..","......##############...","........##########....."],"parts":[["drive",0,4],["drive",0,5],["drive",2,3],["drive",2,6],["drive",4,2],["drive",4,7],["rcs",3,3],["rcs",3,6],["rcs",5,2],["rcs",5,7],["rcs",17,0],["rcs",17,9],["rcs",19,1],["rcs",19,8],["rcs",20,2],["rcs",20,7],["rcs",21,3],["rcs",21,6],["nuke",1,4],["warpM",7,3],["helmL",13,3],["lgun",22,4],["lgun",22,5],["gen",11,4],["tank",3,4],["tank",3,5],["cargo",4,4],["cargo",4,5],["cargo",5,4],["cargo",5,5],["cargo",6,4],["cargo",6,5],["cargo",17,4],["cargo",17,5],["cargo",18,4],["cargo",18,5],["cargo",19,4],["cargo",19,5],["cargo",20,4],["cargo",20,5],["cargo",21,4],["cargo",21,5],["cargo",6,2],["cargo",6,7],["cargo",7,2],["cargo",7,7],["cargo",12,2],["cargo",12,7],["cargo",13,2],["cargo",13,7],["cargo",14,2],["cargo",14,7],["cargo",15,2],["cargo",15,7],["cargo",16,2],["cargo",16,7],["cargo",17,2],["cargo",17,7],["cargo",18,3],["cargo",18,6],["cargo",19,3],["cargo",19,6],["cargo",20,3],["cargo",20,6],["cargo",6,3],["cargo",6,6],["cargo",5,3],["cargo",5,6],["missile",16,0],["missile",16,9],["cargo",4,3],["cargo",4,6]],"ups":[["Forward freight lockers",[["cargo",8,1],["cargo",8,8],["cargo",9,1],["cargo",9,8],["cargo",10,1],["cargo",10,8],["cargo",11,1],["cargo",11,8]]],["Power backup",[["nuke",12,0],["nuke",12,8]]]]},{"n":"Albatross","role":"Long-range warp survey frigate with radar, redundant power and fuel.","cls":"explore","hull":"frigate","rows":["........##########.....","......##############...","....#################..","..####################.","#######################","#######################","..####################.","....#################..","......##############...","........##########....."],"parts":[["drive",0,4],["drive",0,5],["drive",2,3],["drive",2,6],["drive",4,2],["drive",4,7],["rcs",3,3],["rcs",3,6],["rcs",5,2],["rcs",5,7],["rcs",17,0],["rcs",17,9],["rcs",19,1],["rcs",19,8],["rcs",20,2],["rcs",20,7],["rcs",21,3],["rcs",21,6],["nuke",1,4],["warpM",7,3],["helmL",13,3],["lgun",22,4],["lgun",22,5],["gen",11,4],["tank",3,4],["tank",3,5],["tank",4,4],["tank",4,5],["batt",5,4],["batt",5,5],["cargo",6,4],["cargo",6,5],["radar",17,4],["radar",17,5],["tank",18,4],["tank",18,5],["tank",19,4],["tank",19,5],["batt",20,4],["batt",20,5],["armour",21,4],["armour",21,5],["tank",6,2],["tank",6,7],["tank",7,2],["tank",7,7],["solar",10,0],["solar",10,9],["solar",11,0],["solar",11,9],["tank",13,2],["tank",13,7],["tank",14,2],["tank",14,7],["missile",16,0],["missile",16,9],["cargo",18,3],["cargo",18,6],["salv",19,3],["salv",19,6],["batt",20,3],["batt",20,6],["radar",18,1],["radar",18,8],["cargo",4,3],["cargo",4,6],["batt",5,3],["batt",5,6],["drive",6,1],["drive",6,8],["drive",8,0],["drive",8,9]],"ups":[["Reserve reactor pair",[["nuke",8,1],["nuke",8,7]]],["Expedition stores",[["cargo",12,0],["cargo",12,9],["cargo",13,0],["cargo",13,9],["tank",14,0],["tank",14,9],["tank",15,0],["tank",15,9]]]]},{"n":"Merlin","role":"Pocket attack shuttle: two light guns, two missiles, two ammo racks, fire control and sensors, six thrusters and a gyro for sharp turns.","cls":"attack","hull":"shuttle","rows":["########","########","########","########"],"parts":[["drive",0,1],["drive",0,2],["gen",1,1],["pod",3,1,0,null,"pilot,gunner,engineer|firectl,sensors,gyro,batt"],["rcs",0,0],["rcs",0,3],["rcs",7,0],["rcs",7,3],["lgun",7,1],["lgun",7,2],["missile",6,0],["missile",6,3],["batt",1,0],["batt",1,3],["tank",2,3],["solar",2,0],["rcs",4,0],["rcs",4,3],["ammoS",6,1],["ammoS",6,2]],"ups":[["Spare battery",[["batt",5,0],["batt",5,3]]],["Armour belt",[["armour",3,0],["armour",3,3]]]]},{"n":"Starling","role":"Easy-going general shuttle: one gun, scanner, ammo, two cargo holds; add a salvage kit.","cls":"general","hull":"shuttle","rows":["########","########","########","########"],"parts":[["drive",0,1],["drive",0,2],["gen",1,1],["pod",3,1,0,null,"pilot,gunner,engineer|sensors,batt,armour,gyro"],["rcs",0,0],["rcs",0,3],["rcs",7,0],["rcs",7,3],["lgun",7,1],["scanner",7,2],["cargo",1,0],["cargo",1,3],["tank",3,0],["batt",4,0],["batt",4,3],["solar",3,3],["solar",2,3],["solar",2,0],["ammoS",6,1],["ammoS",6,2]],"ups":[["Salvage kit",[["salv",5,0],["salv",5,3]]],["Extra holds",[["cargo",6,0],["cargo",6,3]]]]},{"n":"Gopher","role":"Small miner: two mining lasers, four cargo holds, a pair of light guns for self-defence and a salvager, with armour over the pod.","cls":"industry","hull":"shuttle","rows":["########","########","########","########"],"parts":[["drive",0,1],["drive",0,2],["gen",1,1],["pod",3,1,0,null,"pilot,gunner,engineer|batt,armour,sensors,gyro"],["rcs",0,0],["rcs",0,3],["rcs",7,0],["rcs",7,3],["miner",7,1],["miner",7,2],["cargo",1,0],["cargo",2,0],["lgun",3,0],["cargo",1,3],["cargo",2,3],["lgun",3,3],["tank",6,1],["tank",6,2],["solar",5,0],["solar",5,3]],"ups":[["Spare batteries",[["batt",6,0],["batt",6,3]]],["Salvage kit",[["salv",4,0],["salv",4,3]]]]},{"n":"Hornet","role":"Missile boat, as hard-hitting as a shuttle gets: sixteen missile racks along both flanks and the nose, two shield emitters, two generators, four radiators and an internal cooler. Fights from 600 m, out of light-gun reach. No upgrade room: every cell is used.","cls":"attack","hull":"shuttle","rows":[".#.#######","##########","##########","##########","##########",".#.#######"],"parts":[["rad",1,0],["missile",3,0],["missile",4,0],["missile",5,0],["missile",6,0],["missile",7,0],["missile",8,0],["rcs",9,0],["rad",1,5],["missile",3,5],["missile",4,5],["missile",5,5],["missile",6,5],["missile",7,5],["missile",8,5],["rcs",9,5],["rad",0,1],["gen",1,1],["shield",3,1],["tank",4,1],["batt",5,1],["batt",6,1],["ic",7,1],["batt",8,1],["missile",9,1],["drive",0,2],["pod",3,2,0,null,"pilot,gunner,engineer|firectl,sensors,gyro,batt"],["ammoM",6,2],["batt",8,2],["missile",9,2],["drive",0,3],["batt",8,3],["missile",9,3],["rad",0,4],["gen",1,3],["shield",3,4],["tank",4,4],["batt",5,4],["batt",6,4],["sink",7,4],["batt",8,4],["missile",9,4]],"ups":[]},{"n":"Wren","role":"The starter: a general shuttle with nothing missing. Two nose guns on a 200-round rack, a salvager pair and two cargo holds, a fuel generator and two batteries, radiator fins with an internal cooler and a heat sink, four thrusters for grip. Every part is free in Career. Room to grow: spare batteries or missile shoulders.","cls":"general","hull":"shuttle","rows":[".#......","########","########","########","########",".#......"],"parts":[["rad",1,0],["rad",1,5],["rcs",0,1],["tank",1,1],["ammoS",2,1],["ic",3,1],["batt",6,1],["rcs",7,1],["drive",0,2],["gen",1,2],["pod",3,2],["cabin",5,2,0,null,"pilot,gunner,engineer|"],["batt",4,2],["armour",4,3],["salv",6,2],["lgun",7,2],["drive",0,3],["salv",6,3],["lgun",7,3],["rcs",0,4],["cargo",1,4],["cargo",2,4],["sink",3,4],["batt",6,4],["rcs",7,4]],"ups":[["Spare batteries",[["batt",4,1],["batt",4,4]]],["Missile shoulders",[["missile",5,1],["missile",5,4]]]]}];   // chatgpt/ships/ship-classes.txt: 3 bays x 5 roles
 // Starter cooling mix (chatgpt/proposals/power-cooling-trial.md, Taylor approved Dec 2): internal coolers and heat sinks on bare hull cells.
 // Ships redesigned around heat (Sparrow S, Shrike, Mole, Mule, Swift, Dec 2) carry their cooling in their own layout and are not listed here.
 // Radiators still come from heatFit. Never on a reserved upgrade cell and never grows the hull. The ship must stay balanced on its drive line:
@@ -6900,14 +6972,24 @@ let ghost = null;
 function occupancy() {
   const H = yard();
   const occ = Array.from({ length: H.h }, () => Array(H.w).fill(-1));
-  state.parts.forEach((p, i) => {
+  const put = (p, i) => {
     const d = PD(p);
     for (let dy = 0; dy < d.h; dy++) for (let dx = 0; dx < d.w; dx++) {
       const y = p.y + dy, x = p.x + dx;
-      if (y < H.h && x < H.w) occ[y][x] = i;
+      if (y >= 0 && x >= 0 && y < H.h && x < H.w) occ[y][x] = i;
     }
-  });
+  };
+  state.parts.forEach((p, i) => { if (isFrameT(p.t)) put(p, i); });   // Taylor Dec 3: the pod is a frame; parts sit on top of it
+  state.parts.forEach((p, i) => { if (!isFrameT(p.t)) put(p, i); });
   return occ;
+}
+const isFrameT = t => !!(PARTS[t] && PARTS[t].frame);
+const isFrameIdx = i => i >= 0 && !!state.parts[i] && isFrameT(state.parts[i].t);
+function frameAt(x, y, skip) { return state.parts.findIndex((p, i) => isFrameT(p.t) && !(skip && skip(i)) && x >= p.x && y >= p.y && x < p.x + PD(p).w && y < p.y + PD(p).h); }
+// does cell (x, y) stop a part of type t going there? A part may sit on a pod frame; a frame may hold parts but not overlap another frame
+function cellBlocked(t, x, y, occ, ignore) {
+  if (isFrameT(t)) return frameAt(x, y, ignore) >= 0;
+  const q = occ[y][x]; return q !== -1 && !(ignore && ignore(q)) && !isFrameIdx(q);
 }
 function usedSlots() { return state.parts.reduce((n, p) => n + PD(p).w * PD(p).h, 0); }
 function overBudget() { return false; }   // block hulls: no slot budget, your size is your blocks
@@ -6915,7 +6997,7 @@ function offHull(t, x, y, o) { const d = PD({ t, o }); for (let dy = 0; dy < d.h
 function fits(t, x, y, occ, o) {
   const H = yard(), d = PD({ t, o });
   if (x < 0 || y < 0 || x + d.w > H.w || y + d.h > H.h) return false;
-  for (let dy = 0; dy < d.h; dy++) for (let dx = 0; dx < d.w; dx++) if (occ[y + dy][x + dx] !== -1 || !isBlock(x + dx, y + dy)) return false;
+  for (let dy = 0; dy < d.h; dy++) for (let dx = 0; dx < d.w; dx++) if (cellBlocked(t, x + dx, y + dy, occ) || !isBlock(x + dx, y + dy)) return false;
   return true;
 }
 
@@ -6923,16 +7005,18 @@ function analyse() {
   const H = yard(), occ = occupancy();
   const s = { mass: 0, thrust: 0, gen: 0, idle: 0, burn: 0, fire: 0, work: 0, store: 0,
     fuelcap: 0, fuelBurn: 0, charge: 0, cap: 0, dps: 0, hp: 0, shield: 0, crew: 0, ls: 0, cargo: 0, gunposts: 0, seats: 0, retired: 0,
-    bridges: 0, used: 0, counts: {} };
+    bridges: 0, used: 0, counts: {}, pGain: {}, pUse: {} };
   state.parts.forEach(p => {
     const d = PD(p);
+    { const add = (o, v) => { if (v) o[d.n] = (o[d.n] || 0) + v; }; add(s.pGain, d.gen); add(s.pUse, (d.idle || 0) + (d.burn || 0) + (d.fire || 0) + (d.work || 0)); }   // Taylor Dec 3: what makes power and what uses it, by part
     s.mass += d.m; s.thrust += roleOf(p.t) === 'drive' && (p.o & 3) ? 0 : d.thrust || 0; s.gen += d.gen || 0; s.idle += d.idle || 0; s.burn += d.burn || 0;
     s.fire += d.fire || 0; s.work += d.work || 0; s.store += d.store || 0; s.fuelcap += d.fuelcap || 0;
     s.fuelBurn += d.fuel || 0; s.charge += d.charge || 0; s.cap += d.cap || 0; s.dps += d.dps || 0;
     s.hp += d.hp || 10 * d.w * d.h; s.shield += d.shield || 0; s.crew += d.crew || 0; s.ls += d.ls || 0;
     s.cargo += d.cargo || 0; if (d.retired) s.retired++; if (HELM.isHelm(p.t)) { s.bridges++; s.seats += d.seats || 0; }
-    s.used += d.w * d.h; s.counts[p.t] = (s.counts[p.t] || 0) + 1;
+    s.counts[p.t] = (s.counts[p.t] || 0) + 1;
   });
+  { const cov = new Set(); state.parts.forEach(p => { const d = PD(p); for (let dy = 0; dy < d.h; dy++) for (let dx = 0; dx < d.w; dx++) cov.add((p.x + dx) + ',' + (p.y + dy)); }); s.used = cov.size; }   // cells covered (a pod frame and the parts in it share cells)
   s.blocks = Object.keys(state.blocks).length; s.slots = s.blocks;
   s.mass += Math.max(s.used, s.blocks) * HULL_MASS_PER_SLOT; s.hp += Math.max(0, s.blocks - s.used) * PARTS.blk.hp;
   s.speed = s.thrust ? Math.round(s.thrust / s.mass * 100) : 0;
@@ -6951,8 +7035,14 @@ function analyse() {
   // Checks
   const issues = [], flagged = new Set();
   const flag = i => { const p = state.parts[i], d = PD(p); for (let dy = 0; dy < d.h; dy++) for (let dx = 0; dx < d.w; dx++) flagged.add((p.y + dy) + ',' + (p.x + dx)); };
-  if (s.bridges === 0 && state.parts.length) issues.push(['e', 'No helm. Every ship needs exactly one: a helm pod (crew seats, mods, escape) or a cockpit.']);
+  if (s.bridges === 0 && state.parts.length && !state.parts.some(p => isFrameT(p.t))) issues.push(['e', 'No pod. Every ship needs one: the Pod (3×2 frame) with the Cockpit (1×2) inside it.']);
   if (s.bridges > 1) { issues.push(['e', s.bridges + ' helms. A ship gets exactly one.']); state.parts.forEach((p, i) => HELM.isHelm(p.t) && flag(i)); }
+  {   // Taylor Dec 3 pod rework: one pod frame, and the cockpit sits inside it
+    const frames = state.parts.filter(p => isFrameT(p.t)), cab = state.parts.findIndex(p => p.t === 'cabin');
+    if (frames.length > 1) { issues.push(['e', frames.length + ' pods. A ship gets one.']); state.parts.forEach((p, i) => isFrameT(p.t) && flag(i)); }
+    if (cab >= 0 && !frames.some(f => HELM.inside(f, state.parts[cab]))) { issues.push(['e', 'The cockpit must sit inside the pod (the 3×2 frame).']); flag(cab); }
+    if (frames.length && cab < 0 && !state.parts.some(p => HELM.isHelm(p.t))) issues.push(['e', 'No cockpit. Put the Cockpit (1×2) in the pod: your crew ride there.']);
+  }
   if (s.retired) issues.push(['w', s.retired + ' retired crew post' + (s.retired > 1 ? 's' : '') + ': crew now sit in the helm pod, so ' + (s.retired > 1 ? 'these are' : 'this is') + ' just structure.']);
 
   // Connectivity: every hull block must join the helm's blocks, edge to edge
@@ -7040,15 +7130,15 @@ function analyse() {
     else if (c.turnCcw < 0.02 || c.turnCw < 0.02) issues.push(['w', 'Turns one way only. Add a sideways thruster pushing the other way.']);
     if (c.back < 0.05) issues.push(['w', 'No braking thrusters (pushing back). To stop you’ll have to turn round and burn the drives.']);
   }
-  if (s.cruise < 0) issues.push(['e', 'Power runs short just flying: ' + s.cruise + ' a tick. Add generation or cut idle parts.']);
+  if (s.cruise < 0) issues.push(['e', 'Power runs short just flying: ' + s.cruise + ' a tick. Add generation or cut idle parts.', 'soft']);
   else if (s.combat < 0 && s.store <= 0) issues.push(['w', 'Weapons need ' + (-s.combat) + ' more power a tick than you make, and there are no batteries.']);
-  if (s.fuelBurn > 0 && s.fuelcap === 0) issues.push(['e', 'Generators or reactor but no fuel tanks.']);
-  if (s.cap > 0 && !s.canCarry) issues.push(['e', 'Warp drive too small: rated ' + s.cap.toLocaleString() + ' t, ship is ' + s.mass.toLocaleString() + ' t.']);
-  if (s.cap > 0 && s.chargeTicks === Infinity) issues.push(['e', 'No spare power to charge the warp drive.']);
-  if (s.cap > 0 && s.fuelcap === 0) issues.push(['e', 'Warp drive but no fuel tanks: it can’t jump.']);
+  if (s.fuelBurn > 0 && s.fuelcap === 0) issues.push(['e', 'Generators or reactor but no fuel tanks.', 'soft']);
+  if (s.cap > 0 && !s.canCarry) issues.push(['e', 'Warp drive too small: rated ' + s.cap.toLocaleString() + ' t, ship is ' + s.mass.toLocaleString() + ' t.', 'soft']);
+  if (s.cap > 0 && s.chargeTicks === Infinity) issues.push(['e', 'No spare power to charge the warp drive.', 'soft']);
+  if (s.cap > 0 && s.fuelcap === 0) issues.push(['e', 'Warp drive but no fuel tanks: it can’t jump.', 'soft']);
   if (s.crew > s.ls) issues.push(['e', s.crew + ' crew seats but life support for ' + s.ls + '. Add life support.']);
   if (!issues.length && state.parts.length) issues.push(['ok', 'Spaceworthy. No problems found.']);
-  s.issues = issues; s.flagged = flagged; s.errors = issues.filter(i => i[0] === 'e').length;
+  s.issues = issues; s.flagged = flagged; s.errors = issues.filter(i => i[0] === 'e').length; s.hard = issues.filter(i => i[0] === 'e' && i[2] !== 'soft').length;   // soft: performance problems (power, fuel, warp) you can still test-fly
   return s;
 }
 
@@ -7110,7 +7200,19 @@ function makeSprite(id) {
       r(0, 0, W, H, 'out'); r(1, 1, 14, 14, 'light'); r(1, 1, 14, 2, 'hi'); r(1, 1, 2, 14, 'hi'); r(1, 13, 14, 2, 'plate'); r(13, 1, 2, 14, 'plate');
       r(4, 7, 8, 1, 'plate2'); r(4, 9, 8, 1, 'plate2'); [[3, 3], [12, 3], [3, 12], [12, 12]].forEach(([x, y]) => r(x, y, 1, 1, 'white'));
       break;
-    case 'pod': case 'helmS': case 'helmM': case 'helmL': {
+    case 'pod': {   // Taylor Dec 3: the pod is an empty frame; its parts are drawn on top
+      r(0, 0, W, H, 'out'); r(1, 1, W - 2, H - 2, 'purple2'); r(3, 3, W - 6, H - 6, 'plate2');
+      for (let x = 16; x < W - 2; x += 16) r(x, 3, 1, H - 6, 'purple2'); r(3, 16, W - 6, 1, 'purple2');   // slot seams
+      r(1, 1, 3, 3, 'yellow'); r(W - 4, 1, 3, 3, 'yellow'); r(1, H - 4, 3, 3, 'yellow'); r(W - 4, H - 4, 3, 3, 'yellow');   // corner thrusters
+      break;
+    }
+    case 'cabin': {
+      base('plate2'); const R = W / 2 - 3;
+      disc(cx, H * 0.32, R + 1, 'purple2'); disc(cx, H * 0.32, R, 'purple'); disc(cx - R * 0.3, H * 0.32 - R * 0.35, R * 0.35, 'lilac');
+      for (let i = 0; i < 3; i++) r(4, H * 0.58 + i * 4, W - 8, 2, 'purple2');   // three seats
+      break;
+    }
+    case 'helmS': case 'helmM': case 'helmL': {
       base('plate2');
       const R = Math.min(W, H) / 2 - 4;
       disc(cx, cy, R + 1, 'purple2'); disc(cx, cy, R, 'purple'); disc(cx - R * 0.3, cy - R * 0.35, R * 0.35, 'lilac');
@@ -7167,7 +7269,7 @@ function makeSprite(id) {
       for (let y = 3; y < H - 2; y += 3) { r(4, y, W - 6, 1, 'steel'); r(4, y + 1, W - 6, 1, 'plate'); }
       r(W - 3, 2, 1, H - 4, 'light'); r(4, 1, W - 6, 1, 'hi');
       break;
-    case 'gen':
+    case 'gen': case 'genS':
       base(); r(3, 3, W - 6, H - 6, 'amber2'); r(4, 4, W - 8, H - 8, 'amber');
       for (let x = 7; x < W - 6; x += 3) r(x, 5, 1, H - 10, 'amber2');
       r(W - 7, 3, 3, 3, 'steel'); r(4, 4, 2, 1, 'flame');
@@ -7272,7 +7374,10 @@ let fitBox = null;
 function cellSize() {
   const H = yard(), v = $('viewport');
   const b = fitBox || { x0: 0, y0: 0, x1: H.w, y1: H.h };
-  const w = v.clientWidth - 28, h = v.clientHeight - 44;
+  // Taylor Dec 3: the cell size is measured when the view is fitted, not on every tap. A message line changing height used to
+  // re-zoom the grid between taps, so a second tap on a block landed on its neighbour (laying a block instead of removing it)
+  if (!fitView || fitView.vw !== innerWidth || fitView.vh !== innerHeight) fitView = { w: v.clientWidth - 28, h: v.clientHeight - 44, vw: innerWidth, vh: innerHeight };
+  const w = fitView.w, h = fitView.h;
   const fit = Math.floor(Math.min(w / (b.x1 - b.x0), h / (b.y1 - b.y0)));
   const big = Math.floor(6000 / Math.max(H.w, H.h));   // silly-big Space builds: keep the canvas a size browsers (and phones) can draw
   return Math.max(Math.min(6, big), Math.min(96, big, Math.round(Math.max(fit, Math.min(14, big)) * zoom)));
@@ -7286,7 +7391,8 @@ function centreView() {
   v.scrollLeft = gx + (b.x0 + b.x1) / 2 * c - v.clientWidth / 2;
   v.scrollTop = gy + (b.y0 + b.y1) / 2 * c - v.clientHeight / 2;
 }
-function refit() { fitBox = shipBox(); zoom = 1; renderGrid(analyse()); centreView(); }
+let fitView = null;   // the viewport size the grid was last fitted to
+function refit() { fitBox = shipBox(); fitView = null; zoom = 1; renderGrid(analyse()); centreView(); }
 
 function renderTray() {
   $('tabs').innerHTML = GROUPS.map(([k, name]) =>
@@ -7306,6 +7412,17 @@ function drawSprite(c, t, o, X, Y, W, H) {
   const w = o & 1 ? H : W, h = o & 1 ? W : H;
   c.save(); c.translate(X + W / 2, Y + H / 2); c.rotate(o * Math.PI / 2); c.drawImage(SPRITES[t], -w / 2, -h / 2, w, h); c.restore();
 }
+function rackFace(p, occ) {   // Taylor Dec 3: a missile rack is drawn pointing out of its open side (forward first, then up or down, then back): that's the way it launches
+  const open = yardOpen(occ), f = [[1, 0, 0], [0, -1, 3], [0, 1, 1], [-1, 0, 2]].find(([dx, dy]) => open(p.x + dx, p.y + dy));
+  return f ? f[2] : 0;
+}
+function heavyLines(n) {   // every 5 cells out from the centre: even = the line between the two middle rows; odd = both edges of the centre row
+  const out = new Set(), a = Math.floor(n / 2), b = Math.ceil(n / 2);
+  for (let k = 0; a - k >= 0; k += 5) out.add(a - k);
+  for (let k = 0; b + k <= n; k += 5) out.add(b + k);
+  return [...out];
+}
+const ISSUE_ORDER = i => ({ e: 0, w: 1 })[i[0]] ?? 2;   // Taylor Dec 3: problems first, then warnings, then notes
 function renderGrid(s) {
   const H = yard(), occ = occupancy(), cv = $('grid');
   const cell = cellPx = cellSize(), dpr = Math.min(window.devicePixelRatio || 1, Math.sqrt(24e6 / (H.w * H.h * cell * cell)));   // cap the canvas at ~24M pixels
@@ -7318,16 +7435,16 @@ function renderGrid(s) {
   for (let x = 0; x <= H.w; x++) c.fillRect(x * cell, 0, 1, H.h * cell);
   for (let y = 0; y <= H.h; y++) c.fillRect(0, y * cell, H.w * cell, 1);
   c.fillStyle = '#1b4566';
-  for (let x = 0; x <= H.w; x += 5) c.fillRect(x * cell, 0, 1, H.h * cell);
-  for (let y = 0; y <= H.h; y += 5) c.fillRect(0, y * cell, H.w * cell, 1);
+  heavyLines(H.w).forEach(x => c.fillRect(x * cell, 0, 1, H.h * cell));   // Taylor Dec 3: counted out from the middle, so one always marks the centre
+  heavyLines(H.h).forEach(y => c.fillRect(0, y * cell, H.w * cell, 1));
   if (mirrorMode) { c.fillStyle = 'rgba(255,181,71,' + (H.h % 2 ? '0.16)' : '0.55)'); if (H.h % 2) { c.fillRect(0, (H.h - 1) / 2 * cell, H.w * cell, cell); c.fillStyle = 'rgba(255,181,71,0.45)'; c.fillRect(0, (H.h - 1) / 2 * cell, H.w * cell, 1); c.fillRect(0, (H.h + 1) / 2 * cell, H.w * cell, 1); } else c.fillRect(0, H.h / 2 * cell - 1, H.w * cell, 2); }   // Mirror's axis: the centre row (odd width) or the seam (even)
   for (const k of Object.keys(state.blocks)) { const [x, y] = k.split(',').map(Number); if (occ[y] && occ[y][x] === -1) { drawSprite(c, 'blk', 0, x * cell, y * cell, cell, cell); if (s.flagged.has(y + ',' + x)) { c.fillStyle = 'rgba(255,80,80,0.35)'; c.fillRect(x * cell, y * cell, cell, cell); } } }
   if (gdrag && gdrag.kind === 'paint') for (const k of gdrag.cells) { const [x, y] = k.split(',').map(Number); c.fillStyle = gdrag.add ? 'rgba(95,211,154,0.45)' : 'rgba(255,90,74,0.45)'; c.fillRect(x * cell, y * cell, cell, cell); }
   const mv = gdrag && gdrag.kind === 'move' && gdrag.moved ? moveDelta() : null;
-  state.parts.forEach((p, i) => {
+  state.parts.map((p, i) => [p, i]).sort((a, b) => isFrameT(b[0].t) - isFrameT(a[0].t)).forEach(([p, i]) => {   // pod frames first, their parts on top
     const d = PD(p);
     if (mv && sel.has(i)) c.globalAlpha = 0.25;
-    drawSprite(c, p.t, p.o, p.x * cell, p.y * cell, d.w * cell, d.h * cell);
+    drawSprite(c, p.t, p.t === 'missile' ? rackFace(p, occ) : p.o, p.x * cell, p.y * cell, d.w * cell, d.h * cell);
     c.globalAlpha = 1;
     let bad = false;
     for (let dy = 0; dy < d.h && !bad; dy++) for (let dx = 0; dx < d.w && !bad; dx++) if (s.flagged.has((p.y + dy) + ',' + (p.x + dx))) bad = true;
@@ -7336,6 +7453,7 @@ function renderGrid(s) {
     if (roleOf(p.t) === 'rcs' && cell >= 10) drawThrustArrow(c, p, cell, s.fm);
     if (sel.has(i) && !mv) { c.fillStyle = 'rgba(255,181,71,0.18)'; c.fillRect(p.x * cell, p.y * cell, d.w * cell, d.h * cell); c.strokeStyle = '#ffb547'; c.lineWidth = 3; c.strokeRect(p.x * cell + 1.5, p.y * cell + 1.5, d.w * cell - 3, d.h * cell - 3); }
   });
+  state.parts.forEach(p => { if (!isFrameT(p.t)) return; const d = PD(p); c.strokeStyle = 'rgba(184,140,255,0.9)'; c.lineWidth = 2; c.strokeRect(p.x * cell + 1, p.y * cell + 1, d.w * cell - 2, d.h * cell - 2); });   // the pod's outline, over what's in it
   if (mv) {
     const ok = canMove(mv.dx, mv.dy);
     sel.forEach(i => { const p = state.parts[i], d = PD(p);
@@ -7353,7 +7471,7 @@ function renderGrid(s) {
     c.globalAlpha = 0.55; drawSprite(c, selected, placeRot, ghost.x * cell, ghost.y * cell, d.w * cell, d.h * cell); c.globalAlpha = 1;
     c.strokeStyle = ok ? '#5fd39a' : '#ff6b6b'; c.lineWidth = 2; c.strokeRect(ghost.x * cell + 1, ghost.y * cell + 1, d.w * cell - 2, d.h * cell - 2);
   }
-  $('hull-label').textContent = 'Yard ' + H.w + '×' + H.h + ' · hull ' + s.blocks + ' blocks';
+  $('hull-label').textContent = 'Yard ' + H.w + '×' + H.h + ' · hull ' + s.blocks + (s.blocks === 1 ? ' block' : ' blocks');
 }
 
 // thruster marks: a small arrow for each way it can push (away from each open side); a red cross if boxed in
@@ -7407,17 +7525,18 @@ function renderStatus(s) {
   const probs = s.errors ? [s.errors + ' problem' + (s.errors > 1 ? 's' : ''), 'bad'] : (state.parts.length ? ['Spaceworthy', 'good'] : ['Empty', 'warn']);
   const items = [
     ['Status', probs[0], probs[1], true],
-    ['Power flying', (s.cruise > 0 ? '+' : '') + fmt(s.cruise), s.cruise < 0 ? 'bad' : ''],
-    ['Power firing', (s.combat > 0 ? '+' : '') + fmt(s.combat), s.combat < 0 ? (s.store ? 'warn' : 'bad') : ''],
+    // Taylor Dec 3 (Carson didn't follow "Power firing"): two plain numbers, each the most the ship can reach. Tap one for the parts behind it
+    ['Power gain', '+' + fmt(s.gen) + '/s', '', 'pgain'],
+    ['Power use', fmt(s.idle + s.burn + s.fire + s.work) + '/s', s.idle + s.burn + s.fire + s.work > s.gen ? (s.store ? 'warn' : 'bad') : '', 'puse'],
     ['Warp', w[0], w[1]],
     ['Mass', fmt(s.mass) + ' t', ''],
     ['Speed', s.speed, ''],
     ['Turn 90°', (t => t === Infinity ? 'can’t' : fmt(t) + ' s')(turn90(s.fm.caps.turn)), turn90(s.fm.caps.turn) === Infinity && s.thrust ? 'bad' : ''],
     ['Damage', fmt(s.dps) + '/tick', ''],
-    ['Hull', s.blocks + ' blocks', '']
+    ['Hull', s.blocks + (s.blocks === 1 ? ' block' : ' blocks'), '']
   ];
   $('status').innerHTML = items.map(([l, v, c, btn]) =>
-    (btn ? '<button type="button" class="stat ' + c + '" id="status-btn">' : '<div class="stat ' + c + '">') +
+    (btn ? '<button type="button" class="stat ' + c + '" id="' + (btn === true ? 'status-btn' : btn) + '">' : '<div class="stat ' + c + '">') +
     '<small>' + l + '</small><b>' + v + '</b>' + (btn ? '</button>' : '</div>')).join('');
 }
 
@@ -7438,30 +7557,22 @@ function renderDetails(s) {
   $('stats').innerHTML = rows.map(r => '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>').join('');
   renderStore();
   renderPod();
-  $('issues').innerHTML = s.issues.length ? s.issues.map(([k, t]) => '<li class="' + (k === 'w' ? 'w' : k === 'ok' ? 'ok' : '') + '">' + t + '</li>').join('') : '<li class="w">Place a bridge to start.</li>';
+  $('issues').innerHTML = s.issues.length ? s.issues.slice().sort((a, b) => ISSUE_ORDER(a) - ISSUE_ORDER(b)).map(([k, t]) => '<li class="' + (k === 'w' ? 'w' : k === 'ok' ? 'ok' : '') + '">' + t + '</li>').join('') : '<li class="w">Place a bridge to start.</li>';
   if (document.activeElement !== $('code')) $('code').value = encode();
 }
 
 // helm pod panel: who sits where, and what's in the mod slots
 let podCell = -1;   // which of the pod's four module cells is being filled
-function renderPod() {
-  const el = $('podpanel'), p = state.parts.find(q => HELM.isPod(q.t));
-  if (!p) { el.innerHTML = ''; return; }
-  HELM.fit(p);
-  const d = PD(p), mods = Object.entries(HELM.MODS);
-  const cell = i => { const m = p.mods[i]; return '<button type="button" data-podcell="' + i + '" aria-pressed="' + (podCell === i) + '" class="' + (m ? '' : 'empty') + '" title="' + (m ? HELM.MODS[m].n : 'Empty cell') + '">' + (m ? HELM.MODS[m].n : '+') + '</button>'; };
-  const fitted = [...new Set(p.mods.filter(Boolean))].map(k => '<li><b>' + HELM.MODS[k].n + (HELM.count(p, k) > 1 ? ' ×' + HELM.count(p, k) : '') + ':</b> ' + HELM.MODS[k].d + '</li>').join('');
-  el.innerHTML = '<h4>' + d.n + '</h4><p class="pod-note">Your crew ride in the front column and in a fight the pod ejects as an escape pod. Tap a cell, then pick a module for it. Pod sensors and fire control only help the pod.</p>' +
-    '<div class="podmini">' + [0, 1].map(r => [0, 1].map(c => cell(r * 2 + c)).join('')).join('') + '<div class="crewcell"><b>CREW</b>Pilot<br>Gunner<br>Engineer</div></div>' +
-    (podCell >= 0 ? '<div class="podpick"><button type="button" class="btn" data-podmod="">Empty</button>' + mods.map(([k, x]) => '<button type="button" class="btn" data-podmod="' + k + '" title="' + x.d.replace(/"/g, '&quot;') + '">' + x.n + '</button>').join('') + '</div>' : '') +
-    (fitted ? '<ul class="pod-mods">' + fitted + '</ul>' : '');
+function renderPod() {   // Taylor Dec 3: the pod is a frame; list what's in it and what it has built in
+  const el = $('podpanel'), f = state.parts.find(q => isFrameT(q.t));
+  if (!f) { el.innerHTML = ''; return; }
+  const inner = state.parts.filter(q => HELM.inside(f, q)), names = {}; inner.forEach(q => { const n = PARTS[q.t].n; names[n] = (names[n] || 0) + 1; });
+  const cab = inner.find(q => q.t === 'cabin');
+  el.innerHTML = '<h4>Pod</h4><p class="pod-note">Everything in the 3×2 frame ejects with it. ' + (cab ? 'Your crew (pilot, gunner, engineer) ride in the cockpit.' : '<b>Put the Cockpit (1×2) in it:</b> that is where your crew ride.') + '</p>' +
+    '<ul class="pod-mods"><li><b>In the pod:</b> ' + (inner.length ? Object.entries(names).map(([n, k]) => n + (k > 1 ? ' ×' + k : '')).join(', ') : 'nothing yet') + ' (' + (6 - inner.reduce((a, q) => a + PD(q).w * PD(q).h, 0)) + ' of 6 slots free).</li>' +
+    '<li><b>Built in:</b> a ' + TUNING.pod.store + ' battery and four corner thrusters, which only work once you eject; and a warp drive the whole ship can use.</li></ul>';
 }
-$('podpanel').addEventListener('click', e => {
-  const p = state.parts.find(q => HELM.isPod(q.t)); if (!p) return;
-  const c = e.target.closest('[data-podcell]'), m = e.target.closest('[data-podmod]');
-  if (c) { podCell = podCell === +c.dataset.podcell ? -1 : +c.dataset.podcell; renderPod(); return; }
-  if (m && podCell >= 0) { p.mods[podCell] = m.dataset.podmod || null; podCell = -1; render(); }
-});
+$('podpanel').addEventListener('click', () => {});
 let quietMsg = false, toastT = 0;
 function setMsg(html) {
   $('msg').innerHTML = html;
@@ -7507,6 +7618,7 @@ function render() {
   const s = analyse();
   renderTray(); renderGrid(s); renderStatus(s); renderDetails(s);
   $('hull').value = state.hull;
+  { const pr = $('place-rot'); if (pr) pr.hidden = eraseMode || selectMode || hullMode || moveMode || !selected || FIXED_FACING.has(selected) || PARTS[selected].w === PARTS[selected].h; }   // Turn: only for a part that looks different turned
   $('mode-place').setAttribute('aria-pressed', !eraseMode && !selectMode && !hullMode && !moveMode); $('mode-move').setAttribute('aria-pressed', moveMode);
   $('mode-select').setAttribute('aria-pressed', selectMode);
   $('mode-remove').setAttribute('aria-pressed', eraseMode); $('mode-mirror').setAttribute('aria-pressed', mirrorMode);
@@ -7528,7 +7640,10 @@ function undo() {
 }
 function setDesign(d) { d = HELM.upgradeDesign(d); d = heatFit(d); d = { ...d, parts: d.parts.filter(p => PARTS[Array.isArray(p) ? p[0] : p.t]) };   // drop parts that no longer exist (a deleted gun design)
   const blocks = {}; if (d.blocks && d.blocks.length) d.blocks.forEach(([x, y]) => { blocks[bkey(x, y)] = 1; }); else Object.assign(blocks, blocksUnder(d.parts));
-  state = { hull: d.hull, odd: d.odd || '', blocks, parts: d.parts.map(p => Array.isArray(p) ? HELM.fit(HELM.unpack({ t: p[0], x: p[1], y: p[2], g: p[3] || undefined, r: p[4] == null ? undefined : p[4], o: (p[6] & 3) || undefined }, p[5])) : HELM.fit(p)) }; aimThrusters(); ghost = null; sel.clear(); render(); refit(); }
+  state = { hull: d.hull, odd: d.odd || '', blocks, parts: d.parts.map(p => Array.isArray(p) ? HELM.fit(HELM.unpack({ t: p[0], x: p[1], y: p[2], g: p[3] || undefined, r: p[4] == null ? undefined : p[4], o: (p[6] & 3) || undefined }, p[5])) : HELM.fit(p)) }; aimThrusters(); ghost = null; sel.clear(); render(); refit(); syncHullMenus(); }
+function syncHullMenus() {   // Taylor Dec 3: the bay menu and the ship menu always agree with the bay you're in
+  try { if ($('hull').value !== state.hull) $('hull').value = state.hull; fillPresets(); } catch (_) {}   // too early at startup: renderBays and fillPresets run once they exist
+}
 // ---- thrusters: which way each one pushes (shared physics in FLIGHT) ----
 const yardMass = p => { const d = PD(p); return d.m + d.w * d.h * HULL_MASS_PER_SLOT; };
 function yardOpen(occ) { const H = yard(); return (x, y) => x < 0 || y < 0 || x >= H.w || y >= H.h || (occ[y][x] === -1 && !isBlock(x, y)); }   // an empty hull block still blocks exhaust
@@ -7565,9 +7680,13 @@ $('hull').addEventListener('change', e => {
   }
   const H = hullDims(e.target.value, state.odd);
   state.hull = e.target.value; sel.clear();
-  state.parts = state.parts.filter(p => p.x + PD(p).w <= H.w && p.y + PD(p).h <= H.h);
-  for (const k of Object.keys(state.blocks)) { const [x, y] = k.split(',').map(Number); if (x >= H.w || y >= H.h) delete state.blocks[k]; }
-  render(); refit();
+  {   // Taylor Dec 3: the ship moves to the middle of the new bay, so the mirror line runs through it (it used to stay in the top-left corner)
+    const c = centredBlocks({ hull: state.hull, odd: state.odd, parts: state.parts.map(p => ({ ...p })), blocks: blockList() });
+    state.parts.forEach((p, i) => { p.x = c.parts[i].x; p.y = c.parts[i].y; }); state.blocks = {}; c.blocks.forEach(([x, y]) => { state.blocks[bkey(x, y)] = 1; });
+  }
+  state.parts = state.parts.filter(p => p.x >= 0 && p.y >= 0 && p.x + PD(p).w <= H.w && p.y + PD(p).h <= H.h);   // a ship too big for a smaller bay loses what hangs over
+  for (const k of Object.keys(state.blocks)) { const [x, y] = k.split(',').map(Number); if (x < 0 || y < 0 || x >= H.w || y >= H.h) delete state.blocks[k]; }
+  render(); refit(); syncHullMenus();
 });
 function centredBlocks(d) {   // a decoded design (object parts + blocks) moved to the middle of its hull
   const H = hullDims(d.hull, d.odd), pts = (d.blocks || []).concat(d.parts.flatMap(p => { const q = PD(p); return [[p.x, p.y], [p.x + q.w - 1, p.y + q.h - 1]]; })); if (!pts.length) return d;
@@ -7628,12 +7747,13 @@ function canMove(dx, dy) {
   for (const i of sel) {
     const p = state.parts[i], d = PD(p);
     if (p.x + dx < 0 || p.y + dy < 0 || p.x + dx + d.w > H.w || p.y + dy + d.h > H.h) return false;
-    for (let yy = 0; yy < d.h; yy++) for (let xx = 0; xx < d.w; xx++) { const o = occ[p.y + dy + yy][p.x + dx + xx]; if (o !== -1 && !sel.has(o)) return false; if (!whole && !isBlock(p.x + dx + xx, p.y + dy + yy)) return false; }
+    for (let yy = 0; yy < d.h; yy++) for (let xx = 0; xx < d.w; xx++) { if (cellBlocked(p.t, p.x + dx + xx, p.y + dy + yy, occ, q => sel.has(q))) return false; if (!whole && !isBlock(p.x + dx + xx, p.y + dy + yy)) return false; }
   }
   return true;
 }
 function moveSel(dx, dy) {
   if (!sel.size || (!dx && !dy)) return false;
+  [...sel].forEach(i => { const f = state.parts[i]; if (isFrameT(f.t)) state.parts.forEach((q, j) => { if (HELM.inside(f, q)) sel.add(j); }); });   // the pod's contents move with it
   if (!canMove(dx, dy)) { setMsg('<strong>Blocked.</strong> The selection would overlap another part or leave the hull blocks. Lay blocks there first (Hull block, top of the parts list).'); renderGrid(analyse()); return false; }
   if (wholeShip()) { const nb = {}; for (const k of Object.keys(state.blocks)) { const [x, y] = k.split(',').map(Number); nb[bkey(x + dx, y + dy)] = 1; } state.blocks = nb; }   // the whole ship moves with its hull
   sel.forEach(i => { state.parts[i].x += dx; state.parts[i].y += dy; });
@@ -7704,11 +7824,22 @@ function pickUp() {
 function freeFor(i, x, y, o, skip) {
   const H = yard(), d = PD({ t: state.parts[i].t, o }), occ = occupancy();
   if (x < 0 || y < 0 || x + d.w > H.w || y + d.h > H.h) return false;
-  for (let yy = 0; yy < d.h; yy++) for (let xx = 0; xx < d.w; xx++) { const q = occ[y + yy][x + xx]; if ((q !== -1 && q !== i && !skip.has(q)) || !isBlock(x + xx, y + yy)) return false; }
+  for (let yy = 0; yy < d.h; yy++) for (let xx = 0; xx < d.w; xx++) { if (cellBlocked(state.parts[i].t, x + xx, y + yy, occ, q => q === i || skip.has(q)) || !isBlock(x + xx, y + yy)) return false; }
   return true;
 }
 // turn each selected part a quarter turn clockwise about its own centre (a long part keeps its middle where it was)
 function rotateSel() {
+  for (const i of [...sel]) {   // Taylor Dec 3: a pod turns with everything in it, about its own centre (3x2 <-> 2x3 for odd-width bays)
+    const f = state.parts[i]; if (!isFrameT(f.t)) continue;
+    const kids = state.parts.map((q, j) => [q, j]).filter(([q]) => HELM.inside(f, q)); if (!kids.length) continue;
+    const a = PD(f), o = ((f.o | 0) + 1) & 3, b = PD({ t: f.t, o }), half = v => v > 0 ? Math.ceil(v) : Math.floor(v);
+    const nx = f.x + half((a.w - b.w) / 2), ny = f.y + half((a.h - b.h) / 2);
+    const plan = kids.map(([q, j]) => { const e = PD(q); return { j, x: nx + (a.h - (q.y - f.y) - e.h), y: ny + (q.x - f.x), o: ((q.o | 0) + 1) & 3 }; });
+    const group = new Set([i, ...kids.map(([, j]) => j)]);
+    if (!freeFor(i, nx, ny, o, group) || !plan.every(pl => freeFor(pl.j, pl.x, pl.y, pl.o, group))) return setMsg('<strong>No room to turn the pod.</strong> Turned, it would overlap another part or leave the hull. Move it or clear space first.');
+    f.x = nx; f.y = ny; f.o = o || undefined; plan.forEach(pl => { const q = state.parts[pl.j]; q.x = pl.x; q.y = pl.y; q.o = pl.o || undefined; });
+    render(); partMsg(); return;
+  }
   if (!sel.size) {   // nothing selected: turn the part you're about to place
     if (FIXED_FACING.has(selected)) return setMsg('<strong>' + PARTS[selected].n + ' has a fixed facing</strong> for now: its push or fire direction depends on it.');
     placeRot = (placeRot + 1) & 3; renderGrid(analyse()); partMsg(); return;
@@ -7737,6 +7868,22 @@ function rotateSel() {
   if (turned && (blocked || fixed)) setMsg('Turned ' + turned + '. ' + (blocked ? blocked + ' had no room. ' : '') + (fixed ? fixed + ' have a fixed facing (drives, thrusters).' : ''));
 }
 $('sel-rot').addEventListener('click', rotateSel);
+$('place-rot').addEventListener('click', () => { sel.clear(); rotateSel(); });
+// Taylor Dec 3: New ship empties the bay and starts you on a pod in the middle (turned upright in an odd-width bay, so it sits on the centre row);
+// Centre moves the ship you have to the middle of the bay
+$('new-ship').addEventListener('click', () => {
+  if (state.parts.length > 1 && !confirm('Start a new ship? This empties the bay. Undo brings it back.')) return;
+  const H = yard(), o = H.h % 2 ? 1 : 0, d = PD({ t: 'pod', o }), x = Math.floor((H.w - d.w) / 2), y = Math.floor((H.h - d.h) / 2);
+  setDesign({ hull: state.hull, odd: state.odd, parts: [{ t: 'pod', x, y, o: o || undefined }, o ? { t: 'cabin', x, y: y + 1, o: 1 } : { t: 'cabin', x: x + 2, y }] });
+  eraseMode = false; selectMode = false; moveMode = false; hullMode = true; render(); refit();
+  setMsg('<strong>New ship.</strong> Your pod and cockpit are in the middle. Lay hull blocks around it (Hull block is picked), then add parts. The pod has 4 free slots.');
+});
+$('centre-ship').addEventListener('click', () => {
+  if (!state.parts.length && !Object.keys(state.blocks).length) return setMsg('Nothing to centre yet.');
+  const c = centredBlocks({ hull: state.hull, odd: state.odd, parts: state.parts.map(p => ({ ...p })), blocks: blockList() });
+  state.parts.forEach((p, i) => { p.x = c.parts[i].x; p.y = c.parts[i].y; }); state.blocks = {}; c.blocks.forEach(([x, y]) => { state.blocks[bkey(x, y)] = 1; });
+  sel.clear(); ghost = null; render(); refit(); setMsg('<strong>Centred.</strong> The ship is in the middle of the bay.');
+});
 function paintBlocks(cells, add) {   // mirror mode paints the twin cells too; never clears a block a part sits on
   const occ = occupancy(), H = yard(), all = new Set(cells);
   if (mirrorMode) for (const k of cells) { const [x, y] = k.split(',').map(Number); all.add(bkey(x, H.h - 1 - y)); }
@@ -7745,11 +7892,11 @@ function paintBlocks(cells, add) {   // mirror mode paints the twin cells too; n
     if (add) { if (!state.blocks[k]) { state.blocks[k] = 1; n++; } }
     else if (state.blocks[k]) { if (occ[y][x] >= 0) { kept++; continue; } delete state.blocks[k]; n++; } }
   render();
-  setMsg(add ? '<strong>' + n + ' block' + (n === 1 ? '' : 's') + ' laid.</strong> Hull is ' + Object.keys(state.blocks).length + ' blocks.' : '<strong>' + n + ' block' + (n === 1 ? '' : 's') + ' removed.</strong>' + (kept ? ' ' + kept + ' kept: a part sits on them.' : ''));
+  setMsg(add ? '<strong>' + n + ' block' + (n === 1 ? '' : 's') + ' laid.</strong> Hull is ' + (k => k + ' block' + (k === 1 ? '' : 's'))(Object.keys(state.blocks).length) + '.' : '<strong>' + n + ' block' + (n === 1 ? '' : 's') + ' removed.</strong>' + (kept ? ' ' + kept + ' kept: a part sits on them.' : ''));
 }
 let twinMsg = '';
 function placeTwin(t, x, y, o) {   // mirror mode: the same part across the centre line, if it fits (and, in career, you have one)
-  twinMsg = ''; if (!mirrorMode) return;
+  twinMsg = ''; if (!mirrorMode || HELM.isHelm(t) || isFrameT(t)) return;   // one cockpit, one pod: never twinned
   const m = mirrorOf(t, x, y, o | 0); if (m.y === y) return;
   if (!fits(t, m.x, m.y, occupancy(), m.o)) { twinMsg = '<strong>Placed one.</strong> Its mirror spot is blocked, so the ship is now off balance.'; return; }
   if (career() && state.parts.filter(q => q.t === t).length >= ownedOf(t) && !buyPart(t)) { twinMsg = '<strong>Placed one.</strong> No second ' + PARTS[t].n.toLowerCase() + ' in your store for the mirror side.'; return; }
@@ -7838,7 +7985,7 @@ $('grid').addEventListener('pointerup', e => {
     if (g.moved) { const { dx, dy } = { dx: g.cur.x - g.start.x, dy: g.cur.y - g.start.y }; if (!moveSel(dx, dy)) render(); }
     else {
       const p = state.parts[g.i];
-      if (p && HELM.isPod(p.t) && !selectMode) { render(); openDetails(true); const el = $('podpanel'); if (el) el.scrollIntoView({ block: 'start' }); setMsg('<strong>' + PD(p).n + '.</strong> Seat your crew and fit mods in Ship details. Drag it to move it.'); }
+      if (p && HELM.isPod(p.t) && !selectMode) { render(); openDetails(true); const el = $('podpanel'); if (el) el.scrollIntoView({ block: 'start' }); setMsg('<strong>Pod.</strong> Everything in its frame ejects with it: put the Cockpit and up to 4 slots of parts in it. Drag it to move it with its contents.'); }
       else { render(); partMsg(); }
     }
     return;
@@ -7857,7 +8004,13 @@ $('grid').addEventListener('pointerup', e => {
     const pd = PD({ t: selected, o: placeRot }), cands = [];
     for (let dy = 0; dy < pd.h; dy++) for (let dx = 0; dx < pd.w; dx++) cands.push({ x: g.start.x - dx, y: g.start.y - dy, d: Math.hypot(dx - (pd.w - 1) / 2, dy - (pd.h - 1) / 2) });
     cands.sort((a, b) => a.d - b.d);
-    const ok = cands.find(c => fits(selected, c.x, c.y, occ, placeRot)); if (ok) { x = ok.x; y = ok.y; } else { x = cands[0].x; y = cands[0].y; }
+    const ok = cands.find(c => fits(selected, c.x, c.y, occ, placeRot)); if (ok) { x = ok.x; y = ok.y; } else {
+      // Taylor Dec 3: doesn't fit this way round but would turned (a pod on an upright patch of hull): place it turned
+      const r2 = (placeRot + 1) & 3, q = PD({ t: selected, o: r2 }), c2 = [];
+      if (q.w !== pd.w && !FIXED_FACING.has(selected)) { for (let dy = 0; dy < q.h; dy++) for (let dx = 0; dx < q.w; dx++) c2.push({ x: g.start.x - dx, y: g.start.y - dy, d: Math.hypot(dx - (q.w - 1) / 2, dy - (q.h - 1) / 2) }); c2.sort((a, b) => a.d - b.d); }
+      const ok2 = c2.find(c => fits(selected, c.x, c.y, occ, r2));
+      if (ok2) { placeRot = r2; x = ok2.x; y = ok2.y; } else { x = cands[0].x; y = cands[0].y; }
+    }
   }
   if (eraseMode && i < 0 && isBlock(x, y)) { paintBlocks(new Set([bkey(x, y)]), false); return; }
   if (eraseMode) { if (i >= 0) {
@@ -7895,7 +8048,12 @@ const openDetails = open => { $('details').classList.toggle('open', open); $('sc
 $('open-details').addEventListener('click', () => openDetails(true));
 $('close-details').addEventListener('click', () => openDetails(false));
 $('scrim').addEventListener('click', () => openDetails(false));
-$('status').addEventListener('click', e => { if (e.target.closest('#status-btn')) openDetails(true); });
+$('status').addEventListener('click', e => { if (e.target.closest('#status-btn')) openDetails(true); const k = e.target.closest('#pgain,#puse'); if (k) powerList(k.id === 'pgain'); });
+function powerList(gain) {   // the parts behind Power gain or Power use, biggest first
+  const s = analyse(), o = gain ? s.pGain : s.pUse, use = s.idle + s.burn + s.fire + s.work, rows = Object.entries(o).sort((a, b) => b[1] - a[1]);
+  const left = use > s.gen && s.store ? ' At full use the battery (' + fmt(s.store) + ') lasts about ' + Math.floor(s.store / (use - s.gen)) + ' s.' : '';
+  setMsg('<strong>Power ' + (gain ? 'gain +' + fmt(s.gen) : 'use ' + fmt(use)) + '/s</strong> (the most it can reach): ' + (rows.length ? rows.map(([n, v]) => n + ' ' + (gain ? '+' : '') + fmt(v)).join(', ') : 'nothing') + '.' + (gain ? '' : ' Drives count while burning, guns while firing.' + left));
+}
 
 $('copy').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(encode()); $('code-msg').textContent = 'Copied.'; }

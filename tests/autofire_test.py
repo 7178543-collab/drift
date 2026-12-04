@@ -37,7 +37,7 @@ with sync_playwright() as p:
     check('holding a group to aim keeps Auto off it', r['heldSkips'])
     check('light gun burst spreads over most of its 2 s reload (near-steady)', 1.6 <= r['spread'] <= 2.0, str(r['spread']))
     check('lock range 15% longer (cockpit 138 tiles)', r['lockR'] == 138)
-    check('thrusters push twice as hard: Sparrow slides at over 10 m/s²', r['rcsMul'] == 2 and r['side'] > 10, str(r['side']))
+    check('thrusters push twice as hard: Sparrow slides at over 9 m/s² (pod battery and armour are real parts now, Dec 3)', r['rcsMul'] == 2 and r['side'] > 9, str(r['side']))
     # grip slider
     g = pg.evaluate("""()=>{ setDesign(centred(classDesign(0))); startDuel('tug'); setSpeed(0); const me=D.me; D.them.pos={x:1e5,y:1e5}; me.orders.helm='pilot';
       const slide=()=>{ const hx=Math.cos(me.head), hy=Math.sin(me.head); return Math.abs(-me.vel.x*hy+me.vel.y*hx); };

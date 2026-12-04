@@ -8,6 +8,8 @@ const LAUNCHER = (() => {
   const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
   const PATCH = [   // newest first; one line each; add a line when something players will notice ships
+    ['Dec 3', 'New pod: a 3x2 frame with 6 slots. Put the new 1x2 cockpit (all three crew) in it and anything you like in the other 4. Every pod has a 24 battery, corner thrusters and a warp drive built in. Aboard, the ship can warp out on it (slow to charge, speed capped and guns off while it does). After ejecting, Warp home replaces Jump home.'],
+    ['Dec 3', 'New part: Small generator (1x1), about a quarter of the big one, burns fuel. Shipyard: New ship and Centre buttons, parts turn to fit as you place them (plus a Turn button), Power gain / Power use (tap for the parts behind them), and Test flight anyway when the only problems are power or heat.'],
     ['Dec 3', 'One starter ship: the Wren. Two guns, salvage, cargo, its own cooling, every part free in Career, room for spare batteries or missiles. The other ships are shelved under Older ships in the shipyard menu.'],
     ['Dec 3', 'Line of fire: guns only fire where their line to the target clears your own ship (no more shooting through or behind yourself); only the guns that bear fire ("No line" when none can). Missiles launch straight out of their open side, then home.'],
     ['Dec 3', 'Race track: pick "Race track · Laguna Seca" at the bottom of the opponent list. An 11-turn time trial with the Corkscrew; laps count through every gate; Autopilot drives the racing line.'],

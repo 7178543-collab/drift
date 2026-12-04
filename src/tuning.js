@@ -41,6 +41,7 @@ const TUNING = (() => {
     heatPerEnergy: 0.1,
     blocks: {
       gen:     { up: 2, down: 1, start: 0 },   // output ramps with the spool instead
+      genS:    { up: 2, down: 1, start: 0 },   // the 1x1 small generator, same switch
       shield:  { up: 2, down: 1, start: 3 }, shieldL: { up: 3, down: 1, start: 9 },
       drones:  { up: 3, down: 1, start: 2 }, rbeam:   { up: 2, down: 1, start: 1 },
       pd:      { up: 1, down: 0, start: 1 },
@@ -81,10 +82,14 @@ const TUNING = (() => {
   // Taylor Dec 3 (option 2): the escape pod's battery runs its little thrusters. Air (300 s) is how long you live; the battery is how much you can steer.
   // The gyro is free, so a flat pod can still turn, it just can't push. Each Pod battery mod adds HELM batt.store (30).
   // 0.4: autopilot gets home on 2-3 of the base 12; 12 charge = 30 s of one thruster flat out.
-  const pod = { store: 12, thrusterDraw: 0.4,   // store: base charge of a lone pod; thrusterDraw: charge per second per pod thruster at full
+  // Taylor Dec 3 pod rework: "Empty pod should have 24 battery, 4 smaller thrusters at each corner that fire in two directions and a warp drive"
+  const pod = { store: 24, thrusterDraw: 0.4,   // store: built-in charge of the pod frame (only once ejected); thrusterDraw: charge per second per pod thruster at full
     // Taylor Dec 3 ("1 for sure. Maybe 2 as well"): away from a station a rescue beacon calls a tug; or jump home on the pod battery.
     rescueTime: 120, rescueFee: 10,   // seconds until the tug arrives (air lasts 300); scrap it charges, if you have it
-    jumpCharge: 30, jumpCost: 8 };    // seconds to charge the emergency jump (thrusters off, a hit breaks it); battery it uses
+    jumpCharge: 30, jumpCost: 8,   // the ejected pod's warp home: seconds to charge (its thrusters are off meanwhile), battery it uses
+    hitSetback: 5,   // Taylor Dec 3: a hit sets the warp charge back this many seconds (it used to break it)
+    // the pod's warp used by the whole ship (pod aboard): slow, so a real warp module is worth having
+    shipWarpCharge: 60, shipWarpCost: 40, chargeSpeedCap: 40 };   // seconds to charge, battery it uses, m/s top speed while charging (weapons are off too)
   // Race track (Taylor Dec 3: "Build a race track. I like laguna seca"). scale: times life size; width in tiles (1 tile = 4 m).
   // driver*: the race autopilot. Grip/brake: share of the ship's side and reverse thrust it plans on; look: seconds of track ahead it aims at.
   const race = { scale: 1.5, width: 32, driverGrip: 0.8, driverBrake: 0.8, driverLook: 0.5 };
@@ -116,5 +121,7 @@ const TUNING = (() => {
       systemsBlock: ['engineer', 150, 2], supportMilestone: ['engineer', 150, 2]
     }
   };
-  return { ammo, fuel, flight, race, weapons, salvage, pod, heat, switches, rangeProfiles, sensors, rpg };
+  // Taylor Dec 3: "I want a 1*1 generator in general. Right now it's just solar." A small fuel generator, about a quarter of the big one.
+  const smallGen = { gen: 1.5, fuel: 0.025, mass: 5 };   // power per tick, fuel per tick, tonnes (the 2x2 Fuel generator: 6, 0.1, 15)
+  return { ammo, fuel, flight, race, weapons, salvage, pod, heat, switches, rangeProfiles, sensors, rpg, smallGen };
 })();

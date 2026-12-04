@@ -4,6 +4,41 @@ Source for devlog.html (GitHub Pages) and DRIFT-devlog.txt (Drive, DRIFT-testers
 Newest first. One entry per problem. Keep the fields in this order; Status is one of Fixed, Open, Watching, Not a bug.
 Write for testers: what they saw, then what changed. No file names.
 
+## 2026-12-03 · Shipyard: off-centre grid, couldn't delete the last block, awkward to start a ship
+- Status: Fixed
+- Reported by: Taylor (shipyard screenshots)
+- Area: Shipyard
+- Problem: the heavy grid lines were off centre. Changing the bay left the ship off centre, and the bay and ship menus could disagree. The last hull block wouldn't delete, because the grid re-zoomed between taps. A part that didn't fit had to be turned by hand before you could place it. There was no quick way to start a fresh ship or re-centre one, and the hull count said "1 blocks".
+- Fix: the grid's heavy lines are counted out from the centre. Changing the bay re-centres the ship, and the two menus always match. The view holds still while you edit, so the last block deletes. A part that doesn't fit turns by itself, and a Turn button shows while you place. New buttons: New ship (an empty bay with a pod and cockpit in the middle) and Centre. Problems now list first in Checks, and the count reads "1 block".
+
+## 2026-12-03 · "Power flying / firing" numbers were confusing
+- Status: Fixed
+- Reported by: Taylor (Carson didn't understand the power fire number)
+- Area: Shipyard
+- Problem: the two power readouts mixed what the ship makes with what it uses, split into flying and firing.
+- Fix: there are now two numbers: Power gain and Power use, each the most the ship can reach. Tap either one to list the parts behind it, biggest first, plus how long the battery lasts at full use.
+
+## 2026-12-03 · Couldn't test a ship that was short on power
+- Status: Fixed
+- Reported by: Taylor (wanted to launch, turn the shields off and see how long the battery lasted)
+- Area: Shipyard
+- Problem: any problem blocked Launch, even one that only means the ship runs short on power or heat.
+- Fix: performance problems (power short, no fuel tank, warp) now ask "Test flight anyway?". Problems that make the ship impossible still block Launch.
+
+## 2026-12-03 · After ejecting, the options and the goal weren't clear
+- Status: Fixed
+- Reported by: Taylor ("My options weren't clear. Or what I should do.")
+- Area: Pod
+- Problem: the pod screen showed the ship's fight modes and didn't say what to do next.
+- Fix: one line now says what to do: get to Taylor's Rest before the air runs out. The buttons are Autopilot home, Warp home (with its battery cost), or fly it yourself. Fight modes are gone in the pod. Every pod ejects with auto brake off and grip on.
+
+## 2026-12-03 · Auto helm and the wreck shot off together at 1800 m/s
+- Status: Fixed
+- Reported by: Claude (found by a test)
+- Area: Salvage
+- Problem: while the tractor beam held a wreck, the autopilot kept matching the wreck's speed and the beam kept matching the ship's. They chased each other until both were doing about 1800 m/s, so the trip home took many minutes.
+- Fix: once the beam has the wreck, the autopilot holds its course and lets the beam reel the wreck in. A pod frame's empty cells now go with the pod when you cut it, not as loose hull blocks.
+
 ## 2026-12-03 · Guns fire through your own ship, whichever way you face
 - Status: Fixed
 - Reported by: Taylor (looking at the Hornet)

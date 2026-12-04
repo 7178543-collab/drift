@@ -2,6 +2,18 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-03 · Claude: pod rework, small generator, ship warp, shipyard fixes (Taylor: "Do the list but don't push review before")
+- Proposal and decisions: ideas/2026-12-03-pod-rework.md.
+- Pod: PARTS.pod is now a 3x2 frame (frame:true, 6 slots, turns to 2x3). It is a floor: other parts sit on it, it is drawn first, and in a fight its empty cells become blk tiles. New PARTS.cabin (Cockpit 1x2, 3 seats) is the helm and must sit inside the frame. The 1x1 cockpit (bridge) is hidden as "Old cockpit", and pod modules are gone. HELM.podToFrame converts old saves: it adds a cabin, and batt/armour modules become parts in free cells (upgradeDesign). podOf(sh) = a frame with a live helm inside it.
+- What's built into a pod: TUNING.pod.store 24 battery. The corner thrusters and the battery work only once ejected. ejectPod builds the pod from the frame plus its contents, and the pod comes out with auto brake off and grip on (podFlightDefaults).
+- Warp: the pod's warp replaces Jump home. Aboard, the ship can warp out on it (TUNING.pod.shipWarpCharge 60 s, cost 40). While it charges, speed is capped at chargeSpeedCap 40 m/s and weapons are off; a hit sets the charge back hitSetback 5 s (the pod jump too). On finishing, it ends as fled. Warp modules for system-to-system travel are not built (future).
+- Small generator: PARTS.genS 1x1, TUNING.smallGen {gen 1.5, fuel 0.025, mass 5}. Free in career.
+- Shipyard: re-centre on a bay change (syncHullMenus), heavyLines from the centre, cached fitView (fixes "can't delete the last block"), place auto-turn plus a Turn button, New ship and Centre buttons, ISSUE_ORDER, soft errors so Launch asks "Test flight anyway?", Power gain / Power use (tap for powerList), rackFace (missile sprites face their launch side).
+- Duel HUD: the Warp and Eject buttons are stacked (.d-podbtns). The pod screen shows "Autopilot home", no helm modes, and a "GET TO TAYLOR'S REST" air line.
+- Also fixed: in the auto helm, the salvage parking goal holds course once the beam has the wreck (it ran away to 1800 m/s). Salvage skips the frame's filler blk, and cutting a frame clears them.
+- Tests updated: starters, autofire, rotate, block_hull, pod_upgrade, pod_rescue, helm_pod, pod_battery. Full suite green except w_test (old) and autohome's "Tug with no thrusters" check: the crippled Tug's peak is random (76-127 m/s against a 118 limit, and 92-108 before this work).
+- Ships: from now on each ship is rebuilt one at a time with Taylor. The Wren's pod is converted (frame + cockpit + battery + armour).
+
 ## 2026-12-03 · Claude: one starter ship, the Wren; every other ship shelved (Taylor: "Shelf all ships and start with one general ship as a good starter ship. Not lacking in anything just leaving the player wanting more")
 - CLASS_SHIPS += Wren (shuttle, 8x4 body plus two radiator fins, 191 t, 30 cells). 2 nose light guns, ammoS (200), salv x2, cargo x2, gen, tank, batt x2, rad fins x2, ic, sink, 2 drives, 4 corner thrusters, pod (sensors, batt, armour, gyro). Every part is in ECON.FREE, so career can fly it with an empty store. Upgrades: Spare batteries (batt x2), Missile shoulders (missile x2, bought in career).
 - Shelved: CURRENT = {Wren}, so the Examples menu shows only it and everything else is under Older ships. The fresh-game default, First Flight, the first-flight help text and the online hint now use the Wren. Opponents and pirates are unchanged (fights, not your ship); tenderDesign still uses classDesign(0) (Sparrow S) for the dead tender.

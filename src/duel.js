@@ -335,7 +335,7 @@ function heatFit1(design) {
 // A solid hull that fills its bay has no room outside it. Slide the whole ship up to two tiles and use the first slide that leaves room for both radiators
 // (the nose fit: hull one tile back, a radiator at each nose corner). Falls back to the ship where it is.
 function heatFit(design) {
-  if (!TUNING.heat.enabled || design.parts.some(p => PARTS[p.t || p[0]] && PARTS[p.t || p[0]].rad) || !design.parts.some(p => PARTS[p.t || p[0]] && PARTS[p.t || p[0]].fuel)) return design;
+  if (!TUNING.heat.enabled || design.ejected || design.parts.some(p => PARTS[p.t || p[0]] && PARTS[p.t || p[0]].rad) || !design.parts.some(p => PARTS[p.t || p[0]] && PARTS[p.t || p[0]].fuel)) return design;
   const first = heatFit1(design);
   const added = d => d.parts.length - design.parts.length;
   if (added(first) >= 2) return first;
@@ -357,7 +357,7 @@ function buildShip(design, name, side) {
   design = HELM.upgradeDesign(design);   // old helmS/M/L become the one 3x2 pod
   design = heatFit(design);
   if (design.blocks && design.blocks.length) {   // block hull: every block without a part on it is a bare hull tile
-    const cov = new Set(); for (const p of design.parts) { const t = p.t || p[0], x = p.t ? p.x : p[1], y = p.t ? p.y : p[2], d = PD({ t, o: (p.t ? p.o : p[6]) & 3 }); for (let dy = 0; dy < d.h; dy++) for (let dx = 0; dx < d.w; dx++) cov.add((x + dx) + ',' + (y + dy)); }
+    const cov = new Set(); for (const p of design.parts) { const t = p.t || p[0]; if (PARTS[t] && PARTS[t].frame) continue; /* Taylor Dec 3: the pod frame is a floor, its empty slots are bare hull */ const x = p.t ? p.x : p[1], y = p.t ? p.y : p[2], d = PD({ t, o: (p.t ? p.o : p[6]) & 3 }); for (let dy = 0; dy < d.h; dy++) for (let dx = 0; dx < d.w; dx++) cov.add((x + dx) + ',' + (y + dy)); }
     design = { ...design, parts: design.parts.concat(design.blocks.filter(([x, y]) => !cov.has(x + ',' + y)).map(([x, y]) => ({ t: 'blk', x, y }))) };
   }
   const parts = design.parts.map(p => {
@@ -392,7 +392,7 @@ function buildShip(design, name, side) {
 }
 function rebuildGrid(sh) {
   const g = Array.from({ length: sh.H }, () => Array(sh.W).fill(-1));
-  sh.parts.forEach((p, i) => { if (!p.alive) return; const d = PD(p); for (let dy = 0; dy < d.h; dy++) for (let dx = 0; dx < d.w; dx++) g[p.y + dy][p.x + dx] = i; });
+  sh.parts.forEach((p, i) => { if (!p.alive || (PARTS[p.t] && PARTS[p.t].frame)) return; const d = PD(p); for (let dy = 0; dy < d.h; dy++) for (let dx = 0; dx < d.w; dx++) g[p.y + dy][p.x + dx] = i; });   // the pod frame holds no cell: its parts do
   sh.grid = g;
 }
 function cellAt(sh, x, y) { return (x < 0 || y < 0 || x >= sh.W || y >= sh.H) ? -1 : sh.grid[y][x]; }
@@ -733,7 +733,8 @@ function salvageTick() {
   if (!near || !slow) { if (S.cur) { log(near ? 'Salvage paused: match the wreck’s speed.' : 'Salvage paused: get alongside the wreck.', 'sys'); S.cur = null; } return; }
   if (!S.cur) {   // the part you tapped, if it fits; else the best part that still fits: weapons first, then the heaviest
     const vol = p => PD(p).w * PD(p).h * SALV.m3PerCell, room = S.cap - S.used;
-    const fits = left.filter(p => vol(p) <= room).sort((a, b) => (!!WEAPON[b.t] - !!WEAPON[a.t]) || (PARTS[b.t].m || 0) - (PARTS[a.t].m || 0));
+    const filler = p => p.t === 'blk' && w.parts.some(f => f.alive && HELM.isFrame(f.t) && HELM.inside(f, p));   // a pod frame's empty cells go with the frame
+    const fits = left.filter(p => vol(p) <= room && !filler(p)).sort((a, b) => (!!WEAPON[b.t] - !!WEAPON[a.t]) || (PARTS[b.t].m || 0) - (PARTS[a.t].m || 0));
     if (S.pick && S.pick.alive && vol(S.pick) <= room) { fits.unshift(S.pick); S.pick = null; }
     if (!fits.length) { if (!S.warned.full) { S.warned.full = true; log(S.cap ? 'Hold full (' + S.used + ' of ' + S.cap + ' m³). Fly home to bank it.' : 'No cargo hold. Leave when ready.', 'sys'); } return; }
     const p = fits[0], cells = PD(p).w * PD(p).h;
@@ -744,7 +745,9 @@ function salvageTick() {
   S.cur.prog += TICK; if (S.tools) S.working = true;
   if (S.cur.prog >= S.cur.need) {
     const p = S.cur.p, pd0 = PD(p), pc = localToWorld(w, p.x + pd0.w / 2, p.y + pd0.h / 2); (D.fx = D.fx || []).push({ k: 'cut', x: pc.x, y: pc.y, t0: D.clock, txt: pd0.n });
-    p.alive = false; p.hp = 0; p.salvaged = true; rebuildGrid(w);
+    p.alive = false; p.hp = 0; p.salvaged = true;
+    if (HELM.isFrame(p.t)) w.parts.forEach(q => { if (q.t === 'blk' && q.alive && HELM.inside(p, q)) { q.alive = false; q.hp = 0; } });
+    rebuildGrid(w);
     S.hold.push(p.t); S.used += S.cur.vol; S.cur = null; netReport({ t: 'salvaged', part: p.t });
     log('In the hold: ' + PD(p).n.toLowerCase() + '. Hold ' + S.used + ' of ' + S.cap + ' m³.', 'good'); renderHold();
   }
@@ -808,7 +811,7 @@ function leaveSalvage() {
 // Career mode: starter parts are free. Any other part needs a banked copy in the store, or scrap to buy one.
 // Scrap comes from melting banked parts. Parts lost with your ship (destroyed, or the whole hull) leave the store.
 // Sandbox (the default): build anything, as before. Salvage still banks.
-const ECON = { FREE: new Set(['blk', 'pod', 'helmS', 'bridge', 'life', 'drive', 'rcs', 'solar', 'rad', 'radL', 'ic', 'icL', 'sink', 'sinkL', 'ammoS', 'ammoM', 'ammoL', 'gen', 'batt', 'tank', 'lgun', 'frame', 'armour', 'cargo', 'salv']),
+const ECON = { FREE: new Set(['blk', 'pod', 'cabin', 'genS', 'helmS', 'bridge', 'life', 'drive', 'rcs', 'solar', 'rad', 'radL', 'ic', 'icL', 'sink', 'sinkL', 'ammoS', 'ammoM', 'ammoL', 'gen', 'batt', 'tank', 'lgun', 'frame', 'armour', 'cargo', 'salv']),
   CAREER: 'drift.career', SCRAP: 'drift.scrap' };
 const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (_) { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
@@ -879,33 +882,47 @@ function careerLosses(kind) {   // what this fight cost you from the store
 }
 const HOME_R = 25, POD_AIR = 300;   // reach within this many tiles of your home station; the pod's air lasts this many seconds
 const podClear = tg => (D.T - D.ejectT < 8 ? 1e9 : Math.max(200, (tg.st.range || 0) * 1.25));   // clear = 8 s alive and well outside their guns
-const podOf = sh => !sh.isPod && !sh.dead && sh.parts.find(p => p.alive && HELM.isPod(p.t));
+// Taylor Dec 3 pod rework: the pod is the frame; it can eject while the cockpit inside it is alive
+const podOf = sh => !sh.isPod && !sh.dead && sh.parts.find(f => f.alive && HELM.isFrame(f.t) && sh.parts.some(q => q.alive && HELM.isHelm(q.t) && HELM.inside(f, q)));
+// Taylor Dec 3: the pod's warp works for the whole ship while the pod is aboard: it charges slowly, speed is capped and the weapons are off meanwhile
+const shipWarping = sh => !!(D && D.podJump && D.podJump.ship && sh === D.me && !sh.isPod);
+const podHP = sh => sh.parts.reduce((a, q) => a + (q.alive ? q.hp : 0), 0);   // the whole pod's hit points: a hit anywhere on it shows here
+function podFlightDefaults() {   // (renders the bar so the pod buttons show straight away)   // Taylor Dec 3: every pod ejects with auto brake off and grip on (for this flight; your saved settings are untouched)
+  autoBrake = 0; ASSIST = true;
+  const ab = dEl('d-ab'), abv = dEl('d-abv'), as = dEl('d-assist'); if (ab) ab.value = 0; if (abv) abv.textContent = 'Off'; if (as) { as.textContent = 'Grip: on'; as.setAttribute('aria-pressed', true); }
+  if (D.me.orders) D.me.orders.helm = 'pilot';   // you fly it until you pick Autopilot home
+  try { renderOrders(); } catch (_) {}
+}
 function ejectPod(sh, why, dir) {   // dir: world angle to fire the pod out; default away from the enemy
-  const h = podOf(sh); if (!h || !D || D.over) return null;
-  const d = PD(h), at = localToWorld(sh, h.x + d.w / 2, h.y + d.h / 2);
-  const pod = buildShip({ parts: [{ t: h.t, x: 0, y: 0, o: h.o, seats: h.seats, mods: h.mods }] }, sh === D.me ? 'Your escape pod' : sh.name + ' pod', sh.side);
-  pod.isPod = true; pod.parts[0].hp = h.hp; pod.parts[0].known = true;
-  pod.maxHP = pod.parts[0].max;
-  pod.crew = sh.crew; pod.crewAll = sh.crewAll; pod.crewExtra = sh.crewExtra; pod.orders = { ...sh.orders };
+  const f = podOf(sh); if (!f || !D || D.over) return null;
+  const fd = PD(f), at = localToWorld(sh, f.x + fd.w / 2, f.y + fd.h / 2);
+  // Taylor Dec 3: the pod takes everything in its frame with it
+  const inner = sh.parts.filter(q => q.alive && q !== f && HELM.inside(f, q) && q.t !== 'blk'), cells = HELM.frameCells({ x: 0, y: 0, o: f.o });
+  const pod = buildShip({ parts: [{ t: f.t, x: 0, y: 0, o: f.o }].concat(inner.map(q => ({ t: q.t, x: q.x - f.x, y: q.y - f.y, o: q.o, g: q.g, r: q.r, seats: q.seats, mods: q.mods }))), blocks: cells, ejected: true }, sh === D.me ? 'Your escape pod' : sh.name + ' pod', sh.side);
+  pod.isPod = true; inner.forEach((q, k) => { const n = pod.parts[k + 1]; n.hp = q.hp; n.cd = q.cd; }); pod.parts.forEach(q => { q.known = true; });
+  pod.maxHP = pod.parts.reduce((a, q) => a + (q.max || 0), 0);
+  pod.crew = sh.crew; pod.crewAll = sh.crewAll; pod.crewExtra = sh.crewExtra; pod.orders = { ...sh.orders, helm: 'pilot' };
   pod.retreat = sh !== D.me;                            // an enemy pod runs on its own; yours is yours to fly
   pod.st = shipStats(pod); pod.battery = pod.st.store;
   const tg = other(sh), ax = sh.pos.x - tg.pos.x, ay = sh.pos.y - tg.pos.y, al = Math.hypot(ax, ay) || 1;
-  const kick = HELM.count(pod.parts[0], 'booster') ? EJECT_BOOST : EJECT_KICK;
+  const kick = EJECT_KICK;
   pod.pos = { x: at.x, y: at.y }; pod.head = sh.head; pod.omega = sh.omega || 0;
   const ux = dir == null ? ax / al : Math.cos(dir), uy = dir == null ? ay / al : Math.sin(dir);
   pod.vel = { x: sh.vel.x + ux * kick, y: sh.vel.y + uy * kick };
   if (dir != null) pod.head = dir;
   // the hull is left behind: dead, drifting, still a target until it fades
-  h.alive = false; h.hp = 0; rebuildGrid(sh);
+  f.alive = false; inner.forEach(q => { q.alive = false; q.hp = 0; }); sh.parts.forEach(q => { if (q.t === 'blk' && HELM.inside(f, q)) q.alive = false; }); rebuildGrid(sh);
   sh.dead = true; sh.wreck = true; sh.spin = (Math.random() - 0.5) * 0.4;
   D.wrecks.push(sh);
   D.ships[D.ships.indexOf(sh)] = pod;
   if (sh === D.me) D.me = pod; else D.them = pod;
   D.ejectT = D.T;
-  if (pod === D.me && !D.home) { D.rescue = { at: D.T + TUNING.pod.rescueTime }; log('Rescue beacon on: no station here, so a tug is on its way (about ' + TUNING.pod.rescueTime + ' s). Stay alive and clear of their guns. Or charge Jump home if the battery allows.', 'sys'); }
+  if (pod === D.me) podFlightDefaults();
+  if (pod === D.me && !D.home) { D.rescue = { at: D.T + TUNING.pod.rescueTime }; log('Rescue beacon on: no station here, so a tug is on its way (about ' + TUNING.pod.rescueTime + ' s). Stay alive and clear of their guns. Or charge Warp home if the battery allows.', 'sys'); }
   bakeSkin(pod);
   spark(at, '#ffd27a', 22); spark(at, '#ff7a2a', 14);   // the charge that blows the pod clear
   log((sh === D.me || pod === D.me ? 'EJECT. ' : sh.name + ' ejects. ') + (why || '') + ' The pod is away' + (kick === EJECT_BOOST ? ' on its booster' : '') + '.', pod === D.me ? 'bad' : 'good');
+  if (pod === D.me) { log('Get to ' + (D.home ? (D.net && D.net.station ? D.net.name : 'Taylor’s Rest') : 'safety') + ' before your air runs out (' + POD_AIR + ' s). Autopilot home flies you there; Warp home jumps there (' + TUNING.pod.jumpCost + ' battery, ' + TUNING.pod.jumpCharge + ' s to charge); or fly it yourself.', 'sys'); }   // Taylor Dec 3: say what to do
   return pod;
 }
 
@@ -955,14 +972,16 @@ function combatTick() {
     if (me.isPod) {   // only the pod is left: fly it home to the station, or don't make it
       if (me.dead) endDuel('lost', 'Your escape pod was destroyed. All hands lost.');
       else if (D.home && Math.hypot(me.pos.x - D.home.x, me.pos.y - D.home.y) < HOME_R) { D.podSafe = true; endDuel('lost', 'Your ship is lost, but you flew the pod back to ' + (D.net && D.net.station ? D.net.name : 'Taylor’s Rest') + '. Your crew made it. The wreck is still out there.'); }
-      else if (D.podJump && me.parts[0] && me.parts[0].hp < D.podJump.hp) { D.podJump = null; log('Hit! The jump charge broke. Tap Jump home to start again.', 'bad'); }
-      else if (D.podJump && D.T >= D.podJump.at) { me.battery = Math.max(0, me.battery - TUNING.pod.jumpCost); D.podSafe = true; endDuel('lost', 'Your ship is lost, but the pod jumped home on its battery. Your crew made it. The wreck is still out there.'); }
+      else if (D.podJump && podHP(me) < D.podJump.hp) { const back = TUNING.pod.hitSetback; D.podJump.at = Math.min(D.T + TUNING.pod.jumpCharge, D.podJump.at + back); D.podJump.hp = podHP(me); log('Hit! The warp charge slips back ' + back + ' s.', 'bad'); }   // Taylor Dec 3: a hit ticks the timer back, it doesn't reset it
+      else if (D.podJump && D.T >= D.podJump.at) { me.battery = Math.max(0, me.battery - TUNING.pod.jumpCost); D.podSafe = true; endDuel('lost', 'Your ship is lost, but the pod warped home on its battery. Your crew made it. The wreck is still out there.'); }
       else if (D.rescue && D.T >= D.rescue.at) { const fee = Math.min(TUNING.pod.rescueFee, scrap()); if (fee) scrap(-fee); D.podSafe = true; endDuel('lost', 'Your ship is lost, but a rescue tug picked up your pod. Your crew made it' + (fee ? ' (the tug charged ' + fee + ' scrap)' : '') + '. The wreck is still out there.'); }
       else if (D.T - D.ejectT >= POD_AIR) endDuel('lost', D.home ? 'The pod’s air ran out before you reached the station. All hands lost.' : 'The pod’s air ran out. There was no station here to fly to. All hands lost.');
       else if (D.T - D.ejectT >= POD_AIR - 30 && !D.airWarn) { D.airWarn = true; log('Pod air: 30 seconds left.', 'bad'); }
     }
     else if (me.dead && them.dead) endDuel('draw', 'Both ships destroyed.');
     else if (me.dead) endDuel('lost', helmName(me) + ' was destroyed. Everyone in it was lost.' + (D.salv && D.salv.hold.length ? ' The hold went with it.' : ''));
+    else if (D.podJump && D.podJump.ship && podHP(me) < D.podJump.hp) { const back = TUNING.pod.hitSetback; D.podJump.at = Math.min(D.T + TUNING.pod.shipWarpCharge, D.podJump.at + back); D.podJump.hp = podHP(me); log('Hit! The warp charge slips back ' + back + ' s.', 'bad'); }
+    else if (D.podJump && D.podJump.ship && D.T >= D.podJump.at) { me.battery = Math.max(0, me.battery - TUNING.pod.shipWarpCost); endDuel('fled', 'You warped out on the pod’s drive and made it home.'); }
     else if (them.dead) { rpgFightEnd('won'); if (!D.salv) { if (!D.net) log('Their bridge is gone. ' + them.name + ' is a wreck.', 'good'); startSalvage(); } salvageTick(); if (!D.over) mineTick(); }
     else if (D.race) { }   // a race runs until you leave
     else if (me.fled) endDuel('fled', 'You broke off and escaped.');
@@ -988,9 +1007,9 @@ function toolsStalled(me) {   // true (and says so once) when the ship is browne
   if (D.salv && !D.salv.warned.toolPower && me === D.me) { D.salv.warned.toolPower = true; log('Not enough power for the tools. They stop until the battery recovers.', 'bad'); }
   return true;
 }
-const helmName = sh => { const h = sh.parts.find(p => HELM.isHelm(p.t)); return h && HELM.isPod(h.t) ? 'Your helm pod' : 'Your cockpit'; };
+const helmName = sh => { const h = sh.parts.find(p => HELM.isHelm(p.t)); return h && (h.t === 'cabin' || HELM.isPod(h.t)) ? 'Your pod cockpit' : 'Your cockpit'; };
 function fireAll(sh, tg, shotsRec) {
-  if (sh.dead || sh.fled) return;
+  if (sh.dead || sh.fled || shipWarping(sh)) return;   // no weapons while the warp charges
   const st = sh.st;
   const podDraw = sh.isPod ? (sh.podUse || 0) * TUNING.pod.thrusterDraw : 0; sh.podUse = 0;
   let pool = sh.battery + st.gen - st.idle - (sh.throttle > 0.05 ? st.burn : 0) - (sh.rcsFire > 0.05 ? st.rcsBurn : 0) - toolDraw(sh) - podDraw;
@@ -1355,6 +1374,7 @@ function setAuto(g) {
 function fireGroup(g, aim) {
   if (!D || D.over || D.replay) return;
   const sh = D.me, tg = D.them; if (sh.dead || sh.fled) return;
+  if (shipWarping(sh)) { log('Weapons are off while the warp charges. Tap Warp to stop it.', 'sys'); return; }
   if (sh.orders.helm === 'auto') { setAuto(g); return; }
   if (aim) return fireAimed(g, aim);
   const guns = sh.parts.filter(p => p.alive && p.g === g && WEAPON_ORDER.includes(p.t));
@@ -1381,6 +1401,7 @@ function fireGroup(g, aim) {
   renderOrders();
 }
 function fireAimed(g, aim) {
+  if (shipWarping(D.me)) return;
   const sh = D.me, guns = sh.parts.filter(p => p.alive && p.g === g && WEAPON_ORDER.includes(p.t));
   if (!guns.length || D.clock < sh.actT) return;
   let n = 0, cool = 0, poor = 0, dry = 0, off = 0, blocked = 0;
@@ -1649,6 +1670,7 @@ function steer(sh, dt) {
   const TF = TUNING.flight;
   let driveF = st.thrust * MAIN_ACC * (st.engpost ? 0.9 + 0.015 * crewSkill(sh, 'engineer') : 0.85) * TF.driveForceMul;   // effective drive force
   let vmax = Math.min(14, st.thrust / M * 9) * SPD * TF.cruiseSpeedMul;
+  const warpCap = shipWarping(sh) ? TUNING.pod.chargeSpeedCap / M_PER_TILE : 0; if (warpCap) vmax = Math.min(vmax, warpCap);   // Taylor Dec 3: capped speed while the warp charges
   const wmax = 2.6 * (0.85 + 0.03 * (skP || 3)) * TF.spinCapMul;      // the fastest the pilot will let it spin (rad/s)
   const dx = tg.pos.x - sh.pos.x, dy = tg.pos.y - sh.pos.y, dd = Math.hypot(dx, dy), to = Math.atan2(dy, dx);
   const hpFrac = st.hp / sh.maxHP;
@@ -1700,7 +1722,7 @@ function steer(sh, dt) {
     if (I.strafe) Fy = I.strafe * big;
     else if (holdY != null) Fy = clamp(-(vl.y - holdY) / dt * M / K, -gripF, gripF);
     else if (ASSIST && !braking && v > 0.05) Fy = clamp(-vl.y / dt * M / K, -gripF, gripF);   // grip: kill the sideways slide
-    const lim = speedLimit / M_PER_TILE;
+    const lim = warpCap ? Math.min(warpCap, speedLimit ? speedLimit / M_PER_TILE : warpCap) : speedLimit / M_PER_TILE;
     if (lim > 0 && !sh.boost && v >= lim * 0.98) {   // speed limiter: drives won't push you faster; thrusters bleed off any excess
       if (vl.x > 0) { main = 0; if (Fx > 0) Fx = 0; }
       if (v > lim) { const k = Math.min(big, (v - lim) / dt * M / K) / v; Fx -= vl.x * k; Fy -= vl.y * k; }
@@ -1715,8 +1737,10 @@ function steer(sh, dt) {
     const aStop = Math.max(fm.caps.back, fm.caps.fwd * 0.6, 1) / M_PER_TILE * 0.5;   // how hard we can slow down (flip and burn if need be), with margin
     let goal = null;
     if (homing) goal = { x: D.home.x, y: D.home.y, r: HOME_R * 0.4, v: { x: 0, y: 0 } };
+    else if (parking && tg.beam) goal = { x: sh.pos.x, y: sh.pos.y, r: 1, v: { x: sh.vel.x, y: sh.vel.y }, hold: true };   // the beam has it: hold course and let the beam bring it in (matching the wreck while the beam matched us ran both off at 1800 m/s)
     else if (parking) goal = { x: tg.pos.x, y: tg.pos.y, r: tg.radius + (sh.parts.some(p => p.alive && p.t === 'salv') ? sh.radius + SALV.beam * 0.5 : SALV.reach * 0.5), v: tg.vel };   // a beam pulls it in from range
-    if (goal) { const hx2 = goal.x - sh.pos.x, hy2 = goal.y - sh.pos.y; des = Math.atan2(hy2, hx2); sh.homeD = Math.hypot(hx2, hy2); }
+    if (goal && goal.hold) sh.homeD = 0;
+    else if (goal) { const hx2 = goal.x - sh.pos.x, hy2 = goal.y - sh.pos.y; des = Math.atan2(hy2, hx2); sh.homeD = Math.hypot(hx2, hy2); }
     else if (sh.isPod && sh === D.me) { if (!tg.dead && dd < podClear(tg)) { des = to + Math.PI; thr = 1; } else thr = 0; }   // your pod with no home in reach: keep clear of their guns, then sit and save charge
     else if (tg.dead) thr = 0;
     else if (fleeing) { des = to + Math.PI; thr = 1; if (dd > (sh.isPod ? podClear(tg) : 900)) { sh.fled = true; log((sh === D.me ? 'You' : sh.name) + ' cleared the area.', sh === D.me ? 'sys' : 'good'); } }
@@ -2351,7 +2375,7 @@ function drawOverlay(c, S, ppt) {
   }
   // pod air, rescue and jump clocks: drawn everywhere, not only where there's a station (Taylor Dec 3)
   if (D.race && !D.over) RACE.drawHud(c, c.canvas.clientWidth || c.canvas.width, c.canvas.clientHeight || c.canvas.height);
-  if (me.isPod && !D.over) { const W = c.canvas.clientWidth || c.canvas.width, H = c.canvas.clientHeight || c.canvas.height; const left = Math.max(0, Math.ceil(POD_AIR - (D.T - D.ejectT))); c.fillStyle = left <= 30 ? '#ff6b6b' : '#9fb0c4'; c.textAlign = 'center'; c.font = '700 13px "IBM Plex Mono", monospace'; c.fillText('POD AIR ' + left + ' s' + (D.rescue ? '  ·  RESCUE IN ' + Math.max(0, Math.ceil(D.rescue.at - D.T)) + ' s' : '') + (D.podJump ? '  ·  JUMP IN ' + Math.max(0, Math.ceil(D.podJump.at - D.T)) + ' s' : ''), (c.canvas.clientWidth || c.canvas.width) / 2, H - 72); c.textAlign = 'left'; }   // centred above the bottom bar: on phones the stick covers the bottom-left corner
+  if (me.isPod && !D.over) { const W = c.canvas.clientWidth || c.canvas.width, H = c.canvas.clientHeight || c.canvas.height; const left = Math.max(0, Math.ceil(POD_AIR - (D.T - D.ejectT))); c.fillStyle = left <= 30 ? '#ff6b6b' : '#9fb0c4'; c.textAlign = 'center'; c.font = '700 13px "IBM Plex Mono", monospace'; c.fillText((D.home && !D.podJump ? 'GET TO ' + (D.net && D.net.station ? D.net.name : 'TAYLOR’S REST').toUpperCase() + ' · ' : '') + 'POD AIR ' + left + ' s' + (D.rescue ? '  ·  RESCUE IN ' + Math.max(0, Math.ceil(D.rescue.at - D.T)) + ' s' : '') + (D.podJump ? '  ·  JUMP IN ' + Math.max(0, Math.ceil(D.podJump.at - D.T)) + ' s' : ''), (c.canvas.clientWidth || c.canvas.width) / 2, H - 72); c.textAlign = 'left'; }   // centred above the bottom bar: on phones the stick covers the bottom-left corner
   // shells in flight; enemy shells show where they will burst so you can get clear
   for (const b of D.proj) {
     const [x, y] = S(b.x, b.y), mine = b.side === me.side;
@@ -2509,7 +2533,7 @@ function updateCamera(dt) {
 }
 
 // ---------- HUD ----------
-const SYS_NAME = { gen: 'Generators', shield: 'Shields', shieldL: 'Large shields', drones: 'Repair drones', rbeam: 'Repair beam', pd: 'Point defence', radar: 'Radar', scanner: 'Scanner', jammer: 'Jammer',
+const SYS_NAME = { gen: 'Generators', genS: 'Small generators', shield: 'Shields', shieldL: 'Large shields', drones: 'Repair drones', rbeam: 'Repair beam', pd: 'Point defence', radar: 'Radar', scanner: 'Scanner', jammer: 'Jammer',
   lgun: 'Light guns', missile: 'Missiles', hgun: 'Heavy guns', spinal: 'Railgun', bomb: 'Bombs', miner: 'Mining lasers', salv: 'Salvagers' };
 function renderSystems() {   // the Systems button and its panel: one toggle per switchable block type (src/switches.js)
   const me = D.me, b = dEl('d-sys'), pn = dEl('d-syspanel'); if (!b || !pn) return;
@@ -2526,7 +2550,7 @@ function toggleSystem(t) {
   if (!D || D.over || !D.me) return;
   const me = D.me, g = switchGroups(me).find(x => x.t === t); if (!g) return;
   const turnOn = !g.parts.some(SWITCH.isOn);
-  if (!turnOn && t === 'gen' && !(me.battery > 1 || me.parts.some(p => p.alive && p.t !== 'gen' && PD(p).gen && (p.t !== 'nuke' || me.reactorOn !== false) && (!PD(p).fuel || me.st.tanks)))) {
+  if (!turnOn && (t === 'gen' || t === 'genS') && !(me.battery > 1 || me.parts.some(p => p.alive && p.t !== t && PD(p).gen && (p.t !== 'nuke' || me.reactorOn !== false) && (!PD(p).fuel || me.st.tanks)))) {
     log('Generators stay on: your batteries are empty and nothing else makes power, so shutting them down would leave the ship dead.', 'bad'); return; }
   SWITCH.set(g.parts, turnOn);
   const sp = SWITCH.spec(t);
@@ -2567,7 +2591,7 @@ function renderHud() {
   dEl('d-tgt').textContent = !kinds.length ? 'No auto weapons' : kinds.map(([t, n]) => n + ' ' + (dist(me, them) > WEAPON[t].range ? 'out' : me.lock >= 1 ? Math.round(hitChance(me, them, t) * 100) + '%' : '–')).join(' · ');
   dEl('d-boost').setAttribute('aria-pressed', !!me.boost);
   dEl('d-eject').hidden = !podOf(me) || !!D.over || !!D.replay;
-  { const jb = dEl('d-podjump'); if (jb) { jb.hidden = !me.isPod || !!D.over || !!D.replay; const need = TUNING.pod.jumpCost; jb.textContent = D.podJump ? 'Jump ' + Math.max(0, Math.ceil(D.podJump.at - D.T)) + ' s' : 'Jump · ' + need; /* short: it sits beside the ship card on phones */ jb.classList.toggle('short', !D.podJump && me.battery < need); jb.setAttribute('aria-pressed', !!D.podJump); } }
+  { const jb = dEl('d-podjump'); if (jb) { jb.hidden = !(me.isPod || podOf(me)) || !!D.over || !!D.replay || !!D.race; const need = me.isPod ? TUNING.pod.jumpCost : TUNING.pod.shipWarpCost; jb.textContent = D.podJump ? 'Warp ' + Math.max(0, Math.ceil(D.podJump.at - D.T)) + ' s' : 'Warp · ' + need;   /* short: it sits beside the ship card on phones */ jb.classList.toggle('short', !D.podJump && me.battery < need); jb.setAttribute('aria-pressed', !!D.podJump); } }
   if (!D.ejectArm || !podOf(me) || D.over || D.replay) armEject(false);
   dEl('d-flypad').hidden = me.orders.helm !== 'pilot' || !!D.over;
   dEl('d-starved').textContent = me.starved ? me.starved + ' gun' + (me.starved > 1 ? 's' : '') + ' held: not enough power' : '';
@@ -2579,7 +2603,7 @@ function renderLog() {
 function renderOrders() {
   const o = D.me.orders;
   document.querySelectorAll('#d-orders [data-o]').forEach(b => b.setAttribute('aria-pressed', String(o[b.dataset.o]) === b.dataset.v));
-  { const on = o.helm !== 'pilot'; dEl('d-helm').textContent = on ? 'Autopilot: ON' : 'Autopilot: off'; dEl('d-helm').setAttribute('aria-pressed', on); dEl('d-helm-mode').hidden = !on; dEl('d-helm-mode').textContent = HELM_SHORT[o.helm] || 'AI'; }
+  { const on = o.helm !== 'pilot', pod = D.me.isPod; dEl('d-helm').textContent = pod ? (on ? 'Autopilot home: ON' : 'Autopilot home') : on ? 'Autopilot: ON' : 'Autopilot: off'; dEl('d-helm').setAttribute('aria-pressed', on); dEl('d-helm-mode').hidden = !on || pod; dEl('d-helm-mode').textContent = HELM_SHORT[o.helm] || 'AI'; }   // Taylor Dec 3: no fight modes in the pod, just home
   for (const g of [1, 2, 3]) {
     const n = D.me.parts.filter(p => p.alive && p.g === g && WEAPON[p.t]).length, b = dEl('d-g' + g);
     b.hidden = !D.me.parts.some(p => p.g === g && WEAPON[p.t]);
@@ -2713,7 +2737,9 @@ function initDuelInput() {
   fastTap(dEl('d-zout'), () => { D.cam.ppt = clamp(D.cam.ppt / 1.5, 0.03, 48); });
   fastTap(dEl('d-follow'), () => { D.cam.mode = { both: 'me', me: 'free', free: 'both' }[D.cam.mode]; D.cam.panT = 0; renderOrders(); });
   fastTap(dEl('d-xray'), () => { D.xray = !D.xray; renderOrders(); });
-  fastTap(dEl('d-helm'), () => { const o = D.me.orders; o.helm = o.helm === 'pilot' ? (D.lastAuto || 'follow') : 'pilot'; if (o.helm !== 'pilot') D.lastAuto = o.helm; log(o.helm === 'pilot' ? 'You have the helm.' : 'Autopilot on: ' + HELM_SHORT[o.helm] + '. It flies; you still lock and fire.', 'sys'); renderOrders(); renderHud(); });   // one tap on, one tap off
+  fastTap(dEl('d-helm'), () => { const o = D.me.orders;
+    if (D.me.isPod) { o.helm = o.helm === 'pilot' ? 'home' : 'pilot'; log(o.helm === 'pilot' ? 'You fly the pod.' : D.home ? 'Autopilot home: flying you to ' + (D.net && D.net.station ? D.net.name : 'Taylor’s Rest') + '.' : 'Autopilot home: no station here, so it keeps you clear of their guns until the tug comes.', 'sys'); renderOrders(); renderHud(); return; }
+    o.helm = o.helm === 'pilot' ? (D.lastAuto || 'follow') : 'pilot'; if (o.helm !== 'pilot') D.lastAuto = o.helm; log(o.helm === 'pilot' ? 'You have the helm.' : 'Autopilot on: ' + HELM_SHORT[o.helm] + '. It flies; you still lock and fire.', 'sys'); renderOrders(); renderHud(); });   // one tap on, one tap off
   fastTap(dEl('d-helm-mode'), () => { const o = D.me.orders, k = Object.keys(HELM_SHORT); if (o.helm === 'pilot') return; o.helm = k[(k.indexOf(o.helm) + 1) % k.length]; D.lastAuto = o.helm; log('Autopilot: ' + HELM_SHORT[o.helm] + '.', 'sys'); renderOrders(); renderHud(); });
   [1, 2, 3].forEach(g => {   // each group button gets an Auto switch beside it
     const b = dEl('d-g' + g), w = document.createElement('div'), a = document.createElement('button');
@@ -2878,10 +2904,16 @@ function initDuelInput() {
     dEl('duel').hidden = true; if (typeof renderTray === 'function') { renderTray(); render(); } });   // store counts may have changed
   dEl('d-leave').addEventListener('click', leaveSalvage);
   // Taylor Dec 3: the pod's emergency jump home. Costs TUNING.pod.jumpCost battery at the end; thrusters are off while it charges; a hit breaks it.
-  fastTap(dEl('d-podjump'), () => { const me = D && D.me; if (!me || !me.isPod || D.over || D.replay) return;
+  fastTap(dEl('d-podjump'), () => { const me = D && D.me; if (!me || D.over || D.replay) return;
+    if (!me.isPod) {   // the whole ship warps on the pod's drive
+      if (!podOf(me)) return;
+      if (D.podJump) { D.podJump = null; log('Warp stopped. Weapons back on.', 'sys'); renderHud(); return; }
+      const need = TUNING.pod.shipWarpCost; if (me.battery < need) { log('Not enough charge to warp: it needs ' + need + ', you have ' + Math.floor(me.battery) + '.', 'bad'); return; }
+      D.podJump = { ship: true, at: D.T + TUNING.pod.shipWarpCharge, hp: podHP(me) }; log('Warp charging: ' + TUNING.pod.shipWarpCharge + ' s on the pod’s drive. Speed is capped at ' + TUNING.pod.chargeSpeedCap + ' m/s and the weapons are off; each hit sets it back ' + TUNING.pod.hitSetback + ' s. Tap Warp again to stop.', 'sys'); renderHud(); return;
+    }
     if (D.podJump) { D.podJump = null; log('Jump stopped. Thrusters back on.', 'sys'); renderHud(); return; }
     const need = TUNING.pod.jumpCost; if (me.battery < need) { log('Not enough charge to jump home: it needs ' + need + ', the pod has ' + Math.floor(me.battery) + '.' + (D.rescue ? ' Wait for the rescue tug.' : ''), 'bad'); return; }
-    D.podJump = { at: D.T + TUNING.pod.jumpCharge, hp: me.parts[0] ? me.parts[0].hp : 0 }; log('Jump home charging: ' + TUNING.pod.jumpCharge + ' s. Thrusters are off while it charges, and a hit breaks it. Tap Jump again to stop.', 'sys'); renderHud(); });
+    D.podJump = { at: D.T + TUNING.pod.jumpCharge, hp: podHP(me) }; log('Warp home charging: ' + TUNING.pod.jumpCharge + ' s. Thrusters are off while it charges, and each hit sets it back ' + TUNING.pod.hitSetback + ' s. Tap Warp again to stop.', 'sys'); renderHud(); });
   fastTap(dEl('d-beam'), () => { const S = D && D.salv; if (!S || D.over) return; const bs = beamState(); if (bs === 'full') { log('Hold full: the tractor stays off. Drop something (Hold) or fly home to bank it.', 'sys'); return; } S.beamOff = !S.beamOff; if (S.beamOff && D.them) D.them.tAng = null; log(S.beamOff ? 'Tractor off. The wreck drifts free.' : 'Tractor on.', 'sys'); renderHold(); });
   dEl('d-hold').addEventListener('click', () => { const pnl = dEl('d-holdp'); pnl.hidden = !pnl.hidden; dEl('d-hold').setAttribute('aria-expanded', String(!pnl.hidden)); renderHold(); });
   dEl('d-holdp').addEventListener('click', e => { const b = e.target.closest('[data-drop]'); if (b) dropHold(b.dataset.drop); });
@@ -2957,7 +2989,7 @@ function skillsHTML() {
 function renderCrew() {
   const r = loadCrew(), body = document.querySelector('#crew-sheet .crew-body');
   const ship = { parts: state.parts.map(p => ({ ...p, alive: true })) }, aboard = seatCrew(ship, r).all, roles = seatRoles(ship);
-  const helm = ship.parts.find(p => HELM.isHelm(p.t)), where = helm ? (HELM.isPod(helm.t) ? 'the helm pod' : 'the cockpit') : 'the helm';
+  const helm = ship.parts.find(p => HELM.isHelm(p.t)), where = helm ? (helm.t === 'cabin' ? 'the pod cockpit' : HELM.isPod(helm.t) ? 'the helm pod' : 'the cockpit') : 'the helm';
   const card = p => {
     const on = aboard.some(a => a.id === p.id), hasSeat = roles.includes(p.role);
     return '<div class="crew-card' + (on ? ' on' : '') + '"><div class="crew-top"><b>' + p.name + '</b><span class="role">' + p.role + '</span></div>' +

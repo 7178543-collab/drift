@@ -17,10 +17,11 @@ with sync_playwright() as p:
       return {n:list.length, bad}; }""")
     check('every stock design loads clean with one pod and no lost parts (%d checked)' % r['n'], not r['bad'], json.dumps(r['bad'])[:400])
     r = pg.evaluate("""()=>{ setDesign({hull:'corvette', parts:[['helmL',6,2,0,null,'pilot,gunner,engineer,gunner|firectl,sensors,armour,podrcs,podrcs,batt'],['drive',0,3],['cargo',12,3]]});
-      const h=state.parts.find(q=>q.t==='pod'); return {pod:!!h, seats:h&&h.seats, mods:h&&h.mods, legacy:state.parts.some(q=>/^helm[SML]$/.test(q.t))}; }""")
-    check('an old large pod keeps its first four mods', r['pod'] and not r['legacy'] and r['mods'] == ['firectl', 'sensors', 'armour', 'podrcs'], json.dumps(r))
+      const h=state.parts.find(q=>q.t==='pod'), c=state.parts.find(q=>q.t==='cabin'); return {pod:!!h, seats:c&&c.seats, inPod:h?state.parts.filter(q=>HELM.inside(h,q)).map(q=>q.t).sort():null, legacy:state.parts.some(q=>/^helm[SML]$/.test(q.t))}; }""")
+    # Dec 3 pod rework: the pod is a frame; its crew ride in a 1x2 cockpit and the mods that have a part become that part (armour); the rest are built in or gone
+    check('an old large pod becomes a pod frame with a cockpit and its armour', r['pod'] and not r['legacy'] and r['seats'] == ['pilot', 'gunner', 'engineer'] and r['inPod'] == ['armour', 'cabin'], json.dumps(r))
     r = pg.evaluate("""()=>{ const d=decode('DRIFT1.'+btoa(JSON.stringify({h:'corvette',p:[['helmM',5,2,0,null,'pilot,engineer|batt,,,,'],['drive',0,2],['drive',0,3]]}))); setDesign(d); return {pod:state.parts.some(q=>q.t==='pod'), n:state.parts.length}; }""")
-    check('an old save code upgrades when loaded', r['pod'] and r['n'] == 3, json.dumps(r))
+    check('an old save code upgrades when loaded (pod, cockpit, its battery mod as a battery, two drives)', r['pod'] and r['n'] == 5, json.dumps(r))
     r = pg.evaluate("""()=>{ setDesign({hull:'corvette', parts:[['pod',6,2],['drive',0,3]]}); startDuel('tug'); const pod=D.me.parts.find(p=>p.t==='pod'); const out={all:D.me.crewAll.length, hp:pod.max, cells:PD(pod).w*PD(pod).h}; D.over={kind:'draw'}; document.getElementById('duel').hidden=true; return out; }""")
     check('a pod in a fight seats three crew', r['all'] == 3 and r['cells'] == 6, json.dumps(r))
     check('no page errors', not errs, str(errs[:3]))

@@ -40,15 +40,45 @@ footer { color: var(--dim); font-size: 13px; text-align: center; margin-top: 20p
 <main>
   <h1>DRIFT dev log</h1>
   <p class="sub">Bugs you reported, and what we did about each one. Newest first.</p>
-  <div class="sum"><span><b>35</b> reports</span>·<span><b>33</b> fixed</span>·<span><b>2</b> still open or being watched</span></div>
+  <div class="sum"><span><b>40</b> reports</span>·<span><b>38</b> fixed</span>·<span><b>2</b> still open or being watched</span></div>
   <div class="box"><p><b>Found something?</b> Tap <b>Feedback</b> in the game (it sends your build number with it) or tell Taylor. <a href="./">Play DRIFT</a> · <a href="survey.html">2-minute survey</a></p></div>
   <div class="tools" role="toolbar" aria-label="Filter">
     <button type="button" data-f="all" aria-pressed="true">All</button>
     <button type="button" data-f="open" aria-pressed="false">Open (2)</button>
-    <button type="button" data-f="fixed" aria-pressed="false">Fixed (33)</button>
+    <button type="button" data-f="fixed" aria-pressed="false">Fixed (38)</button>
     <input type="search" id="q" placeholder="Search: iPhone, lock, heat…" aria-label="Search">
   </div>
   <div id="list">
+<article class="e" data-s="fixed" data-q="shipyard: off-centre grid, couldn&#x27;t delete the last block, awkward to start a ship shipyard taylor (shipyard screenshots) the heavy grid lines were off centre. changing the bay left the ship off centre, and the bay and ship menus could disagree. the last hull block wouldn&#x27;t delete, because the grid re-zoomed between taps. a part that didn&#x27;t fit had to be turned by hand before you could place it. there was no quick way to start a fresh ship or re-centre one, and the hull count said &quot;1 blocks&quot;. the grid&#x27;s heavy lines are counted out from the centre. changing the bay re-centres the ship, and the two menus always match. the view holds still while you edit, so the last block deletes. a part that doesn&#x27;t fit turns by itself, and a turn button shows while you place. new buttons: new ship (an empty bay with a pod and cockpit in the middle) and centre. problems now list first in checks, and the count reads &quot;1 block&quot;.">
+  <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-12-03">Dec 3, 2026</time><span class="area">Shipyard</span></div>
+  <h2>Shipyard: off-centre grid, couldn&#x27;t delete the last block, awkward to start a ship</h2>
+  <p class="who">Reported by Taylor (shipyard screenshots)</p>
+  <dl><dt>What happened</dt><dd>The heavy grid lines were off centre. Changing the bay left the ship off centre, and the bay and ship menus could disagree. The last hull block wouldn&#x27;t delete, because the grid re-zoomed between taps. A part that didn&#x27;t fit had to be turned by hand before you could place it. There was no quick way to start a fresh ship or re-centre one, and the hull count said &quot;1 blocks&quot;.</dd><dt>What we did</dt><dd>The grid&#x27;s heavy lines are counted out from the centre. Changing the bay re-centres the ship, and the two menus always match. The view holds still while you edit, so the last block deletes. A part that doesn&#x27;t fit turns by itself, and a Turn button shows while you place. New buttons: New ship (an empty bay with a pod and cockpit in the middle) and Centre. Problems now list first in Checks, and the count reads &quot;1 block&quot;.</dd></dl>
+</article>
+<article class="e" data-s="fixed" data-q="&quot;power flying / firing&quot; numbers were confusing shipyard taylor (carson didn&#x27;t understand the power fire number) the two power readouts mixed what the ship makes with what it uses, split into flying and firing. there are now two numbers: power gain and power use, each the most the ship can reach. tap either one to list the parts behind it, biggest first, plus how long the battery lasts at full use.">
+  <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-12-03">Dec 3, 2026</time><span class="area">Shipyard</span></div>
+  <h2>&quot;Power flying / firing&quot; numbers were confusing</h2>
+  <p class="who">Reported by Taylor (Carson didn&#x27;t understand the power fire number)</p>
+  <dl><dt>What happened</dt><dd>The two power readouts mixed what the ship makes with what it uses, split into flying and firing.</dd><dt>What we did</dt><dd>There are now two numbers: Power gain and Power use, each the most the ship can reach. Tap either one to list the parts behind it, biggest first, plus how long the battery lasts at full use.</dd></dl>
+</article>
+<article class="e" data-s="fixed" data-q="couldn&#x27;t test a ship that was short on power shipyard taylor (wanted to launch, turn the shields off and see how long the battery lasted) any problem blocked launch, even one that only means the ship runs short on power or heat. performance problems (power short, no fuel tank, warp) now ask &quot;test flight anyway?&quot;. problems that make the ship impossible still block launch.">
+  <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-12-03">Dec 3, 2026</time><span class="area">Shipyard</span></div>
+  <h2>Couldn&#x27;t test a ship that was short on power</h2>
+  <p class="who">Reported by Taylor (wanted to launch, turn the shields off and see how long the battery lasted)</p>
+  <dl><dt>What happened</dt><dd>Any problem blocked Launch, even one that only means the ship runs short on power or heat.</dd><dt>What we did</dt><dd>Performance problems (power short, no fuel tank, warp) now ask &quot;Test flight anyway?&quot;. Problems that make the ship impossible still block Launch.</dd></dl>
+</article>
+<article class="e" data-s="fixed" data-q="after ejecting, the options and the goal weren&#x27;t clear pod taylor (&quot;my options weren&#x27;t clear. or what i should do.&quot;) the pod screen showed the ship&#x27;s fight modes and didn&#x27;t say what to do next. one line now says what to do: get to taylor&#x27;s rest before the air runs out. the buttons are autopilot home, warp home (with its battery cost), or fly it yourself. fight modes are gone in the pod. every pod ejects with auto brake off and grip on.">
+  <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-12-03">Dec 3, 2026</time><span class="area">Pod</span></div>
+  <h2>After ejecting, the options and the goal weren&#x27;t clear</h2>
+  <p class="who">Reported by Taylor (&quot;My options weren&#x27;t clear. Or what I should do.&quot;)</p>
+  <dl><dt>What happened</dt><dd>The pod screen showed the ship&#x27;s fight modes and didn&#x27;t say what to do next.</dd><dt>What we did</dt><dd>One line now says what to do: get to Taylor&#x27;s Rest before the air runs out. The buttons are Autopilot home, Warp home (with its battery cost), or fly it yourself. Fight modes are gone in the pod. Every pod ejects with auto brake off and grip on.</dd></dl>
+</article>
+<article class="e" data-s="fixed" data-q="auto helm and the wreck shot off together at 1800 m/s salvage claude (found by a test) while the tractor beam held a wreck, the autopilot kept matching the wreck&#x27;s speed and the beam kept matching the ship&#x27;s. they chased each other until both were doing about 1800 m/s, so the trip home took many minutes. once the beam has the wreck, the autopilot holds its course and lets the beam reel the wreck in. a pod frame&#x27;s empty cells now go with the pod when you cut it, not as loose hull blocks.">
+  <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-12-03">Dec 3, 2026</time><span class="area">Salvage</span></div>
+  <h2>Auto helm and the wreck shot off together at 1800 m/s</h2>
+  <p class="who">Reported by Claude (found by a test)</p>
+  <dl><dt>What happened</dt><dd>While the tractor beam held a wreck, the autopilot kept matching the wreck&#x27;s speed and the beam kept matching the ship&#x27;s. They chased each other until both were doing about 1800 m/s, so the trip home took many minutes.</dd><dt>What we did</dt><dd>Once the beam has the wreck, the autopilot holds its course and lets the beam reel the wreck in. A pod frame&#x27;s empty cells now go with the pod when you cut it, not as loose hull blocks.</dd></dl>
+</article>
 <article class="e" data-s="fixed" data-q="guns fire through your own ship, whichever way you face weapons taylor (looking at the hornet) rounds and missiles passed through your own hull. guns swung to fire at anything except a narrow wedge behind you, and missiles and hold-to-aim shots fired in any direction. a gun now fires only where the straight line from it to the target clears your own ship. there&#x27;s no other limit, so put guns where they can see. tapping a group or holding to aim fires only the guns that can bear; if none can, the button says &quot;no line&quot;. a gun whose view was blocked by a part can fire through the gap once that part is shot off. missiles shoot straight out of their open side (up, down, forward or back, whichever is nearest the target) and then turn and home.">
   <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-12-03">Dec 3, 2026</time><span class="area">Weapons</span></div>
   <h2>Guns fire through your own ship, whichever way you face</h2>
