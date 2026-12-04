@@ -4,6 +4,13 @@ Source for devlog.html (GitHub Pages) and DRIFT-devlog.txt (Drive, DRIFT-testers
 Newest first. One entry per problem. Keep the fields in this order; Status is one of Fixed, Open, Watching, Not a bug.
 Write for testers: what they saw, then what changed. No file names.
 
+## 2026-12-04 · No way to keep more than one ship
+- Status: Fixed
+- Reported by: Taylor ("How do I save a ship")
+- Area: Shipyard
+- Problem: the shipyard only remembered the ship you were working on. Building another or loading an example replaced it.
+- Fix: a new My ships menu at the top of the shipyard. Save as new ship (give it a name), Save to update the one you loaded, pick a ship to load it, Delete to remove it. The menu shows "(changed)" when you have unsaved edits, and asks before loading over an unsaved ship. Saves stay on this device.
+
 ## 2026-12-04 · Bullets got smaller when you zoomed in
 - Status: Fixed
 - Reported by: Taylor

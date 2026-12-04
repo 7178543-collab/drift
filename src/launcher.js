@@ -8,6 +8,7 @@ const LAUNCHER = (() => {
   const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
   const PATCH = [   // newest first; one line each; add a line when something players will notice ships
+    ['Dec 4', 'Shipyard: My ships menu. Save ships by name, load them, update them, delete them.'],
     ['Dec 4', 'Bullets and missiles grow when you zoom in instead of staying tiny.'],
     ['Dec 4', 'PC: the Systems button on your ship card opens again (switch shields and systems on or off there).'],
     ['Dec 4', 'Guns: while you aim a group, its barrels turn toward your aim circle instead of the enemy.'],

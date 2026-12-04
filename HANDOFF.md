@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-04 · Claude: named ship saves (My ships)
+- index.html (shipyard, native): #myships select after #preset. localStorage 'drift.ships' = [{ id, n, code: encode() }], 'drift.ships.cur' = loaded id. saveShipAs / saveShip / loadShip / deleteShip / fillMyShips; loading over an unsaved grid asks (confirm). Loading an example or Clear detaches the current save so Save can't overwrite it. The 'drift-shipyard' autosave is unchanged.
+- Phone landscape top bar: selects min-width 84 -> 60 so all three menus fit (minimap_test checks). New tests/myships_test.py.
+
 ## 2026-12-04 · Claude: Nightly tidy (first nightly run; covers Dec 3 evening to now)
 - Files: chatgpt/mail (8 Dec 3 notes archived as sent), docs/README-testers.txt, docs/rules.md, docs/devlog.md, devlog.html, index.html (rebuild)
 - Logged: one new dev log entry (Phill 22:09: tester folder a day behind, quickstart still said "first flight"), Fixed. Every bug fixed in today's commits already had an entry, including the three that landed during this run (turrets follow the aim circle, Systems clickable on PC, tracers scale with zoom). Patch notes already cover every player-visible change.

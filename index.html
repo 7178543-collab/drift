@@ -72,7 +72,7 @@ select { max-width: 100%; }
 }
 @media (max-width: 900px) {   /* phones: every top button fits on one row */
   .top { gap: 4px; padding: 6px 6px; } .top .brand { display: none; }
-  .top .btn { padding: 0 7px; font-size: 14px; } .top select { min-width: 84px; }
+  .top .btn { padding: 0 7px; font-size: 14px; } .top select { min-width: 60px; text-overflow: ellipsis; }   /* three menus now (My ships, Dec 4) */
 }
 @media (max-width: 600px) {   /* portrait: selects on one row, buttons wrap under them */
   .top { flex-wrap: wrap; } .top select { flex: 1 1 40%; } .top .btn { flex: 1 0 auto; }
@@ -602,6 +602,7 @@ textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px sol
     <div class="brand">DRIFT <span>shipyard</span></div>
     <select id="hull" aria-label="Hull size"></select>
     <select id="preset" aria-label="Load an example design"></select>
+    <select id="myships" aria-label="Your saved ships"></select>
     <span class="spacer"></span>
     <button class="btn only-pc" id="clear" type="button">Clear</button>
     <button class="btn" id="crew-btn" type="button">Crew</button>
@@ -2600,7 +2601,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1204.0021';
+const DRIFT_BUILD = '1204.0026';
 
 const FEEDBACK = (() => {
   const errors = [], errorsAll = [];   // errors: the last 5 (feedback text); errorsAll: the last 30 with stacks (bug reports)
@@ -3098,6 +3099,7 @@ const LAUNCHER = (() => {
   const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
   const PATCH = [   // newest first; one line each; add a line when something players will notice ships
+    ['Dec 4', 'Shipyard: My ships menu. Save ships by name, load them, update them, delete them.'],
     ['Dec 4', 'Bullets and missiles grow when you zoom in instead of staying tiny.'],
     ['Dec 4', 'PC: the Systems button on your ship card opens again (switch shields and systems on or off there).'],
     ['Dec 4', 'Guns: while you aim a group, its barrels turn toward your aim circle instead of the enemy.'],
@@ -8461,9 +8463,59 @@ function centred(d) {
   const ox = Math.floor((H.w - (x1 - x0)) / 2) - x0, oy = Math.floor((H.h - (y1 - y0)) / 2) - y0;
   return { hull: d.hull, odd: d.odd, blocks: d.blocks && d.blocks.map(([x, y]) => [x + ox, y + oy]), parts: d.parts.map(([t, x, y, ...rest]) => [t, x + ox, y + oy, ...rest]) };   // keep group and thruster direction
 }
-$('preset').addEventListener('change', e => { if (e.target.value === '__older') { showOlder = !showOlder; fillPresets(); $('preset').value = ''; return; } if (PRESETS[e.target.value]) setDesign(centred(PRESETS[e.target.value].f())); e.target.value = ''; });
+$('preset').addEventListener('change', e => { if (e.target.value === '__older') { showOlder = !showOlder; fillPresets(); $('preset').value = ''; return; } if (PRESETS[e.target.value]) { setDesign(centred(PRESETS[e.target.value].f())); myCur(''); fillMyShips(); } e.target.value = ''; });
 ['mousedown', 'touchstart', 'focus'].forEach(ev => $('preset').addEventListener(ev, fillPresets));
-const clearHull = () => { state.parts = []; state.blocks = {}; sel.clear(); render(); setMsg('Cleared. Pick Hull block at the top of the parts list and lay some blocks to start a new shape.'); };
+// Taylor Dec 4: "How do I save a ship" -> named saves. The shipyard still autosaves the ship you're working on ('drift-shipyard');
+// My ships keeps as many named ships as you like on this device ('drift.ships' = [{ id, n, code }]); 'drift.ships.cur' is the one you loaded.
+const SHIPS_KEY = 'drift.ships', SHIPS_CUR = 'drift.ships.cur';
+const myShips = () => { try { const l = JSON.parse(localStorage.getItem(SHIPS_KEY) || '[]'); return Array.isArray(l) ? l : []; } catch (_) { return []; } };
+const myShipsSave = l => { try { localStorage.setItem(SHIPS_KEY, JSON.stringify(l)); } catch (_) { setMsg('<strong>Could not save.</strong> This browser is blocking storage.'); } };
+const myCur = id => { try { if (id !== undefined) { if (id) localStorage.setItem(SHIPS_CUR, id); else localStorage.removeItem(SHIPS_CUR); } return localStorage.getItem(SHIPS_CUR) || ''; } catch (_) { return ''; } };
+const escHtml = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function fillMyShips() {
+  const l = myShips(), cur = l.find(x => x.id === myCur()), code = encode();
+  const tag = cur ? (cur.code === code ? '' : ' (changed)') : '';
+  $('myships').innerHTML = '<option value="">' + (cur ? 'Ship: ' + escHtml(cur.n) + tag : 'My ships…') + '</option>'
+    + (cur ? '<option value="__save">Save “' + escHtml(cur.n) + '”</option>' : '')
+    + '<option value="__new">Save as new ship…</option>'
+    + l.map(x => '<option value="' + x.id + '">' + (x.id === myCur() ? '• ' : '') + escHtml(x.n) + '</option>').join('')
+    + (cur ? '<option value="__del">Delete “' + escHtml(cur.n) + '”…</option>' : '');
+  $('myships').value = '';
+}
+function saveShipAs(name) {   // a new named ship; the name gets a number if it's taken
+  const l = myShips(); name = (name || '').trim().slice(0, 32) || 'Ship ' + (l.length + 1);
+  let n = name, k = 2; while (l.some(x => x.n.toLowerCase() === n.toLowerCase())) n = name + ' ' + k++;
+  const id = 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  l.push({ id, n, code: encode() }); myShipsSave(l); myCur(id); fillMyShips();
+  setMsg('<strong>Saved ' + escHtml(n) + '.</strong> Find it under My ships.'); return id;
+}
+function saveShip() {   // save over the ship you loaded
+  const l = myShips(), x = l.find(q => q.id === myCur()); if (!x) return saveShipAs();
+  x.code = encode(); myShipsSave(l); fillMyShips(); setMsg('<strong>Saved ' + escHtml(x.n) + '.</strong>');
+}
+function loadShip(id) {
+  const x = myShips().find(q => q.id === id); if (!x) return false;
+  let d; try { d = decode(x.code); } catch (_) { d = null; }
+  if (!d) { setMsg('<strong>That save is damaged</strong> and could not be loaded.'); return false; }
+  setDesign(d); myCur(id); fillMyShips(); setMsg('<strong>Loaded ' + escHtml(x.n) + '.</strong>'); return true;
+}
+function deleteShip(id) {
+  const l = myShips(), x = l.find(q => q.id === id); if (!x) return;
+  myShipsSave(l.filter(q => q.id !== id)); if (myCur() === id) myCur(''); fillMyShips();
+  setMsg('<strong>Deleted ' + escHtml(x.n) + '.</strong> The ship on the grid stays until you change it.');
+}
+function unsavedWork() {   // the ship on the grid isn't in My ships as it stands
+  const code = encode(); return state.parts.length > 0 && !myShips().some(x => x.code === code);
+}
+$('myships').addEventListener('change', e => {
+  const v = e.target.value, cur = myShips().find(x => x.id === myCur()); e.target.value = '';
+  if (v === '__save') saveShip();
+  else if (v === '__new') { const n = prompt('Name this ship', cur ? cur.n + ' 2' : 'Ship ' + (myShips().length + 1)); if (n !== null) saveShipAs(n); else fillMyShips(); }
+  else if (v === '__del') { if (cur && confirm('Delete “' + cur.n + '” from My ships?')) deleteShip(cur.id); else fillMyShips(); }
+  else if (v) { if (!unsavedWork() || confirm('The ship on the grid isn’t saved. Load this one anyway? (Cancel, then Save as new ship, to keep it.)')) loadShip(v); else fillMyShips(); }
+});
+['mousedown', 'touchstart', 'focus'].forEach(ev => $('myships').addEventListener(ev, fillMyShips));
+const clearHull = () => { state.parts = []; state.blocks = {}; sel.clear(); myCur(''); render(); fillMyShips(); setMsg('Cleared. Pick Hull block at the top of the parts list and lay some blocks to start a new shape.'); };
 $('clear').addEventListener('click', clearHull);
 $('clear2').addEventListener('click', () => { clearHull(); openDetails(false); });
 $('undo').addEventListener('click', undo);
@@ -8844,6 +8896,7 @@ $('mods-btn').addEventListener('click', () => openMods());
 let start = null;
 try { const saved = localStorage.getItem('drift-shipyard'); if (saved) start = decode(saved); } catch (e) {}
 setDesign(start || centred(classDesign(Math.max(0, CLASS_SHIPS.findIndex(c => c.n === 'Wren')))));   // new players start in the Wren (Dec 3)
+fillMyShips();
 partMsg();
 </script>
 </body>
