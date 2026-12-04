@@ -8,6 +8,7 @@ const LAUNCHER = (() => {
   const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
   const PATCH = [   // newest first; one line each; add a line when something players will notice ships
+    ['Dec 4', 'Install as an app from a DRIFT server: open its https address in Chrome, then ⋮ menu, Add to Home screen, Install. It opens full screen.'],
     ['Dec 4', 'Online duels: press Duel next to a pilot in the Online panel. If they accept, it is your shipyard ship against theirs, last ship flying wins. Nothing is lost.'],
     ['Dec 4', 'Shipyard: a ship that is only short on power (or fuel tanks, or warp) can launch: Launch asks "Test flight anyway?". Dec 3 promised this but it never worked.'],
     ['Dec 4', 'Pick your target: tap any enemy (right-click on PC) to lock that one instead of the nearest.'],

@@ -414,9 +414,12 @@ function onClose(sock) {
 const server = http.createServer((req, res) => {
   const url = req.url.split('?')[0];
   if (url === '/health') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ ok: true, online: online.size })); }
-  const file = url === '/' ? 'index.html' : url === '/sw.js' ? 'sw.js' : url === '/help.html' ? 'help.html' : null;
+  const STATIC = { '/': 'index.html', '/index.html': 'index.html', '/sw.js': 'sw.js', '/help.html': 'help.html',   // a fixed list: nothing else on disk is served
+    '/app/manifest.webmanifest': 'app/manifest.webmanifest', '/app/icon-192.png': 'app/icon-192.png', '/app/icon-512.png': 'app/icon-512.png', '/app/apple-touch-icon.png': 'app/apple-touch-icon.png' };   // the install-as-app files (Taylor Dec 4: "This app cannot be installed")
+  const file = STATIC[url] || null;
   if (!file) { res.writeHead(404); return res.end('not found'); }
-  res.writeHead(200, { 'content-type': file.endsWith('.js') ? 'text/javascript' : 'text/html; charset=utf-8' });
+  const TYPE = { js: 'text/javascript', html: 'text/html; charset=utf-8', webmanifest: 'application/manifest+json', png: 'image/png' };
+  res.writeHead(200, { 'content-type': TYPE[file.split('.').pop()] });
   fs.createReadStream(path.join(ROOT, file)).pipe(res);
 });
 

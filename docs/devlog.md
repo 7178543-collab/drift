@@ -4,6 +4,13 @@ Source for devlog.html (GitHub Pages) and DRIFT-devlog.txt (Drive, DRIFT-testers
 Newest first. One entry per problem. Keep the fields in this order; Status is one of Fixed, Open, Watching, Not a bug.
 Write for testers: what they saw, then what changed. No file names.
 
+## 2026-12-04 · "This app cannot be installed" from the home server
+- Status: Fixed
+- Reported by: Taylor (phone screenshot)
+- Area: Online
+- Problem: Chrome's "Add to Home screen" on the home server offered only a shortcut. Install said "This app cannot be installed", so the game couldn't open full screen without the address bar.
+- Fix: the server now sends the app's install files (its name, icons and full-screen landscape setting). Chrome only installs apps from secure https addresses. Use the https web address (like tsmith.….ts.net), not 192.168…:8787.
+
 ## 2026-12-04 · Online: no way to fight another player
 - Status: Fixed
 - Reported by: Taylor ("how can I pvp")

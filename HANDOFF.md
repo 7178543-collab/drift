@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-04 · Claude: server serves the install-as-app files
+- server.js served only /, /sw.js and /help.html, so app/manifest.webmanifest and its icons 404'd and Chrome said "This app cannot be installed". Now a fixed STATIC map also serves /index.html (the manifest's start_url) and app/manifest + icons, with proper content types; nothing else on disk is served. Install also needs https: the Funnel address works, http://192.168.2.91:8787 never will.
+- New tests/install_test.py (types, private files 404, Chrome installability errors empty).
+
 ## 2026-12-04 · Claude: player duels (Taylor: "how can I pvp" → chose "go duel")
 - server.js: challenge → duelask (30 s), duelyes → duelgo to both (challenger left:true), duelno; DUEL map pairs them; dstate/dhit/dfx relayed field by field; dend = I lost (other side gets dover won:true + why); dclear = I won (other side gets dover won:false); disconnect or warp travel ends it.
 - net.js: Duel button per player in #net-who, #net-ask Accept/Decline, duelgo → startPvp(m).
