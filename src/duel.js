@@ -811,7 +811,7 @@ function leaveSalvage() {
 // Career mode: starter parts are free. Any other part needs a banked copy in the store, or scrap to buy one.
 // Scrap comes from melting banked parts. Parts lost with your ship (destroyed, or the whole hull) leave the store.
 // Sandbox (the default): build anything, as before. Salvage still banks.
-const ECON = { FREE: new Set(['blk', 'pod', 'cabin', 'genS', 'helmS', 'bridge', 'life', 'drive', 'rcs', 'solar', 'rad', 'radL', 'ic', 'icL', 'sink', 'sinkL', 'ammoS', 'ammoM', 'ammoL', 'gen', 'batt', 'tank', 'lgun', 'frame', 'armour', 'cargo', 'salv']),
+const ECON = { FREE: new Set(['blk', 'pod', 'cabin', 'genS', 'miner', 'helmS', 'bridge', 'life', 'drive', 'rcs', 'solar', 'rad', 'radL', 'ic', 'icL', 'sink', 'sinkL', 'ammoS', 'ammoM', 'ammoL', 'gen', 'batt', 'tank', 'lgun', 'frame', 'armour', 'cargo', 'salv']),
   CAREER: 'drift.career', SCRAP: 'drift.scrap' };
 const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (_) { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };

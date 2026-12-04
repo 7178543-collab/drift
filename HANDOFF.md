@@ -2,6 +2,13 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-04 · Claude: the Wren rebuilt as the all-jobs starter (Taylor: "one general ship ... that can do the main tasks to be able to complete a tutorial"; tutorial covers building, flying, mining, combat, salvage, upgrades; keep the name, two of each, both upgrades)
+- CLASS_SHIPS Wren: same 8x6 body and fins, now full. 2 lgun + ammoS, 2 miner, 2 salv, 4 cargo (80 m3), gen + tank, genS and batt in the pod with the cabin, 3 batteries (120), rad fins, ic, sink, 2 drives, 4 corner rcs. 217 t, gain 7.5/s, most use 23/s (everything at once). ups = [] (the ship is full: ups only add parts to reserved cells).
+- Upgrades are swaps the player makes in the shipyard: the miners at (5,1)/(5,4) to light guns, and the holds at (4,1)/(4,4) to missile racks (they have open sides). Both are clean (no errors or warnings).
+- ECON.FREE += miner, so every Wren part is free in Career.
+- current_ships_test: kit includes miner/genS; the old upgrade check is replaced by the two swaps; new mining check (18 t in 20 ticks at Nearfield Iron); race lap 69.6 s.
+- Next (talk with Taylor first): a tutorial covering building, flying, mining, combat, salvage and upgrades, building on ChatGPT's chatgpt/tutorial/player-tutorial.md.
+
 ## 2026-12-03 · Claude: pod rework, small generator, ship warp, shipyard fixes (Taylor: "Do the list but don't push review before")
 - Proposal and decisions: ideas/2026-12-03-pod-rework.md.
 - Pod: PARTS.pod is now a 3x2 frame (frame:true, 6 slots, turns to 2x3). It is a floor: other parts sit on it, it is drawn first, and in a fight its empty cells become blk tiles. New PARTS.cabin (Cockpit 1x2, 3 seats) is the helm and must sit inside the frame. The 1x1 cockpit (bridge) is hidden as "Old cockpit", and pod modules are gone. HELM.podToFrame converts old saves: it adds a cabin, and batt/armour modules become parts in free cells (upgradeDesign). podOf(sh) = a frame with a live helm inside it.
