@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-04 · Claude: Taylor's PC server is up, plus Online over Tailscale Funnel
+- Taylor's PC: router reservation 192.168.2.91 (eno1), Tailscale 100.109.71.56, firewall 8787 open, server running in podman (`--init` added to the notes: Node ignored Ctrl+C), Funnel on: https://tsmith.tailba34e3.ts.net/ → localhost:8787. Startup service (step 4) not confirmed yet.
+- Bug: net.js connect() built ws:// for a bare public name when the page was http (Funnel only answers https on 443), and "https://x" was cut to "https:". Now: any scheme is stripped and decides ws/wss; otherwise wss for a non-private host with no port, or when the page is https. Private ranges include 100.x (Tailscale) and 172.16-31. online, online_fly, coop, server tests pass.
+
 ## 2026-12-04 · Claude: Systems panel Close + Esc
 - #d-syspanel gets a header row with a Close button ([data-close]); Esc closes it. salvcam_test checks both.
 - Taylor asked where TUNE is on PC: it's dev-only, opened with ?dev=1 on the URL (remembered in 'drift.dev'; ?dev=0 hides it).

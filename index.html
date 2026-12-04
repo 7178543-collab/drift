@@ -2610,7 +2610,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1204.0123';
+const DRIFT_BUILD = '1204.0159';
 
 const FEEDBACK = (() => {
   const errors = [], errorsAll = [];   // errors: the last 5 (feedback text); errorsAll: the last 30 with stacks (bug reports)
@@ -2973,12 +2973,16 @@ const NET = (() => {
   function sendShip() { send({ t: 'ship', ...shipNow() }); }
 
   function connect() {
-    const host = q('#net-server').value.trim().replace(/^wss?:\/\//, '').replace(/\/.*$/, '');
+    const typed = q('#net-server').value.trim(), said = (typed.match(/^(\w+):\/\//) || [])[1];
+    const host = typed.replace(/^\w+:\/\//, '').replace(/\/.*$/, '');
     const name = q('#net-name').value.trim() || 'Pilot';
     if (!host) return msg('Type the server address Taylor gave you.');
     mem.server = host; mem.name = name; keep();
     if (ws) ws.close();
-    const proto = location.protocol === 'https:' && !/^(localhost|127\.|192\.168\.|10\.)/.test(host) ? 'wss' : 'ws';
+    // wss when asked for (https:// or wss://), when this page is https, or for a public name with no port (Taylor Dec 4: Tailscale Funnel
+    // and Cloudflare links only answer https on 443, so "tsmith.xxx.ts.net" typed into the http page at home used to fail with ws)
+    const local = /^(localhost|127\.|192\.168\.|10\.|100\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host) || /\.local(:|$)/.test(host);
+    const proto = said ? (/^(https|wss)$/i.test(said) ? 'wss' : 'ws') : !local && (location.protocol === 'https:' || !/:\d+$/.test(host)) ? 'wss' : 'ws';
     msg('Connecting…', true);
     try { ws = new WebSocket(proto + '://' + host + '/ws'); } catch (e) { return msg('Bad address.'); }
     ws.onopen = () => send(mem.token ? { t: 'hello', token: mem.token } : { t: 'hello', name });
@@ -3108,6 +3112,7 @@ const LAUNCHER = (() => {
   const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
   const PATCH = [   // newest first; one line each; add a line when something players will notice ships
+    ['Dec 4', 'Online: type or paste a web address for the server (like a Tailscale or Cloudflare link, with or without https://) and it connects securely.'],
     ['Dec 4', 'Systems panel: Close button, and Esc closes it.'],
     ['Dec 4', 'Autopilot: your fire buttons and LOCK stay. Orders > Autopilot guns: Crew fires all lets the crew shoot while it flies.'],
     ['Dec 4', 'Autopilot no longer races a target up past 500 m/s.'],

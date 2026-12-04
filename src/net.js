@@ -102,12 +102,16 @@ const NET = (() => {
   function sendShip() { send({ t: 'ship', ...shipNow() }); }
 
   function connect() {
-    const host = q('#net-server').value.trim().replace(/^wss?:\/\//, '').replace(/\/.*$/, '');
+    const typed = q('#net-server').value.trim(), said = (typed.match(/^(\w+):\/\//) || [])[1];
+    const host = typed.replace(/^\w+:\/\//, '').replace(/\/.*$/, '');
     const name = q('#net-name').value.trim() || 'Pilot';
     if (!host) return msg('Type the server address Taylor gave you.');
     mem.server = host; mem.name = name; keep();
     if (ws) ws.close();
-    const proto = location.protocol === 'https:' && !/^(localhost|127\.|192\.168\.|10\.)/.test(host) ? 'wss' : 'ws';
+    // wss when asked for (https:// or wss://), when this page is https, or for a public name with no port (Taylor Dec 4: Tailscale Funnel
+    // and Cloudflare links only answer https on 443, so "tsmith.xxx.ts.net" typed into the http page at home used to fail with ws)
+    const local = /^(localhost|127\.|192\.168\.|10\.|100\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host) || /\.local(:|$)/.test(host);
+    const proto = said ? (/^(https|wss)$/i.test(said) ? 'wss' : 'ws') : !local && (location.protocol === 'https:' || !/:\d+$/.test(host)) ? 'wss' : 'ws';
     msg('Connecting…', true);
     try { ws = new WebSocket(proto + '://' + host + '/ws'); } catch (e) { return msg('Bad address.'); }
     ws.onopen = () => send(mem.token ? { t: 'hello', token: mem.token } : { t: 'hello', name });

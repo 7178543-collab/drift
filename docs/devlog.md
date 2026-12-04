@@ -4,6 +4,13 @@ Source for devlog.html (GitHub Pages) and DRIFT-devlog.txt (Drive, DRIFT-testers
 Newest first. One entry per problem. Keep the fields in this order; Status is one of Fixed, Open, Watching, Not a bug.
 Write for testers: what they saw, then what changed. No file names.
 
+## 2026-12-04 · Online: "Can't reach" a web address like tsmith.….ts.net
+- Status: Fixed
+- Reported by: Taylor
+- Area: Online
+- Problem: typing an internet address (a Tailscale Funnel or Cloudflare link) into the Online box on the home copy of the game said "Can't reach". The game tried an unencrypted connection, and those links only answer secure ones. Pasting the full https:// link didn't work either.
+- Fix: a web address with no port number now connects securely, and a pasted https:// link is understood. Home addresses (192.168…, 100.…) with a port work as before.
+
 ## 2026-12-04 · Couldn't close the Systems panel on PC
 - Status: Fixed
 - Reported by: Taylor (screenshot in the Ship tester)
