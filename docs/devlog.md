@@ -4,6 +4,13 @@ Source for devlog.html (GitHub Pages) and DRIFT-devlog.txt (Drive, DRIFT-testers
 Newest first. One entry per problem. Keep the fields in this order; Status is one of Fixed, Open, Watching, Not a bug.
 Write for testers: what they saw, then what changed. No file names.
 
+## 2026-12-04 · Home arrow hidden under the tutorial card; salvage camera stuck on both ships; LOCK far from the fire buttons on PC
+- Status: Fixed
+- Reported by: Taylor
+- Area: Flight
+- Problem: in the tutorial's fly-home step the green arrow to Taylor's Rest sat under the card at the top. Once you'd salvaged, the camera kept framing you and the wreck even after you flew away. On PC the group fire buttons were in the bottom bar, far from LOCK.
+- Fix: the arrow slides in from the edge until no card or log covers it. While salvaging, the camera follows you when you leave the wreck (or empty it) and frames both of you again when you come back; pressing Follow yourself turns this off. On PC the fire buttons now sit right above LOCK and BOOST, like on phones.
+
 ## 2026-12-04 · New: Ship tester
 - Status: Fixed
 - Reported by: Taylor

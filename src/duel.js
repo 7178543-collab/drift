@@ -789,13 +789,21 @@ function dropHold(t) {
   renderHold();
 }
 // Salvage zoom: centre between you and the wreck, close enough that the wreck fills about a third of the screen.
+// Taylor Dec 4 ("quest marker is covered"): an edge arrow slides in along its line until no card or the log sits on it.
+function clearOfCards(cx, cy, a, k) {
+  const cv = space(); if (!cv) return k; const o = cv.getBoundingClientRect();
+  const rs = [...document.querySelectorAll('.tut-card.on, #d-log')].map(e => e.getBoundingClientRect()).filter(r => r.width && r.height);
+  const hit = (x, y) => rs.some(r => x + o.left > r.left - 24 && x + o.left < r.right + 24 && y + o.top > r.top - 24 && y + o.top < r.bottom + 24);
+  while (k > 60 && hit(cx + Math.cos(a) * k, cy + Math.sin(a) * k)) k -= 8;
+  return k;
+}
 function zoomOnWreck() {
   const cv = space(); if (!cv || !cv.clientWidth) return;
   const w = cv.clientWidth, h = Math.max(1, cv.clientHeight - 120), a = D.me.pos, b = D.them.pos;
   const fitBoth = Math.min(w / (Math.abs(a.x - b.x) + 2 * D.them.radius + 20), h / (Math.abs(a.y - b.y) + 2 * D.them.radius + 20));
   const want = 0.35 * Math.min(w, h) / (2 * D.them.radius);
   D.cam.ppt = clamp(Math.min(want, fitBoth), D.cam.ppt, 48);   // only ever zooms in
-  D.cam.mode = 'both'; renderOrders();
+  D.cam.mode = 'both'; D.cam.salvAuto = true; renderOrders();
 }
 // Taylor: choose what to cut. Tap a part on the wreck: it is cut next (the current cut stops). Tap it again to unpick.
 function salvPickAt(x, y) {
@@ -2407,7 +2415,7 @@ function drawOverlay(c, S, ppt) {
     c.font = mono; c.fillStyle = c.strokeStyle; c.fillText('TAYLOR’S REST', hx + 16, hy - 10);
     if (podMode && (hx < 0 || hy < 0 || hx > W || hy > H)) {
       const cx = W / 2, cy = H / 2, a = Math.atan2(hy - cy, hx - cx), k = Math.min((W / 2 - 30) / Math.abs(Math.cos(a) || 1e-9), (H / 2 - 30) / Math.abs(Math.sin(a) || 1e-9));
-      const ex = cx + Math.cos(a) * k, ey = cy + Math.sin(a) * k, dist = Math.round(Math.hypot(D.home.x - me.pos.x, D.home.y - me.pos.y) * M_PER_TILE);
+      const kk = clearOfCards(cx, cy, a, k), ex = cx + Math.cos(a) * kk, ey = cy + Math.sin(a) * kk, dist = Math.round(Math.hypot(D.home.x - me.pos.x, D.home.y - me.pos.y) * M_PER_TILE);
       c.fillStyle = '#5fd39a'; c.beginPath(); c.moveTo(ex + Math.cos(a) * 14, ey + Math.sin(a) * 14); c.lineTo(ex + Math.cos(a + 2.5) * 10, ey + Math.sin(a + 2.5) * 10); c.lineTo(ex + Math.cos(a - 2.5) * 10, ey + Math.sin(a - 2.5) * 10); c.closePath(); c.fill();
       c.fillText('TAYLOR’S REST ' + dist + ' m', ex - Math.cos(a) * 30 - 30, ey - Math.sin(a) * 22);
     }
@@ -2575,6 +2583,11 @@ function updateCamera(dt) {
   const cam = D.cam;
   let tx = cam.x, ty = cam.y;
   if (!D.ships.length) return;
+  if (cam.salvAuto && D.salv && D.them && !D.over && !D.replay) {   // Taylor Dec 4: salvage zooms to both ships; fly off (or empty the wreck) and it follows you again, come back and it's both
+    const w = D.them, near = dist(D.me, w) < w.radius + D.me.radius + SALV.reach + 40 && w.parts.some(p => p.alive);
+    if (!near && cam.mode === 'both') { cam.mode = 'me'; cam.salvAway = true; renderOrders(); }
+    else if (near && cam.salvAway && cam.mode === 'me') { cam.mode = 'both'; cam.salvAway = false; renderOrders(); }
+  }
   if (cam.mode === 'both') { const alive = D.ships.filter(s => !s.fled || D.replay); tx = alive.reduce((a, s) => a + s.pos.x, 0) / alive.length; ty = alive.reduce((a, s) => a + s.pos.y, 0) / alive.length; }
   else if (cam.mode === 'me') { tx = D.me.pos.x; ty = D.me.pos.y; }
   // a finger-pan leaves follow for a look around; 4 s after the last pan it comes back to your ship (Follow: off from the button stays off)
@@ -2790,7 +2803,7 @@ function initDuelInput() {
 
   fastTap(dEl('d-zin'), () => { D.cam.ppt = clamp(D.cam.ppt * 1.5, 0.03, 48); });
   fastTap(dEl('d-zout'), () => { D.cam.ppt = clamp(D.cam.ppt / 1.5, 0.03, 48); });
-  fastTap(dEl('d-follow'), () => { D.cam.mode = { both: 'me', me: 'free', free: 'both' }[D.cam.mode]; D.cam.panT = 0; renderOrders(); });
+  fastTap(dEl('d-follow'), () => { D.cam.salvAuto = false; D.cam.mode = { both: 'me', me: 'free', free: 'both' }[D.cam.mode]; D.cam.panT = 0; renderOrders(); });
   fastTap(dEl('d-xray'), () => { D.xray = !D.xray; renderOrders(); });
   fastTap(dEl('d-helm'), () => { const o = D.me.orders;
     if (D.me.isPod) { o.helm = o.helm === 'pilot' ? 'home' : 'pilot'; log(o.helm === 'pilot' ? 'You fly the pod.' : D.home ? 'Autopilot home: flying you to ' + (D.net && D.net.station ? D.net.name : 'Taylor’s Rest') + '.' : 'Autopilot home: no station here, so it keeps you clear of their guns until the tug comes.', 'sys'); renderOrders(); renderHud(); return; }
@@ -2803,7 +2816,7 @@ function initDuelInput() {
     b.parentNode.insertBefore(w, b); w.appendChild(b); w.appendChild(a);
     fastTap(a, () => toggleGroupAuto(g));
   });
-  if (matchMedia('(pointer: coarse)').matches) [1, 2, 3].forEach(g => dEl('d-grprow').appendChild(dEl('d-g' + g).parentNode)); // phone: groups sit by the thumb
+  [1, 2, 3].forEach(g => dEl('d-grprow').appendChild(dEl('d-g' + g).parentNode));   // groups sit right above LOCK (phones: by the thumb; Taylor Dec 4: on PC too, LOCK was far from them)
   // Group buttons: tap = auto-fire on/off; hold and drag = a circle you steer, it fires there when you let go.
   [1, 2, 3].forEach(g => {
     const b = dEl('d-g' + g);

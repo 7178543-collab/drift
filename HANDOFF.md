@@ -2,6 +2,12 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-04 · Claude: home arrow clear of cards, salvage camera, PC groups above LOCK (Taylor's tutorial run)
+- duel.js clearOfCards(cx, cy, a, k): the off-screen home arrow steps inward along its ray until it's 24 px clear of .tut-card.on and #d-log.
+- zoomOnWreck sets D.cam.salvAuto. updateCamera: while salvaging, out of reach (radius + reach + 40) or an empty wreck → mode 'me' (salvAway); back alongside → 'both'. The Follow button clears salvAuto.
+- The group fire buttons (with their Auto) move into #d-grprow above LOCK on every device, not just touch.
+- New test: tests/salvcam_test.py. Full suite: only w_test (old flake).
+
 ## 2026-12-04 · Claude: Ship tester (Taylor: fixed edges, start out of reach, 1 + 2 enemies in the far corners, race track included, Auto test)
 - Taylor's answers: enemies fixed Raiders; a group wakes "when you shoot them"; "Reset button only" (dead stays dead); ladder = "we will have to make all new ships", so the tester is built now and the ladder holds raider + mirror until the new ships are made with him.
 - src/tester.js (TESTER, spliced after tutorial.js by tools/build.py). OPPONENTS.tester (tester: true) is in the Launch list; startDuel hands it to TESTER.start() before the career checks. makeD() builds D like startDuel with D.test set, D.career false, no ammoIssue/fuelIssue, home null. Area = race track bounds + TUNING.tester.margin (700). You at the left edge; group 1 (one Raider) top right, group 2 (two) bottom right, sh.asleep.
