@@ -2601,7 +2601,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1204.0026';
+const DRIFT_BUILD = '1204.0031';
 
 const FEEDBACK = (() => {
   const errors = [], errorsAll = [];   // errors: the last 5 (feedback text); errorsAll: the last 30 with stacks (bug reports)
@@ -3099,6 +3099,7 @@ const LAUNCHER = (() => {
   const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
   const PATCH = [   // newest first; one line each; add a line when something players will notice ships
+    ['Dec 4', 'My ships: Copy ship code and Load ship code, to share a ship in any chat.'],
     ['Dec 4', 'Shipyard: My ships menu. Save ships by name, load them, update them, delete them.'],
     ['Dec 4', 'Bullets and missiles grow when you zoom in instead of staying tiny.'],
     ['Dec 4', 'PC: the Systems button on your ship card opens again (switch shields and systems on or off there).'],
@@ -8479,7 +8480,8 @@ function fillMyShips() {
     + (cur ? '<option value="__save">Save “' + escHtml(cur.n) + '”</option>' : '')
     + '<option value="__new">Save as new ship…</option>'
     + l.map(x => '<option value="' + x.id + '">' + (x.id === myCur() ? '• ' : '') + escHtml(x.n) + '</option>').join('')
-    + (cur ? '<option value="__del">Delete “' + escHtml(cur.n) + '”…</option>' : '');
+    + (cur ? '<option value="__del">Delete “' + escHtml(cur.n) + '”…</option>' : '')
+    + '<option value="__copy">Copy ship code</option><option value="__paste">Load ship code…</option>';
   $('myships').value = '';
 }
 function saveShipAs(name) {   // a new named ship; the name gets a number if it's taken
@@ -8504,12 +8506,27 @@ function deleteShip(id) {
   myShipsSave(l.filter(q => q.id !== id)); if (myCur() === id) myCur(''); fillMyShips();
   setMsg('<strong>Deleted ' + escHtml(x.n) + '.</strong> The ship on the grid stays until you change it.');
 }
+// Taylor Dec 4: the bug report's .html (which holds the ship) didn't make it through his share menu. A ship code is plain text: paste it in a chat.
+function copyShipCode() {
+  const code = encode(), done = () => setMsg('<strong>Ship code copied.</strong> Paste it in a message to share this ship.');
+  try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(code).then(done, () => prompt('Copy this ship code', code)); return code; } } catch (_) {}
+  prompt('Copy this ship code', code); return code;
+}
+function loadShipCode(t) {
+  const m = /DRIFT1\.[A-Za-z0-9+/=]+/.exec(String(t || '')); let d = null;
+  try { d = m ? decode(m[0]) : null; } catch (_) { d = null; }
+  if (!d || !d.parts) { setMsg('<strong>That isn’t a ship code.</strong> It starts with DRIFT1.'); return false; }
+  if (unsavedWork() && !confirm('The ship on the grid isn’t saved. Load the pasted ship anyway?')) return false;
+  setDesign(d); myCur(''); fillMyShips(); setMsg('<strong>Ship loaded.</strong> Save as new ship to keep it.'); return true;
+}
 function unsavedWork() {   // the ship on the grid isn't in My ships as it stands
   const code = encode(); return state.parts.length > 0 && !myShips().some(x => x.code === code);
 }
 $('myships').addEventListener('change', e => {
   const v = e.target.value, cur = myShips().find(x => x.id === myCur()); e.target.value = '';
-  if (v === '__save') saveShip();
+  if (v === '__copy') copyShipCode();
+  else if (v === '__paste') { const t = prompt('Paste a ship code (it starts with DRIFT1.)', ''); if (t) loadShipCode(t); else fillMyShips(); }
+  else if (v === '__save') saveShip();
   else if (v === '__new') { const n = prompt('Name this ship', cur ? cur.n + ' 2' : 'Ship ' + (myShips().length + 1)); if (n !== null) saveShipAs(n); else fillMyShips(); }
   else if (v === '__del') { if (cur && confirm('Delete “' + cur.n + '” from My ships?')) deleteShip(cur.id); else fillMyShips(); }
   else if (v) { if (!unsavedWork() || confirm('The ship on the grid isn’t saved. Load this one anyway? (Cancel, then Save as new ship, to keep it.)')) loadShip(v); else fillMyShips(); }

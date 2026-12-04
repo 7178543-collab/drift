@@ -4,6 +4,13 @@ Source for devlog.html (GitHub Pages) and DRIFT-devlog.txt (Drive, DRIFT-testers
 Newest first. One entry per problem. Keep the fields in this order; Status is one of Fixed, Open, Watching, Not a bug.
 Write for testers: what they saw, then what changed. No file names.
 
+## 2026-12-04 · No easy way to send someone your ship
+- Status: Fixed
+- Reported by: Taylor (the bug report's picture came through, but not the file with the ship in it)
+- Area: Shipyard
+- Problem: the only way to pass a ship on was inside a bug report, and some share menus drop that file.
+- Fix: My ships has Copy ship code (a line of text starting DRIFT1. that you can paste in any chat) and Load ship code (paste one in to fly that ship).
+
 ## 2026-12-04 · No way to keep more than one ship
 - Status: Fixed
 - Reported by: Taylor ("How do I save a ship")

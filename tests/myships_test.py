@@ -53,6 +53,10 @@ with sync_playwright() as p:
         pg.select_option('#myships', id1); pg.wait_for_timeout(200)
         pg.select_option('#myships', '__del'); pg.wait_for_timeout(200)
         check('Delete removes it', pg.evaluate("myShips().map(x => x.n).join()") == 'Taylor One 2')
+        # ship code: copy gives a DRIFT1 code, pasting it (with chat text round it) loads that ship
+        r = pg.evaluate("""()=>{ const a = encode(); const c = copyShipCode(); setDesign(centred(classDesign(0))); const b = encode();
+            const ok = loadShipCode('here it is: ' + c + ' thanks'); const bad = loadShipCode('hello'); return { same: c === a, ok, back: encode() === a, changed: a !== b, bad }; }""")
+        check('Copy ship code / Load ship code round trip', r['same'] and r['ok'] and r['back'] and r['changed'] and not r['bad'], json.dumps(r))
         # header fits
         r = pg.evaluate("()=>({ sw: document.documentElement.scrollWidth, w: innerWidth, r: Math.round(document.getElementById('myships').getBoundingClientRect().right) })")
         check('header fits the screen', r['sw'] <= r['w'] and r['r'] <= r['w'], json.dumps(r))

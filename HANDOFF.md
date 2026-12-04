@@ -2,6 +2,9 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-04 · Claude: ship codes (copy / paste) in My ships
+- index.html: My ships menu gains Copy ship code (copyShipCode: clipboard, prompt as fallback) and Load ship code (loadShipCode: finds DRIFT1.… in pasted text, asks before replacing an unsaved grid). Why: Taylor's bug-report share sent only the .jpg, not the .html with the save. Waiting on his code for the "guns can't see straight ahead" bug: his flight view draws hull at (9,1)/(9,3) that his yard screenshot doesn't show; a rebuild from the screenshot fires fine.
+
 ## 2026-12-04 · Claude: named ship saves (My ships)
 - index.html (shipyard, native): #myships select after #preset. localStorage 'drift.ships' = [{ id, n, code: encode() }], 'drift.ships.cur' = loaded id. saveShipAs / saveShip / loadShip / deleteShip / fillMyShips; loading over an unsaved grid asks (confirm). Loading an example or Clear detaches the current save so Save can't overwrite it. The 'drift-shipyard' autosave is unchanged.
 - Phone landscape top bar: selects min-width 84 -> 60 so all three menus fit (minimap_test checks). New tests/myships_test.py.
