@@ -4,6 +4,13 @@ Source for devlog.html (GitHub Pages) and DRIFT-devlog.txt (Drive, DRIFT-testers
 Newest first. One entry per problem. Keep the fields in this order; Status is one of Fixed, Open, Watching, Not a bug.
 Write for testers: what they saw, then what changed. No file names.
 
+## 2026-12-04 · Shipyard cut off on an iPhone held sideways
+- Status: Fixed
+- Reported by: Taylor (iPhone photos)
+- Area: Shipyard, phones
+- Problem: with the phone sideways, the top row of buttons was wider than the screen. Launch and Details were pushed off the right edge, and the whole page could slide sideways.
+- Fix: the top row now scrolls sideways on its own (swipe it), and Launch and Details stay pinned on the right, always on screen. The page itself no longer slides sideways.
+
 ## 2026-12-04 · The pod fell off when hull broke away somewhere else
 - Status: Fixed
 - Reported by: Claude (found while testing Taylor's ships)

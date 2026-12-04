@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-04 · Claude: shipyard top bar fits iPhones held sideways
+- index.html CSS, 601-1023 px wide: .top scrolls on its own (overflow-x auto, no scrollbar), selects 76 px, every item flex-shrink 0; #launch and #open-details are position: sticky on the right (Details 68 px at right 0, Launch at right 72 px). html, body overflow-x hidden. Portrait (≤600) still wraps as before.
+- New tests/iphone_fit_test.py (iPhone 15 / SE / Pixel 7 landscape and iPhone 15 portrait). yard_tap, launcher, tutorial, feedback, myships, yard_modes, bays, online, release_check pass.
+
 ## 2026-12-04 · Claude: pod frame no longer detaches at the first split; Taylor's two ships benchmarked
 - detachLoose walked sh.grid from the helm, but rebuildGrid gives the pod frame no cells, so the frame was never 'seen' and died at the first split anywhere. Now a frame stays while any part inside it (HELM.inside) is seen. Emergency ammo is per alive weapon, not per frame, so ammo was not affected. New tests/pod_split_test.py (fails before, passes after); pod_upgrade, eject_aim, salvage, ownship, helm_pod pass.
 - Benchmark (scratchpad, not committed): 24 ships round robin, both flown by the AI, crew skill 6, 400 s, 3 per side. Taylor's "Tship 2" (shield, 2 lgun + missile) ranks 10/24: beats every shuttle-class ship and his earlier T0, loses to Merlin, Hornet and all corvettes and frigates; its nose guns are shot off first. "Tship 1" (4 heat-seeker racks) has 0 thrust (drives boxed in) and -4 power a tick: mostly stalemates.
