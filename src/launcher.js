@@ -8,6 +8,8 @@ const LAUNCHER = (() => {
   const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
   const PATCH = [   // newest first; one line each; add a line when something players will notice ships
+    ['Dec 4', 'Your ship flies exactly as the shipyard shows it: no more hidden radiators added at launch (they could block your guns).'],
+    ['Dec 4', 'Thrusters in the pod are no longer called useless: they push the pod once you eject.'],
     ['Dec 4', 'Help updated for today: tutorial, heat, heat-seekers and flares, Ship tester.'],
     ['Dec 4', 'My ships: Copy ship code and Load ship code, to share a ship in any chat.'],
     ['Dec 4', 'Shipyard: My ships menu. Save ships by name, load them, update them, delete them.'],

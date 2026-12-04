@@ -2,6 +2,12 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-04 · Claude: no auto radiators on the player's ship; pod thrusters note
+- Cause of Taylor's "guns can't see straight ahead": heatFit (adds 2 radiators to any design with a fuel generator and none) ran in buildShip for every ship, so his launch got rads at (9,1)/(9,3), the nose cells beside his light guns, which the yard never showed. setDesign also ran it, so a reload brought them into the yard.
+- buildShip: heatFit only for side 1 (enemies). setDesign(d, own): own skips heatFit; own = autosave on start, My ships load, pasted code, the code box, undo, space-build. Examples and tutorial/race setDesign calls still fit.
+- analyse(): rcs boxed in but inside a pod frame -> 'ok' note "only pushes once you eject", not the boxed-in warning (they give the ejected pod rcs 44 on his ship vs 0).
+- New tests/ownship_test.py (his ship code, rads removed). Yard, heat, starters, thrusters and podplace tests pass; full suite: only the known flakes.
+
 ## 2026-12-04 · Claude: Help v1.1 from ChatGPT (Phill) is live
 - chatgpt/tutorial/DRIFT-Testbench-v1.1.html copied unchanged from Drive; tools/help.py now builds help.html from v1.1. release_check_test passes.
 

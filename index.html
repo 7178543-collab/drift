@@ -2601,7 +2601,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1204.0033';
+const DRIFT_BUILD = '1204.0049';
 
 const FEEDBACK = (() => {
   const errors = [], errorsAll = [];   // errors: the last 5 (feedback text); errorsAll: the last 30 with stacks (bug reports)
@@ -3099,6 +3099,8 @@ const LAUNCHER = (() => {
   const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
   const PATCH = [   // newest first; one line each; add a line when something players will notice ships
+    ['Dec 4', 'Your ship flies exactly as the shipyard shows it: no more hidden radiators added at launch (they could block your guns).'],
+    ['Dec 4', 'Thrusters in the pod are no longer called useless: they push the pod once you eject.'],
     ['Dec 4', 'Help updated for today: tutorial, heat, heat-seekers and flares, Ship tester.'],
     ['Dec 4', 'My ships: Copy ship code and Load ship code, to share a ship in any chat.'],
     ['Dec 4', 'Shipyard: My ships menu. Save ships by name, load them, update them, delete them.'],
@@ -4053,7 +4055,7 @@ function heatFit(design) {
 }
 function buildShip(design, name, side) {
   design = HELM.upgradeDesign(design);   // old helmS/M/L become the one 3x2 pod
-  design = heatFit(design);
+  if (side === 1) design = heatFit(design);   // enemies only. Your ship flies exactly as the yard shows it (Taylor Dec 4: invisible auto radiators blocked his guns)
   if (design.blocks && design.blocks.length) {   // block hull: every block without a part on it is a bare hull tile
     const cov = new Set(); for (const p of design.parts) { const t = p.t || p[0]; if (PARTS[t] && PARTS[t].frame) continue; /* Taylor Dec 3: the pod frame is a floor, its empty slots are bare hull */ const x = p.t ? p.x : p[1], y = p.t ? p.y : p[2], d = PD({ t, o: (p.t ? p.o : p[6]) & 3 }); for (let dy = 0; dy < d.h; dy++) for (let dx = 0; dx < d.w; dx++) cov.add((x + dx) + ',' + (y + dy)); }
     design = { ...design, parts: design.parts.concat(design.blocks.filter(([x, y]) => !cov.has(x + ',' + y)).map(([x, y]) => ({ t: 'blk', x, y }))) };
@@ -7861,7 +7863,10 @@ function analyse() {
   if (state.parts.length && !s.thrust) issues.push(['w', 'No drives. The ship can’t move under its own power.']);
   // flight: thrusters, balance, what the ship can do
   const fm = s.fm = yardFlight(occ), c = fm.caps;
-  const blockedThr = state.parts.filter(p => roleOf(p.t) === 'rcs' && !fm.thr.some(q => q.p === p && q.ok));   // every side covered: no nozzle can vent
+  const inPod = p => state.parts.some(f => isFrameT(f.t) && p.x >= f.x && p.y >= f.y && p.x < f.x + PD(f).w && p.y < f.y + PD(f).h);
+  const boxedAll = state.parts.filter(p => roleOf(p.t) === 'rcs' && !fm.thr.some(q => q.p === p && q.ok));   // every side covered: no nozzle can vent
+  const podThr = boxedAll.filter(inPod), blockedThr = boxedAll.filter(p => !inPod(p));   // Taylor Dec 4: a thruster in the pod is boxed in on the ship but pushes the pod once you eject
+  if (podThr.length) issues.push(['ok', podThr.length + ' thruster' + (podThr.length > 1 ? 's' : '') + ' in the pod: boxed in while the pod sits in the ship, so ' + (podThr.length > 1 ? 'they' : 'it') + ' only push' + (podThr.length > 1 ? '' : 'es') + ' once you eject (on top of the pod’s four built-in thrusters).']);
   blockedThr.forEach(p => flag(state.parts.indexOf(p)));
   if (blockedThr.length) issues.push(['w', blockedThr.length + ' thruster' + (blockedThr.length > 1 ? 's are' : ' is') + ' boxed in on all four sides, so ' + (blockedThr.length > 1 ? 'they do' : 'it does') + ' nothing. A thruster pushes away from each open side.']);
   if (fm.T && Math.abs(fm.off) > FLIGHT.DRIVE_TRIM) {   // the computer eases drives off to fly straight; say how much push that costs
@@ -8398,9 +8403,10 @@ function render() {
 // Taylor: an undo button. Every change to the design is a step back (Ctrl+Z too).
 function undo() {
   if (!undoStack.length) return setMsg('Nothing to undo.');
-  const c = undoStack.pop(); undoing = true; sel.clear(); setDesign(decode(c)); undoing = false; undoLast = encode(); render(); setMsg('Undone.');
+  const c = undoStack.pop(); undoing = true; sel.clear(); setDesign(decode(c), true); undoing = false; undoLast = encode(); render(); setMsg('Undone.');
 }
-function setDesign(d) { d = HELM.upgradeDesign(d); d = heatFit(d); d = { ...d, parts: d.parts.filter(p => PARTS[Array.isArray(p) ? p[0] : p.t]) };   // drop parts that no longer exist (a deleted gun design)
+function setDesign(d, own) { d = HELM.upgradeDesign(d); if (!own) d = heatFit(d);   // own: the player's own ship (autosave, My ships, undo, a pasted code): never add parts to it. Taylor Dec 4: auto radiators landed in front of his guns
+  d = { ...d, parts: d.parts.filter(p => PARTS[Array.isArray(p) ? p[0] : p.t]) };   // drop parts that no longer exist (a deleted gun design)
   const blocks = {}; if (d.blocks && d.blocks.length) d.blocks.forEach(([x, y]) => { blocks[bkey(x, y)] = 1; }); else Object.assign(blocks, blocksUnder(d.parts));
   state = { hull: d.hull, odd: d.odd || '', blocks, parts: d.parts.map(p => Array.isArray(p) ? HELM.fit(HELM.unpack({ t: p[0], x: p[1], y: p[2], g: p[3] || undefined, r: p[4] == null ? undefined : p[4], o: (p[6] & 3) || undefined }, p[5])) : HELM.fit(p)) }; aimThrusters(); ghost = null; sel.clear(); render(); refit(); syncHullMenus(); }
 function syncHullMenus() {   // Taylor Dec 3: the bay menu and the ship menu always agree with the bay you're in
@@ -8435,7 +8441,7 @@ function fillPresets() {   // only ships that fit the selected bay; only the new
 fillPresets();
 $('hull').addEventListener('change', e => {
   if (e.target.value === 'space' && state.hull !== 'space') {   // grow this ship in space: keep it, centred in the module's area
-    syncBay(); const d = decode(encode()); d.hull = 'space'; setDesign(centredBlocks(d)); renderBays(); setMsg('<strong>Space build ' + HULLS.space.w + '×' + HULLS.space.h + '.</strong> Your ship stays as it is: add on around it.'); return;
+    syncBay(); const d = decode(encode()); d.hull = 'space'; setDesign(centredBlocks(d), true); renderBays(); setMsg('<strong>Space build ' + HULLS.space.w + '×' + HULLS.space.h + '.</strong> Your ship stays as it is: add on around it.'); return;
   }
   if (!bayOwned(e.target.value)) {   // career: a locked bay. Buy it if you can, otherwise stay where you are
     const k = e.target.value, n = HULLS[k].n.toLowerCase();
@@ -8500,7 +8506,7 @@ function loadShip(id) {
   const x = myShips().find(q => q.id === id); if (!x) return false;
   let d; try { d = decode(x.code); } catch (_) { d = null; }
   if (!d) { setMsg('<strong>That save is damaged</strong> and could not be loaded.'); return false; }
-  setDesign(d); myCur(id); fillMyShips(); setMsg('<strong>Loaded ' + escHtml(x.n) + '.</strong>'); return true;
+  setDesign(d, true); myCur(id); fillMyShips(); setMsg('<strong>Loaded ' + escHtml(x.n) + '.</strong>'); return true;
 }
 function deleteShip(id) {
   const l = myShips(), x = l.find(q => q.id === id); if (!x) return;
@@ -8518,7 +8524,7 @@ function loadShipCode(t) {
   try { d = m ? decode(m[0]) : null; } catch (_) { d = null; }
   if (!d || !d.parts) { setMsg('<strong>That isn’t a ship code.</strong> It starts with DRIFT1.'); return false; }
   if (unsavedWork() && !confirm('The ship on the grid isn’t saved. Load the pasted ship anyway?')) return false;
-  setDesign(d); myCur(''); fillMyShips(); setMsg('<strong>Ship loaded.</strong> Save as new ship to keep it.'); return true;
+  setDesign(d, true); myCur(''); fillMyShips(); setMsg('<strong>Ship loaded.</strong> Save as new ship to keep it.'); return true;
 }
 function unsavedWork() {   // the ship on the grid isn't in My ships as it stands
   const code = encode(); return state.parts.length > 0 && !myShips().some(x => x.code === code);
@@ -8897,7 +8903,7 @@ $('copy').addEventListener('click', async () => {
   catch (e) { $('code').select(); $('code-msg').textContent = 'Select the code above and copy it.'; }
 });
 $('load').addEventListener('click', () => {
-  try { setDesign(decode($('code').value)); $('code-msg').textContent = 'Loaded.'; }
+  try { setDesign(decode($('code').value), true); $('code-msg').textContent = 'Loaded.'; }
   catch (e) { $('code-msg').textContent = 'That code isn’t a DRIFT blueprint. It should start with DRIFT1.'; }
 });
 
@@ -8913,7 +8919,7 @@ $('guns-btn').addEventListener('click', () => openGuns());
 $('mods-btn').addEventListener('click', () => openMods());
 let start = null;
 try { const saved = localStorage.getItem('drift-shipyard'); if (saved) start = decode(saved); } catch (e) {}
-setDesign(start || centred(classDesign(Math.max(0, CLASS_SHIPS.findIndex(c => c.n === 'Wren')))));   // new players start in the Wren (Dec 3)
+if (start) setDesign(start, true); else setDesign(centred(classDesign(Math.max(0, CLASS_SHIPS.findIndex(c => c.n === 'Wren')))));   // new players start in the Wren (Dec 3)
 fillMyShips();
 partMsg();
 </script>

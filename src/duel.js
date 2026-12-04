@@ -356,7 +356,7 @@ function heatFit(design) {
 }
 function buildShip(design, name, side) {
   design = HELM.upgradeDesign(design);   // old helmS/M/L become the one 3x2 pod
-  design = heatFit(design);
+  if (side === 1) design = heatFit(design);   // enemies only. Your ship flies exactly as the yard shows it (Taylor Dec 4: invisible auto radiators blocked his guns)
   if (design.blocks && design.blocks.length) {   // block hull: every block without a part on it is a bare hull tile
     const cov = new Set(); for (const p of design.parts) { const t = p.t || p[0]; if (PARTS[t] && PARTS[t].frame) continue; /* Taylor Dec 3: the pod frame is a floor, its empty slots are bare hull */ const x = p.t ? p.x : p[1], y = p.t ? p.y : p[2], d = PD({ t, o: (p.t ? p.o : p[6]) & 3 }); for (let dy = 0; dy < d.h; dy++) for (let dx = 0; dx < d.w; dx++) cov.add((x + dx) + ',' + (y + dy)); }
     design = { ...design, parts: design.parts.concat(design.blocks.filter(([x, y]) => !cov.has(x + ',' + y)).map(([x, y]) => ({ t: 'blk', x, y }))) };

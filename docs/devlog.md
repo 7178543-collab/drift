@@ -4,6 +4,20 @@ Source for devlog.html (GitHub Pages) and DRIFT-devlog.txt (Drive, DRIFT-testers
 Newest first. One entry per problem. Keep the fields in this order; Status is one of Fixed, Open, Watching, Not a bug.
 Write for testers: what they saw, then what changed. No file names.
 
+## 2026-12-04 · Hidden radiators blocked your guns in flight
+- Status: Fixed
+- Reported by: Taylor (shipyard: nothing in front of the light guns; flight: plates in front of them and "guns can't see there")
+- Area: Shipyard, flight, heat
+- Problem: a ship with fuel generators and no radiators got two radiators added by the game, without asking. At launch they were added out of sight (the yard never showed them), and on a reload they reappeared in the yard. On Taylor's ship they landed right in front of both light guns, so the guns couldn't fire straight ahead.
+- Fix: the game no longer adds anything to your own ship. What you see in the shipyard is exactly what flies. Example ships and enemies still come with radiators. If your ship has no way to shed heat, the shipyard check tells you.
+
+## 2026-12-04 · Shipyard said thrusters in the pod do nothing
+- Status: Fixed
+- Reported by: Taylor ("what about once I eject?")
+- Area: Shipyard
+- Problem: thrusters placed in the pod's empty slots got a "boxed in, does nothing" warning. They are boxed in while the pod sits in the ship, but they push the pod once you eject.
+- Fix: the shipyard now shows a note instead of a warning: they only push once you eject, on top of the pod's four built-in thrusters.
+
 ## 2026-12-04 · Help described the Dec 3 game
 - Status: Fixed
 - Reported by: Claude (catch-up after the Dec 4 changes)
