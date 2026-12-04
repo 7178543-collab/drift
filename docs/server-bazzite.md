@@ -17,9 +17,9 @@ The server serves the game page too. Players open `http://<PC address>:8787/` an
 
 2. **Try it once by hand:**
    ```
-   podman run --rm -it -p 8787:8787 -v ~/drift:/drift:Z docker.io/library/node:22-alpine node /drift/server/server.js
+   podman run --rm -it --init -p 8787:8787 -v ~/drift:/drift:Z docker.io/library/node:22-alpine node /drift/server/server.js
    ```
-   You should see `DRIFT server on http://localhost:8787 (... places, max 4 online)`. Open http://localhost:8787 in a browser on the PC: the game should load. Press Ctrl+C to stop.
+   You should see `DRIFT server on http://localhost:8787 (... places, max 4 online)`. Open http://localhost:8787 in a browser on the PC: the game should load. Press Ctrl+C to stop. (`--init` matters: without it Node ignores Ctrl+C inside the container. If one is stuck, close the window and run `podman stop -a`.) While it runs, that window takes no commands: run anything else in a second terminal.
 
 3. **Open the port in the firewall** so other devices at home can reach it:
    ```
@@ -54,7 +54,7 @@ The server serves the game page too. Players open `http://<PC address>:8787/` an
    ```
    Check it with `systemctl --user status drift`. The logs are in `journalctl --user -u drift -f`.
 
-5. **Find the PC's address:** run `hostname -I`. The first number (like `192.168.1.20`) is it. On a phone on the same Wi-Fi, open `http://192.168.1.20:8787/` and press Online.
+5. **Find the PC's address:** run `hostname -I`. The first number (like `192.168.1.20`) is it. Taylor's PC is reserved at **192.168.2.91** in the router (Dec 4), so it doesn't change; its Tailscale address is 100.109.71.56. On a phone on the same Wi-Fi, open `http://192.168.1.20:8787/` and press Online.
 
 ## Updating after a new build
 
