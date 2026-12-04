@@ -8,6 +8,7 @@ const LAUNCHER = (() => {
   const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
   const PATCH = [   // newest first; one line each; add a line when something players will notice ships
+    ['Dec 4', 'Aiming: the aim circle says why a group won\'t fire there (guns can\'t see it, out of range, no weapons in that group), and the log explains it too.'],
     ['Dec 4', 'Shipyard: tap an empty pod cell to put the picked part (the cockpit too) in the pod. Hull block shows a block under the mouse. Empty hull blocks now count in the balance; new Details row: Weight, top / bottom.'],
     ['Dec 4', 'Flight: the arrow home no longer hides under the tutorial card; after salvaging, the camera follows you again when you fly off; on PC the fire buttons sit right above LOCK.'],
     ['Dec 4', 'New: Ship tester (Launch list). A walled area round the race track with three sleeping Raiders in the far corners that wake when you hit them, a Reset button, and Auto test: your ship fights a ladder of ships on autopilot and times two laps. Costs nothing.'],

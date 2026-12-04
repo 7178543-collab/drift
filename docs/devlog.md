@@ -4,6 +4,13 @@ Source for devlog.html (GitHub Pages) and DRIFT-devlog.txt (Drive, DRIFT-testers
 Newest first. One entry per problem. Keep the fields in this order; Status is one of Fixed, Open, Watching, Not a bug.
 Write for testers: what they saw, then what changed. No file names.
 
+## 2026-12-04 · Manual fire said only "No line" with no reason
+- Status: Fixed
+- Reported by: Taylor (video: aiming above the ship, nothing fired)
+- Area: Weapons, flight
+- Problem: a gun only fires where its line clears your own ship. Aiming somewhere your guns can't see just flashed "No line" on the small button, so it looked like firing was broken. Pressing an empty group (like 2 on a ship with guns only in G1) did nothing at all.
+- Fix: the aim circle now says why: "guns can't see there, turn your nose", "out of range" or "no weapons in this group". The log explains a held shot once every few seconds, and an empty group tells you which groups hold your guns.
+
 ## 2026-12-04 · Shipyard: couldn't put the cockpit into a pod; Hull block tool showed the pod; balance line didn't seem to follow weight
 - Status: Fixed
 - Reported by: Taylor

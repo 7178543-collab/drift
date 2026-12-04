@@ -2594,7 +2594,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1203.2341';
+const DRIFT_BUILD = '1204.0006';
 
 const FEEDBACK = (() => {
   const errors = [], errorsAll = [];   // errors: the last 5 (feedback text); errorsAll: the last 30 with stacks (bug reports)
@@ -3092,6 +3092,7 @@ const LAUNCHER = (() => {
   const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
   const PATCH = [   // newest first; one line each; add a line when something players will notice ships
+    ['Dec 4', 'Aiming: the aim circle says why a group won\'t fire there (guns can\'t see it, out of range, no weapons in that group), and the log explains it too.'],
     ['Dec 4', 'Shipyard: tap an empty pod cell to put the picked part (the cockpit too) in the pod. Hull block shows a block under the mouse. Empty hull blocks now count in the balance; new Details row: Weight, top / bottom.'],
     ['Dec 4', 'Flight: the arrow home no longer hides under the tutorial card; after salvaging, the camera follows you again when you fly off; on PC the fire buttons sit right above LOCK.'],
     ['Dec 4', 'New: Ship tester (Launch list). A walled area round the race track with three sleeping Raiders in the far corners that wake when you hit them, a Reset button, and Auto test: your ship fights a ladder of ships on autopilot and times two laps. Costs nothing.'],
@@ -5155,7 +5156,9 @@ function fireAimed(g, aim) {
     D.volley.push({ at: D.clock + n * 0.06, sh, p, aim: { x: aim.x, y: aim.y } });
     n++;
   }
-  if (!n) { flashGroup(g, cool ? 'Reloading' : blocked ? 'No line' : dry ? 'No ammo' : off && !poor ? 'Offline' : 'No power'); return; }
+  if (!n) { flashGroup(g, cool ? 'Reloading' : blocked ? 'No line' : dry ? 'No ammo' : off && !poor ? 'Offline' : 'No power');
+    if (blocked && !cool && (D.noLineT || -9) < D.clock - 3) { D.noLineT = D.clock; log('G' + g + ' held fire: its guns can\u2019t see that spot (your hull is in the way, or they only point forward). Turn your nose toward it.', 'sys'); }
+    return; }
   sh.actT = D.clock + ACT_LOCK;
   const far = guns.filter(p => Math.hypot(aim.x - sh.pos.x, aim.y - sh.pos.y) > WEAPON[p.t].range).length;
   if (far) log('Aimed past their range: ' + far + ' gun' + (far > 1 ? 's' : '') + ' fall short.', 'sys');
@@ -5172,7 +5175,7 @@ function releaseHeld(g) { (D.msl || []).forEach(m => { if (m.owner === D.me && m
 function releaseAim(a) {   // a drag (not a tap) on a group just ended: one volley at the circle
   if (!D || D.over || D.replay || D.me.dead || D.me.fled || D.me.orders.helm === 'auto') return;
   const sh = D.me, pt = screenToWorld(a.x, a.y), guns = sh.parts.filter(p => p.alive && p.g === a.g && WEAPON_ORDER.includes(p.t));
-  if (!guns.length) return;
+  if (!guns.length) { log(noWeapons(a.g), 'sys'); return; }
   sh.actT = Math.min(sh.actT, D.clock);   // a release always gets its shot
   if (guns.some(p => !(p.cd > 0))) { fireAimed(a.g, pt); return; }
   // still reloading: hold the shot and fire it the moment the guns are loaded
@@ -5206,7 +5209,9 @@ function stepHeld() {
   fireAimed(h.g, h.pt);
 }
 // Tap a group: switch its auto-fire on or off. Auto groups fire on their own while you hold a lock.
+const noWeapons = g => 'Group ' + g + ' has no weapons. Your guns are in ' + ([1, 2, 3].filter(k => D.me.parts.some(p => p.alive && p.g === k && WEAPON_ORDER.includes(p.t))).map(k => 'G' + k).join(', ') || 'no group') + '.';
 function tapGroup(g, at) {
+  if (!D.me.parts.some(p => p.alive && p.g === g && WEAPON_ORDER.includes(p.t))) { log(noWeapons(g), 'sys'); return; }
   if (D.me.orders.helm === 'auto') { setAuto(g); return; }
   if (D.me.lock >= 1) { fireGroup(g); return; }
   if (at) { D.me.actT = Math.min(D.me.actT, D.clock); fireAimed(g, screenToWorld(at.x, at.y)); return; }
@@ -5917,12 +5922,14 @@ function draw() {
     const r = space().getBoundingClientRect(), ax = D.aim.x - r.left, ay = D.aim.y - r.top, wp = screenToWorld(D.aim.x, D.aim.y);
     const guns = D.me.parts.filter(p => p.alive && p.g === D.aim.g && WEAPON_ORDER.includes(p.t));
     const reach = guns.length ? Math.max(...guns.map(p => WEAPON[p.t].range)) : 0, inR = Math.hypot(wp.x - D.me.pos.x, wp.y - D.me.pos.y) <= reach;
-    const [mx, my] = S(D.me.pos.x, D.me.pos.y), col = inR ? '#e8923a' : '#7a8494';
+    const bear = guns.some(p => hasLine(D.me, p, wp.x, wp.y));   // Taylor Dec 4 video: aimed behind the ship, fixed nose guns can't see it, nothing said why
+    const why = !guns.length ? ': no weapons in this group' : !bear ? ': guns can\u2019t see there, turn your nose' : !inR ? ' out of range' : '';
+    const [mx, my] = S(D.me.pos.x, D.me.pos.y), col = inR && bear ? '#e8923a' : '#7a8494';
     c.strokeStyle = col; c.lineWidth = 2; c.globalAlpha = 0.9;
     c.beginPath(); c.arc(ax, ay, 18, 0, Math.PI * 2); c.stroke();
     c.beginPath(); c.moveTo(ax - 26, ay); c.lineTo(ax - 10, ay); c.moveTo(ax + 10, ay); c.lineTo(ax + 26, ay); c.moveTo(ax, ay - 26); c.lineTo(ax, ay - 10); c.moveTo(ax, ay + 10); c.lineTo(ax, ay + 26); c.stroke();
     c.setLineDash([3, 6]); c.lineWidth = 1; c.beginPath(); c.moveTo(mx, my); c.lineTo(ax, ay); c.stroke(); c.setLineDash([]);
-    c.fillStyle = col; c.font = '12px system-ui'; c.fillText('G' + D.aim.g + (inR ? '' : ' out of range'), ax + 22, ay - 20); c.globalAlpha = 1;
+    c.fillStyle = col; c.font = '12px system-ui'; c.fillText('G' + D.aim.g + why, ax + 22, ay - 20); c.globalAlpha = 1;
   }
   if (D.them && D.them.beam && !D.over) {   // tractor beam: you to the wreck, with motes flowing in along it so you can see it pulling
     const [ax, ay] = S(D.me.pos.x, D.me.pos.y), [bx, by] = S(D.them.pos.x, D.them.pos.y), L = Math.hypot(bx - ax, by - ay) || 1;

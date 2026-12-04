@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-04 · Claude: why a manual shot didn't go (Taylor's video + his ship)
+- His ship: the light guns sit one column in from the nose with plating rows above and below that run to the nose, so they only see roughly 45 degrees either side of straight ahead. He aimed straight up: "No line", correctly. Rules unchanged (I tried firing from the barrel's edge instead of the block's centre and backed it out: a balance change Taylor didn't ask for).
+- duel.js: the aim circle label gives the reason (no weapons / can't see there / out of range); fireAimed logs a blocked shot (at most every 3 s); tapGroup and releaseAim log noWeapons(g) for an empty group.
+
 ## 2026-12-04 · Claude: shipyard fixes from Taylor's build session (pod placement, hull ghost, balance)
 - Hover ghost: hullMode draws a 1x1 block (green lay / red clear, nothing on a block with a part); moveMode no longer draws the part ghost.
 - Pod: pointerdown on an empty frame cell in Place mode with a non-frame part picked and room for it (podRoomFor) starts a 'tap', and pointerup treats frame cells as free, so the part lands in the pod. Dragging moves the pod only when nothing fits there; picking Pod and tapping selects it. rotate_test now picks the Pod before tapping it.
