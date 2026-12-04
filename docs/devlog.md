@@ -4,6 +4,13 @@ Source for devlog.html (GitHub Pages) and DRIFT-devlog.txt (Drive, DRIFT-testers
 Newest first. One entry per problem. Keep the fields in this order; Status is one of Fixed, Open, Watching, Not a bug.
 Write for testers: what they saw, then what changed. No file names.
 
+## 2026-12-04 · Online: no way to fight another player
+- Status: Fixed
+- Reported by: Taylor ("how can I pvp")
+- Area: Online
+- Problem: other players showed up in your place, but you couldn't fight them. Only the shared pirate could be attacked.
+- Fix: new duels. In the Online panel, each pilot in your place has a Duel button. They get 30 seconds to Accept or Decline. If they accept, you both launch your shipyard ships 2.4 km apart, one on each side. The last ship flying wins. Destroying their cockpit wins; ejecting, losing all power, running away, warping out or leaving the duel loses. Nothing is lost or earned: no parts, cargo, rounds, fuel, crew or XP. Back to Online returns you to the panel. Both players need the updated game and server.
+
 ## 2026-12-04 · Couldn't launch a ship that was only short on power
 - Status: Fixed
 - Reported by: Taylor

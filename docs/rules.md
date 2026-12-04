@@ -91,6 +91,7 @@ One page of every rule we have agreed. **LIVE** means it is in the game now. **D
 - The launcher opens first: **Solo** (this device only, no server, Online button hidden) or **Online** (shows the Online button and opens the server panel). It also has Help & wiki (ChatGPT's Testbench), What's new, and Send feedback.
 - "Skip this screen next time" remembers your mode. Menu button (wide screens) or Feedback, Main menu (phones) brings it back. Automated browsers skip it unless the page has `?menu=1`.
 - The installable-app files (manifest, service worker) already exist and cache nothing from game or login traffic. The server runs on Taylor's PC (docs/server-bazzite.md); the game page connects to it with the Online button. Public hosting is not decided.
+- LIVE (Dec 4, Taylor: "go duel"). **Duels.** Online panel: Duel next to a pilot in the same place; they Accept or Decline within 30 s. Shipyard ship against shipyard ship, 2.4 km apart, last ship flying wins (cockpit destroyed; ejecting, power out, running, warping out or leaving loses). Nothing is lost or earned: no parts, cargo, rounds, fuel, crew or XP. Each game flies its own ship and reports hits on the other; lowest hit points win.
 
 ## 12. How we work
 - Claude is the only committer, straight to `main`. ChatGPT writes into `chatgpt/` and the Drive mailbox; Claude commits its files unedited and writes review notes back. Testbench (ChatGPT) ships as `help.html`.

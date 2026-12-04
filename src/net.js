@@ -4,7 +4,7 @@
 // Your shipyard design is sent as your ship (mass + warp capacity) before each warp.
 const NET = (() => {
   const KEY = 'drift.net.v1';
-  let wantFly = null, questDone = false, quest = null, ws = null, me = null, room = null, travel = null, tick = null, back = null, board = null;
+  let ask = null, wantFly = null, questDone = false, quest = null, ws = null, me = null, room = null, travel = null, tick = null, back = null, board = null;
   // what to do for each step of the first quest (the server keeps the real state; see server.js)
   const HINT = ['Take the Wren out of the bay.',
     'Fly here, then stop alongside the dead tender, 0.7 km out.',
@@ -40,7 +40,9 @@ const NET = (() => {
 .net-board { border: 1px solid var(--line, #26354e); border-radius: 8px; padding: 6px 8px; font-size: 14px; display: flex; flex-direction: column; gap: 4px; }
 .net-job { display: flex; gap: 8px; align-items: center; border-top: 1px solid #1c2636; padding-top: 4px; }
 .net-job > div { flex: 1; min-width: 0; }
-.net-job.on { border-left: 3px solid #5fb0ff; padding-left: 6px; }`;
+.net-job.on { border-left: 3px solid #5fb0ff; padding-left: 6px; }
+.net-who-p { display: inline-flex; gap: 4px; align-items: center; margin-right: 8px; }
+.net-who-p .btn { padding: 0 8px; min-height: 28px; font-size: 12px; }`;
 
   function build() {
     const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
@@ -56,6 +58,7 @@ const NET = (() => {
   <div id="net-world" hidden>
     <div class="net-row"><b id="net-where"></b><span class="spacer"></span><span id="net-ship" class="net-dim"></span><button class="btn launch" id="net-fly" type="button" hidden>Fly here</button></div>
     <small id="net-who"></small>
+    <div class="net-quest" id="net-ask" hidden></div>
     <div class="net-quest" id="net-quest" hidden></div>
     <div class="net-board" id="net-board" hidden></div>
     <div class="net-places" id="net-places"></div>
@@ -74,6 +77,14 @@ const NET = (() => {
     q('#net-off').addEventListener('click', () => { delete mem.token; keep(); if (ws) ws.close(); });
     q('#net-send').addEventListener('click', say);
     q('#net-fly').addEventListener('click', fly);
+    q('#net-who').addEventListener('click', e => { const b = e.target.closest('[data-duel]'); if (!b) return; sendShip(); send({ t: 'challenge', to: b.dataset.duel }); msg('Challenge sent to ' + b.dataset.name + '. Waiting for them to accept…', true); });
+    q('#net-ask').addEventListener('click', e => {
+      if (!ask) return;
+      if (e.target.closest('#net-duel-yes')) { sendShip(); send({ t: 'duelyes', from: ask.from }); msg('Starting the duel…', true); }
+      else if (e.target.closest('#net-duel-no')) send({ t: 'duelno', from: ask.from });
+      else return;
+      ask = null; render();
+    });
     q('#net-quest').addEventListener('click', e => { if (e.target.closest('#net-fab')) send({ t: 'fabricate', recipe: 'tutorial_warpS' }); });
     q('#net-board').addEventListener('click', e => {
       const a = e.target.closest('[data-accept]'), t = e.target.closest('[data-turnin]'), x = e.target.closest('[data-abandon]');
@@ -150,6 +161,17 @@ const NET = (() => {
       try { setOwned(m.part, (salvStore()[m.part] || 0) + 1); } catch (_) {}
       msg('Built: small warp drive. Fit it in the shipyard.', true);
     }
+    else if (m.t === 'duelask') { ask = { from: m.from, name: m.name, ship: m.ship, at: Date.now() }; open(); }
+    else if (m.t === 'duelno') msg(m.name + ' declined the duel.');
+    else if (m.t === 'duelgo') {
+      ask = null; close();
+      if (typeof startPvp !== 'function' || !startPvp(m)) { send({ t: 'dend', why: 'couldn’t launch' }); open(); msg('Couldn’t launch your ship for the duel: see the shipyard message.'); }
+      return;
+    }
+    else if (m.t === 'dstate') { if (typeof pvpState === 'function') pvpState(m); return; }
+    else if (m.t === 'dhit') { if (typeof pvpHit === 'function') pvpHit(m); return; }
+    else if (m.t === 'dfx') { if (typeof pvpFx === 'function') pvpFx(m); return; }
+    else if (m.t === 'dover') { if (typeof pvpOver === 'function') pvpOver(m); return; }
     else if (m.t === 'chat') { const c = q('#net-chat'); c.insertAdjacentHTML('beforeend', '<div><b>' + esc(m.name) + ':</b> ' + esc(m.text) + '</div>'); c.scrollTop = 1e9; }
     else if (m.t === 'err') { msg(m.err); if (/signed in elsewhere|server full/.test(m.err) && ws) ws.close(); }
     render();
@@ -167,7 +189,7 @@ const NET = (() => {
     const on = !!me;
     q('#net-state').textContent = on ? 'signed in as ' + me.name : ws ? 'connecting' : 'offline';
     q('#net-login').hidden = on; q('#net-off').hidden = !on; q('#net-world').hidden = !on || (!room && !travel);
-    renderQuest(); renderBoard();
+    renderQuest(); renderBoard(); renderAsk();
     clearInterval(tick); tick = null;
     if (!on) return;
     const s = shipNow();
@@ -183,7 +205,7 @@ const NET = (() => {
     if (!room) return;
     q('#net-where').textContent = room.name + ' · ' + room.system.name + (room.system.danger ? ' · danger ' + room.system.danger : ' · safe');
     q('#net-fly').hidden = false;
-    q('#net-who').textContent = room.players.length ? 'Here: ' + room.players.map(p => p.name + (p.ship ? ' (' + p.ship + ')' : '')).join(', ') : 'Nobody else here.';
+    q('#net-who').innerHTML = room.players.length ? 'Here: ' + room.players.map(p => '<span class="net-who-p">' + esc(p.name + (p.ship ? ' (' + p.ship + ')' : '')) + (p.design ? ' <button class="btn" type="button" data-duel="' + esc(p.id) + '" data-name="' + esc(p.name) + '" title="Challenge to a duel: one on one, nothing lost">Duel</button>' : '') + '</span>').join('') : 'Nobody else here.';
     const kinds = { station: 'Station', ore: 'Ore', wreck: 'Wreck', ruin: 'Ruin', gate: 'Gate', anomaly: 'Anomaly' };
     q('#net-places').innerHTML = room.system.places.map(p => {
       const here = p.id === room.place;
@@ -191,6 +213,15 @@ const NET = (() => {
         : `<button class="btn" type="button" data-warp="${esc(p.id)}"${s.warpCap && s.mass <= s.warpCap ? '' : ' disabled title="Fit a warp drive that can carry this ship"'}>Warp</button>`;
       return `<div class="net-place${here ? ' here' : ''}"><small>${kinds[p.kind] || p.kind}</small><b>${esc(p.name)}</b>${btn}</div>`;
     }).join('');
+  }
+
+  function renderAsk() {   // someone challenged you: accept or decline (30 s, as the server allows)
+    const el = q('#net-ask');
+    if (ask && Date.now() - ask.at > 30000) ask = null;
+    el.hidden = !ask || !me;
+    if (el.hidden) return;
+    el.innerHTML = '<div class="do">' + esc(ask.name) + (ask.ship ? ' (' + esc(ask.ship) + ')' : '') + ' challenges you to a duel.</div><small>One on one, your shipyard ship against theirs. Nothing is lost: no parts, cargo, rounds or crew.</small>'
+      + '<div class="net-row"><button class="btn launch" id="net-duel-yes" type="button">Accept</button><button class="btn" id="net-duel-no" type="button">Decline</button></div>';
   }
 
   // Restward contracts board (server: contracts). Taken at the Rest; one at a time; each pays scrap once, then cools down.
@@ -229,5 +260,5 @@ const NET = (() => {
     launch.parentNode.insertBefore(b, launch);
     b.addEventListener('click', open);
   });
-  return { open, close, sendPos: o => send({ t: 'pos', ...o }), coop: o => send(o), flyAgain: () => { open(); if (room && !travel) fly(); }, flyOff: () => send({ t: 'fly', on: false }), report: o => send(o), state: () => ({ me, room, travel, quest }) };
+  return { open, close, sendPos: o => send({ t: 'pos', ...o }), coop: o => send(o), flyAgain: () => { open(); if (room && !travel) fly(); }, flyOff: () => send({ t: 'fly', on: false }), report: o => send(o), duel: o => send(o), state: () => ({ me, room, travel, quest }) };
 })();

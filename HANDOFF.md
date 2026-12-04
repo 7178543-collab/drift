@@ -2,6 +2,12 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-04 · Claude: player duels (Taylor: "how can I pvp" → chose "go duel")
+- server.js: challenge → duelask (30 s), duelyes → duelgo to both (challenger left:true), duelno; DUEL map pairs them; dstate/dhit/dfx relayed field by field; dend = I lost (other side gets dover won:true + why); dclear = I won (other side gets dover won:false); disconnect or warp travel ends it.
+- net.js: Duel button per player in #net-who, #net-ask Accept/Decline, duelgo → startPvp(m).
+- duel.js: startPvp builds the opponent with design.noFit (skips heatFit so part indices match), D.pvp set, D.net/coop/xp null, full ammo/fuel, ammoKept() false. Opponent sh.remote: no steer, no fireAll, no regen; follows dstate 10/s. Hits both ways like the shared pirate (lowest hp wins, pending hits flushed first). pvpCheck replaces the end rules; endDuel's pvp branch skips crew/career/cargo/ammo/XP. Result: "You win/lost the duel", no Rematch, Back to Online.
+- New tests/pvp_test.py (two Chrome players: challenge, accept, movement, hits both ways, shots drawn, win/lose, leave = lose). coop, server, pick_target, soft_launch pass. Taylor must git pull and restart his server.
+
 ## 2026-12-04 · Claude: "Test flight anyway" finally wired (Taylor: "cant launch ship", power short by 1.5 a tick)
 - analyse() has had s.hard (errors not marked 'soft') since 54daf9b, but openLaunch() still blocked on s.errors, so the Dec 3 patch line and dev log entry were wrong. Now: s.hard blocks as before; soft-only errors ask confirm("... Test flight anyway?"), Cancel opens Details on phones, OK goes on with a "Test flight: N problems" note.
 - New tests/soft_launch_test.py (soft asks, Cancel stays, OK flies, no cockpit still blocks). race, tutorial, launcher, volley, flight unchanged.

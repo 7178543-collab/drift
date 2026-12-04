@@ -186,7 +186,7 @@ function takeAmmo(sh, t) { const c = ammoCost(t); if (!c) return true; if ((sh.a
 // Rounds you carry (Taylor Dec 2, chatgpt/proposals/ammo-review.md): Career and Online keep them between flights; Sandbox starts every flight full.
 // A ship that has never flown, or replaces one you lost, starts with its full load once. Refill at the station (Store) for scrap.
 const AMMO_KEY = 'drift.ammo.v1';
-const ammoKept = () => career() || !!(D && D.net);
+const ammoKept = () => !(D && D.pvp) && (career() || !!(D && D.net));   // a duel between players uses nothing up
 function ammoSave() { if (D && D.me && !D.replay && ammoKept()) lsSet(AMMO_KEY, Math.max(0, Math.round(D.me.ammo || 0))); }
 function ammoIssue(me) { if (!ammoKept()) return; const v = lsGet(AMMO_KEY, null); if (v != null) me.ammo = Math.min(me.st.ammoCap, Math.max(0, +v || 0)); }
 function ammoYard() {   // the current design's capacity and what it carries now
@@ -355,8 +355,9 @@ function heatFit(design) {
   return first;
 }
 function buildShip(design, name, side) {
+  const noFit = !!(design && design.noFit);   // a player's ship in a duel: built exactly as they built it, so part numbers match their game
   design = HELM.upgradeDesign(design);   // old helmS/M/L become the one 3x2 pod
-  if (side === 1) design = heatFit(design);   // enemies only. Your ship flies exactly as the yard shows it (Taylor Dec 4: invisible auto radiators blocked his guns)
+  if (side === 1 && !noFit) design = heatFit(design);   // enemies only. Your ship flies exactly as the yard shows it (Taylor Dec 4: invisible auto radiators blocked his guns)
   if (design.blocks && design.blocks.length) {   // block hull: every block without a part on it is a bare hull tile
     const cov = new Set(); for (const p of design.parts) { const t = p.t || p[0]; if (PARTS[t] && PARTS[t].frame) continue; /* Taylor Dec 3: the pod frame is a floor, its empty slots are bare hull */ const x = p.t ? p.x : p[1], y = p.t ? p.y : p[2], d = PD({ t, o: (p.t ? p.o : p[6]) & 3 }); for (let dy = 0; dy < d.h; dy++) for (let dx = 0; dx < d.w; dx++) cov.add((x + dx) + ',' + (y + dy)); }
     design = { ...design, parts: design.parts.concat(design.blocks.filter(([x, y]) => !cov.has(x + ',' + y)).map(([x, y]) => ({ t: 'blk', x, y }))) };
@@ -966,12 +967,12 @@ function combatTick() {
   D.T++;
   rpgTick();
   const events = [], shotsRec = D.pendingShots.splice(0);
-  D.ships.forEach(sh => { if (!sh.dead && !sh.fled) { reactorTick(sh); switchTick(sh); sh.st = shipStats(sh); fuelTick(sh); heatTick(sh); sh.parts.forEach(p => { if (p.cd > 0) p.cd--; }); checkBalance(sh); } });
+  D.ships.forEach(sh => { if (sh.remote) { sh.st = shipStats(sh); return; } if (!sh.dead && !sh.fled) { reactorTick(sh); switchTick(sh); sh.st = shipStats(sh); fuelTick(sh); heatTick(sh); sh.parts.forEach(p => { if (p.cd > 0) p.cd--; }); checkBalance(sh); } });
   D.lost[0][D.T] = 0; D.lost[1][D.T] = 0;
-  for (const sh of (Math.random() < 0.5 ? D.ships : [...D.ships].reverse())) if (coopMayFire(sh) && !sh.asleep && !(D.tut && D.tut.hold && sh === D.them)) fireAll(sh, other(sh), shotsRec);
+  for (const sh of (Math.random() < 0.5 ? D.ships : [...D.ships].reverse())) if (coopMayFire(sh) && !sh.asleep && !sh.remote && !(D.tut && D.tut.hold && sh === D.them)) fireAll(sh, other(sh), shotsRec);
   if (D.test) TESTER.hits();   // tester: a hit wakes a sleeping group (before repairs patch it)
   for (const sh of D.ships) {
-    if (sh.dead || sh.fled) continue;
+    if (sh.dead || sh.fled || sh.remote) continue;   // a player's ship in a duel repairs in its own game
     const st = sh.st = shipStats(sh);
     if (!sh.brown && st.emitters) sh.shield = Math.min(st.shieldMax, sh.shield + engRegen(sh) * st.emitters);
     if (st.engpost) { // engineer patches the worst-hit part a little every tick
@@ -994,7 +995,8 @@ function combatTick() {
   const me = D.me, them = D.them;
   if (!D.over && D.tut && typeof TUT !== 'undefined') TUT.tick();   // the tutorial's steps (src/tutorial.js)
   if (D.test) { if (!D.over) TESTER.tick(); return; }   // ship tester (src/tester.js): its own rules, no fight ending, nothing recorded
-  if (!D.over) {
+  if (!D.over && D.pvp) pvpCheck();
+  else if (!D.over) {
     if (me.isPod) {   // only the pod is left: fly it home to the station, or don't make it
       if (me.dead) endDuel('lost', 'Your escape pod was destroyed. All hands lost.');
       else if (D.home && Math.hypot(me.pos.x - D.home.x, me.pos.y - D.home.y) < HOME_R) { D.podSafe = true; endDuel('lost', 'Your ship is lost, but you flew the pod back to ' + (D.net && D.net.station ? D.net.name : 'Taylor’s Rest') + '. Your crew made it. The wreck is still out there.'); }
@@ -1940,6 +1942,11 @@ function settleCrew(kind) {
 }
 function endDuel(kind, why) {
   if (D.tut && typeof TUT !== 'undefined' && TUT.onEnd(kind, why)) return;   // tutorial: a loss retries the step
+  if (D.pvp) {   // a duel between players: nothing lost, nothing earned
+    D.over = { kind, why, T: D.T }; D.lostParts = null; D.crewNews = null;
+    log(why, kind === 'won' ? 'good' : kind === 'lost' ? 'bad' : 'sys');
+    setTimeout(showResult, 1800); return;
+  }
   if (D.net && typeof NET !== 'undefined') NET.flyOff();
   if (D.net && kind === 'lost' && (netHold().length || oreTons(netOre()) > 0)) { why += ' The cargo you carried (' + [salvList(netHold()), oreList(netOre())].filter(Boolean).join(', ') + ') went with the ship.'; netHold([]); netOre({}); }
   if (kind === 'lost' && ammoKept()) { try { localStorage.removeItem(AMMO_KEY); localStorage.removeItem(FUEL_KEY); } catch (_) {} } else { ammoSave(); fuelSave(); }   // lose the ship: the next one is issued full once
@@ -2141,7 +2148,7 @@ function netShotsOut() {
     s.sent = true;
     out.push([s.wt, +s.from.x.toFixed(1), +s.from.y.toFixed(1), +s.to.x.toFixed(1), +s.to.y.toFixed(1), +s.dur.toFixed(2), s.hit === 'shield' ? 2 : s.hit ? 1 : 0, s.side === 0 ? 2 : 1]);
   }
-  if (out.length && typeof NET !== 'undefined') NET.coop({ t: 'fx', s: out });
+  if (out.length && typeof NET !== 'undefined') NET.coop({ t: D.pvp ? 'dfx' : 'fx', s: out });
 }
 function netShotsIn(m) {
   if (!D || !D.net || !Array.isArray(m.s)) return;
@@ -2178,6 +2185,118 @@ function netStep(dt) {
     netShotsOut();
     const me = D.me; NET.sendPos({ x: +me.pos.x.toFixed(2), y: +me.pos.y.toFixed(2), a: +me.head.toFixed(3), vx: +me.vel.x.toFixed(2), vy: +me.vel.y.toFixed(2) });
   }
+}
+
+// ---------- duels between players (Taylor Dec 4: "go duel"; server: challenge / duelgo) ----------
+// Each game flies its own ship for real and the other pilot's ship as a puppet that follows their reports (10/s).
+// Hits I land on the puppet go to them (lowest hit points win, as with the shared pirate); hits they land on mine come back
+// the same way. Whoever is destroyed, ejects, loses power, runs or leaves reports it and the server tells the other side
+// they won. Nothing is lost or earned: no parts, cargo, rounds, fuel, crew or XP.
+const PVP_GAP = 300;   // tiles each side of the middle at the start (2.4 km apart)
+function startPvp(m) {
+  if (!m || !m.design) return false;
+  if (D && D.net && !D.over) { ammoSave(); fuelSave(); if (typeof NET !== 'undefined') NET.flyOff(); }   // you were flying a place: it stops, your rounds and fuel kept
+  OPPONENTS._pvp = { n: String(m.name || 'Pilot').slice(0, 30), hidden: true, f: () => ({ ...m.design, noFit: true }) };
+  try { startDuel('_pvp'); } catch (e) { return false; }
+  if (dEl('duel').hidden || !D || D.oppKey !== '_pvp') return false;   // career said no
+  const me = D.me, them = D.them, L = !!m.left;
+  D.career = false; D.home = null; D.noStation = true; D.xp = null; D.net = null; D.coop = null;
+  me.ammo = me.st.ammoCap; me.fuel = me.st.fuelCap; me.st = shipStats(me);   // full rounds and fuel; none of it is kept
+  me.pos = { x: L ? -PVP_GAP : PVP_GAP, y: 0 }; me.head = L ? 0 : Math.PI; me.vel = { x: 0, y: 0 };
+  them.pos = { x: L ? PVP_GAP : -PVP_GAP, y: 0 }; them.head = L ? Math.PI : 0; them.vel = { x: 0, y: 0 };
+  them.remote = true; them.crew = {}; them.orders.helm = 'pilot';
+  D.pvp = { vs: m.vs, st: null, last: them.parts.map(p => p.hp), lastSh: them.shield, sendT: 0 };
+  D.log = [];
+  log('Duel with ' + them.name + (m.ship ? ' (' + m.ship + ')' : '') + '. Last ship flying wins. Nothing is lost.', 'sys');
+  dEl('d-title').textContent = 'Duel · vs ' + them.name;
+  fitCamera(); renderHud(); renderLog();
+  return true;
+}
+function pvpLose(short, why) {   // tell the server (it tells them they won), then end here
+  if (!D || !D.pvp || D.over) return;
+  if (typeof NET !== 'undefined') { pvpSend(true); NET.duel({ t: 'dend', why: short }); }
+  endDuel('lost', why);
+}
+function pvpCheck() {   // the duel's end rules, once a tick
+  const me = D.me, them = D.them, vs = them.name;
+  if (me.dead) pvpLose('was destroyed', helmName(me) + ' was destroyed. ' + vs + ' wins the duel.');
+  else if (me.isPod) pvpLose('ejected', 'You ejected. ' + vs + ' wins the duel.');
+  else if (me.fled) pvpLose('ran', 'You broke off. ' + vs + ' wins the duel.');
+  else if (D.podJump && D.podJump.ship && D.T >= D.podJump.at) pvpLose('warped out', 'You warped out. ' + vs + ' wins the duel.');
+  else if (!me.st.gen && me.battery < 1) pvpLose('lost all power', 'Your power is gone. ' + vs + ' wins the duel.');
+  else if (them.dead) {   // send the killing hits, then close the duel on the server (they hear they lost)
+    if (typeof NET !== 'undefined') { pvpSend(false); NET.duel({ t: 'dclear', why: 'was destroyed' }); }
+    endDuel('won', vs + '’s ship is destroyed. You win the duel.');
+  }
+}
+function pvpHits() {   // hits I made on their ship since the last report, as [part, hit points]
+  const P = D.pvp, w = D.them, hp = [];
+  w.parts.forEach((p, i) => { const h = p.alive ? p.hp : 0; if (h < P.last[i]) hp.push([i, Math.max(0, Math.round(h))]); });
+  return hp;
+}
+function pvpSend(final) {
+  const P = D.pvp, me = D.me, w = D.them;
+  NET.duel({ t: 'dstate', x: +me.pos.x.toFixed(2), y: +me.pos.y.toFixed(2), h: +me.head.toFixed(3), vx: +me.vel.x.toFixed(2), vy: +me.vel.y.toFixed(2),
+    sh: Math.round(me.shield), hp: me.isPod ? undefined : me.parts.map(p => p.alive ? Math.max(0, Math.round(p.hp)) : 0), dead: !!(me.dead || me.isPod || final) });   // a pod's parts aren't the ship's
+  const hp = pvpHits();
+  if (hp.length || w.shield < P.lastSh) NET.duel({ t: 'dhit', hp, sh: Math.round(w.shield) });
+  P.last = w.parts.map(p => p.alive ? p.hp : 0); P.lastSh = w.shield;
+}
+function pvpStep(dt) {
+  const P = D.pvp, w = D.them, now = performance.now(), k = Math.min(1, dt * 8);
+  if (P.st && !w.dead) {   // their ship: chase where they said it is (last report + velocity × age)
+    const t = P.st, age = Math.min(1, (now - t.at) / 1000), tx = t.x + t.vx * age, ty = t.y + t.vy * age;
+    w.pos.x += (tx - w.pos.x) * k; w.pos.y += (ty - w.pos.y) * k; w.vel = { x: t.vx, y: t.vy };
+    let da = t.h - w.head; da = Math.atan2(Math.sin(da), Math.cos(da)); w.head += da * k;
+  }
+  P.sendT -= dt; if (P.sendT > 0 || D.over || D.replay || typeof NET === 'undefined') return;
+  P.sendT = 0.1;
+  netShotsOut();
+  pvpSend(false);
+}
+function pvpState(m) {   // their report on their own ship. Their numbers win, except hits I made that they haven't heard yet.
+  if (!D || !D.pvp || D.over) return;
+  const P = D.pvp, w = D.them, pend = new Set(pvpHits().map(h => h[0]));
+  if (typeof NET !== 'undefined' && (pend.size || w.shield < P.lastSh)) { NET.duel({ t: 'dhit', hp: pvpHits(), sh: Math.round(w.shield) }); }   // flush them first
+  P.st = { x: +m.x || 0, y: +m.y || 0, h: +m.h || 0, vx: +m.vx || 0, vy: +m.vy || 0, at: performance.now() };
+  const out = [];
+  (Array.isArray(m.hp) ? m.hp : []).forEach((v, i) => {
+    const Q = w.parts[i]; if (!Q || v == null || !Q.alive) return;
+    const want = pend.has(i) ? Math.min(Q.hp, +v) : +v;
+    Q.hp = Math.min(Q.max, want); if (want < Q.max) Q.known = true;
+    if (want <= 0) destroyPart(w, i, D.me, null, out);
+  });
+  out.forEach(b => boom(b, b.big));
+  if (m.sh != null) w.shield = w.shield < P.lastSh ? Math.min(w.shield, +m.sh) : +m.sh;
+  if (m.dead && !w.dead) w.dead = true;
+  P.last = w.parts.map(p => p.alive ? p.hp : 0); P.lastSh = w.shield;
+}
+function pvpHit(m) {   // hits they landed on my ship
+  if (!D || !D.pvp || D.over) return;
+  const me = D.me, out = [];
+  (Array.isArray(m.hp) ? m.hp : []).forEach(h => {
+    if (!Array.isArray(h)) return;
+    const P = me.parts[h[0]], v = +h[1];
+    if (!P || !P.alive || !(v < P.hp)) return;
+    P.hp = v; if (v <= 0) destroyPart(me, h[0], D.them, null, out);
+  });
+  out.forEach(b => boom(b, b.big));
+  if (out.length) detachLoose(me);
+  if (m.sh != null && +m.sh < me.shield) me.shield = Math.max(0, +m.sh);
+}
+function pvpFx(m) {   // their shots, drawn only (in their game my ship is side 2, theirs side 0)
+  if (!D || !D.pvp || !Array.isArray(m.s)) return;
+  for (const a of m.s.slice(0, 40)) {
+    if (!Array.isArray(a)) continue;
+    const [wt, fx, fy, tx, ty, dur, hit, side] = a;
+    if (side !== 2 || (!WEAPON[wt] && wt !== 'bomb')) continue;
+    D.shots.push({ wt, from: { x: +fx, y: +fy }, to: { x: +tx, y: +ty }, dur: Math.min(3, +dur || 0.3), hit: hit === 2 ? 'shield' : hit ? 'hull' : false, side: 1, t0: D.clock, destroyed: [], net: true });
+  }
+}
+function pvpOver(m) {   // the server: they lost, ejected, ran or left
+  if (!D || !D.pvp || D.over) return;
+  if (m.won) endDuel('won', D.them.name + ' ' + (m.why || 'gave up') + '. You win the duel.');
+  else endDuel('lost', (D.me.dead ? helmName(D.me) + ' was destroyed. ' : '') + D.them.name + ' wins the duel.');
 }
 
 // ---------- rendering ----------
@@ -2586,13 +2705,14 @@ function loop(ts) {
     D.clock += dt;
     if (dt > 0) {
       if (D.race) RACE.frame(dt);   // race: autopilot drives the line, the lap clock runs
-      D.ships.forEach(sh => { if (!coopPuppet(sh)) steer(sh, dt); }); D.wrecks.forEach(sh => steer(sh, dt)); if (D.test) TESTER.frame(dt); separate(); stepProj(dt); stepMissiles(dt); stepVolley(); stepHeld();
+      D.ships.forEach(sh => { if (!coopPuppet(sh) && !sh.remote) steer(sh, dt); }); D.wrecks.forEach(sh => steer(sh, dt)); if (D.test) TESTER.frame(dt); separate(); stepProj(dt); stepMissiles(dt); stepVolley(); stepHeld();
       D.acc += dt;
       while (D.acc >= TICK && !D.over) { D.acc -= TICK; combatTick(); renderHud(); renderOrders(); }
       if (D.over) D.acc = 0;
     }
   }
   if (D.net) netStep(real);
+  if (D.pvp) pvpStep(real);
   updateCamera(real);
   draw();
   renderGauge();
@@ -2740,9 +2860,10 @@ function showResult() {
   const known = them.parts.filter(p => p.known).length;
   let killer = '';
   if (me.killer) killer = 'Killed at T' + me.killer.T + ' by their ' + (me.killer.wt ? WEAPON[me.killer.wt].n : 'reactor blast') + ', which reached your bridge through the hull.';
-  dEl('d-res-title').textContent = D.net ? ({ won: 'Done', lost: 'Destroyed', fled: 'Left', draw: 'Done' }[o.kind]) : title;
+  dEl('d-res-title').textContent = D.pvp ? ({ won: 'You win the duel', lost: 'You lost the duel' }[o.kind] || 'Duel over') : D.net ? ({ won: 'Done', lost: 'Destroyed', fled: 'Left', draw: 'Done' }[o.kind]) : title;
   dEl('d-res-again').textContent = D.net ? 'Fly again' : 'Rematch';
-  dEl('d-res-yard').textContent = D.net ? 'Back to Online' : 'Edit ship';
+  dEl('d-res-again').hidden = !!D.pvp;   // a rematch is a new challenge from the Online panel
+  dEl('d-res-yard').textContent = D.net || D.pvp ? 'Back to Online' : 'Edit ship';
   dEl('d-res-title').className = o.kind;
   dEl('d-res-why').textContent = o.why;
   dEl('d-res-stats').innerHTML = [
@@ -3005,8 +3126,10 @@ function initDuelInput() {
   dEl('d-close-orders').addEventListener('click', () => { dEl('d-orders').hidden = true; });
   dEl('d-orders').addEventListener('click', e => { const b = e.target.closest('[data-o]'); if (!b) return; const v = b.dataset.v; D.me.orders[b.dataset.o] = b.dataset.o === 'flee' ? Number(v) : v; if (b.dataset.o === 'apGuns') { try { localStorage.setItem(APGUNS_KEY, v); } catch (_) {} log(v === 'crew' ? 'Autopilot guns: while the autopilot flies, your crew locks on and fires every group.' : 'Autopilot guns: the autopilot only flies. You lock and fire.', 'sys'); } renderOrders(); });
   dEl('d-speed').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (b) setSpeed(Number(b.dataset.s)); });
-  dEl('d-back').addEventListener('click', () => { if (D && D.net && !D.over && !D.replay) { if (D.salv) leaveSalvage(); else endDuel('fled', 'You left ' + D.net.name + '.'); }   // online: leaving the view ends the flight (hold kept aboard)
-    dEl('duel').hidden = true; if (typeof renderTray === 'function') { renderTray(); render(); } });   // store counts may have changed
+  dEl('d-back').addEventListener('click', () => { if (D && D.pvp && !D.over && !D.replay) pvpLose('left the duel', 'You left the duel. ' + D.them.name + ' wins.');
+    if (D && D.net && !D.over && !D.replay) { if (D.salv) leaveSalvage(); else endDuel('fled', 'You left ' + D.net.name + '.'); }   // online: leaving the view ends the flight (hold kept aboard)
+    dEl('duel').hidden = true; if (typeof renderTray === 'function') { renderTray(); render(); }   // store counts may have changed
+    if (D && D.pvp && typeof NET !== 'undefined') NET.open(); });
   dEl('d-leave').addEventListener('click', leaveSalvage);
   // Taylor Dec 3: the pod's emergency jump home. Costs TUNING.pod.jumpCost battery at the end; thrusters are off while it charges; a hit breaks it.
   fastTap(dEl('d-podjump'), () => { const me = D && D.me; if (!me || D.over || D.replay) return;
@@ -3022,7 +3145,7 @@ function initDuelInput() {
   fastTap(dEl('d-beam'), () => { const S = D && D.salv; if (!S || D.over) return; const bs = beamState(); if (bs === 'full') { log('Hold full: the tractor stays off. Drop something (Hold) or fly home to bank it.', 'sys'); return; } S.beamOff = !S.beamOff; if (S.beamOff && D.them) D.them.tAng = null; log(S.beamOff ? 'Tractor off. The wreck drifts free.' : 'Tractor on.', 'sys'); renderHold(); });
   dEl('d-hold').addEventListener('click', () => { const pnl = dEl('d-holdp'); pnl.hidden = !pnl.hidden; dEl('d-hold').setAttribute('aria-expanded', String(!pnl.hidden)); renderHold(); });
   dEl('d-holdp').addEventListener('click', e => { const b = e.target.closest('[data-drop]'); if (b) dropHold(b.dataset.drop); });
-  dEl('d-res-yard').addEventListener('click', () => { dEl('duel').hidden = true; if (D && D.net && typeof NET !== 'undefined') NET.open(); });
+  dEl('d-res-yard').addEventListener('click', () => { dEl('duel').hidden = true; if (D && (D.net || D.pvp) && typeof NET !== 'undefined') NET.open(); });
   dEl('d-res-again').addEventListener('click', () => { if (D && D.net && typeof NET !== 'undefined') { dEl('duel').hidden = true; NET.flyAgain(); } else startDuel(D.oppKey); });
   dEl('d-res-replay').addEventListener('click', startReplay);
   dEl('d-rplay').addEventListener('click', () => { const R = D.replay; if (R.rt >= D.frames.length - 1) { R.rt = 0; R.last = -1; } R.playing = !R.playing; dEl('d-rplay').textContent = R.playing ? 'Pause' : 'Play'; });

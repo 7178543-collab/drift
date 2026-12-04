@@ -79,6 +79,7 @@ function enter(c) {                       // put c into its place's room and tel
 function leave(c, why) { toRoom(c.acct.place, { t: 'leave', id: c.acct.id, why }, c); }
 
 function startTravel(c, to, secs, kind) {
+  duelEnd(c.acct.id, 'warped away');
   const a = c.acct;
   flyOff(c);
   leave(c, kind);
@@ -188,8 +189,60 @@ function flyOff(c) {
   }
 }
 
+// ---------- duels (Taylor Dec 4: "go duel") ----------
+// One pilot challenges another in the same room; the other accepts. Each game runs its own ship and sends its state
+// and the hits it lands; the server only introduces them, relays, and ends it when one side reports a loss or leaves.
+const CHAL = new Map();                   // challenged id -> { from, at }
+const DUEL = new Map();                   // id -> opponent id (both ways)
+const CHAL_MS = 30000;
+function duelEnd(id, why, won) {          // id lost (or left); tell the other side they won
+  const o = DUEL.get(id); if (!o) return;
+  DUEL.delete(id); DUEL.delete(o);
+  send(online.get(o), { t: 'dover', won: true, why: String(why || '').slice(0, 80) });
+  if (won !== undefined) send(online.get(id), { t: 'dover', won: false, why: String(why || '').slice(0, 80) });
+}
+function duelRelay(c, m, keys) {          // pass my message to my opponent, only the listed fields
+  const o = DUEL.get(c.acct.id); if (!o) return;
+  const out = { t: m.t };
+  for (const k of keys) if (m[k] !== undefined) out[k] = Array.isArray(m[k]) ? m[k].slice(0, 400) : m[k];
+  send(online.get(o), out);
+}
+
 // ---------- messages ----------
 const handlers = {
+  challenge(c, m) {
+    const a = c.acct, o = online.get(String(m.to || ''));
+    if (!o || o === c) return { err: 'that pilot isn’t here' };
+    if (a.travel || o.acct.travel || o.acct.place !== a.place) return { err: 'you both need to be in the same place' };
+    if (DUEL.has(a.id) || DUEL.has(o.acct.id)) return { err: 'already in a duel' };
+    if (!a.ship || !a.ship.design) return { err: 'open the shipyard and pick your ship first' };
+    CHAL.set(o.acct.id, { from: a.id, at: Date.now() });
+    send(o, { t: 'duelask', from: a.id, name: a.name, ship: a.ship.name });
+  },
+  duelyes(c, m) {
+    const a = c.acct, ch = CHAL.get(a.id), o = ch && online.get(ch.from);
+    CHAL.delete(a.id);
+    if (!ch || ch.from !== m.from || !o || Date.now() - ch.at > CHAL_MS) return { err: 'that challenge has expired' };
+    if (o.acct.travel || a.travel || o.acct.place !== a.place) return { err: 'they’ve left' };
+    if (DUEL.has(a.id) || DUEL.has(o.acct.id)) return { err: 'already in a duel' };
+    if (!a.ship || !a.ship.design || !o.acct.ship || !o.acct.ship.design) return { err: 'both pilots need a ship' };
+    DUEL.set(a.id, o.acct.id); DUEL.set(o.acct.id, a.id);
+    send(o, { t: 'duelgo', vs: a.id, name: a.name, ship: a.ship.name, design: a.ship.design, left: true });
+    send(c, { t: 'duelgo', vs: o.acct.id, name: o.acct.name, ship: o.acct.ship.name, design: o.acct.ship.design, left: false });
+  },
+  duelno(c, m) {
+    const ch = CHAL.get(c.acct.id); CHAL.delete(c.acct.id);
+    if (ch && ch.from === m.from) send(online.get(ch.from), { t: 'duelno', name: c.acct.name });
+  },
+  dstate(c, m) { duelRelay(c, m, ['x', 'y', 'h', 'vx', 'vy', 'hp', 'sh', 'dead']); },   // my own ship, for their copy of it
+  dhit(c, m) { duelRelay(c, m, ['hp', 'sh']); },                                         // hits I landed on their ship
+  dfx(c, m) { duelRelay(c, m, ['s']); },                                                 // my shots, drawn only
+  dend(c, m) { duelEnd(c.acct.id, m.why); },                                             // I lost, ejected or left
+  dclear(c) {                                                                            // I won: close it (they've had my last hits)
+    const o = DUEL.get(c.acct.id); if (!o) return;
+    DUEL.delete(c.acct.id); DUEL.delete(o);
+    send(online.get(o), { t: 'dover', won: false });
+  },
   fly(c, m) {                             // started or stopped flying the place you're in
     flyOff(c);
     if (!m.on || c.acct.travel) return;
@@ -353,6 +406,7 @@ function onClose(sock) {
   if (!c || online.get(c.acct.id) !== c) return;
   online.delete(c.acct.id);
   flyOff(c);
+  CHAL.delete(c.acct.id); duelEnd(c.acct.id, 'left the server');
   if (!c.acct.travel) leave(c, 'offline');
 }
 
