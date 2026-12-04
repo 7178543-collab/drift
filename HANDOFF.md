@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-04 · Claude: gun designer Save / Save as new (Taylor's pick; Carson: "Can I have more than one custom gun?")
+- src/gunyard.js: saveGun(asNew). Save updates the loaded library gun (G.libId) and takes the name box as its new name. Save as new (#gy-saveas) always pushes a new entry; a taken name becomes "Name 2", "Name 3". A design not from the list (stock or fresh) saves as new either way. New test: tests/gunsave_test.py (PC + phone).
+- Taylor's round of questions: online-test prep left till later; heat-seeking missile = fire and forget plus an automatic Flare part (no point defence yet); Carson's "drive boosters" — ask him first.
+
 ## 2026-12-04 · Claude: heat fixes from Carson's frigate (Taylor picked all four: explain it, generators follow demand, huge radiator, heat pump)
 - TUNING.heat.fuelFollowsDemand (true): genUse(sh) in duel.js. Last tick's sh.powerOverflow comes off the fuel generators first (fuel used and heat scale down; shipStats keeps fuelBurnGen), and the rest comes off the reactor (its unused output is heat, as before). Power on hand is unchanged: spare capacity is still there when you fire. heatTick and fuelTick use it. false = the old flat-out behaviour.
 - New parts (free in Career, Power & fuel tab): radH Huge radiator 4x4 (rad 16 → 64 heat/s, already in radiatorRateByCells), m 26, hp 40. pump Heat pump 2x2: TUNING.heat.pumpByCells {4: {cool 12, draw 6}}, its draw is idle power, switchable (switches.blocks.pump up 2 / down 1 / start 1), no cooling when browned out or off. Placeholder numbers; Phill may want to size them.

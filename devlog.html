@@ -40,15 +40,21 @@ footer { color: var(--dim); font-size: 13px; text-align: center; margin-top: 20p
 <main>
   <h1>DRIFT dev log</h1>
   <p class="sub">Bugs you reported, and what we did about each one. Newest first.</p>
-  <div class="sum"><span><b>48</b> reports</span>·<span><b>46</b> fixed</span>·<span><b>2</b> still open or being watched</span></div>
+  <div class="sum"><span><b>49</b> reports</span>·<span><b>47</b> fixed</span>·<span><b>2</b> still open or being watched</span></div>
   <div class="box"><p><b>Found something?</b> Tap <b>Feedback</b> in the game (it sends your build number with it) or tell Taylor. <a href="./">Play DRIFT</a> · <a href="survey.html">2-minute survey</a></p></div>
   <div class="tools" role="toolbar" aria-label="Filter">
     <button type="button" data-f="all" aria-pressed="true">All</button>
     <button type="button" data-f="open" aria-pressed="false">Open (2)</button>
-    <button type="button" data-f="fixed" aria-pressed="false">Fixed (46)</button>
+    <button type="button" data-f="fixed" aria-pressed="false">Fixed (47)</button>
     <input type="search" id="q" placeholder="Search: iPhone, lock, heat…" aria-label="Search">
   </div>
   <div id="list">
+<article class="e" data-s="fixed" data-q="saving a second custom gun overwrote the first gun designer carson (&quot;can i have more than one custom gun?&quot;) you could always keep many custom guns, but save overwrote the gun you&#x27;d loaded unless you typed a new name first, so it looked like you only got one. two buttons. save updates the gun you loaded (rename it and save to rename it). save as new always adds another gun, numbering the name if it&#x27;s taken (&quot;slow 2&quot;). every saved gun shows up as its own part under weapons in the shipyard.">
+  <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-12-04">Dec 4, 2026</time><span class="area">Gun designer</span></div>
+  <h2>Saving a second custom gun overwrote the first</h2>
+  <p class="who">Reported by Carson (&quot;Can I have more than one custom gun?&quot;)</p>
+  <dl><dt>What happened</dt><dd>You could always keep many custom guns, but Save overwrote the gun you&#x27;d loaded unless you typed a new name first, so it looked like you only got one.</dd><dt>What we did</dt><dd>Two buttons. Save updates the gun you loaded (rename it and Save to rename it). Save as new always adds another gun, numbering the name if it&#x27;s taken (&quot;Slow 2&quot;). Every saved gun shows up as its own part under Weapons in the shipyard.</dd></dl>
+</article>
 <article class="e" data-s="fixed" data-q="heat sinks seemed to do nothing; big generators cooked ships with power to spare heat, shipyard carson carson&#x27;s frigate warned &quot;radiators shed 28 heat/s but the generators make 56&quot;. adding or removing heat sinks changed nothing in the shipyard. sinks only soak up bursts, so they never change the steady numbers, and nothing said so. every fuel generator also ran flat out all the time, so four big generators made heat for 53 power a second that nothing used. fuel generators now burn fuel and make heat only for the power you use or store. spare capacity is free until you fire or boost. new heat box in the shipyard&#x27;s top strip: how much heat your ship sheds per second, in red when flying makes more than that. details has a &quot;heat, flying&quot; row and how much your heat sinks hold. the warning now says how long until you run hot, that sinks only cover bursts, and what fixes it. two new parts under power &amp; fuel: huge radiator (4×4, sheds 64 heat/s; needs open sides like any radiator) and heat pump (2×2, pumps 12 heat/s out from anywhere inside the hull while it has power; uses 6 power/s; switch it off in systems).">
   <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-12-04">Dec 4, 2026</time><span class="area">Heat, shipyard</span></div>
   <h2>Heat sinks seemed to do nothing; big generators cooked ships with power to spare</h2>

@@ -134,7 +134,8 @@
   <select id="gy-stock" aria-label="Load a stock blueprint"><option value="">Stock blueprints…</option>${Object.entries(LAWS.STOCK).map(([k, s]) => `<option value="${k}">${s.n}</option>`).join('')}</select>
   <select id="gy-lib" aria-label="Load one of your guns"></select>
   <input id="gy-name" type="text" maxlength="24" placeholder="Name this gun" aria-label="Gun name" style="width:130px">
-  <button class="btn" id="gy-save" type="button" title="Save this design. Saved guns appear in the shipyard under Weapons.">Save</button>
+  <button class="btn" id="gy-save" type="button" title="Save changes to this gun. Saved guns appear in the shipyard under Weapons.">Save</button>
+  <button class="btn" id="gy-saveas" type="button" title="Save as another gun and keep the one you loaded">Save as new</button>
   <button class="btn" id="gy-del" type="button" title="Delete this saved gun">Delete</button>
   <span class="gy-seg" style="margin:0"><button class="btn" id="gy-m-design" type="button">Design</button><button class="btn" id="gy-m-test" type="button">Test fire</button></span>
   <span class="spacer"></span>
@@ -217,14 +218,19 @@
     $g('gy-back').onclick = () => setMode('design');
     $g('gy-stock').onchange = e => { if (!e.target.value) return; loadStock(G, e.target.value); G.libId = null; G.custom = true; e.target.value = ''; changed(); };
     $g('gy-lib').onchange = e => { const d = lib().find(x => x.id === e.target.value); if (!d) return; G.cls = d.cls; G.layout = JSON.parse(JSON.stringify(d.layout)); G.round = Object.assign({}, d.round); G.libId = d.id; G.custom = true; $g('gy-name').value = d.name; changed(); flash('Loaded ' + d.name); };
-    $g('gy-save').onclick = () => {
+    // Taylor Dec 4 (Carson kept overwriting): Save updates the gun you loaded (renaming it if you changed the name);
+    // Save as new always adds another gun, numbering the name if it's taken. A design that isn't from your list saves as new.
+    const unique = (name, list) => { if (!list.some(x => x.name === name)) return name; const base = name.replace(/ \d+$/, ''); let n = 2; while (list.some(x => x.name === base + ' ' + n)) n++; return base + ' ' + n; };
+    const saveGun = asNew => {
       if (G.gun.errors.length) { flash('Fix it first: ' + G.gun.errors[0]); syncUI(); return; }
-      const name = ($g('gy-name').value || '').trim() || 'Gun ' + (lib().length + 1), list = lib();
-      let d = G.libId && list.find(x => x.id === G.libId && x.name === name);   // same name: overwrite; new name: save a new gun
-      if (!d) { d = { id: 'g' + Date.now().toString(36) }; list.push(d); }
+      const list = lib(); let name = ($g('gy-name').value || '').trim() || 'Gun ' + (list.length + 1);
+      let d = !asNew && G.libId && list.find(x => x.id === G.libId);
+      if (!d) { name = unique(name, list); d = { id: 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5) }; list.push(d); }
       Object.assign(d, { name, cls: G.cls, layout: JSON.parse(JSON.stringify(G.layout)), round: Object.assign({}, G.round) });
-      G.libId = d.id; $g('gy-name').value = name; libSave(list); syncUI(); flash('Saved ' + name + '. Find it in the shipyard under Weapons.');
+      G.libId = d.id; $g('gy-name').value = name; libSave(list); syncUI(); flash((asNew ? 'Saved a new gun: ' : 'Saved ') + name + '. Find it in the shipyard under Weapons.');
     };
+    $g('gy-save').onclick = () => saveGun(false);
+    $g('gy-saveas').onclick = () => saveGun(true);
     $g('gy-del').onclick = () => { if (!G.libId) return; libSave(lib().filter(x => x.id !== G.libId)); flash('Deleted'); G.libId = null; $g('gy-name').value = ''; syncUI(); };
     $g('gy-cls').onclick = e => { const b = e.target.closest('[data-cls]'); if (!b) return; G.cls = b.dataset.cls; const g = grid();
       for (const k of Object.keys(G.layout.cells)) { const [x, y] = k.split(',').map(Number); if (x >= g.w || y >= g.h) delete G.layout.cells[k]; } changed(); };

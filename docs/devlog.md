@@ -4,6 +4,13 @@ Source for devlog.html (GitHub Pages) and DRIFT-devlog.txt (Drive, DRIFT-testers
 Newest first. One entry per problem. Keep the fields in this order; Status is one of Fixed, Open, Watching, Not a bug.
 Write for testers: what they saw, then what changed. No file names.
 
+## 2026-12-04 · Saving a second custom gun overwrote the first
+- Status: Fixed
+- Reported by: Carson ("Can I have more than one custom gun?")
+- Area: Gun designer
+- Problem: you could always keep many custom guns, but Save overwrote the gun you'd loaded unless you typed a new name first, so it looked like you only got one.
+- Fix: two buttons. Save updates the gun you loaded (rename it and Save to rename it). Save as new always adds another gun, numbering the name if it's taken ("Slow 2"). Every saved gun shows up as its own part under Weapons in the shipyard.
+
 ## 2026-12-04 · Heat sinks seemed to do nothing; big generators cooked ships with power to spare
 - Status: Fixed
 - Reported by: Carson
