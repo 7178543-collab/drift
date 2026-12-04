@@ -2594,7 +2594,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1203.2331';
+const DRIFT_BUILD = '1203.2332';
 
 const FEEDBACK = (() => {
   const errors = [], errorsAll = [];   // errors: the last 5 (feedback text); errorsAll: the last 30 with stacks (bug reports)
@@ -8192,7 +8192,13 @@ function renderGrid(s) {
     c.fillStyle = 'rgba(255,181,71,0.08)'; c.fillRect(b.x0 * cell, b.y0 * cell, (b.x1 - b.x0 + 1) * cell, (b.y1 - b.y0 + 1) * cell);
     c.strokeRect(b.x0 * cell + 1, b.y0 * cell + 1, (b.x1 - b.x0 + 1) * cell - 2, (b.y1 - b.y0 + 1) * cell - 2); c.setLineDash([]);
   }
-  if (ghost && !eraseMode && !selectMode && !gdrag) {
+  if (ghost && hullMode && !gdrag) {   // Taylor Dec 4: the Hull block tool showed the last part (a pod) under the mouse; it shows one block
+    const has = isBlock(ghost.x, ghost.y);
+    if (!has) { c.globalAlpha = 0.55; drawSprite(c, 'blk', 0, ghost.x * cell, ghost.y * cell, cell, cell); c.globalAlpha = 1; }
+    const busy = has && occ[ghost.y] && occ[ghost.y][ghost.x] !== -1;   // a block with a part on it isn't cleared
+    if (!busy) { c.strokeStyle = has ? '#ff6b6b' : '#5fd39a'; c.lineWidth = 2; c.strokeRect(ghost.x * cell + 1, ghost.y * cell + 1, cell - 2, cell - 2); }
+  }
+  else if (ghost && !eraseMode && !selectMode && !moveMode && !gdrag) {
     const d = PD({ t: selected, o: placeRot }), ok = fits(selected, ghost.x, ghost.y, occ, placeRot);
     c.globalAlpha = 0.55; drawSprite(c, selected, placeRot, ghost.x * cell, ghost.y * cell, d.w * cell, d.h * cell); c.globalAlpha = 1;
     c.strokeStyle = ok ? '#5fd39a' : '#ff6b6b'; c.lineWidth = 2; c.strokeRect(ghost.x * cell + 1, ghost.y * cell + 1, d.w * cell - 2, d.h * cell - 2);
