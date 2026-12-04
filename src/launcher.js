@@ -8,6 +8,7 @@ const LAUNCHER = (() => {
   const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
   const PATCH = [   // newest first; one line each; add a line when something players will notice ships
+    ['Dec 4', 'Bug button (🐞, in the shipyard and in flight): one tap sends Taylor a screenshot, your saves and the game state through your share menu. Want to add a message? Use Feedback; "Send game info" attaches the same report.'],
     ['Dec 4', 'The Wren now does every job: two guns, two mining lasers, two salvagers and four cargo holds, with the new pod (cockpit, battery, small generator). Make it yours in the shipyard: swap the miners for guns, or two holds for missile racks.'],
     ['Dec 3', 'New pod: a 3x2 frame with 6 slots. Put the new 1x2 cockpit (all three crew) in it and anything you like in the other 4. Every pod has a 24 battery, corner thrusters and a warp drive built in. Aboard, the ship can warp out on it (slow to charge, speed capped and guns off while it does). After ejecting, Warp home replaces Jump home.'],
     ['Dec 3', 'New part: Small generator (1x1), about a quarter of the big one, burns fuel. Shipyard: New ship and Centre buttons, parts turn to fit as you place them (plus a Turn button), Power gain / Power use (tap for the parts behind them), and Test flight anyway when the only problems are power or heat.'],

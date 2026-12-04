@@ -4,6 +4,13 @@ Source for devlog.html (GitHub Pages) and DRIFT-devlog.txt (Drive, DRIFT-testers
 Newest first. One entry per problem. Keep the fields in this order; Status is one of Fixed, Open, Watching, Not a bug.
 Write for testers: what they saw, then what changed. No file names.
 
+## 2026-12-04 · Bug reports needed a typed message and lost the details
+- Status: Fixed
+- Reported by: Taylor
+- Area: Feedback
+- Problem: the only way to report a bug was Feedback, which sent a typed note with the ship design as text. There was no picture of the screen, no saves, and no record of what was happening in flight.
+- Fix: a new 🐞 Bug button, in the shipyard and in flight. One tap takes a screenshot and packs it with your saves and the game state into one file, then opens your share menu to send it to Taylor (or saves it, if there's no share menu). To add a message, use Feedback; its "Send game info" box (on by default) attaches the same report.
+
 ## 2026-12-03 · Shipyard: off-centre grid, couldn't delete the last block, awkward to start a ship
 - Status: Fixed
 - Reported by: Taylor (shipyard screenshots)

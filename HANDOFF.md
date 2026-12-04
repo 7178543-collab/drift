@@ -2,6 +2,16 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-04 · Claude: Bug button, a one-tap bug report (Taylor: "a bug report that takes full game state and saves and a screenshot. One button for the player. If they want to leave a message they can use feedback and have an option to send info")
+- src/feedback.js: FEEDBACK.bug() / makeReport(note). A 🐞 Bug button sits in the shipyard header (before Launch) and in the flight top bar (before full screen).
+- Report = DRIFT-bug-<time>.html (opens in any browser: the screenshot, errors, flight log and shipyard checks; all data in <script type="application/json" id="drift-bug">) plus DRIFT-bug-<time>.jpg. It is sent with navigator.share({files}). If the share menu needs a fresh tap, the sheet's Send button does it; with no share menu, Save file downloads both.
+- Data: meta (build, time, screen, device, ua, app/browser), the last 30 errors with stacks and 40 console errors and warnings, every localStorage item, game.shipyard (state), game.checks (analyse), game.flight (D, made JSON-safe: no loops or DOM, lists cut at 400; frames/trail/fx/grid cut), flightLog (last 80).
+- Screenshot: html2canvas 1.4.1, loaded from cdnjs on first use (whole page). Offline, it falls back to pasting the visible canvases (flight view and ship grid). JPEG 0.82; about 120 KB in a flight test.
+- Feedback: the tick box is now "Send game info: a screenshot, my saves and the game state" (on by default). The screenshot is taken when Feedback opens, so it shows the game; Send puts the note in the report file and shares the files with the note as text. Unticked, it's the old text share/copy.
+- tools/bugreport.py <file.html>: prints the summary and writes <name>.jpg, <name>-saves.json and <name>-state.json (restore the saves into localStorage to reproduce).
+- Tests: new bugreport_test.py; feedback_test unticks the box for its text-copy check.
+- Not done: sending straight to Taylor's server (the server runs on his PC and the game page doesn't connect to it).
+
 ## 2026-12-04 · Claude: the Wren rebuilt as the all-jobs starter (Taylor: "one general ship ... that can do the main tasks to be able to complete a tutorial"; tutorial covers building, flying, mining, combat, salvage, upgrades; keep the name, two of each, both upgrades)
 - CLASS_SHIPS Wren: same 8x6 body and fins, now full. 2 lgun + ammoS, 2 miner, 2 salv, 4 cargo (80 m3), gen + tank, genS and batt in the pod with the cabin, 3 batteries (120), rad fins, ic, sink, 2 drives, 4 corner rcs. 217 t, gain 7.5/s, most use 23/s (everything at once). ups = [] (the ship is full: ups only add parts to reserved cells).
 - Upgrades are swaps the player makes in the shipyard: the miners at (5,1)/(5,4) to light guns, and the holds at (4,1)/(4,4) to missile racks (they have open sides). Both are clean (no errors or warnings).

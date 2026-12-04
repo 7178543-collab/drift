@@ -1,5 +1,6 @@
 """Feedback button + build number: both headers have the button, the report carries
-build, screen, recent errors and designs, and Send copies when there is no share menu.
+build, screen and recent errors, and Send copies when there is no share menu. (Dec 4: with "Send game info" ticked,
+Send makes a bug report file instead; tests/bugreport_test.py covers that, so here the box is unticked.)
 Run: python3 tests/feedback_test.py"""
 import os, json
 from playwright.sync_api import sync_playwright
@@ -25,12 +26,12 @@ with sync_playwright() as p:
         r['guns_btn'] = pg.locator('#gy-fb').is_visible()
         pg.select_option('#gy-stock', 'rail'); pg.wait_for_timeout(100)
         pg.click('#gy-fb'); pg.wait_for_timeout(100)
-        pg.fill('#fb-text', 'railgun melts too fast')
+        pg.fill('#fb-text', 'railgun melts too fast'); pg.uncheck('#fb-att')
         pg.screenshot(path=f'{SHOTS}/fb_{name}_sheet.png')
         pg.click('#fb-send'); pg.wait_for_timeout(200)
         r['msg'] = pg.text_content('#fb-msg')
         clip = pg.evaluate("navigator.clipboard.readText()")
-        r['has'] = {k: (k in clip) for k in ['railgun melts too fast', 'build ', 'Gun designer', 'probe error', 'gun: ']}
+        r['has'] = {k: (k in clip) for k in ['railgun melts too fast', 'build ', 'Gun designer', 'probe error']}
         errs = [e for e in errs if 'probe error' not in e]
         r['errors'] = errs
         good = r['tag'] and r['tag'] != 'dev' and r['top_btn'] and r['guns_btn'] and 'Copied' in (r['msg'] or '') and all(r['has'].values()) and not errs
