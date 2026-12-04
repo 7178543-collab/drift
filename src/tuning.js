@@ -83,6 +83,7 @@ const TUNING = (() => {
     driveForceMul: 1.0,    // main drive push (acceleration) on top of the parts' own thrust; every ship, AI too
     cruiseSpeedMul: 1.0,   // the flight computer's cruise speed (there is no hard speed cap)
     spinCapMul: 1.0,       // the fastest a pilot lets the ship spin (base 2.6 rad/s at crew skill 5)
+    weight: 1.0,           // every ship's mass in flight, AI too (Taylor Dec 4, test knob for Carson's "feels heavy"): 0.5 = half as heavy, twice the push per tonne, turns twice as fast
     turnHold: 1.0          // with grip on and no thrust asked: share of full thrust the computer may use to cancel the push a turn makes (0 = off; Taylor Dec 3)
   };
   // Salvage tractor beam (Taylor Dec 3: it whipped the wreck across when he turned)

@@ -909,6 +909,7 @@ const TUNING = (() => {
     driveForceMul: 1.0,    // main drive push (acceleration) on top of the parts' own thrust; every ship, AI too
     cruiseSpeedMul: 1.0,   // the flight computer's cruise speed (there is no hard speed cap)
     spinCapMul: 1.0,       // the fastest a pilot lets the ship spin (base 2.6 rad/s at crew skill 5)
+    weight: 1.0,           // every ship's mass in flight, AI too (Taylor Dec 4, test knob for Carson's "feels heavy"): 0.5 = half as heavy, twice the push per tonne, turns twice as fast
     turnHold: 1.0          // with grip on and no thrust asked: share of full thrust the computer may use to cancel the push a turn makes (0 = off; Taylor Dec 3)
   };
   // Salvage tractor beam (Taylor Dec 3: it whipped the wreck across when he turned)
@@ -2570,7 +2571,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1203.2243';
+const DRIFT_BUILD = '1203.2257';
 
 const FEEDBACK = (() => {
   const errors = [], errorsAll = [];   // errors: the last 5 (feedback text); errorsAll: the last 30 with stacks (bug reports)
@@ -3198,6 +3199,7 @@ const DEVTUNE = (() => {
       ['flight.rcsForceMul', 'Thruster power', 0.25, 5, 0.05, 'Side/brake/turn thrusters. 2 = today\'s live value.'],
       ['flight.driveForceMul', 'Main drive power', 0.25, 4, 0.05, 'Forward acceleration from the drives.'],
       ['flight.cruiseSpeedMul', 'Cruise speed', 0.25, 4, 0.05, 'Speed the flight computer cruises at. No hard cap.'],,
+      ['flight.weight', 'Ship weight', 0.25, 2, 0.05, 'Every ship\'s weight in flight, enemies too. 0.5 = half as heavy: twice the push and turn. The shipyard still shows real tonnes.'],
       ['flight.turnHold', 'Turn-hold (grip on)', 0, 1, 0.05, 'How hard the computer cancels the push a turn makes. 0 = off (old behaviour).']
     ]],
     ['Salvage & pod', [
@@ -4077,7 +4079,7 @@ function launchDir(sh, p, wx, wy) {   // world heading a missile leaves this rac
 const hasLine = (sh, p, wx, wy) => WEAPON[p.t].kind === 'missile' ? launchDir(sh, p, wx, wy) != null : WEAPON[p.t].kind === 'turret' ? canBear(sh, p, wx, wy) : true;
 function openBehind(sh, p) { const d = PD(p); for (let dy = 0; dy < d.h; dy++) if (cellAt(sh, p.x - 1, p.y + dy) !== -1) return false; return true; }
 
-const partMass = p => { const d = PD(p); return d.m + d.w * d.h * HULL_MASS_PER_SLOT; };
+const partMass = p => { const d = PD(p); return (d.m + d.w * d.h * HULL_MASS_PER_SLOT) * (TUNING.flight.weight || 1); };   // flight.weight: Taylor's test knob
 function flightModel(sh) {
   const h = sh.parts.find(p => p.alive && HELM.isHelm(p.t));
   const ex = h ? FLIGHT.extras(Math.max(HELM.count(h, 'gyro'), sh.isPod ? 1 : 0), Math.max(HELM.count(h, 'podrcs'), sh.isPod ? 1 : 0) * HELM.MODS.podrcs.f, !!sh.isPod, 3) : [];
@@ -4115,6 +4117,7 @@ function shipStats(sh) {
     if (!rack && !sh.hadRack) cap = A.emergencyPerWeapon * sh.parts.filter(p => p.alive && ammoCost(p.t)).length;
     s.ammoCap = cap; s.ammoRack = rack; if (sh.ammo == null || sh.ammo > cap) sh.ammo = cap;
     if (rack) s.mass += sh.ammo * A.unitMass; }
+  s.mass *= TUNING.flight.weight || 1;
   return s;
 }
 // ---------- heat (rules in src/heat.js; everything here is skipped while TUNING.heat.enabled is false) ----------

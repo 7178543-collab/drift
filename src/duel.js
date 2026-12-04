@@ -422,7 +422,7 @@ function launchDir(sh, p, wx, wy) {   // world heading a missile leaves this rac
 const hasLine = (sh, p, wx, wy) => WEAPON[p.t].kind === 'missile' ? launchDir(sh, p, wx, wy) != null : WEAPON[p.t].kind === 'turret' ? canBear(sh, p, wx, wy) : true;
 function openBehind(sh, p) { const d = PD(p); for (let dy = 0; dy < d.h; dy++) if (cellAt(sh, p.x - 1, p.y + dy) !== -1) return false; return true; }
 
-const partMass = p => { const d = PD(p); return d.m + d.w * d.h * HULL_MASS_PER_SLOT; };
+const partMass = p => { const d = PD(p); return (d.m + d.w * d.h * HULL_MASS_PER_SLOT) * (TUNING.flight.weight || 1); };   // flight.weight: Taylor's test knob
 function flightModel(sh) {
   const h = sh.parts.find(p => p.alive && HELM.isHelm(p.t));
   const ex = h ? FLIGHT.extras(Math.max(HELM.count(h, 'gyro'), sh.isPod ? 1 : 0), Math.max(HELM.count(h, 'podrcs'), sh.isPod ? 1 : 0) * HELM.MODS.podrcs.f, !!sh.isPod, 3) : [];
@@ -460,6 +460,7 @@ function shipStats(sh) {
     if (!rack && !sh.hadRack) cap = A.emergencyPerWeapon * sh.parts.filter(p => p.alive && ammoCost(p.t)).length;
     s.ammoCap = cap; s.ammoRack = rack; if (sh.ammo == null || sh.ammo > cap) sh.ammo = cap;
     if (rack) s.mass += sh.ammo * A.unitMass; }
+  s.mass *= TUNING.flight.weight || 1;
   return s;
 }
 // ---------- heat (rules in src/heat.js; everything here is skipped while TUNING.heat.enabled is false) ----------

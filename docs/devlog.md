@@ -4,6 +4,13 @@ Source for devlog.html (GitHub Pages) and DRIFT-devlog.txt (Drive, DRIFT-testers
 Newest first. One entry per problem. Keep the fields in this order; Status is one of Fixed, Open, Watching, Not a bug.
 Write for testers: what they saw, then what changed. No file names.
 
+## 2026-12-04 · Ships feel heavy when you start moving or change direction
+- Status: Watching
+- Reported by: Carson ("the boosters feel weak when you try and change directions or when you try and start moving")
+- Area: Flight
+- Problem: big ships are slow to get going and slow to turn. That's partly on purpose (a heavy ship should feel heavy), but it may be too much.
+- Fix: Taylor has a test slider for ship weight. If a lighter setting feels better, it becomes the new normal for everyone.
+
 ## 2026-12-04 · New: heat-seeking missiles and flares
 - Status: Fixed
 - Reported by: Carson (idea: "missiles that track heat, so if you get out-manoeuvred you get hurt for it")

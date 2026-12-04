@@ -2,6 +2,12 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-04 · Claude: ship weight test knob (Taylor told Carson "I will add a weight slider"; picked "Tuning only (testing)")
+- TUNING.flight.weight (1.0): partMass in duel.js and shipStats' s.mass are multiplied by it, so the flight model's M and turning inertia I, ammo kick and the salvage pull all scale. Every ship, AI too. The shipyard still shows real tonnes.
+- Dev TUNE panel (src/devtune.js, Flight group): "Ship weight" 0.25 to 2. The panel turns on with ?dev=1 or five quick taps on DRIFT on the start screen; values save on the device; Copy values sends them to Claude to make the default.
+- No afterburner yet: Carson asked for one ("feel weak when you change direction or start moving"); Taylor answered with the weight slider. Revisit after he tries it.
+- Test: tests/weight_test.py (half weight = half M and I, twice the speed from the same burn; the row is in the panel). heat_fix_test threw once on the committed code too ("setting '-20'", the parts it adds off the grid): flaky, look at it.
+
 ## 2026-12-04 · Claude: heat-seeking missile + automatic flares (Taylor: "Heat-seeker only", "Flare counter too", "Automatic")
 - PARTS.hmsl Heat-seeker rack (1x1, weap, dps 5, m 6, DEF_GRP 3) and PARTS.flare Flare launcher (1x1, def, m 3). WEAPON.hmsl {range 600, kind missile, every 4, heat: true}; WEAPON_ORDER, VISIBLE_OUTSIDE, ammo cost (2), switches, rangeProfiles (copied from missile) all know hmsl. Amber missile tips in the sprite and in flight.
 - TUNING.seeker: seekBase 80 + seekPerSig 1.4 x signature (max 450), cone 1.0, signature = heatRate x 6 + heat (heatTick now stores sh.heatRate), decoyedAt 3, flarePer 3, flareHeat 400 decaying over flareLife 4 s, flareCooldown 1.5, flarePopRange 160.
