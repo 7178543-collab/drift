@@ -18,7 +18,7 @@ const TESTER = (() => {
     const me = buildShip({ parts: state.parts, blocks: blockList() }, 'You', 0);
     const foes = keys.map(k => { const o = OPPONENTS[k], s = buildShip(o.f(), o.n, 1); s.orders = { range: 'long', flee: 0, priority: 'weap', helm: 'auto' }; s.oppKey = k; s.lock = 0; return s; });
     const keep = D && D.me && D.me.orders ? D.me.orders : null;
-    me.orders.range = 'long'; me.orders.helm = 'pilot'; if (keep && !autoCrew) me.orders = Object.assign({}, keep);
+    me.orders.range = 'long'; me.orders.helm = 'pilot'; me.orders.apGuns = apGunsSaved(); if (keep && !autoCrew) me.orders = Object.assign({}, keep);
     me.pos = { x: 0, y: 0 }; me.head = 0; me.locking = false; me.lock = 0;
     D = { me, them: foes[0], ships: [me, ...foes], wrecks: [], ejectT: -1, home: null, oppKey: keys[0], xp: null, T: 0, clock: 0, acc: 0, speed: 1, shots: [], parts: [], log: [], frames: [],
       lost: [[], []], pendingShots: [], proj: [], msl: [], volley: [], mouse: null, input: { turn: 0, thrust: 0, strafe: 0, boost: false }, over: null, replay: null, cam: { x: 0, y: 0, ppt: 2, mode: 'me' }, xray: false, pending: [],

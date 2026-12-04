@@ -15,6 +15,7 @@ const DEVTUNE = (() => {
       ['flight.driveForceMul', 'Main drive power', 0.25, 4, 0.05, 'Forward acceleration from the drives.'],
       ['flight.cruiseSpeedMul', 'Cruise speed', 0.25, 4, 0.05, 'Speed the flight computer cruises at. No hard cap.'],,
       ['flight.weight', 'Ship weight', 0.25, 2, 0.05, 'Every ship\'s weight in flight, enemies too. 0.5 = half as heavy: twice the push and turn. The shipyard still shows real tonnes.'],
+      ['autopilot.matchK','Autopilot matches their speed',0,1,0.05,'Share of the target\'s speed the autopilot adds to its chase. 1 = full match (ran away past 500 m/s), 0 = ignores how they move.'],
       ['flight.turnHold', 'Turn-hold (grip on)', 0, 1, 0.05, 'How hard the computer cancels the push a turn makes. 0 = off (old behaviour).']
     ]],
     ['Salvage & pod', [

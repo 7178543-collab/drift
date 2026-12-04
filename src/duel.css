@@ -337,3 +337,6 @@
 
 /* Taylor Dec 4 video: Systems (and Reactor) on the ship card could not be clicked on PC: the card row lets clicks through to space */
 .hud-cards button, .hud-cards .btn { pointer-events: auto; }
+
+/* Taylor Dec 4: autopilot keeps the guns and LOCK; the stick, speed pad and Boost are the autopilot's */
+.flypad.apilot .flyleft, .flypad.apilot #d-boost { visibility: hidden; pointer-events: none; }

@@ -149,6 +149,9 @@ const TUNING = (() => {
     flarePer: 3, flareHeat: 400, flareLife: 4, flareCooldown: 1.5, flarePopRange: 160 };
   // Bullet look (Taylor Dec 4: zooming in made bullets look smaller). Sizes in tiles, so they grow with the zoom;
   // the old fixed pixel sizes stay as the minimum when zoomed out.
+  // Autopilot (Taylor Dec 4: Follow vs the Raider ran both ships up to ~700 m/s). matchK: share of the target's velocity
+  // the autopilot adds to its own chase. 1 = match them fully (the runaway), 0 = ignore how they move.
+  const autopilot = { matchK: 0.5 };
   const tracers = { gunLen: 1.5, gunW: 0.25, hgunLen: 2.5, hgunW: 0.5, missile: 0.5 };
-  return { ammo, fuel, tester, flight, race, weapons, salvage, pod, heat, switches, rangeProfiles, sensors, rpg, smallGen, seeker, tracers };
+  return { ammo, fuel, tester, flight, race, weapons, salvage, pod, heat, switches, rangeProfiles, sensors, rpg, smallGen, seeker, tracers, autopilot };
 })();

@@ -668,7 +668,7 @@ function startDuel(oppKey) {
   them.pos = { x: 500, y: (Math.random() - 0.5) * 240 }; them.head = Math.PI;
   them.orders = { range: 'long', flee: 0, priority: 'weap', helm: 'auto' };
   const keepOrders = D && D.me ? D.me.orders : null;
-  me.orders.range = 'long'; me.orders.helm = 'pilot';
+  me.orders.range = 'long'; me.orders.helm = 'pilot'; me.orders.apGuns = apGunsSaved();
   if (keepOrders) me.orders = Object.assign({}, keepOrders);
   D = { me, them, ships: [me, them], wrecks: [], ejectT: -1, home: { x: -700, y: (Math.random() - 0.5) * 300 }, oppKey, xp: { sec: 0, blockAt: 0, blockDealt: 0, blocks: 0, gunner: 0, engineer: 0, pilot: 0, done: false }, T: 0, clock: 0, acc: 0, speed: 1, shots: [], parts: [], log: [], frames: [],
     lost: [[], []], pendingShots: [], proj: [], msl: [], volley: [], mouse: null, input: { turn: 0, thrust: 0, strafe: 0, boost: false }, over: null, replay: null, cam: { x: 250, y: 0, ppt: 2, mode: 'me' }, xray: false, pending: [], auto: groupAutoSaved() };
@@ -1067,13 +1067,13 @@ function fireAll(sh, tg, shotsRec) {
       }
     }
   }
-  const locked = sh.lock >= 1;
-  if (pilot && !(locked && [1, 2, 3].some(g => D.auto[g]))) { sh.starved = starved; sh.powerOverflow = Math.max(0, pool - st.store); sh.battery = Math.min(st.store, pool); return; }   // flying by hand: only groups you set to Auto fire on their own, and only at a lock (Taylor Dec 2)
+  const locked = sh.lock >= 1, crewGuns = apCrew(sh), autoG = g => D.auto[g] || crewGuns;   // Taylor Dec 4: Orders > Autopilot guns: Crew fires all = every group fires at the lock while the autopilot flies
+  if (pilot && !(locked && [1, 2, 3].some(autoG))) { sh.starved = starved; sh.powerOverflow = Math.max(0, pool - st.store); sh.battery = Math.min(st.store, pool); return; }   // flying by hand: only groups you set to Auto fire on their own, and only at a lock (Taylor Dec 2)
   for (const wt of WEAPON_ORDER) {
     const W = WEAPON[wt];
     for (const p of sh.parts) {
       if (!p.alive || p.t !== wt || !SWITCH.ready(p)) continue;
-      if (pilot && (!D.auto[p.g] || (D.aim && D.aim.g === p.g) || (D.queued && D.queued[p.g]))) continue;   // a queued hand shot isn't stolen by auto-fire   // your group: auto switched off, or you're aiming it by hand
+      if (pilot && (!autoG(p.g) || (D.aim && D.aim.g === p.g) || (D.queued && D.queued[p.g]))) continue;   // a queued hand shot isn't stolen by auto-fire   // your group: auto switched off, or you're aiming it by hand
       if (dd > W.range) continue;
       if (!hasLine(sh, p, tg.pos.x, tg.pos.y)) continue;   // its line to them crosses your own ship
       if (W.every && (p.cd || 0) > 0) continue;
@@ -1105,10 +1105,10 @@ function hitChance(sh, tg, wt) {
 }
 function lockTime(sh, tg) { let t = 2.5; t *= lockMul(sh); if (sh.st.scanner) t *= 0.8; if (sh.st.firectl) t *= 0.8; if (tg.parts.some(p => p.alive && p.t === 'jammer' && SWITCH.ready(p))) t *= 2; return t; }
 function updateLock(sh, dt) {
-  const tg = other(sh), want = sh === D.me && sh.orders.helm !== 'auto' ? sh.locking : true;
+  const tg = other(sh), want = sh === D.me && sh.orders.helm !== 'auto' ? sh.locking || apCrew(sh) : true;
   const ok = want && !tg.dead && !tg.fled && dist(sh, tg) <= (sh.st.lockR || 0), prev = sh.lock || 0;
   sh.lock = ok ? Math.min(1, prev + dt / lockTime(sh, tg)) : Math.max(0, prev - dt * 0.8);
-  if (sh === D.me && prev < 1 && sh.lock >= 1) log(sh.orders.helm === 'auto' ? 'Target locked. Your crew fires on its own.' : [1, 2, 3].some(g => D.auto[g] && sh.parts.some(p => p.alive && p.g === g && WEAPON[p.t])) ? 'Target locked. Your Auto groups are firing; tap the others to shoot.' : touchUI() ? 'Target locked. Tap Fire G1 to shoot.' : 'Target locked. Press 1 (or tap Fire G1) to shoot.', 'good');   // Carson, Dec 2: couldn't see how to fire
+  if (sh === D.me && prev < 1 && sh.lock >= 1) log(sh.orders.helm === 'auto' || apCrew(sh) ? 'Target locked. Your crew fires on its own.' : [1, 2, 3].some(g => D.auto[g] && sh.parts.some(p => p.alive && p.g === g && WEAPON[p.t])) ? 'Target locked. Your Auto groups are firing; tap the others to shoot.' : touchUI() ? 'Target locked. Tap Fire G1 to shoot.' : 'Target locked. Press 1 (or tap Fire G1) to shoot.', 'good');   // Carson, Dec 2: couldn't see how to fire
   if (sh === D.me && prev >= 1 && sh.lock < 1) log('Lock lost: they are past your ' + Math.round(sh.st.lockR) + '-tile lock range. Hold a group and drag to aim.', 'sys');
 }
 
@@ -1413,7 +1413,11 @@ function playerBomb(pt) {
 function groupKinds(g) { return [...new Set(D.me.parts.filter(p => p.g === g && WEAPON[p.t]).map(p => PD(p).n.toLowerCase() + 's'))].join(', '); }
 // Per-group Auto (Taylor Dec 2): with a lock, a group on Auto fires at the locked ship every time it reloads. Tapping a group still
 // fires it by hand, and holding it to aim takes it off the lock while you hold. So: autocannon on the lock, missiles where you point.
-const GAUTO_KEY = 'drift.gauto';
+const GAUTO_KEY = 'drift.gauto', APGUNS_KEY = 'drift.apguns';
+// Autopilot guns (Taylor Dec 4, "a switch for both"): 'you' = the autopilot only flies, you lock and fire (each group's Auto still works);
+// 'crew' = while the autopilot flies, the crew locks on and every group fires at the lock. You can still fire and aim by hand.
+const apCrew = sh => sh === D.me && sh.orders.helm !== 'pilot' && sh.orders.helm !== 'auto' && !sh.isPod && sh.orders.apGuns === 'crew';
+function apGunsSaved() { try { return localStorage.getItem(APGUNS_KEY) === 'crew' ? 'crew' : 'you'; } catch (_) { return 'you'; } }
 function groupAutoSaved() { try { const v = JSON.parse(localStorage.getItem(GAUTO_KEY)); if (v && typeof v === 'object') return { 1: !!v[1], 2: !!v[2], 3: !!v[3] }; } catch (_) {} return { 1: false, 2: false, 3: false }; }
 function toggleGroupAuto(g) {
   if (!D || !D.me) return;
@@ -1664,6 +1668,9 @@ function detachLoose(sh) {
 // (behind your turret arcs and onto your drives), sidesteps a spinal's line of fire, and backs off to recharge.
 // Taylor: autopilot just drives. Follow, circle left/right, strafe left/right, all at your guns' lock range; you lock and fire.
 function helmDecide(sh, tg, st, dd, to) {
+  const d = helmDecide0(sh, tg, st, dd, to); d.relK = TUNING.autopilot.matchK; return d;   // Taylor Dec 4: matching their full speed on top of the chase ran both ships up past 500 m/s
+}
+function helmDecide0(sh, tg, st, dd, to) {
   const R = Math.max(40, Math.min(st.range || 120, st.lockR || 120) * 0.7), m = sh.orders.helm, side = /L$/.test(m) ? 1 : -1;   // screen y points down: left is anticlockwise
   if (m === 'follow') {
     if (dd > R + 20) return { des: to, thr: 1, gap: dd - R, rel: true };
@@ -2672,7 +2679,7 @@ function renderHud() {
   dEl('d-eject').hidden = !podOf(me) || !!D.over || !!D.replay;
   { const jb = dEl('d-podjump'); if (jb) { jb.hidden = !(me.isPod || podOf(me)) || !!D.over || !!D.replay || !!D.race; const need = me.isPod ? TUNING.pod.jumpCost : TUNING.pod.shipWarpCost; jb.textContent = D.podJump ? 'Warp ' + Math.max(0, Math.ceil(D.podJump.at - D.T)) + ' s' : 'Warp · ' + need;   /* short: it sits beside the ship card on phones */ jb.classList.toggle('short', !D.podJump && me.battery < need); jb.setAttribute('aria-pressed', !!D.podJump); } }
   if (!D.ejectArm || !podOf(me) || D.over || D.replay) armEject(false);
-  dEl('d-flypad').hidden = me.orders.helm !== 'pilot' || !!D.over;
+  dEl('d-flypad').hidden = !!D.over || (me.isPod && me.orders.helm !== 'pilot'); dEl('d-flypad').classList.toggle('apilot', me.orders.helm !== 'pilot');   // Taylor Dec 4: on autopilot the fire buttons and LOCK (which live in the pad) stay; the stick and Boost hide
   dEl('d-starved').textContent = me.starved ? me.starved + ' gun' + (me.starved > 1 ? 's' : '') + ' held: not enough power' : '';
 }
 function renderLog() {
@@ -2978,7 +2985,7 @@ function initDuelInput() {
   fastTap(dEl('d-retreat'), () => { D.me.retreat = !D.me.retreat; dEl('d-retreat').setAttribute('aria-pressed', D.me.retreat); log(D.me.retreat ? 'Breaking off. Get 3.6 km clear to escape.' : 'Retreat cancelled.', 'sys'); });
   fastTap(dEl('d-open-orders'), () => { dEl('d-orders').hidden = !dEl('d-orders').hidden; });
   dEl('d-close-orders').addEventListener('click', () => { dEl('d-orders').hidden = true; });
-  dEl('d-orders').addEventListener('click', e => { const b = e.target.closest('[data-o]'); if (!b) return; const v = b.dataset.v; D.me.orders[b.dataset.o] = b.dataset.o === 'flee' ? Number(v) : v; renderOrders(); });
+  dEl('d-orders').addEventListener('click', e => { const b = e.target.closest('[data-o]'); if (!b) return; const v = b.dataset.v; D.me.orders[b.dataset.o] = b.dataset.o === 'flee' ? Number(v) : v; if (b.dataset.o === 'apGuns') { try { localStorage.setItem(APGUNS_KEY, v); } catch (_) {} log(v === 'crew' ? 'Autopilot guns: while the autopilot flies, your crew locks on and fires every group.' : 'Autopilot guns: the autopilot only flies. You lock and fire.', 'sys'); } renderOrders(); });
   dEl('d-speed').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (b) setSpeed(Number(b.dataset.s)); });
   dEl('d-back').addEventListener('click', () => { if (D && D.net && !D.over && !D.replay) { if (D.salv) leaveSalvage(); else endDuel('fled', 'You left ' + D.net.name + '.'); }   // online: leaving the view ends the flight (hold kept aboard)
     dEl('duel').hidden = true; if (typeof renderTray === 'function') { renderTray(); render(); } });   // store counts may have changed

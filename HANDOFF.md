@@ -2,6 +2,12 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-04 · Claude: autopilot keeps your guns; Autopilot guns switch; no speed runaway
+- renderOrders: #d-flypad stays up on autopilot (hidden only when over, or a pod on autopilot home); class 'apilot' hides .flyleft and #d-boost (duel.css). The groups/LOCK moved into the pad earlier today, which is why they vanished (phones had it before too).
+- orders.apGuns 'you' | 'crew' (Orders sheet, saved in 'drift.apguns'). apCrew(sh): me, helm not pilot/auto, not a pod, apGuns crew -> lock wanted, every group counts as Auto in fireAll.
+- helmDecide wraps helmDecide0 and sets relK = TUNING.autopilot.matchK (0.5, TUNE panel: Flight). Follow vs Raider: max 697 -> ~120 m/s.
+- New tests/autopilot_test.py (real clicks PC + phone, crew mode, speed). Full suite: only the usual non-PASS lines.
+
 ## 2026-12-04 · Claude: no auto radiators on the player's ship; pod thrusters note
 - Cause of Taylor's "guns can't see straight ahead": heatFit (adds 2 radiators to any design with a fuel generator and none) ran in buildShip for every ship, so his launch got rads at (9,1)/(9,3), the nose cells beside his light guns, which the yard never showed. setDesign also ran it, so a reload brought them into the yard.
 - buildShip: heatFit only for side 1 (enemies). setDesign(d, own): own skips heatFit; own = autosave on start, My ships load, pasted code, the code box, undo, space-build. Examples and tutorial/race setDesign calls still fit.

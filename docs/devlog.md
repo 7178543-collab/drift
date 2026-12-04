@@ -4,6 +4,20 @@ Source for devlog.html (GitHub Pages) and DRIFT-devlog.txt (Drive, DRIFT-testers
 Newest first. One entry per problem. Keep the fields in this order; Status is one of Fixed, Open, Watching, Not a bug.
 Write for testers: what they saw, then what changed. No file names.
 
+## 2026-12-04 · Guns couldn't be used on Autopilot
+- Status: Fixed
+- Reported by: Taylor ("When in auto pilot I can't control my guns")
+- Area: Flight, weapons
+- Problem: turning Autopilot on hid the flight pad, and the fire buttons, their Auto switches and LOCK sit in that pad, so they all vanished.
+- Fix: on Autopilot only the stick, speed gauge and Boost hide. Fire buttons, Auto and LOCK stay and work. New in Orders: Autopilot guns. "You fire" (the default) means the autopilot only flies. "Crew fires all" means your crew locks on and fires every group while the autopilot flies, and you can still fire and aim by hand.
+
+## 2026-12-04 · Autopilot ran up to 500+ m/s chasing a Raider
+- Status: Fixed
+- Reported by: Taylor (Autopilot vs a Raider, over 500 m/s)
+- Area: Flight
+- Problem: Autopilot added the Raider's full speed on top of its own chase, and the Raider did the same back, so both kept speeding each other up (about 700 m/s in a test).
+- Fix: Autopilot now adds only half the target's speed. Follow vs the Raider tops out around 120 m/s.
+
 ## 2026-12-04 · Hidden radiators blocked your guns in flight
 - Status: Fixed
 - Reported by: Taylor (shipyard: nothing in front of the light guns; flight: plates in front of them and "guns can't see there")
