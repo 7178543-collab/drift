@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#05070a">
+<title>Salvage Space</title>
+<link rel="stylesheet" href="app/style.css">
+</head>
+<body>
+<div id="app">
+  <nav id="rail" aria-label="Screens">
+    <button data-go="hangar" title="Hangar"><svg viewBox="0 0 24 24"><path d="M3 20V9l9-5 9 5v11M7 20v-6h10v6"/></svg><span>Hangar</span></button>
+    <button data-go="builder" title="Builder"><svg viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 17h6M17 14v6"/></svg><span>Build</span></button>
+    <button data-go="test" title="Test area"><svg viewBox="0 0 24 24"><path d="M5 19l7-15 7 15-7-4z"/></svg><span>Fly</span></button>
+    <button data-go="stress" title="Stress test"><svg viewBox="0 0 24 24"><path d="M3 20h18M6 16l4-6 4 3 5-8"/></svg><span>Stress</span></button>
+    <button data-go="settings" title="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg><span>Settings</span></button>
+  </nav>
+  <main id="screens">
+    <section id="hangar" class="screen"></section>
+    <section id="builder" class="screen"></section>
+    <section id="test" class="screen"></section>
+    <section id="stress" class="screen"></section>
+    <section id="settings" class="screen"></section>
+  </main>
+</div>
+<div id="toast" role="status"></div>
+<script type="module" src="app/main.js"></script>
+</body>
+</html>
