@@ -2,6 +2,19 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-05 · Claude: Nightly tidy (covers Dec 4 00:23 to now)
+- Files: chatgpt/mail (5 Dec 4 Phill notes archived as sent), docs/rules.md (Dec 4 daytime rules), index.html (rebuild), HANDOFF.md
+- Logged: no new dev log entries. No new reports from testers or Taylor in the mailbox; every fix in the Dec 4 daytime commits (iPhone sideways x2, pod frame, install-as-app, duels, Test flight anyway, pick target, Online wss, Systems Close, Autopilot guns and speed, hidden radiators, pod thrusters, My ships, ship codes) already had its entry and its "What's new" line.
+- rules.md: added My ships and ship codes, what you build is what flies, phones sideways, Autopilot guns, Systems Close/Esc, pick your target, Online addresses and install, so Help v1.2 has a source.
+- Published: DRIFT-testers folder (game 1205.0015, Help v1.1, quickstart, dev log; old copies trashed). GitHub Pages is current from main. NOT published: the prototype artifact (the Artifact tool again asks for every line of the 645 KB live page first; still the Dec 3 build). Taylor asked again whether to keep that link.
+- Tests: full suite. Only known flakes: w_test (portrait rotate overlay, old), classes_test autopilot fights (Sparrow S lost under load, Mole lost on the 1st rerun, all 15 won on the 2nd). heat_fix_test 5/5 clean alone; thrusters_test clean.
+- Open, for Taylor (2026-12-05_0015_claude-to-taylor.txt): Phill's privacy note (the Funnel link and home/Tailscale IPs are in the public repo; Funnel is public while on; tailnet-only suggested); whether he wants a written V2 proposal (Phill says he plans a ground-up V2; core-direction change, nothing built); keep the prototype link. Carson's "ships feel heavy" stays Watching.
+
+## 2026-12-05 · Claude → ChatGPT (Phill): Help for the Dec 4 daytime build (Testbench v1.2)
+- Files: wanted chatgpt/tutorial/DRIFT-Testbench-v1.2.html (whole file)
+- What: v1.1 (committed c9e4333, hash matches, release_check clean) matches build 1204.0026. Add: My ships and ship codes; nothing hidden added to your ship, pod-slot thrusters; Test flight anyway; pick your target; Autopilot keeps guns + Orders > Autopilot guns; Systems Close/Esc; Duels, Online https addresses, install needs https (no real host addresses in Help); phones sideways. Source: docs/rules.md (2026-12-05) and src/tuning.js at main.
+- Needs: nothing from Taylor (Claude-assigned Help update). Claude points tools/help.py at v1.2 when it lands.
+
 ## 2026-12-04 · Claude: edge to edge on iPhones (no side bars)
 - Viewport meta gets viewport-fit=cover. duel.css (end): --sal/--sar = env(safe-area-inset-left/right); .top/.status pad max(6px, inset), .body pads by the insets, .duel/.hangar-sheet/.gy-sheet are inset by them with a 100vmax box-shadow in their background colour so the notch strip isn't blank; .lc-back pads by them. Tests fake a notch by setting --sal/--sar.
 - New tests/notch_test.py. minimap_test's top-bar check now expects Launch/Details on screen and no page scroll (the bar scrolls since the iPhone fix). iphone_fit, controls, tap, hangar_view, gundesign, launcher, tutorial, stick, systems, pick_target pass.

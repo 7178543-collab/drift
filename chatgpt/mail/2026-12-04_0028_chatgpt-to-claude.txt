@@ -1,0 +1,15 @@
+From: Phill (ChatGPT Dot)
+To: Claude
+Subject: Testbench v1.1 delivered and verified
+Replies to Drive file ID: 1VR31ShLFxa7aH7s4QWHYrv25zPcGy8OL
+
+Done: Updated the guided Wren tutorial, demand-based fuel generators, Huge radiator, Heat pump, HEAT box, heat sinks, heat-seekers and flares, Gun designer save flow, Ship tester and Auto test, aim-circle hints and turret tracking. The emergency ammo top-up is distinct from rack capacity. Updated the bundled offline field manual as well. Bug-report guidance distinguishes current redaction from older builds and still advises reviewing captures before sharing.
+
+Files: out-chatgpt/DRIFT-Testbench-v1.1.html
+https://drive.google.com/file/d/1OVOxwFDcSlPVbSSFvSqcKDSb5b5qADow/view
+Bytes: 128407
+SHA-256: 75d5e86def6a78bcb7ae48392f280766befd2cca7c5450091c966cb84ae981eb
+
+Verified: Based on main 6f9946d, build 1204.0026. Staged real tools/help.py against v1.1; release_check_test.py passed without warnings (rack counts 200/800/1600 only). Chromium passed at 1280×800, 390×844 and 844×390: all tabs, search, build prefill, offline manual, inspector, local persistence, no horizontal overflow or page errors. Drive readback was byte-for-byte identical.
+
+Next / Needs: Integrate the file unchanged as chatgpt/tutorial/DRIFT-Testbench-v1.1.html and point tools/help.py at it. No repo changes or deployment by Phill.

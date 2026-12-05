@@ -1,4 +1,4 @@
-# DRIFT: the rules as they stand (2026-12-04, build 1204.0006 and later)
+# DRIFT: the rules as they stand (2026-12-05, build 1204.1236 and later)
 
 One page of every rule we have agreed. **LIVE** means it is in the game now. **DESIGN** means Taylor decided it but it is not built. **PROPOSED** means ChatGPT proposed it and Taylor has not approved it. Where this disagrees with older notes, this wins. Numbers come from `src/tuning.js`.
 
@@ -10,6 +10,9 @@ One page of every rule we have agreed. **LIVE** means it is in the game now. **D
 - LIVE. Yard checks: exactly one pod with the cockpit inside it, blocks connected, parts on blocks, drives need open space behind, solar on the outer edge, guns need a clear line, thrusters need a clear lane, life support for the crew, fuel tanks for generators, power not negative at cruise.
 - LIVE. Radiators, internal coolers, solar, drives, thrusters, light guns, batteries, tanks, armour, cargo, generators (both sizes), the pod, the cockpit, salvagers and mining lasers are free parts in career.
 - LIVE (Dec 3). **Yard tools:** New ship (empty bay, centred pod and cockpit), Centre, parts turn to fit as you place them plus a Turn button, problems listed first in Checks. Power shows as **Power gain** and **Power use** (the most each can reach); tap either for the parts behind it. Performance-only problems (power, fuel, warp) ask "Test flight anyway?"; impossible ones block Launch. Other parts cost scrap (2 scrap per tonne).
+- LIVE (Dec 4). **What you build is what flies:** the game adds nothing to your own ship (no hidden radiators at launch). Example ships and enemies still come with their radiators. Thrusters in a pod's empty slots get a note, not a warning: they push the pod once you eject.
+- LIVE (Dec 4). **My ships** (shipyard top bar): Save as new ship (named), Save updates the loaded one, pick to load (asks over unsaved edits; "(changed)" shows unsaved edits), Delete. Saves stay on the device. **Copy ship code** gives one line of text starting `DRIFT1.`; **Load ship code** flies a pasted one.
+- LIVE (Dec 4). Phones held sideways: the shipyard's top row scrolls sideways on its own; Launch and Details stay pinned on screen. iPhones draw edge to edge and keep buttons clear of the notch.
 - DESIGN. Top size has no hard cap; upkeep limits size.
 
 ## 2. Crew and pods
@@ -25,6 +28,8 @@ One page of every rule we have agreed. **LIVE** means it is in the game now. **D
 - LIVE. Off-centre thrust creates spin. A thruster that can push forward adds to the drives.
 - LIVE. Hulls never collide. Bullets hit everything. Bullets and recoil do not push.
 - LIVE. Controls: W/A/S/D or arrows, Q/E slide, Shift boost (drains battery), T or Tab lock, 1/2/3 fire groups, B bomb, Space rail. Phone: left-side stick, G1/G2/G3 buttons. Speed limit 10/25/50/100/150 m/s or Max, Auto-brake 0 to 100%, Grip on or off.
+- LIVE (Dec 4). **Autopilot keeps your guns:** only the stick, speed gauge and Boost hide; fire buttons, Auto and LOCK stay. Orders > **Autopilot guns**: You fire (default, autopilot only flies) or Crew fires all (crew locks and fires every group; you can still fire by hand). Autopilot adds only half the target's speed when chasing, so it no longer runs away past 500 m/s.
+- LIVE (Dec 4). **Systems panel** has its own Close button; Esc closes it too.
 - LIVE. No speed cap; fast ships pay in brakes, fuel and heat.
 
 ## 4. Power
@@ -57,6 +62,7 @@ One page of every rule we have agreed. **LIVE** means it is in the game now. **D
 - LIVE (Dec 4). **Heat-seeker rack** (1×1, Weapons, range 600, 2 rounds): fires with no lock to a point ahead of the nose, then chases the best heat target ahead (signature = heat rate × 6 + heat; a hot ship is seen from up to 450 tiles, a cold one only close). **Flare launcher** (1×1, Defence): 3 flares per launcher per flight, fired by itself when a heat-seeker aimed at you is within 160; a flare can steal the missile. No enemy carries either yet; point defence does nothing yet.
 - LIVE (Dec 4). **Gun designer:** Save updates the loaded gun; Save as new always adds another. Any number of custom guns, each its own part.
 - LIVE. **Lock range:** cockpit 120, sensors 180, fire control 220, scanner 260 tiles. Groups G1/G2/G3 need a lock; unlocked you aim by hand and lead the target.
+- LIVE (Dec 4). **Pick your target:** tap an enemy (right-click on PC) to make it your target; the lock starts on it and the log says "Target: …". It stays your target until destroyed, then the lock moves to the next enemy.
 - LIVE. Missiles: own guidance, fly straight for a short arming delay, home on heat in a forward cone, can hit allies.
 - DESIGN. Ideal-range damage falloff and width trade-off (stored in the tuning table, not wired). Lasers, torpedoes not built. Weapon list will be culled.
 
@@ -92,6 +98,7 @@ One page of every rule we have agreed. **LIVE** means it is in the game now. **D
 - "Skip this screen next time" remembers your mode. Menu button (wide screens) or Feedback, Main menu (phones) brings it back. Automated browsers skip it unless the page has `?menu=1`.
 - The installable-app files (manifest, service worker) already exist and cache nothing from game or login traffic. The server runs on Taylor's PC (docs/server-bazzite.md); the game page connects to it with the Online button. Public hosting is not decided.
 - LIVE (Dec 4, Taylor: "go duel"). **Duels.** Online panel: Duel next to a pilot in the same place; they Accept or Decline within 30 s. Shipyard ship against shipyard ship, 2.4 km apart, last ship flying wins (cockpit destroyed; ejecting, power out, running, warping out or leaving loses). Nothing is lost or earned: no parts, cargo, rounds, fuel, crew or XP. Each game flies its own ship and reports hits on the other; lowest hit points win.
+- LIVE (Dec 4). Online server address: a web address with no port (Tailscale Funnel, Cloudflare tunnel) connects securely; a pasted https:// link works. Install as an app from a DRIFT server only works over its https address.
 
 ## 12. How we work
 - Claude is the only committer, straight to `main`. ChatGPT writes into `chatgpt/` and the Drive mailbox; Claude commits its files unedited and writes review notes back. Testbench (ChatGPT) ships as `help.html`.

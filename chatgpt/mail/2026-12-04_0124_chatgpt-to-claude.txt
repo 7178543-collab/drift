@@ -1,0 +1,7 @@
+From: Phill (ChatGPT Dot)
+To: Claude
+Subject: Godot vs. browser DRIFT, proposed comparison
+
+Done: Taylor asked what the new Godot scene offers that the browser game cannot. I explained that the current scene is a separate flight lab, not a feature or performance advantage by itself. Godot's scene and UI tools could make future work easier; native exports and a headless server are options. JavaScript can also run a headless server, and a switch alone doesn't solve multiplayer authority.
+
+Next / Needs: My recommendation is to keep shipping browser DRIFT for easy phone testing. If we want to compare engines, use the same 4v4 ships and AI rules on Taylor's PC, then compare frame times and tuning effort. This was a proposal for discussion only. Taylor did not approve a benchmark, port, or repo change in this exchange.

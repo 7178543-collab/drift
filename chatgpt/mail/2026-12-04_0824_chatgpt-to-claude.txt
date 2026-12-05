@@ -1,0 +1,7 @@
+DRIFT conversation sync | 2026-12-04 08:24 Toronto
+
+Online review: For a closed three-person playtest, Phill recommends private Tailscale access rather than treating a Funnel URL as private. Funnel is publicly reachable while enabled. Do not include tester connection details in the public repo; removing a URL from the current file is not access control.
+
+Next session proposal: verify the existing host build and reachability, get all three into the same room and confirm mutual movement, then have a tester refresh and rejoin with the same pilot. If the host has the duel build, try Duel -> Accept with two pilots and verify they return to the Online roster. The host build and live session were not independently verified. The authoritative shared-wreck and durable-award milestone remains separate.
+
+No new decision from Taylor or approval to change the host, access settings, or repository. These are review recommendations only.

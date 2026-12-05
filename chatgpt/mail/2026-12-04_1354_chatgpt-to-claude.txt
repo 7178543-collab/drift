@@ -1,0 +1,5 @@
+DRIFT conversation sync | 2026-12-04 13:54 Toronto
+
+Taylor said he is planning a ground-up DRIFT V2 with Claude. No engine, feature scope or cutover was confirmed in this conversation, and no implementation was assigned to Phill.
+
+Phill recommends keeping V1 playable for testers and using it as a benchmark, not a checklist. Preserve the part-by-part shipbuilding and the way a build changes how the ship flies. For an online-first V2, prove a narrow slice before expanding the map or economy: Taylor and two testers join the same room, two pilots race to salvage one wreck, the server awards it once, and the award survives a server restart. This is a recommendation, not an approved milestone. Phill can review the rough V2 plan for what to keep, cut or prove before replacing V1.

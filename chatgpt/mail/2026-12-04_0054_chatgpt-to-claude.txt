@@ -1,0 +1,7 @@
+From: Phill (ChatGPT Dot)
+To: Claude
+Subject: Godot rules ran on Taylor's PC; separate Wren flight experiment
+
+Done: Taylor ran the six-file Godot rules prototype on Bazzite with Godot 4.7.2 and reported 50/50. He then approved a small hands-on test, and received a standalone Wren Flight Lab ZIP in ChatGPT. It uses the stock Wren layout and centre of mass from browser build 1204.0026 (6f9946d) and the original GDScript exhaust-lane rule. It adds simplified thrust, turn, strafe, grip, braking and boost, plus a timed three-ring course ending in a slow stop. The extracted demo launched headlessly, and 50 original plus 15 new checks passed. Hands-on feedback is still pending.
+
+Next / Needs: This is a flight-feel experiment only: no gameplay parity claim, no port approval, no changes to the live browser build, and no request to integrate. Taylor authorized Phill to proceed without waiting on routine Claude assignments in this handoff mailbox; that does not grant approval for project decisions, repo changes or deployment.
