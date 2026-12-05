@@ -120,7 +120,7 @@ const NET = (() => {
     mem.server = host; mem.name = name; keep();
     if (ws) ws.close();
     // wss when asked for (https:// or wss://), when this page is https, or for a public name with no port (Taylor Dec 4: Tailscale Funnel
-    // and Cloudflare links only answer https on 443, so "tsmith.xxx.ts.net" typed into the http page at home used to fail with ws)
+    // and Cloudflare links only answer https on 443, so "pcname.xxx.ts.net" typed into the http page at home used to fail with ws)
     const local = /^(localhost|127\.|192\.168\.|10\.|100\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host) || /\.local(:|$)/.test(host);
     const proto = said ? (/^(https|wss)$/i.test(said) ? 'wss' : 'ws') : !local && (location.protocol === 'https:' || !/:\d+$/.test(host)) ? 'wss' : 'ws';
     msg('Connecting…', true);

@@ -54,7 +54,7 @@ The server serves the game page too. Players open `http://<PC address>:8787/` an
    ```
    Check it with `systemctl --user status drift`. The logs are in `journalctl --user -u drift -f`.
 
-5. **Find the PC's address:** run `hostname -I`. The first number (like `192.168.1.20`) is it. Taylor's PC is reserved at **192.168.2.91** in the router (Dec 4), so it doesn't change; its Tailscale address is 100.109.71.56. On a phone on the same Wi-Fi, open `http://192.168.1.20:8787/` and press Online.
+5. **Find the PC's address:** run `hostname -I`. The first number (like `192.168.1.20`) is it. Taylor's PC has a fixed address reserved in the router (Dec 4), so it doesn't change. Keep real addresses out of this repo: it's public. On a phone on the same Wi-Fi, open `http://192.168.1.20:8787/` and press Online.
 
 ## Updating after a new build
 
@@ -65,18 +65,20 @@ Pilot accounts are kept in `~/drift/server/save/players.json`. git leaves that f
 
 ## Playing from outside your home
 
-**Friends install nothing: a Cloudflare quick tunnel (Taylor, Dec 4).** Only the PC runs it, in a container like the server. With the server running, in a terminal on the PC:
-```
-podman run --rm -it --network host docker.io/cloudflare/cloudflared:latest tunnel --no-autoupdate --url http://localhost:8787
-```
-After a few seconds it prints a link like `https://some-random-words.trycloudflare.com`. Send that link to your friends: they open it in their browser and press Online. It's https, so the game uses a secure connection (wss) by itself. Leave the terminal open while you play; Ctrl+C ends it.
-- The link is new every time you start the tunnel, so send the new one each session.
-- Quick tunnels are Cloudflare's free test tunnels: no account, no uptime promise. For a link that never changes, use a named Cloudflare tunnel (needs a domain on a free Cloudflare account) or Tailscale Funnel on the PC only (friends still install nothing).
-- Anyone with the link can open the game and make a pilot (up to `MAX_ACCOUNTS`), so share it only with the testers.
+**Tailscale only (Taylor, Dec 5).** Testers reach the server over Taylor's private Tailscale network (the tailnet). Nothing is open to the public internet. Don't put real addresses or links in this repo: it's public.
 
-Other ways:
-- **Tailscale (recommended).** It's a private network between your devices and your friends', with no router changes needed. Run `tailscale version` to see whether Bazzite already has it; if not, see tailscale.com/download/linux. Run `sudo tailscale up` on the PC. Friends install Tailscale, you share the PC with them from the Tailscale admin page, and they open `http://<PC's Tailscale name or 100.x address>:8787/`.
-- **Router port forward of 8787.** This works, but it puts the server on the open internet with no encryption, and accounts are only a saved token. It's not advised for now.
+1. On the PC: `sudo tailscale up` (Bazzite: `tailscale version` shows whether it's installed; otherwise see tailscale.com/download/linux).
+2. **Turn Funnel off** if it was on: `sudo tailscale funnel reset`, then `tailscale funnel status` should list nothing. While Funnel is on, anyone with the link can reach the server.
+3. Give the testers https on the tailnet only: `sudo tailscale serve --bg 8787`. `tailscale serve status` prints the address, `https://<PC name>.<tailnet>.ts.net/`. Only devices on the tailnet can open it. https is what lets the game install as an app (⋮ menu, Add to Home screen, Install).
+4. Each tester installs Tailscale on their phone or PC and signs in. Invite them from the Tailscale admin page (Users > Invite, or share just this machine with them).
+5. Send them the https address from step 3 privately, not in a public place. They open it and press Online.
+
+Without step 3 they can still use `http://<PC's Tailscale name or 100.x address>:8787/`, but it can't install as an app.
+
+Not used now (public links; kept for reference):
+- Cloudflare quick tunnel: `podman run --rm -it --network host docker.io/cloudflare/cloudflared:latest tunnel --no-autoupdate --url http://localhost:8787` prints a public https link. Anyone with it can open the game and make a pilot.
+- Tailscale Funnel: same, a public link that never changes.
+- Router port forward of 8787: the server on the open internet with no encryption. Not advised.
 
 ## Things to know
 

@@ -30,7 +30,7 @@ Write for testers: what they saw, then what changed. No file names.
 - Reported by: Taylor (phone screenshot)
 - Area: Online
 - Problem: Chrome's "Add to Home screen" on the home server offered only a shortcut. Install said "This app cannot be installed", so the game couldn't open full screen without the address bar.
-- Fix: the server now sends the app's install files (its name, icons and full-screen landscape setting). Chrome only installs apps from secure https addresses. Use the https web address (like tsmith.….ts.net), not 192.168…:8787.
+- Fix: the server now sends the app's install files (its name, icons and full-screen landscape setting). Chrome only installs apps from secure https addresses. Use the server's https web address (ending .ts.net), not the 192.168… one with :8787.
 
 ## 2026-12-04 · Online: no way to fight another player
 - Status: Fixed
@@ -53,7 +53,7 @@ Write for testers: what they saw, then what changed. No file names.
 - Problem: with more than one enemy around (like the three Raiders in the Ship tester), LOCK always went to the one the game picked, usually the nearest. Tapping a different enemy did nothing.
 - Fix: tap any enemy (right-click on PC) to make it your target; the lock starts on it straight away and the log says "Target: …". Your pick stays your target until it's destroyed, then the lock moves to the next enemy.
 
-## 2026-12-04 · Online: "Can't reach" a web address like tsmith.….ts.net
+## 2026-12-04 · Online: "Can't reach" a web address like yourpc.….ts.net
 - Status: Fixed
 - Reported by: Taylor
 - Area: Online

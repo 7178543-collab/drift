@@ -2,6 +2,12 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-05 · Claude: Taylor's answers (morning): tailnet only, V2 is Salvage Space, prototype link dropped
+- Files: AGENTS.md (standing rule), docs/server-bazzite.md, HANDOFF.md, docs/devlog.md, devlog.html, docs/rules.md, src/net.js (comment only), index.html (rebuild)
+- What: "Playing from outside your home" is now tailnet only: Funnel off (`tailscale funnel reset`), `tailscale serve --bg 8787` for tailnet-only https (installs as an app), testers invited to the tailnet. Cloudflare/Funnel/port forward kept as "not used now". Taylor's LAN, Tailscale and Funnel addresses replaced with placeholders in current files (still in git history; turning Funnel off is what closes it). V2 = "Salvage Space", a separate project; no proposal from the nightly. Prototype artifact dropped.
+- The scheduled nightly task's own prompt couldn't be edited from this session; AGENTS.md's new rule overrides its prototype step.
+- Needs: Taylor to run `sudo tailscale funnel reset` and `sudo tailscale serve --bg 8787` on the PC, then invite Carson and Phill's testers to his tailnet.
+
 ## 2026-12-05 · Claude: Nightly tidy (covers Dec 4 00:23 to now)
 - Files: chatgpt/mail (5 Dec 4 Phill notes archived as sent), docs/rules.md (Dec 4 daytime rules), index.html (rebuild), HANDOFF.md
 - Logged: no new dev log entries. No new reports from testers or Taylor in the mailbox; every fix in the Dec 4 daytime commits (iPhone sideways x2, pod frame, install-as-app, duels, Test flight anyway, pick target, Online wss, Systems Close, Autopilot guns and speed, hidden radiators, pod thrusters, My ships, ship codes) already had its entry and its "What's new" line.
@@ -28,7 +34,7 @@ Newest entries go at the top. Format is in AGENTS.md.
 - Benchmark (scratchpad, not committed): 24 ships round robin, both flown by the AI, crew skill 6, 400 s, 3 per side. Taylor's "Tship 2" (shield, 2 lgun + missile) ranks 10/24: beats every shuttle-class ship and his earlier T0, loses to Merlin, Hornet and all corvettes and frigates; its nose guns are shot off first. "Tship 1" (4 heat-seeker racks) has 0 thrust (drives boxed in) and -4 power a tick: mostly stalemates.
 
 ## 2026-12-04 · Claude: server serves the install-as-app files
-- server.js served only /, /sw.js and /help.html, so app/manifest.webmanifest and its icons 404'd and Chrome said "This app cannot be installed". Now a fixed STATIC map also serves /index.html (the manifest's start_url) and app/manifest + icons, with proper content types; nothing else on disk is served. Install also needs https: the Funnel address works, http://192.168.2.91:8787 never will.
+- server.js served only /, /sw.js and /help.html, so app/manifest.webmanifest and its icons 404'd and Chrome said "This app cannot be installed". Now a fixed STATIC map also serves /index.html (the manifest's start_url) and app/manifest + icons, with proper content types; nothing else on disk is served. Install also needs https: the Funnel address works, http://<PC LAN address>:8787 never will.
 - New tests/install_test.py (types, private files 404, Chrome installability errors empty).
 
 ## 2026-12-04 · Claude: player duels (Taylor: "how can I pvp" → chose "go duel")
@@ -46,7 +52,7 @@ Newest entries go at the top. Format is in AGENTS.md.
 - New tests/pick_target_test.py (PC right-click + phone tap). tester, tutorial, tap, lock_hit, coop, controls pass.
 
 ## 2026-12-04 · Claude: Taylor's PC server is up, plus Online over Tailscale Funnel
-- Taylor's PC: router reservation 192.168.2.91 (eno1), Tailscale 100.109.71.56, firewall 8787 open, server running in podman (`--init` added to the notes: Node ignored Ctrl+C), Funnel on: https://tsmith.tailba34e3.ts.net/ → localhost:8787. Startup service (step 4) not confirmed yet.
+- Taylor's PC: router reservation <PC LAN address> (eno1), Tailscale <PC Tailscale address>, firewall 8787 open, server running in podman (`--init` added to the notes: Node ignored Ctrl+C), Funnel on: <Funnel address> → localhost:8787. Startup service (step 4) not confirmed yet.
 - Bug: net.js connect() built ws:// for a bare public name when the page was http (Funnel only answers https on 443), and "https://x" was cut to "https:". Now: any scheme is stripped and decides ws/wss; otherwise wss for a non-private host with no port, or when the page is https. Private ranges include 100.x (Tailscale) and 172.16-31. online, online_fly, coop, server tests pass.
 
 ## 2026-12-04 · Claude: Systems panel Close + Esc

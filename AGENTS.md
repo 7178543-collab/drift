@@ -49,3 +49,9 @@ To change a file you don't own, write the request in `HANDOFF.md` instead of edi
 - Every bug a tester, Taylor or ChatGPT reports gets an entry at the top of `docs/devlog.md` (format at the top of that file), and its status is updated when it's fixed. Write for testers: what they saw, then what changed.
 - Then run `python3 tools/devlog.py`: it rebuilds `devlog.html` (GitHub Pages: https://7178543-collab.github.io/drift/devlog.html) and `out-testers/DRIFT-devlog.txt`. Commit both sources with the fix.
 - Drive copy: upload the new DRIFT-devlog.txt to DRIFT-testers and trash the previous one (a file this connector made).
+
+## Standing rule: online access, V2, prototype link (Taylor, 2026-12-05)
+- Testers reach the online server only over Taylor's private Tailscale network (tailnet; `tailscale serve` for https). Funnel and public tunnels are off. Setup: `docs/server-bazzite.md`.
+- Never write real host addresses, IPs or tunnel links into this repo, Help, the dev log or messages to ChatGPT: the repo is public. Use placeholders like `<PC name>.<tailnet>.ts.net`.
+- DRIFT V2 is "Salvage Space", its own separate project. Nothing V2 goes into this repo; the nightly run doesn't build it.
+- The old claude.ai prototype link is dropped. Don't republish it (this overrides the nightly task's "Prototype" publish step). Testers use GitHub Pages and the DRIFT-testers Drive folder.
