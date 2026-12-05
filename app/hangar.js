@@ -41,8 +41,8 @@ export function show() {
     c.querySelectorAll('button').forEach(b => b.onclick = () => act(b.dataset.a, d));
   });
   el.querySelector('#hg-new').onclick = () => { const d = store.blank(); d.name = 'New ship ' + (h.length + 1); d.id = store.upsert(d); store.setCurrent(d.id); app.go('builder', d.id); };
-  el.querySelector('#hg-import').onclick = () => {
-    const code = prompt('Paste a ship code (starts with SS1:)');
+  el.querySelector('#hg-import').onclick = async () => {
+    const code = await app.ask('Paste a ship code (starts with SS1:)', { input: 'area', ok: 'Add ship' });
     if (!code) return;
     try { const d = decodeDesign(code); d.id = null; store.upsert(d); app.toast('Added ' + d.name); show(); }
     catch (e) { app.toast(e.message || 'That code did not work'); }
@@ -59,11 +59,10 @@ function act(a, d) {
   else if (a === 'dup') { const c = JSON.parse(JSON.stringify(d)); c.id = null; c.name = d.name + ' copy'; store.upsert(c); show(); }
   else if (a === 'code') {
     const code = encodeDesign(d);
-    copyText(code).then(ok => app.toast(ok ? 'Ship code copied' : 'Copy failed: code shown below', 2500));
-    if (!navigator.clipboard) prompt('Ship code', code);
+    copyText(code).then(ok => { if (ok) app.toast('Ship code copied'); else app.ask('Copy this ship code:', { input: 'area', value: code, readonly: true, ok: 'Done' }); });
   }
-  else if (a === 'ren') { const n = prompt('Ship name', d.name); if (n) { d.name = n.slice(0, 40); store.upsert(d); show(); } }
-  else if (a === 'del') { if (confirm('Delete ' + d.name + '?')) { store.remove(d.id); show(); } }
+  else if (a === 'ren') app.ask('Ship name', { input: 'text', value: d.name, ok: 'Rename' }).then(n => { if (n) { d.name = n.slice(0, 40); store.upsert(d); show(); } });
+  else if (a === 'del') app.ask('Delete ' + d.name + '?', { ok: 'Delete', danger: true }).then(ok => { if (ok) { store.remove(d.id); show(); } });
 }
 
 export async function copyText(t) {

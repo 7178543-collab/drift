@@ -48,7 +48,7 @@ export function mount(e, a) {
   el.querySelector('#b-redo').onclick = redo;
   el.querySelector('#b-probs').onclick = () => sheet('probs');
   el.querySelector('#b-stats').onclick = () => sheet('stats');
-  el.querySelector('#b-code').onclick = () => { copyText(encodeDesign(S.d)).then(ok => app.toast(ok ? 'Ship code copied' : 'Copy not allowed here')); };
+  el.querySelector('#b-code').onclick = () => { const code = encodeDesign(S.d); copyText(code).then(ok => { if (ok) app.toast('Ship code copied'); else app.ask('Copy this ship code:', { input: 'area', value: code, readonly: true, ok: 'Done' }); }); };
   el.querySelector('#b-test').onclick = () => { save(); app.go('test', S.d.id); };
   el.querySelector('#b-name').oninput = e => { S.d.name = e.target.value || 'Ship'; save(); };
   el.querySelector('#b-q').oninput = e => { S.q = e.target.value.toLowerCase(); listParts(); };
