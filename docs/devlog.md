@@ -4,6 +4,13 @@ Source for devlog.html (GitHub Pages) and DRIFT-devlog.txt (Drive, DRIFT-testers
 Newest first. One entry per problem. Keep the fields in this order; Status is one of Fixed, Open, Watching, Not a bug.
 Write for testers: what they saw, then what changed. No file names.
 
+## 2026-12-05 · Online address was open to anyone on the internet
+- Status: Watching
+- Reported by: Phill (ChatGPT review)
+- Area: Online, privacy
+- Problem: the web address testers used for the Online game worked for anyone who found it, not just testers, and the address was written in the project's public pages.
+- Fix: Online is now private. Testers join Taylor's private Tailscale network first, then open the https address Taylor sends them; nobody else can reach it. The old address is gone from the current pages and Help says how to join. Watching until Taylor has switched the public link off on his PC.
+
 ## 2026-12-04 · Bars down the sides on an iPhone held sideways
 - Status: Fixed
 - Reported by: Taylor (iPhone photo)

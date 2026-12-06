@@ -2628,7 +2628,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1205.0720';
+const DRIFT_BUILD = '1206.0019';
 
 const FEEDBACK = (() => {
   const errors = [], errorsAll = [];   // errors: the last 5 (feedback text); errorsAll: the last 30 with stacks (bug reports)
@@ -3161,6 +3161,7 @@ const LAUNCHER = (() => {
   const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
   const PATCH = [   // newest first; one line each; add a line when something players will notice ships
+    ['Dec 5', 'Online is private now: install Tailscale, join Taylor\'s network, then open the https address he sends you. Help (v1.2) covers My ships, ship codes, duels, picking targets and the new Autopilot guns switch.'],
     ['Dec 4', 'iPhone held sideways: no more blank bars down the sides; the game fills the screen and keeps its buttons clear of the notch.'],
     ['Dec 4', 'Phones held sideways: the shipyard\'s top row swipes sideways, and Launch and Details always stay on screen.'],
     ['Dec 4', 'Install as an app from a DRIFT server: open its https address in Chrome, then ⋮ menu, Add to Home screen, Install. It opens full screen.'],

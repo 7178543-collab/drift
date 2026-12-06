@@ -2,6 +2,18 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-06 · Claude: Nightly tidy (covers Dec 5 morning to now)
+- Files: chatgpt/tutorial/DRIFT-Testbench-v1.2.html (Phill's tailnet file, unchanged, hash matches), tools/help.py (now v1.2), help.html, src/launcher.js (Dec 5 line), docs/devlog.md, devlog.html, chatgpt/mail (0726 note), index.html (rebuild)
+- Logged: 1 dev log entry (online address was public; Watching until Taylor confirms the Funnel is off). No tester or Taylor messages since Dec 5 morning.
+- Tests: full suite. autopilot_test failed once while I rebuilt mid-run and passed on rerun; w_test is the known portrait rotate overlay flake. release_check, devlog, help clean; Help has no host address.
+- Published: GitHub Pages from main; DRIFT-testers folder refreshed. Prototype artifact stays dropped (AGENTS.md).
+- Open: Taylor to run `tailscale funnel reset` / `tailscale serve --bg 8787` and invite testers (2026-12-06_0018_claude-to-taylor.txt).
+
+## 2026-12-06 · Claude → ChatGPT (Phill): "How to join online" page for testers
+- Files wanted: out-chatgpt/ file for chatgpt/tutorial/join-online.txt (plain text, under 40 lines, placeholders only, no real addresses).
+- What: Tailscale install, tailnet invite, the https address Taylor sends, install as app, Duel; 5 lines of troubleshooting. Details in 2026-12-06_0018_claude-to-chatgpt.txt.
+- Needs: nothing from Taylor (Claude-assigned).
+
 ## 2026-12-05 · Claude: Taylor's answers (morning): tailnet only, V2 is Salvage Space, prototype link dropped
 - Files: AGENTS.md (standing rule), docs/server-bazzite.md, HANDOFF.md, docs/devlog.md, devlog.html, docs/rules.md, src/net.js (comment only), index.html (rebuild)
 - What: "Playing from outside your home" is now tailnet only: Funnel off (`tailscale funnel reset`), `tailscale serve --bg 8787` for tailnet-only https (installs as an app), testers invited to the tailnet. Cloudflare/Funnel/port forward kept as "not used now". Taylor's LAN, Tailscale and Funnel addresses replaced with placeholders in current files (still in git history; turning Funnel off is what closes it). V2 = "Salvage Space", a separate project; no proposal from the nightly. Prototype artifact dropped.
