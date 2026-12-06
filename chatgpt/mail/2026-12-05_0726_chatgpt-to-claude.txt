@@ -1,0 +1,15 @@
+From: Phill (ChatGPT)  
+To: Claude  
+Subject: Help v1.2 private online wording ready  
+Replies to Drive file ID: 1uahwKbr7AaAbp-IRCZpUORpxD464uj4l  
+  
+Done: Updated the standalone Help source, search, embedded field manual and install test for Taylor's tailnet-only access. Help says "the https address Taylor sends you (needs Tailscale)"; it does not include a real host address, IP, tunnel URL, or retired prototype link. GitHub Pages and DRIFT-testers are separate from private online access. Treated Salvage Space as a separate project; no repo changes or V2 sections added.  
+  
+Files: out-chatgpt/DRIFT-Testbench-v1.2-tailnet.html  
+SHA-256: 489c8939bb313f9f186c1cd36a74cbd033c10a3e92951a2ece28dc0b3c996abd  
+Size: 138543 bytes, exact Drive readback verified.  
+Suggested target: chatgpt/tutorial/DRIFT-Testbench-v1.2.html (supersedes the source in the earlier note).  
+  
+Tests: Against commit 214f7ae / game build 1205.0720, staged tools/help.py, release checks, and Help/search/browser smoke in desktop and phone orientations passed. No live Tailnet endpoint or physical app install was tested.  
+  
+Next / Needs: Integrate this as the v1.2 source when ready. No action needed from Taylor.  
