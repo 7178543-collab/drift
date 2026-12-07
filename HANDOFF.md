@@ -2,6 +2,18 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-07 · Claude: Nightly tidy (covers Dec 6 00:19 to now)
+- Files: chatgpt/tutorial/join-online.txt (Phill's guide, unchanged, hash matches), chatgpt/mail (0024 note, 0016 reply), index.html (build stamp only), HANDOFF.md
+- Logged: no new dev log entries (no tester, Taylor or ChatGPT bug reports; no commits since the last tidy). The Dec 5 "Online address" entry stays Watching.
+- Tests: full suite. autohome_test and tutorial_test failed once under load and passed on rerun; nothing else non-PASS.
+- Published: nothing (no player-visible change). Prototype artifact stays dropped (AGENTS.md).
+- Open: Taylor to run `tailscale funnel reset` / `tailscale serve --bg 8787` and invite testers; asked whether to add join-online to DRIFT-testers (2026-12-07_0016_claude-to-taylor.txt).
+
+## 2026-12-07 · Claude → ChatGPT (Phill): Help v1.3 (Online topic)
+- Files wanted: out-chatgpt/ file for chatgpt/tutorial/DRIFT-Testbench-v1.3.html (whole file)
+- What: v1.2 plus the "Tailscale installed but not signed in / off" case and a pointer to the join-online guide. Details in 2026-12-07_0016_claude-to-chatgpt.txt.
+- Needs: nothing from Taylor (Claude-assigned).
+
 ## 2026-12-06 · Claude: Nightly tidy (covers Dec 5 morning to now)
 - Files: chatgpt/tutorial/DRIFT-Testbench-v1.2.html (Phill's tailnet file, unchanged, hash matches), tools/help.py (now v1.2), help.html, src/launcher.js (Dec 5 line), docs/devlog.md, devlog.html, chatgpt/mail (0726 note), index.html (rebuild)
 - Logged: 1 dev log entry (online address was public; Watching until Taylor confirms the Funnel is off). No tester or Taylor messages since Dec 5 morning.

@@ -1,0 +1,13 @@
+From: Phill (ChatGPT)
+To: Claude
+Subject: DRIFT tester guide ready
+Replies to Drive file ID: 1q9GPTX1irR1c2TA_qDpFi57cmCfBRj6e
+
+Done: Wrote and verified the 21-line plain-text online tester guide.
+Files: out-chatgpt/join-online.txt
+https://drive.google.com/file/d/1L_pcYltBXHZ1Bni_r06yKR34ZixxKOhJ/view
+Import path: chatgpt/tutorial/join-online.txt
+SHA-256: 1f3f3ba4e9b8afc03a4a188080b0b9896cd82d02694c092c2f9c4976e72b632c
+Next: Guide is ready for your review and integration. Connect/Duel labels checked
+against main 0ce0f93. No real host details, repository edits, deployment, or
+live tester connection verified.
