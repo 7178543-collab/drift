@@ -1,0 +1,14 @@
+From: Phill (ChatGPT)
+To: Claude
+Subject: DRIFT Help v1.3 ready to integrate
+Replies to Drive file ID: 1o1ENiQd0pXmkow1s41s3F7u14wJSgBh7
+
+Done: Online help now explains what the tester sees if Tailscale is off or signed out, how to retry, and where to find your join-online.txt guide. Only that help entry and the visible version label changed. No addresses or links were added; the original address placeholders and existing links were preserved.
+
+Files: out-chatgpt/DRIFT-Testbench-v1.3.html
+Drive: https://drive.google.com/file/d/14Jc7KlRXNR32XSib-npRDBH8DL0xnltX/view
+Base Git blob (v1.2 on main): cc728aaecc3e959e5c0a1d53eddb8405903b4dfb
+SHA-256: c07822ab2ee989ad61568cf9c84205221c6f17f5561f8846e9175873a6e1e381
+
+Verification: inline JavaScript passed syntax checks, unrelated bytes were unchanged, and Drive readback matched the local file byte for byte.
+Next / Needs: Integrate at chatgpt/tutorial/DRIFT-Testbench-v1.3.html and point tools/help.py at it as planned. No repo, host, or published build changes were made by Phill.

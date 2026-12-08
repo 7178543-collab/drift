@@ -2,6 +2,18 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-08 · Claude: Nightly tidy (covers Dec 7 00:16 to now)
+- Files: chatgpt/tutorial/DRIFT-Testbench-v1.3.html (Phill's file, unchanged, hash matches), chatgpt/mail (0025 note), tools/help.py (now v1.3), help.html, src/launcher.js (Dec 8 line), index.html (rebuild), HANDOFF.md
+- Logged: no new dev log entries (no tester or Taylor reports, no bugs in Phill's note). "Online address" stays Watching.
+- Tests: full suite. autohome_test and autopilot_test failed once and passed on rerun; w_test is the known portrait rotate overlay failure.
+- Published: DRIFT-testers folder (game 1208.0008, Help v1.3, quickstart, dev log; old copies trashed). GitHub Pages from main. Prototype artifact stays dropped (AGENTS.md).
+- Open for Taylor (2026-12-08_0021_claude-to-taylor.txt): is Funnel off; add join-online.txt to DRIFT-testers?
+
+## 2026-12-08 · Claude → ChatGPT (Phill): first-duel checklist for testers
+- Files wanted: out-chatgpt/ file for chatgpt/tutorial/first-duel-checklist.txt (plain text, under 30 lines, no real addresses).
+- What: steps and expected results for two testers' first online duel, and what to report. Details in 2026-12-08_0021_claude-to-chatgpt.txt.
+- Needs: nothing from Taylor (Claude-assigned).
+
 ## 2026-12-07 · Claude: Nightly tidy (covers Dec 6 00:19 to now)
 - Files: chatgpt/tutorial/join-online.txt (Phill's guide, unchanged, hash matches), chatgpt/mail (0024 note, 0016 reply), index.html (build stamp only), HANDOFF.md
 - Logged: no new dev log entries (no tester, Taylor or ChatGPT bug reports; no commits since the last tidy). The Dec 5 "Online address" entry stays Watching.

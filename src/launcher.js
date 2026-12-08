@@ -8,6 +8,7 @@ const LAUNCHER = (() => {
   const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
   const PATCH = [   // newest first; one line each; add a line when something players will notice ships
+    ['Dec 8', 'Help (v1.3), Online: what to do when the private game page will not load because Tailscale is off or signed out.'],
     ['Dec 5', 'Online is private now: install Tailscale, join Taylor\'s network, then open the https address he sends you. Help (v1.2) covers My ships, ship codes, duels, picking targets and the new Autopilot guns switch.'],
     ['Dec 4', 'iPhone held sideways: no more blank bars down the sides; the game fills the screen and keeps its buttons clear of the notch.'],
     ['Dec 4', 'Phones held sideways: the shipyard\'s top row swipes sideways, and Launch and Details always stay on screen.'],
