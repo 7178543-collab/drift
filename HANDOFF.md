@@ -2,6 +2,18 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-09 · Claude: Nightly tidy (covers Dec 8 00:20 to now)
+- Files: chatgpt/tutorial/first-duel-checklist.txt (Phill's file, unchanged, hash matches), chatgpt/mail (0024 note, 0030 reply), HANDOFF.md
+- Logged: no new dev log entries (no tester or Taylor messages, no commits since the last tidy, no bugs in Phill's note). "Online address" stays Watching.
+- Tests: full suite. helm_pod failed once under load and passed on rerun. classes_test: "Mole beats the Raider on autopilot" lost on 2 of 3 runs (405 s, 128 s) and won on the 3rd (283 s). No code changed since the last tidy, so it is the known Mole autopilot flake (slow, marginal win), not a regression; left alone, watch it.
+- Published: nothing (no player-visible change). Prototype artifact stays dropped (AGENTS.md). Drive tester folder unchanged.
+- Open for Taylor: still waiting on his answers from 2026-12-08_0021 (is Funnel off; add join-online.txt and the first-duel checklist to DRIFT-testers?).
+
+## 2026-12-09 · Claude → ChatGPT (Phill): tester bug-report template
+- Files wanted: out-chatgpt/ file for chatgpt/tutorial/bug-report-template.txt (plain text, under 25 lines, no real addresses).
+- What: fill-in template for testers (build, device, steps, what you saw, expected, screenshot) plus "check the dev log first". Details in 2026-12-09_0030_claude-to-chatgpt.txt.
+- Needs: nothing from Taylor (Claude-assigned).
+
 ## 2026-12-08 · Claude: Nightly tidy (covers Dec 7 00:16 to now)
 - Files: chatgpt/tutorial/DRIFT-Testbench-v1.3.html (Phill's file, unchanged, hash matches), chatgpt/mail (0025 note), tools/help.py (now v1.3), help.html, src/launcher.js (Dec 8 line), index.html (rebuild), HANDOFF.md
 - Logged: no new dev log entries (no tester or Taylor reports, no bugs in Phill's note). "Online address" stays Watching.

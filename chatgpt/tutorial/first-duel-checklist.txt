@@ -1,0 +1,26 @@
+DRIFT | First online duel (two testers)
+
+1. Both: follow join-online.txt. Open Online, use distinct pilot names,
+   and press Connect. Expect your pilot and current place to appear.
+2. Get to the same place. Under Here, each should see the other pilot.
+   Use a launchable shipyard ship. Note your fuel, ammo and cargo first.
+3. Tester A: tap Duel next to B. A sees "Challenge sent"; B sees the
+   challenge and Accept / Decline. B has 30 seconds. Try Decline first:
+   A should see the decline, and neither ship should launch.
+4. A: invite again. B: tap Accept. The duel opens with your two
+   shipyard ships about 2.4 km apart, one on one.
+5. Fly toward each other and trade a few shots. Each pilot should see
+   the other's movement and damage from confirmed hits.
+6. Finish a duel. The last ship flying wins. Check that one pilot sees
+   a win and the other a loss. Return to Online and check that your
+   ship, fuel, ammo, cargo, crew and XP were not changed by the duel.
+7. In a separate rematch, have one tester leave mid-duel. The leaver
+   forfeits and the remaining pilot should see a win. Reconnect and
+   return to the same place before trying again.
+
+Report back to Taylor with the build, both devices, and what happened:
+- Connect or same-place problem, including any exact error.
+- Missing, late or incorrect challenge, decline or accept message.
+- Rubber-banding, lag or disconnects: when did it start?
+- Hits that looked like they landed but did not register.
+- Wrong winner, missing result, failure to return, or inventory change.
