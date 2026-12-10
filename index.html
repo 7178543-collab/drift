@@ -949,6 +949,7 @@ const TUNING = (() => {
   // Flying and shooting feel (Taylor Dec 2, after tester Carson: ships drift "like a balloon in the wind"; "go A").
   const flight = {
     rcsForceMul: 2.0,      // thruster blocks push twice as hard as before: starters slide-correct at ~11 m/s² instead of ~5.4 (grip can't beat real thrust)
+    autoBrakeDefault: 100, // auto-brake slider for a player who has never set it, in % (Taylor Dec 10: keep it on)
     gripDefault: 1.0,      // grip slider default: share of the side thrust that grip may use to kill sideways slide (0 = off, 1 = all of it)
     driveForceMul: 1.0,    // main drive push (acceleration) on top of the parts' own thrust; every ship, AI too
     cruiseSpeedMul: 1.0,   // the flight computer's cruise speed (there is no hard speed cap)
@@ -2629,7 +2630,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1210.0915';
+const DRIFT_BUILD = '1210.1152';
 
 const FEEDBACK = (() => {
   const errors = [], errorsAll = [];   // errors: the last 5 (feedback text); errorsAll: the last 30 with stacks (bug reports)
@@ -3162,7 +3163,7 @@ const LAUNCHER = (() => {
   const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
   const PATCH = [   // newest first; one line each; add a line when something players will notice ships
-    ['Dec 10', 'Tutorial: letting go of the stick now stops you near the rock, the cards no longer cover the buttons, and after banking one button takes you to the shipyard.'],
+    ['Dec 10', 'Tutorial: letting go of the stick now stops you near the rock, the cards no longer cover the buttons, and after banking one button takes you to the shipyard. Auto-brake is on for new players and after the tutorial; turn it off with the Flight button while flying.'],
     ['Dec 8', 'Help (v1.3), Online: what to do when the private game page will not load because Tailscale is off or signed out.'],
     ['Dec 5', 'Online is private now: install Tailscale, join Taylor\'s network, then open the https address he sends you. Help (v1.2) covers My ships, ship codes, duels, picking targets and the new Autopilot guns switch.'],
     ['Dec 4', 'iPhone held sideways: no more blank bars down the sides; the game fills the screen and keeps its buttons clear of the notch.'],
@@ -6867,7 +6868,7 @@ function initDuelInput() {
   const ab = dEl('d-ab');
   const setAB = v => { autoBrake = v / 100; ab.value = v; dEl('d-abv').textContent = v ? v + '%' : 'Off'; try { localStorage.setItem(AB_KEY, v); } catch (_) {} };
   ab.addEventListener('input', () => setAB(+ab.value));
-  let abSaved = 0; try { abSaved = +(localStorage.getItem(AB_KEY) || 0) || 0; } catch (_) {}
+  let abSaved = TUNING.flight.autoBrakeDefault; try { const v = localStorage.getItem(AB_KEY); if (v != null) abSaved = +v || 0; } catch (_) {}
   setAB(abSaved);
   { const gr = dEl('d-grip');   // grip strength slider (10%..Full)
     const setGrip = v => { GRIP = Math.max(0.1, Math.min(1, v / 100)); gr.value = Math.round(GRIP * 100); dEl('d-gripv').textContent = GRIP >= 1 ? 'Full' : Math.round(GRIP * 100) + '%'; try { localStorage.setItem(GRIP_KEY, Math.round(GRIP * 100)); } catch (_) {} };
@@ -7259,11 +7260,12 @@ const TUT = (() => {
   function brake(v) {   // sets this flight's auto-brake and its slider; never saves
     autoBrake = v / 100; const a = dEl('d-ab'), t = dEl('d-abv'); if (a) a.value = v; if (t) t.textContent = v ? v + '%' : 'Off';
   }
-  const tutBrake = () => { if (!savedBrake()) brake(100); };   // new players have it off, and the cards say letting go slows you
+  const tutBrake = () => { if (!savedBrake()) brake(100); };   // the cards say letting go slows you, even for someone who had it off
   const savedLimit = () => { try { return +(localStorage.getItem(LIM_KEY) || 0) || 0; } catch (_) { return 0; } };
   function limit(v) {   // this flight's speed limit and its slider; never saves
     speedLimit = v; const a = dEl('d-lim'), t = dEl('d-limv'); if (a) a.value = [10, 25, 50, 100, 150, 0].indexOf(v); if (t) t.textContent = v ? v + ' m/s' : 'Max';
   }
+  const keepBrake = () => { try { if (!savedBrake()) localStorage.setItem(AB_KEY, 100); } catch (_) {} brake(savedBrake() || 100); };   // Taylor Dec 10: it stays on after the tutorial
   const ownFlight = () => { brake(savedBrake()); limit(savedLimit()); };
   function ore() { return D && D.salv ? oreTons(D.salv.ore) : 0; }
   function addOre(t) { if (!D.salv || t <= 0) return; D.salv.ore = D.salv.ore || {}; D.salv.ore.iron_ore = (D.salv.ore.iron_ore || 0) + t; D.salv.used += t; renderHold(); }
@@ -7348,9 +7350,9 @@ const TUT = (() => {
     return false;
   }
   function finish() {
-    const done = !!st; st = null; save(); career(true); ownFlight();
+    const done = !!st; st = null; save(); career(true); keepBrake(); limit(savedLimit());
     try { if (typeof renderStatus === 'function') renderStatus(analyse()); } catch (_) {}
-    card('Tutorial complete', 'You built, flew, mined, fought, salvaged, banked and refitted. <b>Career is on</b>: what you bank is yours to build with. Fly from the shipyard whenever you’re ready.' + (savedBrake() ? '' : ' The tutorial had <b>Auto-brake</b> on; to keep it, tap <b>Flight</b> and slide it up.'), null, true);
+    card('Tutorial complete', 'You built, flew, mined, fought, salvaged, banked and refitted. <b>Career is on</b>: what you bank is yours to build with. Fly from the shipyard whenever you’re ready.<br><b>Auto-brake</b> stays on: let go and your ship slows down. To turn it off, tap <b>Flight</b> while flying and slide Auto-brake to Off.', null, true);
     return done;
   }
   function start() {   // from the start screen: replaces First Flight
@@ -7396,6 +7398,7 @@ const TUT = (() => {
     el.querySelector('.tut-n').textContent = n || '';
     el.querySelector('.tut-skip').textContent = final ? 'Close' : 'Skip this step'; el.dataset.final = final ? '1' : '';
     el.querySelector('.tut-quit').hidden = !!final;
+    if (final) Object.assign(el.style, { top: '', bottom: '', left: '', right: '' });   // the last card is taller: back to its roomiest spot
     const fl = !dEl('duel').hidden; el.classList.toggle('flight', fl); el.classList.toggle('yard', !fl); el.classList.remove('min');
     el.classList.add('on');
     if (!raf) raf = requestAnimationFrame(follow);

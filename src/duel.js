@@ -3091,7 +3091,7 @@ function initDuelInput() {
   const ab = dEl('d-ab');
   const setAB = v => { autoBrake = v / 100; ab.value = v; dEl('d-abv').textContent = v ? v + '%' : 'Off'; try { localStorage.setItem(AB_KEY, v); } catch (_) {} };
   ab.addEventListener('input', () => setAB(+ab.value));
-  let abSaved = 0; try { abSaved = +(localStorage.getItem(AB_KEY) || 0) || 0; } catch (_) {}
+  let abSaved = TUNING.flight.autoBrakeDefault; try { const v = localStorage.getItem(AB_KEY); if (v != null) abSaved = +v || 0; } catch (_) {}
   setAB(abSaved);
   { const gr = dEl('d-grip');   // grip strength slider (10%..Full)
     const setGrip = v => { GRIP = Math.max(0.1, Math.min(1, v / 100)); gr.value = Math.round(GRIP * 100); dEl('d-gripv').textContent = GRIP >= 1 ? 'Full' : Math.round(GRIP * 100) + '%'; try { localStorage.setItem(GRIP_KEY, Math.round(GRIP * 100)); } catch (_) {} };

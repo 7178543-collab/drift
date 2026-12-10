@@ -79,6 +79,7 @@ const TUNING = (() => {
   // Flying and shooting feel (Taylor Dec 2, after tester Carson: ships drift "like a balloon in the wind"; "go A").
   const flight = {
     rcsForceMul: 2.0,      // thruster blocks push twice as hard as before: starters slide-correct at ~11 m/s² instead of ~5.4 (grip can't beat real thrust)
+    autoBrakeDefault: 100, // auto-brake slider for a player who has never set it, in % (Taylor Dec 10: keep it on)
     gripDefault: 1.0,      // grip slider default: share of the side thrust that grip may use to kill sideways slide (0 = off, 1 = all of it)
     driveForceMul: 1.0,    // main drive push (acceleration) on top of the parts' own thrust; every ship, AI too
     cruiseSpeedMul: 1.0,   // the flight computer's cruise speed (there is no hard speed cap)

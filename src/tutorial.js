@@ -70,11 +70,12 @@ const TUT = (() => {
   function brake(v) {   // sets this flight's auto-brake and its slider; never saves
     autoBrake = v / 100; const a = dEl('d-ab'), t = dEl('d-abv'); if (a) a.value = v; if (t) t.textContent = v ? v + '%' : 'Off';
   }
-  const tutBrake = () => { if (!savedBrake()) brake(100); };   // new players have it off, and the cards say letting go slows you
+  const tutBrake = () => { if (!savedBrake()) brake(100); };   // the cards say letting go slows you, even for someone who had it off
   const savedLimit = () => { try { return +(localStorage.getItem(LIM_KEY) || 0) || 0; } catch (_) { return 0; } };
   function limit(v) {   // this flight's speed limit and its slider; never saves
     speedLimit = v; const a = dEl('d-lim'), t = dEl('d-limv'); if (a) a.value = [10, 25, 50, 100, 150, 0].indexOf(v); if (t) t.textContent = v ? v + ' m/s' : 'Max';
   }
+  const keepBrake = () => { try { if (!savedBrake()) localStorage.setItem(AB_KEY, 100); } catch (_) {} brake(savedBrake() || 100); };   // Taylor Dec 10: it stays on after the tutorial
   const ownFlight = () => { brake(savedBrake()); limit(savedLimit()); };
   function ore() { return D && D.salv ? oreTons(D.salv.ore) : 0; }
   function addOre(t) { if (!D.salv || t <= 0) return; D.salv.ore = D.salv.ore || {}; D.salv.ore.iron_ore = (D.salv.ore.iron_ore || 0) + t; D.salv.used += t; renderHold(); }
@@ -159,9 +160,9 @@ const TUT = (() => {
     return false;
   }
   function finish() {
-    const done = !!st; st = null; save(); career(true); ownFlight();
+    const done = !!st; st = null; save(); career(true); keepBrake(); limit(savedLimit());
     try { if (typeof renderStatus === 'function') renderStatus(analyse()); } catch (_) {}
-    card('Tutorial complete', 'You built, flew, mined, fought, salvaged, banked and refitted. <b>Career is on</b>: what you bank is yours to build with. Fly from the shipyard whenever you’re ready.' + (savedBrake() ? '' : ' The tutorial had <b>Auto-brake</b> on; to keep it, tap <b>Flight</b> and slide it up.'), null, true);
+    card('Tutorial complete', 'You built, flew, mined, fought, salvaged, banked and refitted. <b>Career is on</b>: what you bank is yours to build with. Fly from the shipyard whenever you’re ready.<br><b>Auto-brake</b> stays on: let go and your ship slows down. To turn it off, tap <b>Flight</b> while flying and slide Auto-brake to Off.', null, true);
     return done;
   }
   function start() {   // from the start screen: replaces First Flight
@@ -207,6 +208,7 @@ const TUT = (() => {
     el.querySelector('.tut-n').textContent = n || '';
     el.querySelector('.tut-skip').textContent = final ? 'Close' : 'Skip this step'; el.dataset.final = final ? '1' : '';
     el.querySelector('.tut-quit').hidden = !!final;
+    if (final) Object.assign(el.style, { top: '', bottom: '', left: '', right: '' });   // the last card is taller: back to its roomiest spot
     const fl = !dEl('duel').hidden; el.classList.toggle('flight', fl); el.classList.toggle('yard', !fl); el.classList.remove('min');
     el.classList.add('on');
     if (!raf) raf = requestAnimationFrame(follow);

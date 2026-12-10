@@ -9,7 +9,7 @@ Write for testers: what they saw, then what changed. No file names.
 - Reported by: Claude (playing the tutorial as a new player)
 - Area: Tutorial, flight
 - Problem: the mining card said letting go of the stick would brake you, but auto-brake starts off. A new player let go and drifted away at nearly 300 m/s, kilometres past the rock.
-- Fix: tutorial flights have auto-brake on, and the trip to the rock is limited to 100 m/s. Your own settings are not changed.
+- Fix: auto-brake is now on for new players and stays on after the tutorial; the last card says how to turn it off (Flight button while flying). The trip to the rock is limited to 100 m/s. If you already play with auto-brake off, it stays off unless you finish the tutorial again.
 
 ## 2026-12-10 · Tutorial cards covered the buttons they asked you to tap (phones)
 - Status: Fixed
