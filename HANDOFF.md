@@ -4,6 +4,7 @@ Newest entries go at the top. Format is in AGENTS.md.
 
 ## 2026-12-10 · Claude: auto-brake stays on (Taylor: "Keep auto brake on and tell the player after the tutorial how to turn it off")
 - TUNING.flight.autoBrakeDefault 100 for players who never set it; finishing the tutorial saves it on; the last card says how to turn it off. Saved "off" is otherwise left alone.
+- Fixed a drift the new default exposed: auto-brake alone only used thrusters, so some hulls kept 50-80 m/s after turning. With grip on it now runs through turn-hold (drives too). tractor_turn_test covers it; stick/autofire/tractor_turn grip and coasting checks now set autoBrake=0 explicitly (thresholds unchanged).
 - Still open: the first-fight hint Claude suggested (not answered).
 
 ## 2026-12-10 · Claude: first ten minutes, pass 1 (Taylor: "I want to focus on the first ten minutes of play")

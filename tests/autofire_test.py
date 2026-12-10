@@ -41,7 +41,7 @@ with sync_playwright() as p:
     # grip slider
     g = pg.evaluate("""()=>{ setDesign(centred(classDesign(0))); startDuel('tug'); setSpeed(0); const me=D.me; D.them.pos={x:1e5,y:1e5}; me.orders.helm='pilot';
       const slide=()=>{ const hx=Math.cos(me.head), hy=Math.sin(me.head); return Math.abs(-me.vel.x*hy+me.vel.y*hx); };
-      const run=gr=>{ GRIP=gr; me.head=Math.PI/2; me.omega=0; me.vel={x:15,y:0}; me.pos={x:0,y:0}; D.input.turn=0; D.input.thrust=0; D.input.dir=null; D.input.strafe=0;
+      const run=gr=>{ autoBrake=0; GRIP=gr; me.head=Math.PI/2; me.omega=0; me.vel={x:15,y:0}; me.pos={x:0,y:0}; D.input.turn=0; D.input.thrust=0; D.input.dir=null; D.input.strafe=0;
         for(let i=0;i<20;i++) steer(me,0.05); return +slide().toFixed(2); };
       const o={full:run(1), weak:run(0.2)}; GRIP=1; dEl('d-flyset').hidden=false; const s=dEl('d-grip'); s.value=30; s.dispatchEvent(new Event('input'));
       o.label=dEl('d-gripv').textContent; o.saved=localStorage.getItem('drift.grip'); o.G=GRIP; D.over={kind:'draw'}; document.getElementById('duel').hidden=true; return o; }""")

@@ -4,6 +4,13 @@ Source for devlog.html (GitHub Pages) and DRIFT-devlog.txt (Drive, DRIFT-testers
 Newest first. One entry per problem. Keep the fields in this order; Status is one of Fixed, Open, Watching, Not a bug.
 Write for testers: what they saw, then what changed. No file names.
 
+## 2026-12-10 · With auto-brake on, some ships drifted off after turning
+- Status: Fixed
+- Reported by: Claude (health check)
+- Area: Flight
+- Problem: on some ships, turning with auto-brake on and then letting go left the ship sliding at 50 to 80 m/s, and it never stopped. The Wren was not affected.
+- Fix: auto-brake now uses the drives as well as the thrusters (while grip is on), so every ship comes to rest.
+
 ## 2026-12-10 · Tutorial: you flew straight past the rock and kept going
 - Status: Fixed
 - Reported by: Claude (playing the tutorial as a new player)

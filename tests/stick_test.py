@@ -33,7 +33,7 @@ with sync_playwright() as p:
     check('car stick: sideways turns, up burns', r['turned'] > 0.2 and r['v'] > 1, json.dumps(r))
     # grip: after a hard turn the slide dies with grip on, lingers with it off
     r = pg.evaluate("()=>{ " + STEP + """ const me=D.me, slide=()=>{ const hx=Math.cos(me.head), hy=Math.sin(me.head); return Math.abs(-me.vel.x*hy+me.vel.y*hx); };
-        const run=g=>{ ASSIST=g; me.head=Math.PI/2; me.omega=0; me.vel={x:15,y:0}; D.input.turn=0; D.input.thrust=0; D.input.dir=null; step(8); return slide(); };
+        const run=g=>{ autoBrake=0; ASSIST=g; me.head=Math.PI/2; me.omega=0; me.vel={x:15,y:0}; D.input.turn=0; D.input.thrust=0; D.input.dir=null; step(8); return slide(); };
         const on=run(true), off=run(false); ASSIST=true; return {on:+on.toFixed(2), off:+off.toFixed(2)}; }""")
     check('grip kills sideways slide; grip off lets you drift', r['on'] < 1 and r['off'] > 10, json.dumps(r))
     # mode buttons toggle and persist

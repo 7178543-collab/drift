@@ -20,6 +20,11 @@ with sync_playwright() as p:
     pg.on('pageerror', lambda e: errs.append(str(e))); pg.route('**/fonts.googleapis.com/**', lambda r: r.abort())
     pg.goto('file://' + os.path.join(ROOT, 'index.html')); pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(400)
 
+    # Auto-brake is on by default since Dec 10. With it on, turning on the spot must not leave a drift either.
+    v = {k: pg.evaluate(SPIN, [k, 1]) for k in (0, 5)}
+    check('auto-brake on (the default): spinning on the spot leaves almost no drift', pg.evaluate('autoBrake') == 1 and max(v.values()) < 1, json.dumps(v))
+    pg.evaluate("autoBrake = 0")   # the checks below are about coasting, so no braking
+
     # 1. Turning on the spot leaves the ship where it was (it used to slide off at ~5 m/s).
     v = {f'{k}/{h}': pg.evaluate(SPIN, [k, h]) for k in (0, 5) for h in (1, 0)}
     check('spinning on the spot leaves almost no drift (turn-hold on)', v['0/1'] < 1 and v['5/1'] < 1, json.dumps(v))

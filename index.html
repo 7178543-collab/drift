@@ -2630,7 +2630,7 @@ const FLIGHT = (() => {
 // DRIFT_BUILD is stamped by tools/build.py each build. Testers tap Feedback, type a note,
 // and the phone's share sheet sends it (text, WhatsApp, email...) with the build number,
 // device, any recent errors and, if ticked, their current ship and gun designs.
-const DRIFT_BUILD = '1210.1152';
+const DRIFT_BUILD = '1210.1204';
 
 const FEEDBACK = (() => {
   const errors = [], errorsAll = [];   // errors: the last 5 (feedback text); errorsAll: the last 30 with stacks (bug reports)
@@ -5535,7 +5535,7 @@ function steer(sh, dt) {
     const I = D.input;
     sh.boost = I.boost;
     wantW = I.turn * wmax;                                               // stick (car) / A D
-    let braking = false;
+    let braking = false, autoB = false;
     if (I.dir && I.dir.m > 0) {                                          // screen stick: face that way and go
       const diff = angNorm(I.dir.a - sh.head), aMax = Math.max(0.05, fm.caps.turn);
       wantW = clamp(Math.abs(diff) < 0.15 ? diff * 6 : Math.sign(diff) * Math.sqrt(2 * aMax * Math.abs(diff)) * 0.8, -wmax, wmax);
@@ -5549,18 +5549,26 @@ function steer(sh, dt) {
       else { Fx = -big; Fy = -Math.sign(vl.y) * Math.min(big, Math.abs(vl.y) / dt * M / K); }
       braking = true;
     } else if (!I.thrust && !I.strafe && !(I.dir && I.dir.m > 0) && autoBrake > 0 && v > 0) {      // auto-brake bleeds off speed when you let go
-      const k = Math.min(fm.Fsum * autoBrake, stopF) / v; Fx = -vl.x * k; Fy = -vl.y * k; braking = true;
+      const k = Math.min(fm.Fsum * autoBrake, stopF) / v; Fx = -vl.x * k; Fy = -vl.y * k; braking = true; autoB = true;
     }
     // Turn-hold (Taylor Dec 3: "felt like it was pushing my ship"). A ship whose thrusters can't make a clean twist (thrusters
     // only at the back, say) pushes itself every time it turns, and nothing took that push back out. With grip on and no
     // thrust asked for, the computer holds the velocity you let go of the controls with (fixed in space), minus what grip would
     // bleed off sideways anyway, and steers back to it: a spin no longer creeps, and coasting and grip behave as before.
+    // With grip on, auto-brake works through turn-hold (Dec 10): on its own it could only use the thrusters, so a lopsided
+    // ship picked up a drift from turning that it never lost. Turn-hold can use the drives too.
+    const holdB = autoB && ASSIST && TUNING.flight.turnHold > 0;
+    if (holdB) braking = false;
     const hands = I.thrust || I.strafe || (I.dir && I.dir.m > 0) || braking || I.boost;
     const gripF = GRIP >= 1 ? big : Math.max(0.1, Math.min(fm.caps.port, fm.caps.stbd)) / M_PER_TILE * M / K * GRIP;   // grip uses up to GRIP of the side thrust
     let holdY = null;
     if (!ASSIST || hands || !(TUNING.flight.turnHold > 0)) sh.holdV = null;
     else {
       if (!sh.holdV) sh.holdV = { x: sh.vel.x, y: sh.vel.y };
+      if (holdB) {   // the held velocity itself winds down at the auto-brake's rate
+        const h = Math.hypot(sh.holdV.x, sh.holdV.y), k = h > 0 ? Math.max(0, h - Math.min(fm.Fsum * autoBrake, big) / M * K * dt) / h : 0;
+        sh.holdV.x *= k; sh.holdV.y *= k;
+      }
       const sx = -hy, sy = hx, hs = sh.holdV.x * sx + sh.holdV.y * sy, cut = clamp(hs, -gripF / M * K * dt, gripF / M * K * dt);
       sh.holdV.x -= sx * cut; sh.holdV.y -= sy * cut;                    // grip's own job: the held velocity's sideways part bleeds off
       const hlx = sh.holdV.x * hx + sh.holdV.y * hy, lim = big * TUNING.flight.turnHold;
