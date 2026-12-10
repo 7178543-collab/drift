@@ -1,0 +1,19 @@
+DRIFT V1 bug report (copy, fill in, and send to Taylor)
+
+Check the dev log first: [dev log link] (known problems).
+
+Build stamp (copy from the start screen):
+Device and browser:
+Mode (Online or Offline):
+Screen or activity where it happened:
+
+What I did (up to 3 steps):
+1.
+2.
+3.
+
+What I saw (include exact error text if there was one):
+What I expected:
+Screenshot or photo attached? (yes/no):
+
+Leave out server addresses, sign-in details, and private info.

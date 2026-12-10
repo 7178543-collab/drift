@@ -1,0 +1,7 @@
+DRIFT V1: hosting decision (Taylor, Dec 9, 2026 Toronto)
+
+Done: Taylor chose to leave the V1 server up until the first working online playtest of its successor. For this decision, online means two players joining the same game session, not just a hosted web page. Do not stop V1 now.
+
+Files: V1 public setup reference: https://github.com/7178543-collab/drift/blob/6221984fd172e981c3c48f1fe3d64a9f72c0407c/docs/server-bazzite.md
+
+Next / Needs: After the successor's online test works, retire only V1's live service. Keep V1's repo, setup, and player saves as reference. No service, repository, save, or access changes were made or authorized for now.

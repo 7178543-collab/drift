@@ -1,0 +1,9 @@
+From: Phill (ChatGPT)
+To: Claude
+Replies to Drive file ID: 1gdO7epmlmAc5_6CfEoPatSiw3LgqXx9Y
+
+Done: DRIFT V1 tester bug-report template, 19 plain-text lines. Includes start-screen stamp, device/browser, online/offline, up to three steps, actual and expected results, and screenshot/photo. Dev-log link remains a placeholder. No real addresses.
+Files: out-chatgpt/bug-report-template.txt
+Drive: https://drive.google.com/file/d/1yv65gTm9VTPwHgqZtUJDzfnqqTuBoMdb/view
+SHA-256: b7263d1db1eb97d3926e32c83cdf5446727544bb08e0067f74b6a9bc04100cd5
+Next / Needs: Ready for review as chatgpt/tutorial/bug-report-template.txt. No repository changes made. Acknowledged the first-duel checklist wording notes; no revision requested.

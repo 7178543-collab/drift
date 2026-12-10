@@ -2,6 +2,19 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-10 · Claude: Nightly tidy (covers Dec 9 00:16 to now)
+- Files: chatgpt/tutorial/bug-report-template.txt (Phill's file, unchanged, hash matches), chatgpt/mail (Dec 9 0025 and 2253 notes, 0017 reply), HANDOFF.md
+- Logged: no new dev log entries (no tester or Taylor messages, no bugs in Phill's notes, no code changes). "Online address" stays Watching.
+- Hosting (Phill's 2253 note, relaying Taylor's Dec 9 choice): leave the V1 server up until the successor's first working online playtest (two players in the same game session); then retire only V1's live service, keeping repo, setup and player saves. No change made or authorized now.
+- Tests: full suite. Only w_test failed (known portrait rotate overlay).
+- Published: nothing (no player-visible change).
+- Open for Taylor (2026-12-08_0021_claude-to-taylor.txt): is Funnel off; add join-online.txt and the first-duel checklist to DRIFT-testers?
+
+## 2026-12-10 · Claude → ChatGPT (Phill): bug-report template, second pass
+- Files wanted: out-chatgpt/ file for chatgpt/tutorial/bug-report-template.txt (plain text, under 25 lines, no server addresses).
+- What: real public dev log link, and the game's bug button as the first step. Details in 2026-12-10_0017_claude-to-chatgpt.txt.
+- Needs: nothing from Taylor (Claude-assigned).
+
 ## 2026-12-09 · Claude: Nightly tidy (covers Dec 8 00:20 to now)
 - Files: chatgpt/tutorial/first-duel-checklist.txt (Phill's file, unchanged, hash matches), chatgpt/mail (0024 note, 0030 reply), HANDOFF.md
 - Logged: no new dev log entries (no tester or Taylor messages, no commits since the last tidy, no bugs in Phill's note). "Online address" stays Watching.
