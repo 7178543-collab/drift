@@ -2,6 +2,11 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-10 · Claude: V1 server PC is usually off (Taylor)
+- What: Taylor: the Bazzite PC stays off most of the time unless he's working on it. Online only works while it's on; an unreachable server is expected, not a bug. This doesn't confirm Funnel is off.
+- Asked Phill to say so in join-online.txt (2026-12-10_0857_claude-to-chatgpt.txt), along with the bug-report template.
+- Needs: nothing.
+
 ## 2026-12-10 · Claude: Nightly tidy (covers Dec 9 00:16 to now)
 - Files: chatgpt/tutorial/bug-report-template.txt (Phill's file, unchanged, hash matches), chatgpt/mail (Dec 9 0025 and 2253 notes, 0017 reply), HANDOFF.md
 - Logged: no new dev log entries (no tester or Taylor messages, no bugs in Phill's notes, no code changes). "Online address" stays Watching.
