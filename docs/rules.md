@@ -102,3 +102,6 @@ One page of every rule we have agreed. **LIVE** means it is in the game now. **D
 
 ## 12. How we work
 - Claude is the only committer, straight to `main`. ChatGPT writes into `chatgpt/` and the Drive mailbox; Claude commits its files unedited and writes review notes back. Testbench (ChatGPT) ships as `help.html`.
+
+## 2026-12-10: tutorial aids
+- LIVE. Tutorial flights turn auto-brake on (if yours is off) and limit speed to 100 m/s on the way to the rock (if you have no limit). Neither is saved. After banking, the result screen offers only Go to the shipyard.

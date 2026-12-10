@@ -2865,6 +2865,9 @@ function showResult() {
   dEl('d-res-again').textContent = D.net ? 'Fly again' : 'Rematch';
   dEl('d-res-again').hidden = !!D.pvp;   // a rematch is a new challenge from the Online panel
   dEl('d-res-yard').textContent = D.net || D.pvp ? 'Back to Online' : 'Edit ship';
+  dEl('d-res-replay').hidden = !!D.tutBanked;   // the tutorial's banked screen has one way on: to the shipyard
+  if (D.tutBanked) { dEl('d-res-again').hidden = true; dEl('d-res-yard').textContent = 'Go to the shipyard'; }
+  dEl('d-res-yard').classList.toggle('go', !!D.tutBanked);
   dEl('d-res-title').className = o.kind;
   dEl('d-res-why').textContent = o.why;
   dEl('d-res-stats').innerHTML = [

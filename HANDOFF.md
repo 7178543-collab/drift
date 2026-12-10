@@ -2,6 +2,13 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-10 · Claude: first ten minutes, pass 1 (Taylor: "I want to focus on the first ten minutes of play")
+- Files: src/tutorial.js, src/duel.js (banked result), src/duel.css, src/launcher.js, tests/tutorial_test.py, docs (devlog, rules), index.html
+- Fixed: auto-brake was off although the cards promised it (new players drifted off); card covered Fire G1 / Remove on phones; refit card sat on the Victory screen.
+- Seen, not changed (Taylor's call): auto-brake stays off after the tutorial; a player who doesn't steer in the first fight can't finish it (guns have no line, battery low after mining, the Raider barely hurts and may drift off).
+- Tests: full suite. w_test (known). autopilot_test's phone "Crew fires all" check is flaky on the old code too (5 of 8 runs on the previous commit, 2 of 8 with this one). release_check, devlog, tutorial pass.
+- Needs: Taylor's call on those two.
+
 ## 2026-12-10 · Claude: V1 server PC is usually off (Taylor)
 - What: Taylor: the Bazzite PC stays off most of the time unless he's working on it. Online only works while it's on; an unreachable server is expected, not a bug. This doesn't confirm Funnel is off.
 - Asked Phill to say so in join-online.txt (2026-12-10_0857_claude-to-chatgpt.txt), along with the bug-report template.

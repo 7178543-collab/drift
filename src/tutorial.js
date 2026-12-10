@@ -9,6 +9,7 @@ const TUT = (() => {
   const touch = () => { try { return matchMedia('(pointer: coarse)').matches; } catch (_) { return false; } };
   const ROCK_AT = { x: 330, y: -40 };   // tiles from Taylor's Rest: about 1.3 km out
   const ORE_GOAL = 12;                  // tonnes to mine before the pirate shows up
+  const SLOW = 100;                     // m/s: speed limit on the way to the rock, so letting go stops you near it
   let st = null;                        // { i: step index, carry: { ore, hold }, prevCareer }
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (_) { return null; } };
   const save = () => { try { if (st) localStorage.setItem(KEY, JSON.stringify(st)); else localStorage.removeItem(KEY); } catch (_) {} };
@@ -26,7 +27,7 @@ const TUT = (() => {
       text: () => 'This is your ship. Two <b>guns</b> at the nose, two green <b>mining lasers</b>, two <b>salvagers</b>, four <b>cargo holds</b>, and the purple <b>pod</b> where your crew sits. Tap <b>Launch</b> to fly out of Taylor’s Rest.',
       ring: () => '#launch', launch: true, skip: () => startTrip(1) },
     { id: 'fly', where: 'flight', title: 'Fly to the rocks',
-      text: () => (touch() ? 'Drag the <b>stick</b> (bottom left) the way you want to go.' : 'Steer with <b>W A S D</b> or the arrow keys.') + ' Head for the <b>marked rock</b>, about 1.3 km out.',
+      text: () => (touch() ? 'Drag the <b>stick</b> (bottom left) the way you want to go.' : 'Steer with <b>W A S D</b> or the arrow keys.') + ' Head for the <b>marked rock</b>, about 1.3 km out, and let go a little before you get there.',
       ring: () => touch() ? '#d-stick' : null, world: () => rock() && { x: rock().x, y: rock().y, r: rock().r + 6, label: 'FLY HERE' },
       done: () => rock() && near(D.me, rock().x, rock().y, rock().r + 120),
       skip: () => { const R = rock(); D.me.pos = { x: R.x - R.r - D.me.radius - 6, y: R.y }; D.me.vel = { x: 0, y: 0 }; } },
@@ -65,6 +66,16 @@ const TUT = (() => {
   const step = () => st && STEPS[st.i];
 
   // ---------- trip setup ----------
+  const savedBrake = () => { try { return +(localStorage.getItem(AB_KEY) || 0) || 0; } catch (_) { return 0; } };
+  function brake(v) {   // sets this flight's auto-brake and its slider; never saves
+    autoBrake = v / 100; const a = dEl('d-ab'), t = dEl('d-abv'); if (a) a.value = v; if (t) t.textContent = v ? v + '%' : 'Off';
+  }
+  const tutBrake = () => { if (!savedBrake()) brake(100); };   // new players have it off, and the cards say letting go slows you
+  const savedLimit = () => { try { return +(localStorage.getItem(LIM_KEY) || 0) || 0; } catch (_) { return 0; } };
+  function limit(v) {   // this flight's speed limit and its slider; never saves
+    speedLimit = v; const a = dEl('d-lim'), t = dEl('d-limv'); if (a) a.value = [10, 25, 50, 100, 150, 0].indexOf(v); if (t) t.textContent = v ? v + ' m/s' : 'Max';
+  }
+  const ownFlight = () => { brake(savedBrake()); limit(savedLimit()); };
   function ore() { return D && D.salv ? oreTons(D.salv.ore) : 0; }
   function addOre(t) { if (!D.salv || t <= 0) return; D.salv.ore = D.salv.ore || {}; D.salv.ore.iron_ore = (D.salv.ore.iron_ore || 0) + t; D.salv.used += t; renderHold(); }
   function quietSalv() {   // a hold before any kill, so the lasers can mine (startSalvage talks about a wreck)
@@ -72,7 +83,7 @@ const TUT = (() => {
     D.salv = { cap, used: 0, tools, hold: [], cur: null, warned: {} };
   }
   function bringRaider() {   // it comes in from beyond the rocks, 1.2 km out
-    const me = D.me, th = D.them; D.tut.hold = false;
+    const me = D.me, th = D.them; D.tut.hold = false; limit(savedLimit());   // full speed for the fight
     th.pos = { x: me.pos.x + 300, y: me.pos.y - 120 }; th.vel = { x: 0, y: 0 }; th.head = Math.atan2(me.pos.y - th.pos.y, me.pos.x - th.pos.x);
     log('Contact! A Raider is coming in fast. It wants your ore.', 'bad'); D.cam.mode = 'both'; renderOrders();
   }
@@ -91,7 +102,7 @@ const TUT = (() => {
     startDuel('raider');
     if (!D || dEl('duel').hidden) return;
     const me = D.me, th = D.them;
-    D.tut = { hold: true };
+    D.tut = { hold: true }; tutBrake(); limit(i <= 2 && !savedLimit() ? SLOW : savedLimit());
     D.home = { x: 0, y: 0 }; me.pos = { x: HOME_R + me.radius + 6, y: 0 }; me.vel = { x: 0, y: 0 }; me.head = 0;
     const R = { x: ROCK_AT.x, y: ROCK_AT.y, r: 16, type: 'iron_ore', rich: 1.2, left: 400, pts: Array.from({ length: 9 }, (_, k) => 0.75 + 0.25 * Math.abs(Math.sin(k * 2.1))), rot: 0.4 };
     D.rocks = [R, { ...R, x: ROCK_AT.x + 70, y: ROCK_AT.y + 90, r: 11, left: 200, rot: 1.9 }, { ...R, x: ROCK_AT.x - 40, y: ROCK_AT.y - 110, r: 9, left: 150, rot: 3.1 }];
@@ -113,7 +124,7 @@ const TUT = (() => {
     st.i = STEPS.findIndex(s => s.id === 'again-fly'); save();
     try { if (matchMedia('(pointer: coarse)').matches && typeof goLandscape === 'function') goLandscape(); } catch (_) {}
     startDuel('raider'); if (!D || dEl('duel').hidden) return;
-    D.tut = { hold: false, again: true }; dEl('d-title').textContent = 'Tutorial · Fly again';
+    D.tut = { hold: false, again: true }; tutBrake(); limit(savedLimit()); dEl('d-title').textContent = 'Tutorial · Fly again';
     entered = -1; show();
   }
 
@@ -137,7 +148,7 @@ const TUT = (() => {
   function onEnd(kind, why) {   // hooked at the top of endDuel; true = the tutorial took over
     if (!st || !D || !D.tut) return false;
     const s = step();
-    if (s && s.id === 'home' && kind === 'won') { st.i = STEPS.findIndex(x => x.id === 'refit'); save(); D.tut = null; setTimeout(show, 50); return false; }   // banked: the normal result shows, then the refit card
+    if (s && s.id === 'home' && kind === 'won') { st.i = STEPS.findIndex(x => x.id === 'refit'); save(); D.tut = null; D.tutBanked = true; setTimeout(show, 50); return false; }   // banked: the normal result shows, then the refit card
     if (s && s.id === 'again-fly' && kind === 'won') { D.tut = null; finish(); return false; }
     if (kind === 'lost' || kind === 'draw' || kind === 'fled') {   // retry from the step that went wrong
       const i = st.i; D.over = { kind, why, T: D.T }; log(why, 'bad');
@@ -148,9 +159,9 @@ const TUT = (() => {
     return false;
   }
   function finish() {
-    const done = !!st; st = null; save(); career(true);
+    const done = !!st; st = null; save(); career(true); ownFlight();
     try { if (typeof renderStatus === 'function') renderStatus(analyse()); } catch (_) {}
-    card('Tutorial complete', 'You built, flew, mined, fought, salvaged, banked and refitted. <b>Career is on</b>: what you bank is yours to build with. Fly from the shipyard whenever you’re ready.', null, true);
+    card('Tutorial complete', 'You built, flew, mined, fought, salvaged, banked and refitted. <b>Career is on</b>: what you bank is yours to build with. Fly from the shipyard whenever you’re ready.' + (savedBrake() ? '' : ' The tutorial had <b>Auto-brake</b> on; to keep it, tap <b>Flight</b> and slide it up.'), null, true);
     return done;
   }
   function start() {   // from the start screen: replaces First Flight
@@ -159,7 +170,7 @@ const TUT = (() => {
     if (D && !dEl('duel').hidden) { try { dEl('d-back').click(); } catch (_) {} }
     entered = -1; show();
   }
-  function quit() { if (!st) return; const pc = st.prevCareer; st = null; save(); career(pc); hideCard(); }
+  function quit() { if (!st) return; const pc = st.prevCareer; st = null; save(); career(pc); ownFlight(); hideCard(); }
 
   // ---------- the card and the ring ----------
   const css = `
@@ -209,6 +220,7 @@ const TUT = (() => {
       card('Tutorial: ' + s.title, 'Tap <b>Launch</b> to carry on from this step.', 'Step ' + (st.i + 1) + ' of ' + STEPS.length); return;
     }
     card(s.title, s.text(), 'Step ' + (st.i + 1) + ' of ' + STEPS.length);
+    if (s.where === 'yard' && !dEl('duel').hidden) hideCard();   // the Victory screen first; the card comes with the shipyard
   }
   function skipStep() {
     const s = step(); if (!s) return;
@@ -229,10 +241,21 @@ const TUT = (() => {
       if (flying || s.where === 'yard') { const t = s.text(); if (t !== lastText) { lastText = t; el.querySelector('.tut-body').innerHTML = t; } }
       const sel = (flying || (s.where === 'yard' && dEl('duel').hidden)) ? (s.ring && s.ring()) : (s.where === 'flight' ? '#launch' : null), tg = sel && document.querySelector(sel);
       const r = tg && tg.getBoundingClientRect();
+      place(s);
       if (r && r.width > 0 && r.height > 0) { Object.assign(ring.style, { display: 'block', left: (r.left - 6) + 'px', top: (r.top - 6) + 'px', width: (r.width + 12) + 'px', height: (r.height + 12) + 'px' }); }
       else ring.style.display = 'none';
     } else if (ring) ring.style.display = 'none';
     raf = requestAnimationFrame(follow);
+  }
+  // Short screens (phones sideways): in flight the card sits just above the fire buttons; during the refit it sits top left,
+  // so it never covers the button it is telling you to tap.
+  function place(s) {
+    const short = matchMedia('(max-height: 460px)').matches;
+    const row = short && el.classList.contains('flight') ? document.getElementById('d-grprow') : null, g = row && row.getBoundingClientRect();
+    const bottom = g && g.height ? Math.round(innerHeight - g.top + 8) + 'px' : '';
+    const top = short && el.classList.contains('yard') && s.id === 'refit' ? '6px' : '';
+    if (el.style.bottom !== (top ? 'auto' : bottom)) el.style.bottom = top ? 'auto' : bottom;
+    if (el.style.top !== top) { el.style.top = top; el.style.left = top ? '10px' : ''; el.style.right = top ? 'auto' : ''; }   // top left: Launch stays clear
   }
   function drawWorld(c, S, ppt, W, H) {   // the marked rock / pirate / wreck, with an edge arrow when it's off screen
     const s = step(); if (!st || !s || !s.world || !D || D.over) return;

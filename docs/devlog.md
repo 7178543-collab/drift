@@ -4,6 +4,27 @@ Source for devlog.html (GitHub Pages) and DRIFT-devlog.txt (Drive, DRIFT-testers
 Newest first. One entry per problem. Keep the fields in this order; Status is one of Fixed, Open, Watching, Not a bug.
 Write for testers: what they saw, then what changed. No file names.
 
+## 2026-12-10 · Tutorial: you flew straight past the rock and kept going
+- Status: Fixed
+- Reported by: Claude (playing the tutorial as a new player)
+- Area: Tutorial, flight
+- Problem: the mining card said letting go of the stick would brake you, but auto-brake starts off. A new player let go and drifted away at nearly 300 m/s, kilometres past the rock.
+- Fix: tutorial flights have auto-brake on, and the trip to the rock is limited to 100 m/s. Your own settings are not changed.
+
+## 2026-12-10 · Tutorial cards covered the buttons they asked you to tap (phones)
+- Status: Fixed
+- Reported by: Claude (playing the tutorial as a new player)
+- Area: Tutorial, phones
+- Problem: with the phone sideways, the card sat on top of Fire G1 during the fight, and on smaller phones on top of Remove during the refit.
+- Fix: in flight the card sits above the fire buttons; during the refit it sits top left.
+
+## 2026-12-10 · Tutorial: no clear way on after banking
+- Status: Fixed
+- Reported by: Claude (playing the tutorial as a new player)
+- Area: Tutorial
+- Problem: the refit instructions appeared on top of the Victory screen, the main button there was Watch replay, and on a phone the buttons were partly off the screen.
+- Fix: the Victory screen now has one button, Go to the shipyard, and the refit card appears once you're there. On phones the result screen's buttons always stay in view.
+
 ## 2026-12-05 · Online address was open to anyone on the internet
 - Status: Watching
 - Reported by: Phill (ChatGPT review)

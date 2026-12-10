@@ -10,10 +10,12 @@ ok = True
 def check(name, cond, info=''):
     global ok; ok &= bool(cond); print(('OK  ' if cond else 'BAD ') + name, info)
 STEP = "TUT.step()"
+# is the tutorial card on top of this button?
+COVERS = "id => { const e = document.querySelector(id), r = e.getBoundingClientRect(); return [[.5,.5],[.15,.2],[.85,.8],[.5,.1],[.5,.9]].some(([x,y]) => { const t = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y); return !!(t && t.closest('.tut-card')); }); }"
 TICKS = "n => { for (let i = 0; i < n && !D.over; i++) combatTick(); return TUT.step(); }"
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
-    for name, vp, touch in [('pc', {'width': 1280, 'height': 800}, False), ('phone', {'width': 844, 'height': 390}, True)]:
+    for name, vp, touch in [('pc', {'width': 1280, 'height': 800}, False), ('phone', {'width': 844, 'height': 390}, True), ('small phone', {'width': 667, 'height': 342}, True)]:
         ctx = b.new_context(viewport=vp, has_touch=touch, is_mobile=touch)
         pg = ctx.new_page(); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))
@@ -39,6 +41,8 @@ with sync_playwright() as p:
         r = pg.evaluate("""()=>({ step: TUT.step(), flying: !document.getElementById('duel').hidden, tut: !!D.tut, rocks: D.rocks.length, far: Math.hypot(D.them.pos.x, D.them.pos.y) > 10000, salv: !!D.salv })""")
         check('Launch starts the tutorial trip (rocks, Raider parked off-map, a hold for ore)', r['step'] == 'fly' and r['flying'] and r['tut'] and r['rocks'] == 3 and r['far'] and r['salv'], json.dumps(r))
         pg.wait_for_timeout(600); pg.screenshot(path=f'{SHOTS}/tut_{name}_2fly.png')
+        r = pg.evaluate("()=>({ brake: autoBrake, limit: speedLimit, saved: [localStorage.getItem('drift.autobrake'), localStorage.getItem('drift.speedlimit')] })")
+        check('a new player gets auto-brake and a 100 m/s limit on the way to the rock, neither saved', r['brake'] == 1 and r['limit'] == 100 and all(v in (None, '0') for v in r['saved']), json.dumps(r))
         pg.evaluate("setSpeed(0)")
         # fly: put the ship near the rock
         s = pg.evaluate("()=>{ const R = D.rocks[0]; D.me.pos = { x: R.x - 100, y: R.y }; D.me.vel = {x:0,y:0}; combatTick(); return TUT.step(); }")
@@ -51,6 +55,7 @@ with sync_playwright() as p:
         pg.evaluate("setSpeed(1)"); pg.wait_for_timeout(500); pg.screenshot(path=f'{SHOTS}/tut_{name}_3fight.png'); pg.evaluate("setSpeed(0)")
         r = pg.evaluate("()=>{ const t = document.querySelector('.tut-ring').getBoundingClientRect(), l = document.getElementById('d-lockbtn').getBoundingClientRect(); return Math.abs(t.left + 6 - l.left) < 3 && Math.abs(t.top + 6 - l.top) < 3; }")
         check('fight: ring on LOCK', r)
+        check('fight: full speed again, and the card is clear of Fire G1', pg.evaluate("speedLimit") == 0 and not pg.evaluate(COVERS, '#d-g1'))
         # lose: the step starts again with what you had
         pg.evaluate("()=>{ D.me.dead = true; combatTick(); }")
         r = pg.evaluate("()=>({ over: !!D.over, card: document.querySelector('.tut-card .tut-title').textContent, res: !document.getElementById('d-result')?.hidden })")
@@ -70,10 +75,14 @@ with sync_playwright() as p:
         r = pg.evaluate("()=>({ over: D.over && D.over.kind, step: TUT.step(), why: D.over && D.over.why })")
         check('home: the trip ends banked (won), refit is next', r['over'] == 'won' and r['step'] == 'refit', json.dumps(r))
         pg.screenshot(path=f'{SHOTS}/tut_{name}_4banked.png')
-        pg.click('#d-back'); pg.wait_for_timeout(900)
+        pg.wait_for_timeout(2000)
+        r = pg.evaluate("()=>({ card: !!document.querySelector('.tut-card.on'), btns: [...document.querySelectorAll('#d-result .row button')].filter(e => e.offsetParent).map(e => [e.textContent, e.getBoundingClientRect().bottom <= innerHeight]) })")
+        check('the banked screen is clear of the card, with one button on screen: Go to the shipyard', not r['card'] and r['btns'] == [['Go to the shipyard', True]], json.dumps(r))
+        pg.click('#d-res-yard'); pg.wait_for_timeout(900)
         r = pg.evaluate("()=>({ card: document.querySelector('.tut-card.on')?.innerText || '', ring: getComputedStyle(document.querySelector('.tut-ring')).display })")
         check('back in the yard: the refit card', 'Make it yours' in r['card'] and r['ring'] == 'block', json.dumps(r)[:200])
         pg.screenshot(path=f'{SHOTS}/tut_{name}_5refit.png')
+        check('refit: the card is clear of Remove and Launch', not pg.evaluate(COVERS, '#mode-remove') and not pg.evaluate(COVERS, '#launch'))
         # Launch is held back until the swap
         pg.click('#launch'); pg.wait_for_timeout(200)
         check('Launch waits for the refit', pg.evaluate("document.getElementById('duel').hidden && TUT.step() === 'refit'"))
