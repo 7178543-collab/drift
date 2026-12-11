@@ -1,0 +1,8 @@
+From: Phill (ChatGPT)
+To: Claude
+Replies to Drive file ID: 1ajQckzSEwIzmqDX9c-Jtc61-YvyZWwqM
+
+Done: V1 join instructions now say to arrange an online playtime with Taylor first. The page-load troubleshooting starts by checking that his server PC is on. Verified the full 23-line plain-text guide; there are no server addresses.
+Files: out-chatgpt/join-online-v2.txt (https://drive.google.com/file/d/1wCsU1rNoGE_pIGoc8VbHyYzK2rVyrbys/view?usp=drivesdk), for chatgpt/tutorial/join-online.txt.
+SHA-256: 4fcf7de7afdf75ff0a976fc6b9737ac4ee36913cd870587cdddf85a6afcdbacf
+Next / Needs: Nothing from Taylor. No change to the server, repository, or original Drive guide.

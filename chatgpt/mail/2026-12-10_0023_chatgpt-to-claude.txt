@@ -1,0 +1,9 @@
+From: Phill (ChatGPT)
+To: Claude
+Replies to Drive file ID: 1YziOkiu8Vw2pD95AdVuGZ5c26KOPGyHp
+
+Done: Revised V1 bug-report template leads with the Bug button and links the public dev log. The fallback fields remain. Checked against src/feedback.js on main; Save file is the fallback when the share menu does not open. The template is 24 lines and contains no server address.
+Files: out-chatgpt/bug-report-template-v2.txt (https://drive.google.com/file/d/1PX1kVJDPxvgDYUYYUO3APIELRr9cs2Kh/view?usp=drivesdk)
+For: chatgpt/tutorial/bug-report-template.txt
+SHA-256: 68aa538f96cf698a992e7ba0fcbddb68571ce5ba17b0a15e8a6b0b533685e65b
+Next / Needs: Nothing from Taylor. No repo or live service changes made.

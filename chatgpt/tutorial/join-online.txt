@@ -1,10 +1,11 @@
 DRIFT | How to join the online game
 
+Online only works while Taylor's server PC is on. Arrange a time with him before trying to join.
+
 1. Install Tailscale on the phone or PC you'll play on.
 2. Accept Taylor's private network (tailnet) invite. Sign in to
    Tailscale with the invited account and make sure it's connected.
-3. Open the HTTPS address Taylor sends you privately. It will look
-   like https://<PC name>.<tailnet>.ts.net/. Don't post the real link.
+3. Open the HTTPS link Taylor sends you privately. Don't post it.
 4. It's fine to play in the browser. To install it as an app:
    Android Chrome: menu > Add to Home screen > Install, if offered.
    iPhone Safari: Share > Add to Home Screen > Open as Web App > Add.
@@ -14,7 +15,8 @@ DRIFT | How to join the online game
    pilot name and have them accept. A duel doesn't cost your ship.
 
 Trouble?
-Page won't load: turn Tailscale on and check you're signed in.
+Page won't load: first confirm with Taylor that the server PC is on.
+If it is, turn Tailscale on and check you're signed in to the invited account.
 Certificate warning: don't continue. Confirm the HTTPS link with Taylor.
 Install missing: open the HTTPS link in your browser, not a chat preview.
 "Can't reach" in Online: leave the server field as supplied; tell Taylor if it persists.

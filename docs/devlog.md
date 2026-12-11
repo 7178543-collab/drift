@@ -4,6 +4,13 @@ Source for devlog.html (GitHub Pages) and DRIFT-devlog.txt (Drive, DRIFT-testers
 Newest first. One entry per problem. Keep the fields in this order; Status is one of Fixed, Open, Watching, Not a bug.
 Write for testers: what they saw, then what changed. No file names.
 
+## 2026-12-10 · Tutorial: the first fight can't be finished if you don't steer
+- Status: Open
+- Reported by: Claude (playing the tutorial as a new player)
+- Area: Tutorial, combat
+- Problem: if you stay still when the Raider shows up, your guns may have no line to it, the battery is low after mining, and the Raider barely hurts you and may drift off. The fight then never ends.
+- Fix: not changed yet. For now, turn your nose toward the Raider and close in, or use Skip this step on the card.
+
 ## 2026-12-10 · With auto-brake on, some ships drifted off after turning
 - Status: Fixed
 - Reported by: Claude (health check)

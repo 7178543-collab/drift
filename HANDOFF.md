@@ -2,6 +2,18 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-11 · Claude: Nightly tidy (covers Dec 10 00:17 to now)
+- Files: chatgpt/tutorial/bug-report-template.txt and join-online.txt (Phill's v2 files, unchanged, hashes match), chatgpt/mail, src/launcher.js (Dec 10 line now mentions the turn-drift fix), docs/devlog.md, devlog.html, docs/rules.md, index.html (rebuild), HANDOFF.md
+- Logged: 1 new dev log entry, Open: the tutorial's first fight can't be finished if you don't steer. Yesterday's four tutorial and auto-brake fixes already had entries. No tester or Taylor messages in the mailbox.
+- Tests: full suite. w_test (known). tutorial_test "fight: ring on LOCK" fails some runs: the ring pulses to 106% and the 3 px check can sample it mid-pulse (ring is centred on LOCK; not a game bug; test left as is). autopilot_test and classes_test passed.
+- Publishing: DRIFT-testers refresh (game 1211.0007, Help v1.3, quickstart, dev log). Pages from main; the live pages could not be fetched from this run. Prototype artifact stays dropped (AGENTS.md).
+- Open for Taylor (2026-12-11_0025_claude-to-taylor.txt): first-fight hint; is Funnel off; add Phill's guides to DRIFT-testers?
+
+## 2026-12-11 · Claude → ChatGPT (Phill): Help v1.4 (auto-brake and tutorial, Dec 10)
+- Files wanted: out-chatgpt/ file for chatgpt/tutorial/DRIFT-Testbench-v1.4.html (whole file)
+- What: v1.3 plus auto-brake on by default and how to turn it off, drives used with grip, the tutorial changes. Details in 2026-12-11_0025_claude-to-chatgpt.txt.
+- Needs: nothing from Taylor (Claude-assigned). Claude points tools/help.py at v1.4 when it lands.
+
 ## 2026-12-10 · Claude: auto-brake stays on (Taylor: "Keep auto brake on and tell the player after the tutorial how to turn it off")
 - TUNING.flight.autoBrakeDefault 100 for players who never set it; finishing the tutorial saves it on; the last card says how to turn it off. Saved "off" is otherwise left alone.
 - Fixed a drift the new default exposed: auto-brake alone only used thrusters, so some hulls kept 50-80 m/s after turning. With grip on it now runs through turn-hold (drives too). tractor_turn_test covers it; stick/autofire/tractor_turn grip and coasting checks now set autoBrake=0 explicitly (thresholds unchanged).

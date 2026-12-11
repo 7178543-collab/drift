@@ -1,7 +1,13 @@
-DRIFT V1 bug report (copy, fill in, and send to Taylor)
+DRIFT V1 bug report
 
-Check the dev log first: [dev log link] (known problems).
+Tap the Bug button (ladybird icon in the shipyard or in flight) right after the problem, then add the notes below.
+The report includes a screenshot if available, your DRIFT saves, and the current game state.
+Use the share menu to send it to Taylor. If it doesn't open, tap Save file and send Taylor the downloaded .html report.
+To send a note and the report together, use Feedback with "Send game info" checked.
 
+Known issues: https://7178543-collab.github.io/drift/devlog.html
+
+If the Bug button isn't available, copy these fields and send them to Taylor:
 Build stamp (copy from the start screen):
 Device and browser:
 Mode (Online or Offline):
@@ -12,8 +18,7 @@ What I did (up to 3 steps):
 2.
 3.
 
-What I saw (include exact error text if there was one):
+What I saw (include any exact error text):
 What I expected:
-Screenshot or photo attached? (yes/no):
-
+Report or screenshot attached? (yes/no)
 Leave out server addresses, sign-in details, and private info.
