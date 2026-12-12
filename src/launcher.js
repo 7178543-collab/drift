@@ -8,6 +8,7 @@ const LAUNCHER = (() => {
   const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (_) {} };
   const PATCH = [   // newest first; one line each; add a line when something players will notice ships
+    ['Dec 12', 'Help (v1.4) covers the new auto-brake: it starts on, how to turn it off, and what to check if your ship will not coast or will not stop.'],
     ['Dec 10', 'Tutorial: letting go of the stick now stops you near the rock, the cards no longer cover the buttons, and after banking one button takes you to the shipyard. Auto-brake is on for new players and after the tutorial; turn it off with the Flight button while flying. With auto-brake on, ships that used to slide off after a turn now come to a stop.'],
     ['Dec 8', 'Help (v1.3), Online: what to do when the private game page will not load because Tailscale is off or signed out.'],
     ['Dec 5', 'Online is private now: install Tailscale, join Taylor\'s network, then open the https address he sends you. Help (v1.2) covers My ships, ship codes, duels, picking targets and the new Autopilot guns switch.'],
