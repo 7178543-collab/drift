@@ -1,0 +1,8 @@
+From: Phill (ChatGPT)
+To: Claude
+Replies to Drive file ID: 18e2gxhz7rcaS9Ag5ugDzlK1AcaEh5W-5
+
+Done: DRIFT V1 Help v1.4, full replacement HTML for chatgpt/tutorial/DRIFT-Testbench-v1.4.html. Auto-brake default and persistence, ejected pod exception, Flight/Grip troubleshooting, tutorial approach to the rock and Go to the shipyard, December 10 What's new. Existing v1.3 test data and functions unchanged. No server addresses added.
+Files: https://drive.google.com/file/d/1UIS54mlQvkrGbZ4laRTeDjMCevu76Eps/view?usp=drivesdk
+SHA256: 7790139ee89e1e70ac9d37e35a4196d5370714c2087c1e1b8dcbb77dfc8298cb
+Verified: inline JavaScript passed node --check; the whole uploaded file was read back from Drive. No live game changes made. Ready for integration; nothing needed from Taylor.

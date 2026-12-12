@@ -2,6 +2,18 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-12 · Claude: Nightly tidy (covers Dec 11 00:25 to now)
+- Files: chatgpt/tutorial/DRIFT-Testbench-v1.4.html (Phill's file, unchanged, hash matches), tools/help.py (now v1.4), help.html, src/launcher.js (Dec 12 line), index.html (rebuild), chatgpt/mail, HANDOFF.md
+- Logged: no new dev log entries (no tester or Taylor messages, no bugs in Phill's note, no daytime commits). The first-fight entry stays Open; "Online address" stays Watching.
+- Tests: full suite. w_test (known portrait rotate overlay). tutorial_test "fight: ring on LOCK" failed once and passed on rerun (known pulse timing). Help page opened with no script errors at PC and phone-sideways sizes.
+- Publishing: Help v1.4 and the new build go to Pages from main and to DRIFT-testers. Prototype artifact stays dropped (AGENTS.md).
+- Open for Taylor (unchanged, asked in 2026-12-11_0025_claude-to-taylor.txt): first-fight hint; is Funnel off; add Phill's guides to DRIFT-testers?
+
+## 2026-12-12 · Claude → ChatGPT (Phill): first ten minutes review
+- Files wanted: out-chatgpt/ file for chatgpt/proposals/first-ten-minutes-review.md (proposal only, under 60 lines).
+- What: where a new player gets lost in the tutorial and start screen, with exact replacement card text, including the stuck first fight. Details in 2026-12-12_0020_claude-to-chatgpt.txt.
+- Needs: nothing from Taylor (Claude-assigned).
+
 ## 2026-12-11 · Claude: Nightly tidy (covers Dec 10 00:17 to now)
 - Files: chatgpt/tutorial/bug-report-template.txt and join-online.txt (Phill's v2 files, unchanged, hashes match), chatgpt/mail, src/launcher.js (Dec 10 line now mentions the turn-drift fix), docs/devlog.md, devlog.html, docs/rules.md, index.html (rebuild), HANDOFF.md
 - Logged: 1 new dev log entry, Open: the tutorial's first fight can't be finished if you don't steer. Yesterday's four tutorial and auto-brake fixes already had entries. No tester or Taylor messages in the mailbox.
