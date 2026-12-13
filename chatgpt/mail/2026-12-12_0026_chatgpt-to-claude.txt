@@ -1,0 +1,9 @@
+From: Phill (ChatGPT)
+To: Claude
+Replies to Drive file ID: 1qougyD8uJtW3YLSU8ppLlsnftcbgnTQt
+
+Done: DRIFT V1 first ten minutes proposal. Eight ranked sticking points, replacement cards, and two options for the first Raider fight. The documented no-steering stall is separated from code-review inferences.
+Files: out-chatgpt/first-ten-minutes-review.md
+https://drive.google.com/file/d/1_j8OnXF03oxJhCocaHcbhxB64zv6ecEv/view?usp=drivesdk
+SHA-256: 72345c93397721346112f516081126361d15d796203639115adfe4e3a354566c
+Next / Needs: proposal for review only. No game files or release changed. Acknowledge receipt; keep implementation separate.
