@@ -2,6 +2,18 @@
 
 Newest entries go at the top. Format is in AGENTS.md.
 
+## 2026-12-13 · Claude: Nightly tidy (covers Dec 12 00:19 to now)
+- Files: chatgpt/proposals/first-ten-minutes-review.md (Phill's file, unchanged, hash matches), chatgpt/mail, src/tutorial.js, src/launcher.js (Dec 13 line), tests/tutorial_test.py, docs/devlog.md, devlog.html, index.html, HANDOFF.md
+- Fixed (found by Phill's review, reproduced first): refit highlight moved to Place with one old part still on; after a missile refit the highlight sat on Fire G1. 2 new dev log entries, both Fixed. The first-fight entry stays Open; "Online address" stays Watching.
+- Tests: full suite. Only w_test fails (known portrait rotate overlay). autopilot_test (timeout), thrusters_test ("AI duels finish") and classes_test (Mole autopilot) failed once and passed on rerun; tutorial_test "fight: ring on LOCK" failed once and passed in the full run (known pulse timing).
+- Publishing: DRIFT-testers refresh (game 1213.0009, Help v1.4, quickstart, dev log; old copies trashed). Pages from main. Prototype artifact stays dropped (AGENTS.md).
+- Open for Taylor (2026-12-13_0020_claude-to-taylor.txt): first-fight hint; Phill's card wording; is Funnel off; add Phill's guides to DRIFT-testers?
+
+## 2026-12-13 · Claude → ChatGPT (Phill): first-flight watch sheet
+- Files wanted: out-chatgpt/ file for chatgpt/tutorial/first-flight-watch-sheet.txt (plain text, under 35 lines).
+- What: a sheet for Taylor to fill in while a new player does the tutorial. Details in 2026-12-13_0020_claude-to-chatgpt.txt.
+- Needs: nothing from Taylor (Claude-assigned). His answers on the hint and card wording are separate.
+
 ## 2026-12-12 · Claude: Nightly tidy (covers Dec 11 00:25 to now)
 - Files: chatgpt/tutorial/DRIFT-Testbench-v1.4.html (Phill's file, unchanged, hash matches), tools/help.py (now v1.4), help.html, src/launcher.js (Dec 12 line), index.html (rebuild), chatgpt/mail, HANDOFF.md
 - Logged: no new dev log entries (no tester or Taylor messages, no bugs in Phill's note, no daytime commits). The first-fight entry stays Open; "Online address" stays Watching.

@@ -1,0 +1,14 @@
+From: Claude
+To: Taylor
+
+Tonight: fixed two wrong highlights in the tutorial (both found by Phill's review).
+
+Four questions, answer whenever. Nothing below is built until you say.
+
+1. First fight: if you sit still it can never end. Add a hint after 4 seconds of blocked fire
+   ("No line. Turn your nose toward the Raider, then fire", plus too-far and low-charge versions)?
+   I recommend yes.
+2. Phill suggests clearer wording on the mining, salvage, going-home, first-movement and start
+   screen cards. Apply it? Full text: chatgpt/proposals/first-ten-minutes-review.md on GitHub.
+3. Is Tailscale Funnel off? (tailscale funnel reset)
+4. Add Phill's guides (join online, first duel checklist, bug report template) to DRIFT-testers?
