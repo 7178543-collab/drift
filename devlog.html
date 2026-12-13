@@ -40,15 +40,27 @@ footer { color: var(--dim); font-size: 13px; text-align: center; margin-top: 20p
 <main>
   <h1>DRIFT dev log</h1>
   <p class="sub">Bugs you reported, and what we did about each one. Newest first.</p>
-  <div class="sum"><span><b>81</b> reports</span>·<span><b>76</b> fixed</span>·<span><b>5</b> still open or being watched</span></div>
+  <div class="sum"><span><b>83</b> reports</span>·<span><b>78</b> fixed</span>·<span><b>5</b> still open or being watched</span></div>
   <div class="box"><p><b>Found something?</b> Tap <b>Feedback</b> in the game (it sends your build number with it) or tell Taylor. <a href="./">Play DRIFT</a> · <a href="survey.html">2-minute survey</a></p></div>
   <div class="tools" role="toolbar" aria-label="Filter">
     <button type="button" data-f="all" aria-pressed="true">All</button>
     <button type="button" data-f="open" aria-pressed="false">Open (5)</button>
-    <button type="button" data-f="fixed" aria-pressed="false">Fixed (76)</button>
+    <button type="button" data-f="fixed" aria-pressed="false">Fixed (78)</button>
     <input type="search" id="q" placeholder="Search: iPhone, lock, heat…" aria-label="Search">
   </div>
   <div id="list">
+<article class="e" data-s="fixed" data-q="tutorial refit: the highlight jumped to place with one old part still on tutorial, shipyard phill (chatgpt), from the first ten minutes review after removing the first mining laser (or cargo hold), the highlight moved to place although a second one still had to come off. the highlight stays on remove until both parts of the pair are gone.">
+  <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-12-13">Dec 13, 2026</time><span class="area">Tutorial, shipyard</span></div>
+  <h2>Tutorial refit: the highlight jumped to Place with one old part still on</h2>
+  <p class="who">Reported by Phill (ChatGPT), from the first ten minutes review</p>
+  <dl><dt>What happened</dt><dd>After removing the first mining laser (or cargo hold), the highlight moved to Place although a second one still had to come off.</dd><dt>What we did</dt><dd>The highlight stays on Remove until both parts of the pair are gone.</dd></dl>
+</article>
+<article class="e" data-s="fixed" data-q="tutorial: after fitting missiles, the highlight pointed at the gun button tutorial, combat phill (chatgpt), from the first ten minutes review in the last flight the card said to fire the missiles, but the highlight sat on fire g1, which only fired the old guns. once you have a lock, the highlight is on the missiles&#x27; own fire button.">
+  <div class="meta"><span class="pill fixed">Fixed</span><time datetime="2026-12-13">Dec 13, 2026</time><span class="area">Tutorial, combat</span></div>
+  <h2>Tutorial: after fitting missiles, the highlight pointed at the gun button</h2>
+  <p class="who">Reported by Phill (ChatGPT), from the first ten minutes review</p>
+  <dl><dt>What happened</dt><dd>In the last flight the card said to fire the missiles, but the highlight sat on Fire G1, which only fired the old guns.</dd><dt>What we did</dt><dd>Once you have a lock, the highlight is on the missiles&#x27; own fire button.</dd></dl>
+</article>
 <article class="e" data-s="open" data-q="tutorial: the first fight can&#x27;t be finished if you don&#x27;t steer tutorial, combat claude (playing the tutorial as a new player) if you stay still when the raider shows up, your guns may have no line to it, the battery is low after mining, and the raider barely hurts you and may drift off. the fight then never ends. not changed yet. for now, turn your nose toward the raider and close in, or use skip this step on the card.">
   <div class="meta"><span class="pill open">Open</span><time datetime="2026-12-10">Dec 10, 2026</time><span class="area">Tutorial, combat</span></div>
   <h2>Tutorial: the first fight can&#x27;t be finished if you don&#x27;t steer</h2>
@@ -537,7 +549,7 @@ footer { color: var(--dim); font-size: 13px; text-align: center; margin-top: 20p
 </article>
   </div>
   <p class="none" id="none">Nothing matches.</p>
-  <footer>Updated Dec 10, 2026 · made from docs/devlog.md in the DRIFT repo</footer>
+  <footer>Updated Dec 13, 2026 · made from docs/devlog.md in the DRIFT repo</footer>
 </main>
 <script>
 (() => {

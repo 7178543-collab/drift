@@ -4,6 +4,20 @@ Source for devlog.html (GitHub Pages) and DRIFT-devlog.txt (Drive, DRIFT-testers
 Newest first. One entry per problem. Keep the fields in this order; Status is one of Fixed, Open, Watching, Not a bug.
 Write for testers: what they saw, then what changed. No file names.
 
+## 2026-12-13 · Tutorial refit: the highlight jumped to Place with one old part still on
+- Status: Fixed
+- Reported by: Phill (ChatGPT), from the first ten minutes review
+- Area: Tutorial, shipyard
+- Problem: after removing the first mining laser (or cargo hold), the highlight moved to Place although a second one still had to come off.
+- Fix: the highlight stays on Remove until both parts of the pair are gone.
+
+## 2026-12-13 · Tutorial: after fitting missiles, the highlight pointed at the gun button
+- Status: Fixed
+- Reported by: Phill (ChatGPT), from the first ten minutes review
+- Area: Tutorial, combat
+- Problem: in the last flight the card said to fire the missiles, but the highlight sat on Fire G1, which only fired the old guns.
+- Fix: once you have a lock, the highlight is on the missiles' own fire button.
+
 ## 2026-12-10 · Tutorial: the first fight can't be finished if you don't steer
 - Status: Open
 - Reported by: Claude (playing the tutorial as a new player)

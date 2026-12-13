@@ -12,6 +12,8 @@ def check(name, cond, info=''):
 STEP = "TUT.step()"
 # is the tutorial card on top of this button?
 COVERS = "id => { const e = document.querySelector(id), r = e.getBoundingClientRect(); return [[.5,.5],[.15,.2],[.85,.8],[.5,.1],[.5,.9]].some(([x,y]) => { const t = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y); return !!(t && t.closest('.tut-card')); }); }"
+# is the ring centred on this button? (centres don't move with the ring's pulse)
+RING_ON = "id => { const e = document.querySelector(id), t = document.querySelector('.tut-ring'); if (!e || getComputedStyle(t).display === 'none') return false; const a = t.getBoundingClientRect(), b = e.getBoundingClientRect(); return b.width > 0 && Math.abs(a.left + a.width / 2 - b.left - b.width / 2) < 3 && Math.abs(a.top + a.height / 2 - b.top - b.height / 2) < 3; }"
 TICKS = "n => { for (let i = 0; i < n && !D.over; i++) combatTick(); return TUT.step(); }"
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
@@ -86,6 +88,13 @@ with sync_playwright() as p:
         # Launch is held back until the swap
         pg.click('#launch'); pg.wait_for_timeout(200)
         check('Launch waits for the refit', pg.evaluate("document.getElementById('duel').hidden && TUT.step() === 'refit'"))
+        # half a swap (one part of a pair removed): the ring stays on Remove until both are gone
+        for part in ('miner', 'cargo'):
+            pg.evaluate("t => { const d = centred(classDesign(CLASS_SHIPS.findIndex(c=>c.n==='Wren'))); d.parts.splice(d.parts.findIndex(q => (Array.isArray(q) ? q[0] : q.t) === t), 1); setDesign(d); }", part)
+            pg.wait_for_timeout(200)
+            check(f'refit: one {part} removed, ring still on Remove', pg.evaluate(RING_ON, '#mode-remove'))
+        pg.evaluate("()=>{ const d = centred(classDesign(CLASS_SHIPS.findIndex(c=>c.n==='Wren'))); d.parts = d.parts.filter(q => (Array.isArray(q) ? q[0] : q.t) !== 'miner'); setDesign(d); }"); pg.wait_for_timeout(200)
+        check('refit: both mining lasers removed, ring moves to Place', pg.evaluate(RING_ON, '#mode-place'))
         # the swap is detected: missiles in place of two holds
         r = pg.evaluate("""()=>{ const d = centred(classDesign(CLASS_SHIPS.findIndex(c=>c.n==='Wren'))); let k = 0;
             d.parts = d.parts.map(q => { const t = Array.isArray(q) ? q[0] : q.t; if (t === 'cargo' && k < 2) { k++; return Array.isArray(q) ? ['missile', q[1], q[2]] : { ...q, t: 'missile' }; } return q; });
@@ -98,6 +107,8 @@ with sync_playwright() as p:
         check('Fly again launches your refit against a Raider', r['step'] == 'again-fly' and r['flying'] and r['missiles'] == 2, json.dumps(r))
         pg.screenshot(path=f'{SHOTS}/tut_{name}_6again.png')
         pg.evaluate("setSpeed(0)")
+        g = pg.evaluate("()=>{ D.me.lock = 1; return D.me.parts.find(q => q.t === 'missile').g; }"); pg.wait_for_timeout(300)
+        check('Fly again with missiles: once locked, the ring is on the missile fire button', pg.evaluate(RING_ON, f'#d-g{g}'), f'G{g}')
         r = pg.evaluate("()=>{ TUT.skip(); combatTick(); combatTick(); return { active: TUT.active(), career: career(), card: document.querySelector('.tut-card.on')?.innerText || '', saved: localStorage.getItem('drift.tut') }; }")
         check('the kill finishes the tutorial: Career on, nothing saved', not r['active'] and r['career'] and 'complete' in r['card'] and r['saved'] is None, json.dumps(r)[:200])
         pg.evaluate("setSpeed(1)"); pg.wait_for_timeout(2300); pg.screenshot(path=f'{SHOTS}/tut_{name}_7done.png')

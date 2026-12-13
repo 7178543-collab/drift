@@ -51,7 +51,7 @@ const TUT = (() => {
       skip: () => { D.me.pos = { x: D.home.x, y: D.home.y }; D.me.vel = { x: 0, y: 0 }; } },
     { id: 'refit', where: 'yard', title: 'Make it yours',
       text: () => 'Change the fit. Pick one:<br>• Swap the 2 green <b>mining lasers</b> for <b>light guns</b> (4 guns), or<br>• Swap the 2 <b>cargo holds</b> next to them for <b>missile racks</b>.<br>Tap <b>Remove</b>, tap the parts, then <b>Place</b> the new ones from the Weapons tab.',
-      ring: () => (count('miner') === 2 && count('cargo') === 4) ? '#mode-remove' : '#mode-place',
+      ring: () => (count('miner') > 0 && count('cargo') > 2) ? '#mode-remove' : '#mode-place',   // on Remove until one whole pair is gone
       done: () => (count('miner') === 0 && count('lgun') >= 4) || count('missile') >= 2,
       skip: () => { const d = centred(classDesign(wrenIndex())); d.parts = d.parts.map(q => (Array.isArray(q) ? q[0] : q.t) === 'miner' ? (Array.isArray(q) ? ['lgun', q[1], q[2]] : { ...q, t: 'lgun' }) : q); setDesign(d); } },
     { id: 'again', where: 'yard', title: 'Fly again',
@@ -59,7 +59,7 @@ const TUT = (() => {
       ring: () => '#launch', launch: true, skip: () => finish() },
     { id: 'again-fly', where: 'flight', title: 'Fly again',
       text: () => 'Lock on and fire. Feel the difference your refit made.' + (count('missile') ? ' Missiles: fire <b>G' + mg() + '</b>.' : ''),
-      ring: () => D && D.me.lock >= 1 ? '#d-g1' : '#d-lockbtn',
+      ring: () => D && D.me.lock >= 1 ? (count('missile') ? '#d-g' + mg() : '#d-g1') : '#d-lockbtn',   // the new weapon's button
       world: () => D && !D.them.dead && { x: D.them.pos.x, y: D.them.pos.y, r: D.them.radius + 6, label: 'RAIDER', col: '#ff6b6b' },
       done: () => D.them.dead, skip: () => killRaider() },
   ];
